@@ -670,8 +670,19 @@ function renderDraftScreen() {
   if (state.selectedPlayer || state.peekField) {
     const sel = state.selectedPlayer;
     const hasNaturalOpen = sel ? getPlayerPositionsList(sel).some((r) => openRoles.has(r)) : true;
+    const draftTabsBarHTML = !sel && typeof buildGameTopTabsBarHTML === "function"
+      ? buildGameTopTabsBarHTML(
+          [
+            { key: "draft", label: "Roleta & Elenco" },
+            { key: "field", label: `Meu Campo (${pickedCount}/11)` }
+          ],
+          "field",
+          { wrapperClass: "is-draft-tabs" }
+        )
+      : "";
 
     const placingCoreHTML = `
+      ${draftTabsBarHTML}
       <div class="placing-banner">
         ${
           sel
@@ -702,13 +713,10 @@ function renderDraftScreen() {
                     ${formationIconHTML()} <span>Seu Campo Atual (${pickedCount}/11 Escalados)</span>
                   </div>
                   <div style="font-size:0.75rem; color:#dbeafe;">
-                    Toque em dois jogadores para inverter posições ou volte para a roleta.
+                    Toque em dois jogadores para inverter posições ou use a aba Roleta &amp; Elenco acima.
                   </div>
                 </div>
-              </div>
-              <button class="ie-cmd-btn ie-cmd-gold" id="btn-back-to-team">
-                <span>⬅️ Voltar à Roleta</span>
-              </button>`
+              </div>`
         }
       </div>
 
@@ -719,11 +727,24 @@ function renderDraftScreen() {
         ? wrapStoryClipboardHTML(placingCoreHTML, `PRANCHETA TÁTICA • ESCALANDO ${pickedCount + 1}/11 · MODO HISTÓRIA (WIP)`)
         : placingCoreHTML;
 
-    document.getElementById("btn-back-to-team").addEventListener("click", () => {
-      state.selectedPlayer = null;
-      state.peekField = false;
-      state.swapSlotId = null;
-      renderDraftWheelAndRoster(false);
+    const backToTeamBtn = document.getElementById("btn-back-to-team");
+    if (backToTeamBtn) {
+      backToTeamBtn.addEventListener("click", () => {
+        state.selectedPlayer = null;
+        state.peekField = false;
+        state.swapSlotId = null;
+        renderDraftWheelAndRoster(false);
+      });
+    }
+    container.querySelectorAll("[data-game-tab]").forEach((tabBtn) => {
+      tabBtn.addEventListener("click", () => {
+        if (tabBtn.getAttribute("data-game-tab") === "draft") {
+          state.selectedPlayer = null;
+          state.peekField = false;
+          state.swapSlotId = null;
+          renderDraftWheelAndRoster(false);
+        }
+      });
     });
 
     container.querySelectorAll("[data-slot]").forEach((el) => {
@@ -1447,6 +1468,7 @@ function serializePrepForSave(prep) {
   return {
     nextStageIdx: prep.nextStageIdx || 0,
     phase: prep.phase || "CHOOSE_LOC",
+    activeTab: prep.activeTab || "city",
     locId: prep.locId || null,
     eventsTotal: prep.eventsTotal || 3,
     eventsRemaining: prep.eventsRemaining ?? 3,
@@ -1485,6 +1507,7 @@ function deserializePrepFromSave(rawPrep, t) {
   const prep = {
     nextStageIdx: Number(rawPrep.nextStageIdx) || 0,
     phase: rawPrep.phase || "CHOOSE_LOC",
+    activeTab: rawPrep.activeTab || "city",
     locId: rawPrep.locId || null,
     event: event || null,
     choices,

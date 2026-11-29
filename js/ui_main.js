@@ -65,15 +65,14 @@ function getActiveBracketForTournament(t, focusIdx) {
   return null;
 }
 
-function buildTournamentBracketModalHTML(t, focusIdx) {
-  const br = getActiveBracketForTournament(t, focusIdx);
+function buildTournamentBracketContentHTML(br) {
   if (!br || !Array.isArray(br.rounds)) return "";
   const roundNames = ["Oitavas", "Quartas", "Semifinal", "Final"];
   const colsHTML = br.rounds
     .map((matches, rIdx) => {
       const cards = (matches || [])
         .map((m) => {
-          const renderSide = (entry, scoreVal, oppWinner) => {
+          const renderSide = (entry, scoreVal) => {
             if (!entry) {
               return `<div class="bracket-team-row is-tbd"><span class="bracket-team-name">A definir</span><span class="bracket-team-score">-</span></div>`;
             }
@@ -108,6 +107,32 @@ function buildTournamentBracketModalHTML(t, focusIdx) {
     .join("");
 
   return `
+    ${br.champion ? `<div class="bracket-champion-banner">${ffLogoIconHTML("inline-ui-icon")} Campeão: <strong>${br.champion.name}</strong></div>` : ""}
+    <div class="bracket-tree-scroll">
+      <div class="bracket-rounds-grid">${colsHTML}</div>
+    </div>
+  `;
+}
+
+function buildTournamentBracketInlineHTML(t, focusIdx) {
+  const br = getActiveBracketForTournament(t, focusIdx);
+  if (!br || !Array.isArray(br.rounds)) return "";
+  const isFF = br.title && !/Mundial|FFI/i.test(br.title);
+  return `
+    <div class="prep-inline-bracket-card">
+      <div class="game-tab-panel-head">
+        <span class="btn-inline-flex">${ffLogoIconHTML("inline-ui-icon")} ${br.title || "Chaveamento do Torneio"}</span>
+        <small>${isFF ? "Futebol Fronteira · 16 Times" : "Mundial FFI · Eliminatórias"}</small>
+      </div>
+      ${buildTournamentBracketContentHTML(br)}
+    </div>
+  `;
+}
+
+function buildTournamentBracketModalHTML(t, focusIdx) {
+  const br = getActiveBracketForTournament(t, focusIdx);
+  if (!br || !Array.isArray(br.rounds)) return "";
+  return `
     <div class="live-tactics-modal-backdrop" id="tournament-bracket-modal">
       <div class="live-tactics-modal-card bracket-modal-card">
         <div class="live-tactics-modal-head">
@@ -119,10 +144,7 @@ function buildTournamentBracketModalHTML(t, focusIdx) {
             <span>Fechar ✕</span>
           </button>
         </div>
-        ${br.champion ? `<div class="bracket-champion-banner">${ffLogoIconHTML("inline-ui-icon")} Campeão: <strong>${br.champion.name}</strong></div>` : ""}
-        <div class="bracket-tree-scroll">
-          <div class="bracket-rounds-grid">${colsHTML}</div>
-        </div>
+        ${buildTournamentBracketContentHTML(br)}
       </div>
     </div>
   `;
@@ -536,7 +558,7 @@ function renderTournamentScreen() {
 
   if (t.prep) {
     container.innerHTML = `
-      ${groupTableHTML}
+      ${t.prep.phase === "CHOOSE_LOC" ? "" : groupTableHTML}
       ${buildBetweenMatchPrepHTML(t, stats)}
       ${buildUserSquadModalHTML(stats, t)}
       ${bracketModalHTML}
@@ -551,26 +573,11 @@ function renderTournamentScreen() {
     const panelTactics = document.getElementById("modal-panel-tactics");
     const modalEyebrow = document.getElementById("squad-modal-eyebrow");
     const modalTitle = document.getElementById("squad-modal-title");
+    const inlineTeamPanel = document.getElementById("prep-inline-team-panel");
 
-    const refreshSquadPitchAndBench = () => {
-      const pitchBody = document.getElementById("squad-pitch-modal-body");
-      if (pitchBody) {
-        pitchBody.innerHTML = buildPitchHTML(true);
-        bindSquadModalPitch();
-      }
-      const benchWrap = document.getElementById("story-bench-section");
-      if (benchWrap && typeof buildStoryBenchSectionHTML === "function") {
-        benchWrap.outerHTML = buildStoryBenchSectionHTML();
-        bindStoryBenchSwapEvents();
-      }
-      renderHeaderAndBonds();
-      syncTacticsLeadersDOM(squadModal);
-      const pwrVal = document.getElementById("squad-modal-pwr-val");
-      if (pwrVal) pwrVal.textContent = calcSquadStats().power.toLocaleString("pt-BR");
-    };
-
-    const bindStoryBenchSwapEvents = () => {
-      const benchGrid = document.getElementById("story-bench-grid");
+    const bindScopedBenchSwap = (scopeRoot, refreshCb) => {
+      if (!scopeRoot) return;
+      const benchGrid = scopeRoot.querySelector("#story-bench-grid, .story-bench-grid");
       if (!benchGrid) return;
       benchGrid.querySelectorAll("[data-story-bench-idx]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -582,15 +589,14 @@ function renderTournamentScreen() {
             state.swapSlotId = null;
             state.swapBenchIdx = state.swapBenchIdx === bIdx ? null : bIdx;
           }
-          refreshSquadPitchAndBench();
+          refreshCb();
         });
       });
     };
 
-    const bindSquadModalPitch = () => {
-      const pitchBody = document.getElementById("squad-pitch-modal-body");
-      if (!pitchBody) return;
-      pitchBody.querySelectorAll("[data-slot]").forEach((node) => {
+    const bindScopedPitch = (pitchContainer, refreshCb) => {
+      if (!pitchContainer) return;
+      pitchContainer.querySelectorAll("[data-slot]").forEach((node) => {
         node.addEventListener("click", () => {
           const slotId = node.getAttribute("data-slot");
           if (!slotId || !state.squad[slotId]) return;
@@ -607,11 +613,91 @@ function renderTournamentScreen() {
             }
             state.swapSlotId = null;
           }
-          refreshSquadPitchAndBench();
+          refreshCb();
         });
       });
-      bindStoryBenchSwapEvents();
     };
+
+    const refreshSquadPitchAndBench = () => {
+      const modalPitchBody = document.getElementById("squad-pitch-modal-body");
+      if (modalPitchBody) {
+        modalPitchBody.innerHTML = buildPitchHTML(true);
+        bindScopedPitch(modalPitchBody, refreshSquadPitchAndBench);
+      }
+      if (squadModal) {
+        const modalBenchWrap = squadModal.querySelector(".story-bench-section");
+        if (modalBenchWrap && typeof buildStoryBenchSectionHTML === "function") {
+          modalBenchWrap.outerHTML = buildStoryBenchSectionHTML();
+          bindScopedBenchSwap(squadModal, refreshSquadPitchAndBench);
+        }
+      }
+      const inlinePitchWrap = document.getElementById("prep-inline-pitch-wrap");
+      if (inlinePitchWrap) {
+        inlinePitchWrap.innerHTML = buildPitchHTML(true);
+        bindScopedPitch(inlinePitchWrap, refreshSquadPitchAndBench);
+      }
+      if (inlineTeamPanel) {
+        const inlineBenchWrap = inlineTeamPanel.querySelector(".story-bench-section");
+        if (inlineBenchWrap && typeof buildStoryBenchSectionHTML === "function") {
+          inlineBenchWrap.outerHTML = buildStoryBenchSectionHTML();
+          bindScopedBenchSwap(inlineTeamPanel, refreshSquadPitchAndBench);
+        }
+        const inlineFormVal = document.getElementById("prep-inline-form-val");
+        if (inlineFormVal) inlineFormVal.textContent = state.formation;
+        const inlineMetaEl = inlineTeamPanel.querySelector(".game-tab-panel-head small");
+        if (inlineMetaEl) {
+          const stNow = calcSquadStats();
+          inlineMetaEl.textContent =
+            typeof isStoryMode === "function" && isStoryMode()
+              ? `Média Status ${stNow.avgAttr || stNow.ovr} • Química ${stNow.chem}%`
+              : `Poder ${stNow.power.toLocaleString("pt-BR")} • Química ${stNow.chem}%`;
+        }
+      }
+      renderHeaderAndBonds();
+      syncTacticsLeadersDOM(container);
+      const pwrVal = document.getElementById("squad-modal-pwr-val");
+      if (pwrVal) pwrVal.textContent = calcSquadStats().power.toLocaleString("pt-BR");
+    };
+
+    if (inlineTeamPanel) {
+      bindScopedPitch(document.getElementById("prep-inline-pitch-wrap"), refreshSquadPitchAndBench);
+      bindScopedBenchSwap(inlineTeamPanel, refreshSquadPitchAndBench);
+    }
+
+    const inlineStatsPanel = document.getElementById("prep-inline-stats-panel");
+    if (inlineStatsPanel && state.storyRun?.league && typeof buildStoryStatsRowsHTML === "function") {
+      inlineStatsPanel.querySelectorAll("[data-story-stats-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const tabKey = btn.getAttribute("data-story-stats-tab") || "ratings";
+          state.storyRun.league.activeStatsTab = tabKey;
+          inlineStatsPanel.querySelectorAll("[data-story-stats-tab]").forEach((b) => {
+            b.classList.toggle("is-active", b === btn);
+          });
+          const bodyEl = document.getElementById("story-inline-stats-body");
+          if (bodyEl) bodyEl.innerHTML = buildStoryStatsRowsHTML(state.storyRun.league, tabKey);
+        });
+      });
+    }
+
+    container.querySelectorAll("[data-game-tab]").forEach((tabBtn) => {
+      tabBtn.addEventListener("click", () => {
+        const nextTab = tabBtn.getAttribute("data-game-tab");
+        if (!nextTab || !t.prep) return;
+        if (nextTab === "chat" && typeof openPrepTeamChats === "function") {
+          openPrepTeamChats("CHOOSE_LOC");
+          return;
+        }
+        t.prep.activeTab = nextTab;
+        state.swapSlotId = null;
+        state.swapBenchIdx = null;
+        if (nextTab === "news" && state.storyRun) {
+          state.storyRun.unreadNews = 0;
+        }
+        saveActiveRunProgress();
+        renderTournamentScreen();
+      });
+    });
+
     const closeSquadModal = () => {
       state.swapSlotId = null;
       state.swapBenchIdx = null;
@@ -639,11 +725,7 @@ function renderTournamentScreen() {
           : `Escalação em Campo (<span id="squad-modal-pwr-val">${curPwr}</span> Poder)`;
       }
       if (!isTactics) {
-        const pitchBody = document.getElementById("squad-pitch-modal-body");
-        if (pitchBody) {
-          pitchBody.innerHTML = buildPitchHTML(true);
-          bindSquadModalPitch();
-        }
+        refreshSquadPitchAndBench();
       } else {
         syncTacticsLeadersDOM(squadModal);
       }
@@ -679,12 +761,8 @@ function renderTournamentScreen() {
     });
 
     bindTacticsControls(container, () => {
-      // Atualiza o modal in-place para preservar scroll e estado colapsado/expandido!
-      const pitchBody = document.getElementById("squad-pitch-modal-body");
-      if (pitchBody) {
-        pitchBody.innerHTML = buildPitchHTML(true);
-        bindSquadModalPitch();
-      }
+      // Atualiza painel inline e modal in-place para preservar scroll e seleções!
+      refreshSquadPitchAndBench();
       const formValEl = document.getElementById("squad-modal-form-val");
       if (formValEl) formValEl.textContent = state.formation;
       const collapseFormEl = document.getElementById("squad-collapse-form-val");
@@ -694,10 +772,6 @@ function renderTournamentScreen() {
         const formIcon = typeof formationIconHTML === "function" ? formationIconHTML("inline-ui-icon") : "";
         openBtnSpan.innerHTML = `${formIcon} Escalação (${state.formation})`;
       }
-      const pwrVal = document.getElementById("squad-modal-pwr-val");
-      if (pwrVal) pwrVal.textContent = calcSquadStats().power.toLocaleString("pt-BR");
-      syncTacticsLeadersDOM(squadModal);
-      renderHeaderAndBonds();
     });
 
     container.querySelectorAll("[data-scout-mark-id]").forEach((card) => {
@@ -937,6 +1011,30 @@ function renderTournamentScreen() {
     if (isStorySeasonEnded && typeof buildStorySeasonEndHTML === "function") {
       container.innerHTML = buildStorySeasonEndHTML(t, stats);
       if (typeof bindStoryModalEvents === "function") bindStoryModalEvents(t);
+      container.querySelectorAll("[data-game-tab]").forEach((tabBtn) => {
+        tabBtn.addEventListener("click", () => {
+          const nextTab = tabBtn.getAttribute("data-game-tab");
+          if (!nextTab || !state.storyRun) return;
+          state.storyRun.seasonEndTab = nextTab;
+          if (nextTab === "news") state.storyRun.unreadNews = 0;
+          saveActiveRunProgress();
+          renderTournamentScreen();
+        });
+      });
+      const endStatsPanel = document.getElementById("story-end-stats-panel");
+      if (endStatsPanel && state.storyRun?.league && typeof buildStoryStatsRowsHTML === "function") {
+        endStatsPanel.querySelectorAll("[data-story-stats-tab]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const tabKey = btn.getAttribute("data-story-stats-tab") || "ratings";
+            state.storyRun.league.activeStatsTab = tabKey;
+            endStatsPanel.querySelectorAll("[data-story-stats-tab]").forEach((b) => {
+              b.classList.toggle("is-active", b === btn);
+            });
+            const bodyEl = document.getElementById("story-end-stats-body");
+            if (bodyEl) bodyEl.innerHTML = buildStoryStatsRowsHTML(state.storyRun.league, tabKey);
+          });
+        });
+      }
       const cwcDirectBtn = document.getElementById("btn-start-cwc-direct");
       if (cwcDirectBtn && typeof startStoryClubWorldCup === "function") {
         cwcDirectBtn.addEventListener("click", () => {
@@ -1314,7 +1412,22 @@ function renderTournamentScreen() {
 
     ${
       !st.finished && !st.penalties
-        ? `
+        ? (() => {
+          const isStoryLive = typeof isStoryMode === "function" && isStoryMode() && Boolean(state.storyRun);
+          const liveTabs = [
+            { key: "tactics", label: "Táticas" },
+            { key: "squad", label: `Formação (${state.formation})` }
+          ];
+          if (isStoryLive) {
+            liveTabs.push({ key: "subs", label: `Substituições (${st.storySubsUsed || 0}/5)` });
+          }
+          const liveTabsBarHTML = typeof buildGameTopTabsBarHTML === "function"
+            ? buildGameTopTabsBarHTML(liveTabs, "tactics", {
+                wrapperClass: "is-modal-tabs",
+                barId: "live-tac-tabs-bar"
+              })
+            : "";
+          return `
       <div class="live-tactics-modal-backdrop" id="live-tactics-modal">
         <div class="live-tactics-modal-card squad-overview-modal-card">
           <div class="live-tactics-modal-head">
@@ -1329,35 +1442,38 @@ function renderTournamentScreen() {
           <div class="live-tac-matchup-strip">
             <div class="live-tac-team-box is-user">
               <div class="live-tac-team-name">${escapeHtml(typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team")}</div>
-              <div class="live-tac-team-meta" id="live-tac-user-meta">${typeof isStoryMode === "function" && isStoryMode() ? `Nv. ${stats.avgLevel || 1} • Status <strong>${stats.avgAttr || stats.ovr}</strong> • Quím ${stats.chem}%` : `Nv. ${stats.avgLevel || 1} • Poder <strong>${stats.power.toLocaleString("pt-BR")}</strong> • Quím ${stats.chem}%`}</div>
+              <div class="live-tac-team-meta" id="live-tac-user-meta">${isStoryLive ? `Nv. ${stats.avgLevel || 1} • Status <strong>${stats.avgAttr || stats.ovr}</strong> • Quím ${stats.chem}%` : `Nv. ${stats.avgLevel || 1} • Poder <strong>${stats.power.toLocaleString("pt-BR")}</strong> • Quím ${stats.chem}%`}</div>
             </div>
             <div class="live-tac-vs-sep">VS</div>
             <div class="live-tac-team-box is-opp">
               <div class="live-tac-team-name">${st.oppTeam.name}</div>
-              <div class="live-tac-team-meta">${typeof isStoryMode === "function" && isStoryMode() ? `Nv. ${oppStats.oppLevel || 1} • Status <strong>${oppStats.avgAttr || oppStats.ovr}</strong> • Quím ${oppStats.chem}%` : `Nv. ${oppStats.oppLevel || 1} • Poder <strong>${oppStats.power.toLocaleString("pt-BR")}</strong> • Quím ${oppStats.chem}%`}</div>
+              <div class="live-tac-team-meta">${isStoryLive ? `Nv. ${oppStats.oppLevel || 1} • Status <strong>${oppStats.avgAttr || oppStats.ovr}</strong> • Quím ${oppStats.chem}%` : `Nv. ${oppStats.oppLevel || 1} • Poder <strong>${oppStats.power.toLocaleString("pt-BR")}</strong> • Quím ${oppStats.chem}%`}</div>
             </div>
           </div>
           ${buildTeamEnergyBarHTML(true, st.minute, "live-modal")}
-          <div id="live-tac-story-sub-slot">${typeof isStoryMode === "function" && isStoryMode() && typeof buildStoryInMatchSubPanelHTML === "function" ? buildStoryInMatchSubPanelHTML(st, "live") : ""}</div>
-          <div class="modal-tactics-section">
-            <div class="modal-section-subhead">${typeof buildClipboardIconSVG === "function" ? buildClipboardIconSVG("tactics-clip-svg inline-ui-icon") : ""} Comandos Táticos ao Vivo</div>
-            ${buildTacticsControlBarHTML(false, true)}
-          </div>
-          <div class="modal-collapse-section" id="live-squad-collapse-section">
-            <button type="button" class="modal-collapse-header" id="btn-toggle-live-squad-collapse">
-              <span class="btn-inline-flex">${formationIconHTML("inline-ui-icon")} Escalação &amp; Formação (<span id="live-squad-form-val">${state.formation}</span>)</span>
-              <span class="modal-collapse-chevron" id="live-squad-collapse-chevron">Expandir ▼</span>
-            </button>
-            <div class="modal-collapse-body is-collapsed" id="live-squad-collapse-body">
-              ${buildFormationSelectorStripHTML()}
-              <div id="live-tac-pitch-body">
-                ${buildPitchHTML(true, getLiveStaminaMapForStage(st))}
-              </div>
+          ${liveTabsBarHTML}
+          <div id="live-tac-pane-tactics" style="display:block;">
+            <div class="modal-tactics-section">
+              ${buildTacticsControlBarHTML(false, true)}
             </div>
           </div>
+          <div id="live-tac-pane-squad" style="display:none;">
+            ${buildFormationSelectorStripHTML()}
+            <div id="live-tac-pitch-body">
+              ${buildPitchHTML(true, getLiveStaminaMapForStage(st))}
+            </div>
+          </div>
+          ${
+            isStoryLive
+              ? `<div id="live-tac-pane-subs" style="display:none;">
+                  <div id="live-tac-story-sub-slot">${typeof buildStoryInMatchSubPanelHTML === "function" ? buildStoryInMatchSubPanelHTML(st, "live") : ""}</div>
+                </div>`
+              : ""
+          }
         </div>
       </div>
-    `
+    `;
+        })()
         : ""
     }
   `;
@@ -1365,17 +1481,45 @@ function renderTournamentScreen() {
   if (st.pitch && !st.finished && !st.penalties) {
     updatePitchCameraTransform(st.pitch, performance.now(), true);
     const tacModal = document.getElementById("live-tactics-modal");
-    const liveCollapseBtn = document.getElementById("btn-toggle-live-squad-collapse");
-    const liveCollapseBody = document.getElementById("live-squad-collapse-body");
-    const liveCollapseChevron = document.getElementById("live-squad-collapse-chevron");
+    const paneTactics = document.getElementById("live-tac-pane-tactics");
+    const paneSquad = document.getElementById("live-tac-pane-squad");
+    const paneSubs = document.getElementById("live-tac-pane-subs");
 
-    const setLiveSquadCollapsed = (collapsed) => {
-      if (liveCollapseBody) liveCollapseBody.classList.toggle("is-collapsed", collapsed);
-      if (liveCollapseChevron) liveCollapseChevron.textContent = collapsed ? "Expandir ▼" : "Recolher ▲";
+    const syncLiveModalUserMeta = () => {
+      const curSt = calcSquadStats();
+      const uMeta = document.getElementById("live-tac-user-meta");
+      if (!uMeta) return;
+      uMeta.innerHTML =
+        typeof isStoryMode === "function" && isStoryMode()
+          ? `Nv. ${curSt.avgLevel || 1} • Status <strong>${curSt.avgAttr || curSt.ovr}</strong> • Quím ${curSt.chem}%`
+          : `Nv. ${curSt.avgLevel || 1} • Poder <strong>${curSt.power.toLocaleString("pt-BR")}</strong> • Quím ${curSt.chem}%`;
     };
-    if (liveCollapseBtn && liveCollapseBody) {
-      liveCollapseBtn.addEventListener("click", () => {
-        setLiveSquadCollapsed(!liveCollapseBody.classList.contains("is-collapsed"));
+
+    const syncLiveTabLabels = () => {
+      if (!tacModal) return;
+      const sqTab = tacModal.querySelector('#live-tac-tabs-bar [data-game-tab="squad"]');
+      if (sqTab) sqTab.textContent = `Formação (${state.formation})`;
+      const subTab = tacModal.querySelector('#live-tac-tabs-bar [data-game-tab="subs"]');
+      if (subTab) subTab.textContent = `Substituições (${st.storySubsUsed || 0}/5)`;
+    };
+
+    const setLiveTacTab = (tabKey) => {
+      const target = tabKey === "subs" && !paneSubs ? "tactics" : tabKey || "tactics";
+      if (paneTactics) paneTactics.style.display = target === "tactics" ? "block" : "none";
+      if (paneSquad) paneSquad.style.display = target === "squad" ? "block" : "none";
+      if (paneSubs) paneSubs.style.display = target === "subs" ? "block" : "none";
+      if (tacModal) {
+        tacModal.querySelectorAll("#live-tac-tabs-bar [data-game-tab]").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.getAttribute("data-game-tab") === target);
+        });
+      }
+    };
+
+    if (tacModal) {
+      tacModal.querySelectorAll("#live-tac-tabs-bar [data-game-tab]").forEach((tabBtn) => {
+        tabBtn.addEventListener("click", () => {
+          setLiveTacTab(tabBtn.getAttribute("data-game-tab"));
+        });
       });
     }
 
@@ -1513,11 +1657,7 @@ function renderTournamentScreen() {
           pitchBody.innerHTML = buildPitchHTML(true, getLiveStaminaMapForStage(st));
           bindLiveTacPitch();
           renderHeaderAndBonds();
-          const curSt = calcSquadStats();
-          const uMeta = document.getElementById("live-tac-user-meta");
-          if (uMeta) {
-            uMeta.innerHTML = `Nv. ${curSt.avgLevel || 1} • Poder <strong>${curSt.power.toLocaleString("pt-BR")}</strong> • Quím ${curSt.chem}%`;
-          }
+          syncLiveModalUserMeta();
         });
       });
     };
@@ -1525,19 +1665,14 @@ function renderTournamentScreen() {
     if (tacModal) {
       bindTacticsControls(tacModal, () => {
         syncLivePitchNodesFromSquad(true);
-        const liveFormEl = document.getElementById("live-squad-form-val");
-        if (liveFormEl) liveFormEl.textContent = state.formation;
+        syncLiveTabLabels();
         const pitchBody = document.getElementById("live-tac-pitch-body");
         if (pitchBody) {
           pitchBody.innerHTML = buildPitchHTML(true, getLiveStaminaMapForStage(st));
           bindLiveTacPitch();
         }
         renderHeaderAndBonds();
-        const curSt = calcSquadStats();
-        const uMeta = document.getElementById("live-tac-user-meta");
-        if (uMeta) {
-          uMeta.innerHTML = `Nv. ${curSt.avgLevel || 1} • Poder <strong>${curSt.power.toLocaleString("pt-BR")}</strong> • Quím ${curSt.chem}%`;
-        }
+        syncLiveModalUserMeta();
       });
     }
 
@@ -1552,41 +1687,32 @@ function renderTournamentScreen() {
       const minEl = document.getElementById("live-tactics-modal-min");
       if (minEl) minEl.textContent = `${st.minute}'`;
       syncTeamEnergyBarDOM("live-modal", st.minute);
-      const curSt = calcSquadStats();
-      const uMeta = document.getElementById("live-tac-user-meta");
-      if (uMeta) {
-        uMeta.innerHTML = typeof isStoryMode === "function" && isStoryMode()
-          ? `Nv. ${curSt.avgLevel || 1} • Status <strong>${curSt.avgAttr || curSt.ovr}</strong> • Quím ${curSt.chem}%`
-          : `Nv. ${curSt.avgLevel || 1} • Poder <strong>${curSt.power.toLocaleString("pt-BR")}</strong> • Quím ${curSt.chem}%`;
-      }
+      syncLiveModalUserMeta();
       const subSlot = document.getElementById("live-tac-story-sub-slot");
       if (subSlot && typeof isStoryMode === "function" && isStoryMode() && typeof buildStoryInMatchSubPanelHTML === "function" && typeof bindStoryInMatchSubPanel === "function") {
         const refreshLiveSub = (didSwap) => {
           subSlot.innerHTML = buildStoryInMatchSubPanelHTML(st, "live");
           bindStoryInMatchSubPanel(subSlot, st, refreshLiveSub);
+          syncLiveTabLabels();
           if (didSwap) {
             const pBody = document.getElementById("live-tac-pitch-body");
             if (pBody) {
               pBody.innerHTML = buildPitchHTML(true, getLiveStaminaMapForStage(st));
               bindLiveTacPitch();
             }
-            const refreshedSt = calcSquadStats();
-            if (uMeta) {
-              uMeta.innerHTML = `Nv. ${refreshedSt.avgLevel || 1} • Status <strong>${refreshedSt.avgAttr || refreshedSt.ovr}</strong> • Quím ${refreshedSt.chem}%`;
-            }
+            syncLiveModalUserMeta();
             renderHeaderAndBonds();
           }
         };
         refreshLiveSub(false);
       }
-      const liveFormEl = document.getElementById("live-squad-form-val");
-      if (liveFormEl) liveFormEl.textContent = state.formation;
+      syncLiveTabLabels();
       const pitchBody = document.getElementById("live-tac-pitch-body");
       if (pitchBody) {
         pitchBody.innerHTML = buildPitchHTML(true, getLiveStaminaMapForStage(st));
         bindLiveTacPitch();
       }
-      setLiveSquadCollapsed(true);
+      setLiveTacTab("tactics");
       if (tacModal) tacModal.classList.add("is-open");
     };
     const resumeFromTactics = () => {

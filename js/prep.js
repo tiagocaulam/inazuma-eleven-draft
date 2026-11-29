@@ -1575,6 +1575,7 @@ function openBetweenMatchPrep(nextStageIdx, opts = {}) {
   t.prep = {
     nextStageIdx,
     phase: "CHOOSE_LOC",
+    activeTab: "city",
     locId: null,
     event: null,
     choices: [], // 3 opções sorteadas para o jogador escolher 1
@@ -11109,10 +11110,13 @@ function buildBetweenMatchPrepHTML(t, stats) {
 
   let bodyHTML = "";
   let topBannerHTML = "";
+  let topTabsBarHTML = "";
 
   const curTeamEnergy = Math.round(getTeamEnergy());
   const remActions = Math.max(0, prep.eventsRemaining || 0);
   const totActions = prep.eventsTotal || (t.prepBonuses?.permanentDoublePrep ? 4 : 3);
+  const isStory = typeof isStoryMode === "function" && isStoryMode();
+  const isBeta = typeof isBetaMode === "function" && isBetaMode();
 
   if (prep.phase === "CHOOSE_LOC") {
     const activeTeamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
@@ -11120,12 +11124,12 @@ function buildBetweenMatchPrepHTML(t, stats) {
       ? `Prepare ${activeTeamDisp === "Dream Team" ? "seu Dream Team" : `o ${escapeHtml(activeTeamDisp)}`} antes da partida de estreia!`
       : isWorldDebut
       ? "Prepare a seleção para a estreia na Fase de Grupos do Mundial!"
-      : `Escolha até ${totActions} ações na cidade ou vá direto para a partida:`;
+      : `Escolha até ${totActions} ações na cidade ou ajuste seu time nas abas acima:`;
 
     const snackActive = (t.nextMatchEnergyMul || 1) < 1;
     const isNight = isPrepNightTime(t);
     const activeChatBuffsHTML =
-      typeof isBetaMode === "function" && isBetaMode() && Array.isArray(t.nextMatchChatBuffs) && t.nextMatchChatBuffs.length > 0
+      isBeta && Array.isArray(t.nextMatchChatBuffs) && t.nextMatchChatBuffs.length > 0
         ? `<div class="prep-banner-notice is-chat-buffs">${t.nextMatchChatBuffs.map((b) => `<span class="prep-chat-buff-pill" title="${b.desc || ""}">${b.label}</span>`).join("")}</div>`
         : "";
     topBannerHTML = `
@@ -11145,13 +11149,53 @@ function buildBetweenMatchPrepHTML(t, stats) {
           <span class="prep-xp-pill">Ações: ${remActions}/${totActions}</span>
           ${typeof isFourthActionHalfCostActive === "function" && isFourthActionHalfCostActive(t) ? `<span class="prep-xp-pill prep-half-cost-pill">4ª Ação: 50% OFF!</span>` : ""}
           <span class="prep-xp-pill">Dormitório: ${prep.restUsedThisRound ? "Usado" : isNight ? `${PREP_SVG_MOON} Liberado` : "Disponível"}</span>
-          ${typeof getActiveBracketForTournament === "function" && getActiveBracketForTournament(t, prep.nextStageIdx) ? `<button type="button" class="ie-cmd-btn ie-cmd-blue" id="btn-open-bracket-modal"><span>Ver Chaveamento</span></button>` : ""}
-          <button class="ie-cmd-btn ie-cmd-green" id="btn-prep-proceed">
-            <span>Ir para ${nextStage.stageName} →</span>
-          </button>
         </div>
       </div>
     `;
+
+    const sr = state.storyRun;
+    const isCwcStage = Boolean(nextStage?.isStoryCwc || sr?.phase === "CWC");
+    const hasBracketOrGroup = Boolean(
+      isStory ||
+      (typeof getActiveBracketForTournament === "function" && getActiveBracketForTournament(t, prep.nextStageIdx)) ||
+      (t.worldUnlocked && t.worldGroup && prep.nextStageIdx <= 6)
+    );
+    const unreadNews = isStory && sr ? (sr.unreadNews || 0) : 0;
+    const betaChatsList = isBeta && Array.isArray(prep.teamChats) ? prep.teamChats : [];
+    const unreadBetaChats = isBeta ? betaChatsList.filter((c) => !c.resolved).length : 0;
+
+    const prepTabs = [
+      { key: "city", label: "Cidade" },
+      { key: "team", label: isStory ? `Time (${(sr?.bench || []).length}/5)` : "Time" },
+      { key: "tactics", label: "Táticas" },
+      { key: "scout", label: "Adversário" }
+    ];
+    if (isStory) {
+      prepTabs.push({ key: "comp", label: isCwcStage ? "Mundial" : "Tabela (10)" });
+      prepTabs.push({ key: "stats", label: "Estatísticas" });
+      prepTabs.push({ key: "news", label: "📰 InaNews", badge: unreadNews > 0 ? unreadNews : null });
+    } else {
+      if (hasBracketOrGroup) {
+        prepTabs.push({ key: "comp", label: t.worldUnlocked && t.worldGroup && prep.nextStageIdx <= 6 ? "Grupo & Chave" : "Chaveamento" });
+      }
+      if (isBeta && betaChatsList.length > 0) {
+        prepTabs.push({ key: "chat", label: "InaZap", badge: unreadBetaChats > 0 ? unreadBetaChats : null });
+      }
+    }
+    const activeTab = prepTabs.some((tb) => tb.key === prep.activeTab) ? prep.activeTab : "city";
+    prep.activeTab = activeTab;
+
+    const proceedCTA = `
+      <button type="button" class="ie-cmd-btn ie-cmd-green game-tabs-cta-btn" id="btn-prep-proceed">
+        <span>Ir para ${nextStage.stageName} →</span>
+      </button>
+    `;
+    topTabsBarHTML = typeof buildGameTopTabsBarHTML === "function"
+      ? buildGameTopTabsBarHTML(prepTabs, activeTab, {
+          wrapperClass: isStory ? "story-league-bar is-prep-tabs" : "is-prep-tabs",
+          rightHTML: proceedCTA
+        })
+      : "";
 
     const mapImgSrc = UI.inazumaMap || UI.locTown || UI.stadiumBg;
     const mapHeaderTxt = !isNight
@@ -11159,9 +11203,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
       : !prep.restUsedThisRound
       ? `${PREP_SVG_MOON}<span>Anoiteceu • Visite o Dormitório do Clube</span>`
       : `${PREP_SVG_MOON}<span>Noite encerrada • Pronto para jogar</span>`;
-    const isBetaChatOn = typeof isBetaMode === "function" && isBetaMode();
-    const betaChatsList = isBetaChatOn && Array.isArray(prep.teamChats) ? prep.teamChats : [];
-    const showBetaChatFab = isBetaChatOn && betaChatsList.length > 0;
+    const showBetaChatFab = isBeta && betaChatsList.length > 0;
     const mapStageHTML = mapImgSrc
       ? `
         <div class="prep-inazuma-map-stage ${isNight ? "is-night-mode" : ""} ${showBetaChatFab ? "has-beta-chat-fab" : ""}">
@@ -11187,7 +11229,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
                 const isDisabled = loc.isRestLocation
                   ? isRestUsed
                   : (isNoActions || curTeamEnergy < reqCost);
-                const locPlot = isBetaChatOn && Array.isArray(t.activeCityPlots)
+                const locPlot = isBeta && Array.isArray(t.activeCityPlots)
                   ? t.activeCityPlots.find((pl) => pl && !pl.resolved && pl.locId === loc.id)
                   : null;
                 const plotHint = locPlot ? ` • Trama ativa: ${locPlot.aName} x ${locPlot.bName}` : "";
@@ -11222,13 +11264,12 @@ function buildBetweenMatchPrepHTML(t, stats) {
             .join("")}
           ${(() => {
             if (!showBetaChatFab) return "";
-            const unreadCount = betaChatsList.filter((c) => !c.resolved).length;
             return `
-              <button type="button" class="prep-map-chat-fab ${unreadCount > 0 ? "has-unread" : ""}" id="btn-open-map-chats" aria-label="Conversas (${unreadCount} pendentes)" title="Abrir conversas espontâneas do elenco (0 energia, 0 ações)">
+              <button type="button" class="prep-map-chat-fab ${unreadBetaChats > 0 ? "has-unread" : ""}" id="btn-open-map-chats" aria-label="Conversas (${unreadBetaChats} pendentes)" title="Abrir conversas espontâneas do elenco (0 energia, 0 ações)">
                 <svg class="prep-map-chat-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-3 9H7V9h10v2zm-4 4H7v-2h6v2zm4-8H7V5h10v2z"/>
                 </svg>
-                ${unreadCount > 0 ? `<span class="prep-map-chat-badge is-alert">${unreadCount}</span>` : ""}
+                ${unreadBetaChats > 0 ? `<span class="prep-map-chat-badge is-alert">${unreadBetaChats}</span>` : ""}
               </button>
             `;
           })()}
@@ -11236,11 +11277,95 @@ function buildBetweenMatchPrepHTML(t, stats) {
       `
       : "";
 
-    bodyHTML = `
-      ${mapStageHTML}
-      ${buildActiveScalableBuffsHTML(t)}
-      ${buildPrepTacticsTriggerBarHTML(t)}
-      ${buildOpponentScoutCardHTML(nextStage, prep.nextStageIdx)}
+    if (activeTab === "city") {
+      bodyHTML = `
+        ${topBannerHTML}
+        ${mapStageHTML}
+      `;
+    } else if (activeTab === "team") {
+      const formIco = typeof formationIconHTML === "function" ? formationIconHTML("inline-ui-icon") : "";
+      bodyHTML = `
+        <div class="game-tab-panel is-team-panel" id="prep-inline-team-panel">
+          <div class="game-tab-panel-head">
+            <span class="btn-inline-flex">${formIco} Escalação &amp; Formação (<strong id="prep-inline-form-val">${state.formation}</strong>)</span>
+            <small>${isStory ? `Média Status ${stats.avgAttr || stats.ovr} • Química ${stats.chem}%` : `Poder ${stats.power.toLocaleString("pt-BR")} • Química ${stats.chem}%`}</small>
+          </div>
+          ${buildFormationSelectorStripHTML()}
+          <div id="prep-inline-pitch-wrap">${buildPitchHTML(true)}</div>
+          ${typeof buildStoryBenchSectionHTML === "function" ? buildStoryBenchSectionHTML() : ""}
+          ${buildActiveScalableBuffsHTML(t)}
+        </div>
+      `;
+    } else if (activeTab === "tactics") {
+      const clipIco = typeof buildClipboardIconSVG === "function" ? buildClipboardIconSVG("tactics-clip-svg inline-ui-icon") : "";
+      bodyHTML = `
+        <div class="game-tab-panel is-tactics-panel">
+          <div class="game-tab-panel-head">
+            <span class="btn-inline-flex">${clipIco} Táticas, Capitão, Camisa 10 &amp; Tática Especial</span>
+            ${isBeta && typeof getCoachRespectInfo === "function" ? (() => { const ri = getCoachRespectInfo(t); return `<small>Respeito Técnico: <strong style="color:${ri.color};">${ri.value}%</strong> (${ri.label})</small>`; })() : ""}
+          </div>
+          ${buildTacticsControlBarHTML(false, false)}
+        </div>
+      `;
+    } else if (activeTab === "scout") {
+      bodyHTML = `
+        <div class="game-tab-panel is-scout-panel">
+          ${isStory && typeof buildStoryFullScoutBodyHTML === "function"
+            ? buildStoryFullScoutBodyHTML(t)
+            : buildOpponentScoutCardHTML(nextStage, prep.nextStageIdx)}
+        </div>
+      `;
+    } else if (activeTab === "comp") {
+      let compBody = "";
+      if (isStory && sr) {
+        compBody = isCwcStage && sr.cwc && typeof buildStoryCwcModalBodyHTML === "function"
+          ? `<div style="margin-bottom:14px;">${buildStoryCwcModalBodyHTML(sr)}</div>${buildStoryTableModalBodyHTML(sr.league)}`
+          : typeof buildStoryTableModalBodyHTML === "function"
+          ? buildStoryTableModalBodyHTML(sr.league)
+          : "";
+      } else {
+        const gHTML = t.worldUnlocked && t.worldGroup && prep.nextStageIdx <= 6 && typeof buildWorldGroupTableHTML === "function"
+          ? buildWorldGroupTableHTML(t.worldGroup, t)
+          : "";
+        const bHTML = typeof buildTournamentBracketInlineHTML === "function"
+          ? buildTournamentBracketInlineHTML(t, prep.nextStageIdx)
+          : "";
+        compBody = `${gHTML}${bHTML}`;
+      }
+      bodyHTML = `<div class="game-tab-panel is-comp-panel">${compBody}</div>`;
+    } else if (activeTab === "stats" && isStory && sr?.league && typeof buildStoryStatsRowsHTML === "function") {
+      const sTab = sr.league.activeStatsTab || "ratings";
+      bodyHTML = `
+        <div class="game-tab-panel is-stats-panel" id="prep-inline-stats-panel">
+          <div class="game-tab-panel-head">
+            <span>Central de Estatísticas • Série A (Notas 0–10)</span>
+          </div>
+          <div class="story-stats-tabs">
+            ${[
+              ["ratings", "Maiores Notas (0–10)"],
+              ["goals", "Artilharia"],
+              ["assists", "Assistências"],
+              ["gk", "Goleiros"],
+              ["steals", "Roubos de Bola"]
+            ]
+              .map(([k, lbl]) => `<button type="button" class="story-stats-tab ${sTab === k ? "is-active" : ""}" data-story-stats-tab="${k}">${lbl}</button>`)
+              .join("")}
+          </div>
+          <div class="story-stats-list" id="story-inline-stats-body">${buildStoryStatsRowsHTML(sr.league, sTab)}</div>
+        </div>
+      `;
+    } else if (activeTab === "news" && isStory && sr && typeof buildStoryNewsModalBodyHTML === "function") {
+      sr.unreadNews = 0;
+      bodyHTML = `<div class="game-tab-panel is-news-panel">${buildStoryNewsModalBodyHTML(sr)}</div>`;
+    } else {
+      bodyHTML = `${topBannerHTML}${mapStageHTML}`;
+    }
+
+    return `
+      <div class="prep-stage-card" style="position:relative;">
+        ${topTabsBarHTML}
+        ${bodyHTML}
+      </div>
     `;
   } else if (prep.phase === "PICK_CHOICE" || prep.phase === "SPINNING_CHOICES") {
     const slotColsHTML = (prep.choices || []).map((chosenWinner, sIdx) => {
@@ -12028,7 +12153,6 @@ function buildBetweenMatchPrepHTML(t, stats) {
 
   return `
     <div class="prep-stage-card" style="position:relative;">
-      ${prep.phase === "CHOOSE_LOC" && typeof buildStoryLeagueHubBarHTML === "function" ? buildStoryLeagueHubBarHTML(t) : ""}
       ${topBannerHTML}
       ${bodyHTML}
     </div>

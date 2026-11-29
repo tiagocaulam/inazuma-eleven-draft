@@ -14514,6 +14514,134 @@ body.phase-menu .screen-card,
   color: #fff;
 }
 
+/* Unified Top Tab Bar across all modes (Relampago, Beta, Historia) */
+.game-top-tabs-bar,
+.game-top-tabs-bar.story-league-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(12, 23, 46, 0.96), rgba(20, 38, 76, 0.92));
+  border: 1.5px solid rgba(56, 189, 248, 0.34);
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.38);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.game-top-tabs-bar.is-draft-tabs,
+.game-top-tabs-bar.is-modal-tabs,
+.game-top-tabs-bar.is-season-end-tabs {
+  margin: 8px 0 12px;
+}
+
+.game-top-tabs-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  padding-bottom: 2px;
+}
+
+.game-top-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.78);
+  color: #cbd5e1;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.game-top-tab:hover {
+  border-color: rgba(56, 189, 248, 0.6);
+  color: #fff;
+  background: rgba(30, 58, 138, 0.6);
+}
+
+.game-top-tab.is-active {
+  background: linear-gradient(135deg, #0284c7, #2563eb);
+  border-color: #7dd3fc;
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.48);
+}
+
+.gtab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.game-top-tabs-right {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.game-tabs-cta-btn {
+  white-space: nowrap;
+  font-size: 0.76rem;
+  padding: 8px 13px;
+}
+
+.game-tab-panel {
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.game-tab-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.game-tab-panel-head small {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #93c5fd;
+}
+
+.prep-inline-bracket-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 @media (max-width: 720px) {
   .story-preseason-actions-grid,
   .story-friendly-grid,
@@ -14521,5 +14649,37 @@ body.phase-menu .screen-card,
   .cwc-ko-strip,
   .story-live-starter-grid {
     grid-template-columns: 1fr;
+  }
+
+  .game-top-tabs-bar,
+  .game-top-tabs-bar.story-league-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .game-top-tabs-scroll {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+
+  .game-top-tab {
+    padding: 6px 10px;
+    font-size: 0.72rem;
+  }
+
+  .game-top-tabs-right {
+    width: 100%;
+  }
+
+  .game-tabs-cta-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .game-tab-panel {
+    padding: 10px;
+    gap: 10px;
   }
 }

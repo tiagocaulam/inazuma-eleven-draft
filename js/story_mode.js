@@ -1998,24 +1998,37 @@ function renderStoryPreseasonScreen() {
     </div>
   ` : "";
 
-  container.innerHTML = `
-    <div class="story-preseason-card">
+  const benchList = Array.isArray(sr.bench) ? sr.bench : [];
+  const preTabs = [
+    { key: "preseason", label: "Pré-Temporada" },
+    { key: "team", label: benchList.length > 0 ? `Time (${benchList.length}/5)` : "Time" },
+    { key: "tactics", label: "Táticas" },
+    { key: "table", label: "Tabela (10)" },
+    { key: "news", label: "📰 InaNews", badge: unread > 0 && pre.activeTab !== "news" ? unread : null }
+  ];
+  const activeTab = preTabs.some((tb) => tb.key === pre.activeTab) ? pre.activeTab : "preseason";
+  pre.activeTab = activeTab;
+
+  const skipCTA = `
+    <button type="button" class="ie-cmd-btn ie-cmd-green game-tabs-cta-btn" id="btn-skip-to-serie-a">
+      <span>Iniciar Série A (Rodada 1) ▶</span>
+    </button>
+  `;
+  const topTabsBarHTML = typeof buildGameTopTabsBarHTML === "function"
+    ? buildGameTopTabsBarHTML(preTabs, activeTab, {
+        wrapperClass: "story-league-bar is-preseason-tabs",
+        rightHTML: skipCTA
+      })
+    : "";
+
+  let tabBodyHTML = "";
+  if (activeTab === "preseason") {
+    tabBodyHTML = `
       <div class="story-preseason-top">
         <div>
           <span class="story-wip-pill">FASE 2 · PRÉ-TEMPORADA · DIA ${day} DE ${pre.maxDays}</span>
           <h2>Centro de Treinamento — ${escapeHtml(getActiveTeamName())}</h2>
           ${teamAttrsHTML}
-        </div>
-        <div class="story-preseason-head-btns">
-          <button type="button" class="ie-cmd-btn ie-cmd-blue" id="btn-open-story-news">
-            <span>📰 InaNews${unread > 0 ? ` (${unread})` : ""}</span>
-          </button>
-          <button type="button" class="ie-cmd-btn ie-cmd-gold" id="btn-open-story-table">
-            <span>Tabela (10)</span>
-          </button>
-          <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-skip-to-serie-a">
-            <span>Iniciar Série A (Rodada 1) ▶</span>
-          </button>
         </div>
       </div>
 
@@ -2048,11 +2061,124 @@ function renderStoryPreseasonScreen() {
           ${pre.log.map((item) => `<div class="spl-row">• ${escapeHtml(item)}</div>`).join("")}
         </div>
       ` : ""}
+    `;
+  } else if (activeTab === "team") {
+    const formIco = typeof formationIconHTML === "function" ? formationIconHTML("inline-ui-icon") : "";
+    tabBodyHTML = `
+      <div class="game-tab-panel is-team-panel" id="preseason-inline-team-panel">
+        <div class="game-tab-panel-head">
+          <span class="btn-inline-flex">${formIco} Escalação &amp; Formação (<strong id="preseason-inline-form-val">${state.formation}</strong>)</span>
+          <small>Média Status ${stats.avgAttr || stats.ovr} • Química ${stats.chem}%</small>
+        </div>
+        ${typeof buildFormationSelectorStripHTML === "function" ? buildFormationSelectorStripHTML() : ""}
+        <div id="preseason-inline-pitch-wrap">${buildPitchHTML(true)}</div>
+        ${buildStoryBenchSectionHTML()}
+      </div>
+    `;
+  } else if (activeTab === "tactics") {
+    const clipIco = typeof buildClipboardIconSVG === "function" ? buildClipboardIconSVG("tactics-clip-svg inline-ui-icon") : "";
+    tabBodyHTML = `
+      <div class="game-tab-panel is-tactics-panel">
+        <div class="game-tab-panel-head">
+          <span class="btn-inline-flex">${clipIco} Táticas, Capitão, Camisa 10 &amp; Tática Especial</span>
+        </div>
+        ${typeof buildTacticsControlBarHTML === "function" ? buildTacticsControlBarHTML(false, false) : ""}
+      </div>
+    `;
+  } else if (activeTab === "table") {
+    tabBodyHTML = `<div class="game-tab-panel is-comp-panel">${buildStoryTableModalBodyHTML(sr.league)}</div>`;
+  } else if (activeTab === "news") {
+    sr.unreadNews = 0;
+    tabBodyHTML = `<div class="game-tab-panel is-news-panel">${buildStoryNewsModalBodyHTML(sr)}</div>`;
+  }
+
+  container.innerHTML = `
+    <div class="story-preseason-card">
+      ${topTabsBarHTML}
+      ${tabBodyHTML}
     </div>
     ${buildStoryModalsHTML(t)}
   `;
 
   bindStoryModalEvents(t);
+  container.querySelectorAll("[data-game-tab]").forEach((tabBtn) => {
+    tabBtn.addEventListener("click", () => {
+      const nextTab = tabBtn.getAttribute("data-game-tab");
+      if (!nextTab) return;
+      pre.activeTab = nextTab;
+      state.swapSlotId = null;
+      state.swapBenchIdx = null;
+      if (nextTab === "news") sr.unreadNews = 0;
+      saveActiveRunProgress();
+      renderStoryPreseasonScreen();
+    });
+  });
+
+  const preTeamPanel = document.getElementById("preseason-inline-team-panel");
+  const refreshPreTeam = () => {
+    const pWrap = document.getElementById("preseason-inline-pitch-wrap");
+    if (pWrap) {
+      pWrap.innerHTML = buildPitchHTML(true);
+      pWrap.querySelectorAll("[data-slot]").forEach((node) => {
+        node.addEventListener("click", () => {
+          const slotId = node.getAttribute("data-slot");
+          if (!slotId || !state.squad[slotId]) return;
+          if (typeof state.swapBenchIdx === "number") {
+            swapStarterWithBench(slotId, state.swapBenchIdx);
+          } else if (!state.swapSlotId) {
+            state.swapSlotId = slotId;
+          } else {
+            if (state.swapSlotId !== slotId) {
+              const tmp = state.squad[state.swapSlotId];
+              state.squad[state.swapSlotId] = state.squad[slotId];
+              state.squad[slotId] = tmp;
+              saveActiveRunProgress();
+            }
+            state.swapSlotId = null;
+          }
+          refreshPreTeam();
+        });
+      });
+    }
+    if (preTeamPanel) {
+      const bWrap = preTeamPanel.querySelector(".story-bench-section");
+      if (bWrap) {
+        bWrap.outerHTML = buildStoryBenchSectionHTML();
+        const bGrid = preTeamPanel.querySelector(".story-bench-grid");
+        if (bGrid) {
+          bGrid.querySelectorAll("[data-story-bench-idx]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const bIdx = Number(btn.getAttribute("data-story-bench-idx"));
+              if (!Number.isFinite(bIdx)) return;
+              if (state.swapSlotId) {
+                swapStarterWithBench(state.swapSlotId, bIdx);
+              } else {
+                state.swapSlotId = null;
+                state.swapBenchIdx = state.swapBenchIdx === bIdx ? null : bIdx;
+              }
+              refreshPreTeam();
+            });
+          });
+        }
+      }
+      const fVal = document.getElementById("preseason-inline-form-val");
+      if (fVal) fVal.textContent = state.formation;
+      const headMeta = preTeamPanel.querySelector(".game-tab-panel-head small");
+      if (headMeta) {
+        const curSt = calcSquadStats();
+        headMeta.textContent = `Média Status ${curSt.avgAttr || curSt.ovr} • Química ${curSt.chem}%`;
+      }
+    }
+    if (typeof syncTacticsLeadersDOM === "function") syncTacticsLeadersDOM(container);
+    renderHeaderAndBonds();
+  };
+  if (preTeamPanel) refreshPreTeam();
+  if (typeof bindTacticsControls === "function") {
+    bindTacticsControls(container, () => {
+      refreshPreTeam();
+    });
+  }
+
   const trainBtn = document.getElementById("btn-preseason-train");
   if (trainBtn) trainBtn.addEventListener("click", runStoryPreseasonTraining);
   const restBtn = document.getElementById("btn-preseason-rest");
@@ -3247,6 +3373,82 @@ function buildStorySeasonEndHTML(t, stats) {
 
   const canEnterGroupsDirect = !isCwcEnd && rank <= 2;
   const canEnterPlayIn = !isCwcEnd && (rank === 3 || rank === 4);
+  const endTabs = [
+    { key: "awards", label: "Prêmios" },
+    { key: "comp", label: isCwcEnd && sr?.cwc ? "Mundial de Clubes" : "Tabela Final" },
+    { key: "stats", label: "Estatísticas" },
+    { key: "news", label: "📰 InaNews" }
+  ];
+  const activeEndTab = endTabs.some((tb) => tb.key === sr.seasonEndTab) ? sr.seasonEndTab : "awards";
+  sr.seasonEndTab = activeEndTab;
+
+  const endMenuBtn = `
+    <button type="button" class="ie-cmd-btn ie-cmd-green game-tabs-cta-btn" id="btn-story-back-menu">
+      <span>Voltar ao Menu Inicial</span>
+    </button>
+  `;
+  const endTabsBarHTML = typeof buildGameTopTabsBarHTML === "function"
+    ? buildGameTopTabsBarHTML(endTabs, activeEndTab, {
+        wrapperClass: "story-league-bar is-season-end-tabs",
+        rightHTML: endMenuBtn
+      })
+    : "";
+
+  let endTabBodyHTML = "";
+  if (activeEndTab === "awards") {
+    endTabBodyHTML = `
+      <div class="story-awards-grid">
+        <div class="story-award-card">
+          <small>Bola de Ouro (Nota Média)</small>
+          <strong>${bolaDeOuro ? escapeHtml(bolaDeOuro.name) : "—"}</strong>
+          <span>${bolaDeOuro ? `${bolaDeOuro.avgRating.toFixed(1)} · ${escapeHtml(bolaDeOuro.teamName)}` : ""}</span>
+        </div>
+        <div class="story-award-card">
+          <small>Artilheiro</small>
+          <strong>${artilheiro ? escapeHtml(artilheiro.name) : "—"}</strong>
+          <span>${artilheiro ? `${artilheiro.goals} gols · ${escapeHtml(artilheiro.teamName)}` : ""}</span>
+        </div>
+        <div class="story-award-card">
+          <small>Garçom (Assistências)</small>
+          <strong>${garcom ? escapeHtml(garcom.name) : "—"}</strong>
+          <span>${garcom ? `${garcom.assists} assist. · ${escapeHtml(garcom.teamName)}` : ""}</span>
+        </div>
+        <div class="story-award-card">
+          <small>Paredão (Goleiro)</small>
+          <strong>${paredao ? escapeHtml(paredao.name) : "—"}</strong>
+          <span>${paredao ? `${paredao.saves} def · ${paredao.cleanSheets} s/ gol` : ""}</span>
+        </div>
+        <div class="story-award-card">
+          <small>Ladrão de Bolas</small>
+          <strong>${ladrao ? escapeHtml(ladrao.name) : "—"}</strong>
+          <span>${ladrao ? `${ladrao.steals} roubos · ${escapeHtml(ladrao.teamName)}` : ""}</span>
+        </div>
+      </div>
+    `;
+  } else if (activeEndTab === "comp") {
+    endTabBodyHTML = `<div class="game-tab-panel is-comp-panel">${isCwcEnd && sr?.cwc ? buildStoryCwcModalBodyHTML(sr) : buildStoryTableModalBodyHTML(league)}</div>`;
+  } else if (activeEndTab === "stats") {
+    const sTab = league?.activeStatsTab || "ratings";
+    endTabBodyHTML = `
+      <div class="game-tab-panel is-stats-panel" id="story-end-stats-panel">
+        <div class="story-stats-tabs">
+          ${[
+            ["ratings", "Maiores Notas (0–10)"],
+            ["goals", "Artilharia"],
+            ["assists", "Assistências"],
+            ["gk", "Goleiros"],
+            ["steals", "Roubos de Bola"]
+          ]
+            .map(([k, lbl]) => `<button type="button" class="story-stats-tab ${sTab === k ? "is-active" : ""}" data-story-stats-tab="${k}">${lbl}</button>`)
+            .join("")}
+        </div>
+        <div class="story-stats-list" id="story-end-stats-body">${buildStoryStatsRowsHTML(league, sTab)}</div>
+      </div>
+    `;
+  } else if (activeEndTab === "news") {
+    sr.unreadNews = 0;
+    endTabBodyHTML = `<div class="game-tab-panel is-news-panel">${buildStoryNewsModalBodyHTML(sr)}</div>`;
+  }
 
   return `
     <div class="story-season-end-card">
@@ -3275,47 +3477,8 @@ function buildStorySeasonEndHTML(t, stats) {
         </div>
       ` : ""}
 
-      <div class="story-awards-grid">
-        <div class="story-award-card">
-          <small>Bola de Ouro (Nota Média)</small>
-          <strong>${bolaDeOuro ? escapeHtml(bolaDeOuro.name) : "—"}</strong>
-          <span>${bolaDeOuro ? `${bolaDeOuro.avgRating.toFixed(1)} · ${escapeHtml(bolaDeOuro.teamName)}` : ""}</span>
-        </div>
-        <div class="story-award-card">
-          <small>Artilheiro</small>
-          <strong>${artilheiro ? escapeHtml(artilheiro.name) : "—"}</strong>
-          <span>${artilheiro ? `${artilheiro.goals} gols · ${escapeHtml(artilheiro.teamName)}` : ""}</span>
-        </div>
-        <div class="story-award-card">
-          <small>Garçom (Assistências)</small>
-          <strong>${garcom ? escapeHtml(garcom.name) : "—"}</strong>
-          <span>${garcom ? `${garcom.assists} assist. · ${escapeHtml(garcom.teamName)}` : ""}</span>
-        </div>
-        <div class="story-award-card">
-          <small>Paredão (Goleiro)</small>
-          <strong>${paredao ? escapeHtml(paredao.name) : "—"}</strong>
-          <span>${paredao ? `${paredao.saves} def · ${paredao.cleanSheets} s/ gol` : ""}</span>
-        </div>
-        <div class="story-award-card">
-          <small>Ladrão de Bolas</small>
-          <strong>${ladrao ? escapeHtml(ladrao.name) : "—"}</strong>
-          <span>${ladrao ? `${ladrao.steals} roubos · ${escapeHtml(ladrao.teamName)}` : ""}</span>
-        </div>
-      </div>
-
-      ${isCwcEnd && sr?.cwc ? buildStoryCwcModalBodyHTML(sr) : buildStoryTableModalBodyHTML(league)}
-
-      <div class="story-intro-actions" style="margin-top:14px;">
-        <button type="button" class="ie-cmd-btn ie-cmd-blue" id="btn-open-story-news">
-          <span>📰 Jornal InaNews</span>
-        </button>
-        <button type="button" class="ie-cmd-btn ie-cmd-gold" id="btn-open-story-stats">
-          <span>Abrir Central de Estatísticas Completa</span>
-        </button>
-        <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-story-back-menu">
-          <span>Voltar ao Menu Inicial</span>
-        </button>
-      </div>
+      ${endTabsBarHTML}
+      ${endTabBodyHTML}
     </div>
     ${buildStoryModalsHTML(t)}
   `;

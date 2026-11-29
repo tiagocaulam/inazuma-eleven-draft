@@ -3040,3 +3040,25 @@ function calcOpponentStats(oppTeam, stageIdx) {
   res.highlights = highlights;
   return res;
 }
+
+function buildGameTopTabsBarHTML(tabs, activeKey, opts = {}) {
+  const { wrapperClass = "", rightHTML = "", barId = "" } = opts;
+  const esc = typeof escapeHtml === "function" ? escapeHtml : (s) => String(s || "");
+  const escAttr = typeof escapeHtmlAttr === "function" ? escapeHtmlAttr : (s) => String(s || "").replace(/"/g, "&quot;");
+  const tabsHTML = (tabs || [])
+    .map((tb) => {
+      const isActive = tb.key === activeKey;
+      const badgeHTML = tb.badge ? `<span class="gtab-badge">${esc(String(tb.badge))}</span>` : "";
+      const idAttr = tb.id ? ` id="${escAttr(tb.id)}"` : "";
+      return `<button type="button" class="game-top-tab ${isActive ? "is-active" : ""}" data-game-tab="${escAttr(tb.key)}"${idAttr}>${tb.iconHTML || ""}<span>${esc(tb.label)}</span>${badgeHTML}</button>`;
+    })
+    .join("");
+  return `
+    <div class="game-top-tabs-bar ${wrapperClass}"${barId ? ` id="${escAttr(barId)}"` : ""}>
+      <div class="game-top-tabs-scroll" role="tablist">
+        ${tabsHTML}
+      </div>
+      ${rightHTML ? `<div class="game-top-tabs-right">${rightHTML}</div>` : ""}
+    </div>
+  `;
+}

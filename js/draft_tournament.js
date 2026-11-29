@@ -143,9 +143,6 @@ function renderDraftWheelAndRoster(animateWheel = false) {
           </div>
 
           <div class="drawn-team-actions">
-            <button class="ie-cmd-btn" id="btn-peek-field">
-              ${formationIconHTML()} <span>Campo (${pickedCount}/11)</span>
-            </button>
             ${
               !state.hideOvrBeforePick && !(typeof isStoryMode === "function" && isStoryMode())
                 ? `<button class="ie-cmd-btn ie-cmd-gold" id="btn-reroll-team" ${state.rerollsLeft <= 0 ? "disabled" : ""}>
@@ -233,7 +230,20 @@ function renderDraftWheelAndRoster(animateWheel = false) {
     });
   }
 
+  function buildDraftTopTabsHTML(countVal) {
+    if (typeof buildGameTopTabsBarHTML !== "function") return "";
+    return buildGameTopTabsBarHTML(
+      [
+        { key: "draft", label: "Roleta & Elenco" },
+        { key: "field", label: `Meu Campo (${countVal}/11)` }
+      ],
+      state.peekField && !state.selectedPlayer ? "field" : "draft",
+      { wrapperClass: "is-draft-tabs" }
+    );
+  }
+
   const draftCoreHTML = `
+    ${buildDraftTopTabsHTML(pickedCount)}
     <div class="ie-section-bar">
       <div class="ie-section-title">
         ${formationIconHTML()} <span>SCOUTING • RODADA ${pickedCount + 1} DE 11</span>
@@ -280,6 +290,18 @@ function renderDraftWheelAndRoster(animateWheel = false) {
     typeof wrapStoryClipboardHTML === "function"
       ? wrapStoryClipboardHTML(draftCoreHTML, `PRANCHETA TÁTICA • CONVOCAÇÃO ${pickedCount + 1}/11 · MODO HISTÓRIA (WIP)`)
       : draftCoreHTML;
+
+  container.querySelectorAll("[data-game-tab]").forEach((tabBtn) => {
+    tabBtn.addEventListener("click", () => {
+      const nextTab = tabBtn.getAttribute("data-game-tab");
+      if (nextTab === "field") {
+        if (state.isSpinning) return;
+        state.peekField = true;
+        state.swapSlotId = null;
+        renderMainScreen();
+      }
+    });
+  });
 
   // Posiciona e anima a tira da roleta com alinhamento exato pelo DOM dentro do marcador dourado
   const wheelBox = document.getElementById("wheel-box");
