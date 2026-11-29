@@ -1560,6 +1560,7 @@ function initStreet5v5PitchState(miniSt, c5) {
       userSteals: 0,
       userBlocks: 0,
       userSaves: 0,
+      oppSaves: 0,
       userShots: 0,
       oppShots: 0,
       playerStats: {}
@@ -6726,7 +6727,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         approachTag: "Sinergia de Ritmo",
         coachLine: `Um voando nas pontas e o outro cortando na cobertura: é por isso que somos duros de bater!`,
         reactions: [
-          { idx: 0, text: `Verdade! Ninguém vence nosso contra-ataque nem nossa cobertura!`, tone: "hype" },
+          { idx: 0, text: `Verdade! Com essa arrancada e essa cobertura ninguém segura a gente!`, tone: "hype" },
           { idx: 1, text: `Clima leve e respeito puro!`, tone: "banter" }
         ]
       },
@@ -6735,7 +6736,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         approachTag: "Poupar Perna",
         coachLine: `Deixem para medir velocidade em arrancada nos lances reais da partida.`,
         reactions: [
-          { idx: 0, text: `Economizando para o 1º contra-ataque!`, tone: "calm" }
+          { idx: 0, text: `Economizando o gás para a primeira arrancada do jogo!`, tone: "calm" }
         ]
       },
       poor: {

@@ -1122,13 +1122,21 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
   }
 }
 
-function getUserCaptainAuraType(pitch) {
+function getSideCaptainAuraType(pitch, side = "user") {
   if (!pitch || pitch.is5v5) return null;
+  if (typeof getSideCaptainBundle === "function") {
+    return getSideCaptainBundle(pitch, side === "opp" ? "opp" : "user")?.aura?.type || null;
+  }
+  if (side === "opp") return null;
   if (typeof getActiveTeamCaptain !== "function" || typeof getCaptainAuraInfo !== "function") return null;
   const capObj = getActiveTeamCaptain();
   if (!capObj) return null;
   const tacRole = capObj.player?.id && capObj.player.id === getTactics().acePlayerId ? "CAMISA_10" : "NONE";
   return getCaptainAuraInfo(capObj.player, capObj.role, tacRole).type;
+}
+
+function getUserCaptainAuraType(pitch) {
+  return getSideCaptainAuraType(pitch, "user");
 }
 
 function isPlayThreateningBoundary(st) {
@@ -1234,6 +1242,7 @@ function resolveGkRushClash(st, pitch, carrier, oppGk, attSupport, defSupport, o
     triggerCatenaccioCounterIfActive(pitch);
     recordUserPlayerStat(pitch, oppGk, "saves", 1);
   } else {
+    pitch.stats.oppSaves = (pitch.stats.oppSaves || 0) + 1;
     pitch.catenaccioCounterTimer = 0;
   }
   pitch.ticker = `${st.minute}' ${oppGk.player.name} saiu na área e agarrou a bola com as mãos dos pés de ${carrier.player.name}!`;
@@ -1286,7 +1295,7 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
 
   // Decisão tática de colocar a bola à frente no espaço vazio (Passe em Profundidade / Enfiada de Bola):
   const userStyle = attIsUser && !pitch.is5v5 ? getTactics().style : "free";
-  const capAura = attIsUser ? getUserCaptainAuraType(pitch) : null;
+  const capAura = getSideCaptainAuraType(pitch, attIsUser ? "user" : "opp");
   let spaceRollProb = userStyle === "vertical" ? 0.58 : userStyle === "possession" ? 0.30 : 0.42;
   if (capAura === "STRATEGIST") spaceRollProb += 0.14;
   const wantsSpacePass = Boolean(
@@ -2192,6 +2201,8 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       if (!curAttIsUser) {
         pitch.stats.userSaves++;
         recordUserPlayerStat(pitch, curGkNode, "saves", 1);
+      } else {
+        pitch.stats.oppSaves = (pitch.stats.oppSaves || 0) + 1;
       }
       pitch.ticker = `${st.minute}' ${curGkNode.player.name} defendeu o chute de ${activeShooter.player.name}!`;
       const gkAdvantageNote =
@@ -3468,11 +3479,13 @@ function stepContinuousPhysics(st, pitch, dt) {
         barEl.style.width = `${pct}%`;
       }
       const activeInt = getTactics().intensity;
-      const capAuraType = getUserCaptainAuraType(pitch);
+      const userCapAuraType = getSideCaptainAuraType(pitch, "user");
+      const oppCapAuraType = getSideCaptainAuraType(pitch, "opp");
       allNodes.forEach((n) => {
         if (n.uid !== pitch.carrierUid) {
           const sideInt = n.side === "user" && !pitch.is5v5 ? activeInt : "medium";
-          const capRegen = n.side === "user" && capAuraType === "COLLECTIVE" ? 0.14 : 0;
+          const sideCapType = n.side === "opp" ? oppCapAuraType : userCapAuraType;
+          const capRegen = sideCapType === "COLLECTIVE" ? 0.14 : 0;
           const postKeshinPenalty = n.keshinState === "EXHAUSTED" ? 0.72 : 1.0;
           const regen =
             ((n.role === "GK"
@@ -3546,14 +3559,10 @@ function stepContinuousPhysics(st, pitch, dt) {
   };
   const steerNodes = (list) => {
     const activeHt = (pitch.hissatsuTacticTimer || 0) > 0 ? pitch.activeHissatsuTacticId : null;
-    const capAuraType = getUserCaptainAuraType(pitch);
-    const capNode =
-      capAuraType === "PACE_LEADER" && !pitch.is5v5
-        ? (() => {
-            const cap = typeof getActiveTeamCaptain === "function" ? getActiveTeamCaptain() : null;
-            return cap ? list.find((u) => u.side === "user" && u.player?.id === cap.player?.id) : null;
-          })()
-        : null;
+    const sideKey = list === pitch.oppNodes ? "opp" : "user";
+    const capBundle = typeof getSideCaptainBundle === "function" ? getSideCaptainBundle(pitch, sideKey) : null;
+    const capAuraType = capBundle?.aura?.type || getSideCaptainAuraType(pitch, sideKey);
+    const capNode = capAuraType === "PACE_LEADER" && !pitch.is5v5 ? (capBundle?.node || null) : null;
     list.forEach((node) => {
       if (node.sentOff) {
         node.vx = 0;
@@ -3581,7 +3590,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           tacticSpdFactor = 1.16;
         }
       }
-      if (node.side === "user" && capAuraType === "PACE_LEADER" && !pitch.is5v5) {
+      if (capAuraType === "PACE_LEADER" && !pitch.is5v5) {
         const nearPaceCap = capNode && (capNode.uid === node.uid || visualPitchDist(capNode.x, capNode.y, node.x, node.y) <= 24);
         const hasPacePass = (node.captainPassBuffTimer || 0) > 0 && node.captainPassAuraType === "PACE_LEADER";
         if (nearPaceCap || hasPacePass) tacticSpdFactor *= 1.08;
@@ -3890,7 +3899,7 @@ function stepContinuousPhysics(st, pitch, dt) {
               isStPivotWall ? 0.14 : 0;
             const userStyleNow = attIsUser && !pitch.is5v5 ? getTactics().style : "free";
             const styleTabelaMod = userStyleNow === "possession" ? 0.10 : userStyleNow === "vertical" ? -0.05 : 0;
-            const capAuraTabela = attIsUser && getUserCaptainAuraType(pitch) === "COLLECTIVE" ? 0.12 : 0;
+            const capAuraTabela = getSideCaptainAuraType(pitch, attIsUser ? "user" : "opp") === "COLLECTIVE" ? 0.12 : 0;
             const harmonyTabela =
               attIsUser && !pitch.is5v5 && (pitch.hissatsuTacticTimer || 0) > 0 && pitch.activeHissatsuTacticId === "raimon_harmony"
                 ? 0.20
@@ -3933,7 +3942,7 @@ function stepContinuousPhysics(st, pitch, dt) {
       const userPosture = attIsUser && !pitch.is5v5 ? tacNow.posture : "balanced";
       const aceId = attIsUser && !pitch.is5v5 ? tacNow.acePlayerId : null;
       const isCarrierAce = Boolean(aceId && carrier.player?.id === aceId);
-      const capAura = attIsUser ? getUserCaptainAuraType(pitch) : null;
+      const capAura = getSideCaptainAuraType(pitch, attIsUser ? "user" : "opp");
       const rawRelDiff = pitch.matchSupport?.relPwrDiff || 0;
       const sideRelDiff = attIsUser ? rawRelDiff : -rawRelDiff;
       const tempoFactor = sideRelDiff >= 0.14 ? 0.82 : sideRelDiff <= -0.14 ? 1.12 : 1.0;
@@ -4578,10 +4587,13 @@ function stepContinuousPhysics(st, pitch, dt) {
           };
         }
       }
-      const capObj = typeof getActiveTeamCaptain === "function" ? getActiveTeamCaptain() : null;
-      if (capObj && capObj.player?.id && playMeta.passerNode.player?.id === capObj.player.id && catcher.uid !== playMeta.passerUid) {
-        const capTacRole = capObj.player.id === getTactics().acePlayerId ? "CAMISA_10" : "NONE";
-        const capAuraInfo = typeof getCaptainAuraInfo === "function" ? getCaptainAuraInfo(capObj.player, capObj.role, capTacRole) : null;
+    }
+    if (!pitch.is5v5 && playMeta.passerNode && catcher.uid !== playMeta.passerUid) {
+      const capSide = attIsUser ? "user" : "opp";
+      const capBundle = typeof getSideCaptainBundle === "function" ? getSideCaptainBundle(pitch, capSide) : null;
+      const capPid = capBundle?.player?.id;
+      if (capPid && playMeta.passerNode.player?.id === capPid) {
+        const capAuraInfo = capBundle.aura;
         catcher.captainPassBuffTimer = 2.8;
         catcher.captainPassAuraType = capAuraInfo?.type || "COLLECTIVE";
         showNodeBadge(pitch, catcher.uid, `★ Passe do Cap (${capAuraInfo?.archetypeLabel || "Aura"})!`, "badge-pass", 1200);
@@ -4719,6 +4731,8 @@ function stepContinuousPhysics(st, pitch, dt) {
           if (!attIsUser) {
             pitch.stats.userSaves++;
             recordUserPlayerStat(pitch, oppGk, "saves", 1);
+          } else {
+            pitch.stats.oppSaves = (pitch.stats.oppSaves || 0) + 1;
           }
           pitch.ticker = `${st.minute}' ${oppGk.player.name} saiu pelo alto na área e segurou a bola!`;
           syncLivePitchDOM(st);
@@ -4767,7 +4781,7 @@ function stepContinuousPhysics(st, pitch, dt) {
             if (tac.style === "possession") {
               finalInterceptProb *= 0.86;
             }
-            if (getUserCaptainAuraType(pitch) === "STRATEGIST") {
+            if (getSideCaptainAuraType(pitch, "user") === "STRATEGIST") {
               finalInterceptProb *= 0.85;
             }
             if (typeof isBetaMode === "function" && isBetaMode() && ps.passerNode && receiver && typeof getPairAffinityEntry === "function") {
@@ -4787,6 +4801,9 @@ function stepContinuousPhysics(st, pitch, dt) {
             }
           }
         } else if (!attIsUser && !pitch.is5v5 && finalInterceptProb > 0) {
+          if (getSideCaptainAuraType(pitch, "opp") === "STRATEGIST") {
+            finalInterceptProb *= 0.85;
+          }
           const psLvl = state.tournament?.prepBonuses?.pressStealLvl || 0;
           if (psLvl > 0) {
             finalInterceptProb = Math.min(0.68, finalInterceptProb * ([1, 1.12, 1.24, 1.35][psLvl] || 1.35));

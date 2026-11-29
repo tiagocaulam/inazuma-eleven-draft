@@ -788,6 +788,97 @@ function compressOvr(effOvr) {
   return effOvr;
 }
 
+function getOpponentTeamCaptain(pitch) {
+  if (!pitch || pitch.is5v5 || !Array.isArray(pitch.oppNodes) || pitch.oppNodes.length === 0) return null;
+  const cache = pitch._oppCaptainCache;
+  if (cache && pitch._oppCaptainCacheNodes === pitch.oppNodes && cache.node && !cache.node.sentOff) {
+    return cache;
+  }
+  let bestNode = null;
+  let bestScore = -1;
+  for (let i = 0; i < pitch.oppNodes.length; i++) {
+    const n = pitch.oppNodes[i];
+    if (!n || n.sentOff) continue;
+    const sc = (n.player?.ovr || n.effOvr || 70) + (n.player?.isCaptain ? 12 : 0) + (n.role === "GK" || n.role === "MF" ? 3 : 0);
+    if (sc > bestScore) {
+      bestScore = sc;
+      bestNode = n;
+    }
+  }
+  if (!bestNode) return null;
+  const aura = typeof getCaptainAuraInfo === "function" ? getCaptainAuraInfo(bestNode.player, bestNode.role, "NONE") : null;
+  const bundle = { node: bestNode, player: bestNode.player, role: bestNode.role, aura };
+  pitch._oppCaptainCache = bundle;
+  pitch._oppCaptainCacheNodes = pitch.oppNodes;
+  return bundle;
+}
+
+function getSideCaptainBundle(pitch, side = "user") {
+  if (pitch?.is5v5) return null;
+  if (side === "opp") return getOpponentTeamCaptain(pitch);
+  if (typeof getActiveTeamCaptain !== "function") return null;
+  const capObj = getActiveTeamCaptain();
+  if (!capObj?.player) return null;
+  const tac = typeof getTactics === "function" ? getTactics() : null;
+  const capTacRole = capObj.player.id && capObj.player.id === tac?.acePlayerId ? "CAMISA_10" : "NONE";
+  const aura = typeof getCaptainAuraInfo === "function" ? getCaptainAuraInfo(capObj.player, capObj.role, capTacRole) : null;
+  const capNode = pitch?.userNodes?.find((un) => !un.sentOff && un.player?.id === capObj.player.id) || null;
+  return { node: capNode, player: capObj.player, role: capObj.role, aura };
+}
+
+function calcCaptainAuraDuelBonus(node, roleOrAction, livePitch, activeStage) {
+  if (!node) return 0;
+  const bundle = getSideCaptainBundle(livePitch, node.side === "opp" ? "opp" : "user");
+  const aura = bundle?.aura;
+  if (!aura) return 0;
+  const curMin = activeStage?.minute || 0;
+  const isTrailing = node.side === "opp"
+    ? (activeStage?.oppScore || 0) < (activeStage?.userScore || 0)
+    : (activeStage?.userScore || 0) < (activeStage?.oppScore || 0);
+  const capNode = bundle.node;
+  const capDist = capNode
+    ? (typeof visualPitchDist === "function"
+      ? visualPitchDist(capNode.x, capNode.y, node.x, node.y)
+      : Math.hypot(capNode.x - node.x, capNode.y - node.y))
+    : 999;
+  const nearCap = Boolean(capNode && (capNode.uid === node.uid || capDist <= 24));
+  const hasCapPass = Boolean((node.captainPassBuffTimer || 0) > 0 && node.captainPassAuraType === aura.type);
+
+  if (aura.type === "EGO_STRIKER") {
+    if (hasCapPass && roleOrAction === "SH") return 1.65;
+    if (nearCap && (roleOrAction === "SH" || roleOrAction === "OF")) return 1.25;
+    if (roleOrAction === "SH") return 0.45;
+    return 0;
+  }
+  if (aura.type === "STRATEGIST") {
+    if (hasCapPass && (roleOrAction === "SH" || roleOrAction === "OF")) return 1.35;
+    if (nearCap && (roleOrAction === "OF" || roleOrAction === "SH")) return 0.85;
+    return 0;
+  }
+  if (aura.type === "PACE_LEADER") {
+    if (hasCapPass && (roleOrAction === "OF" || roleOrAction === "SH")) return 1.30;
+    if (nearCap && (roleOrAction === "OF" || roleOrAction === "DF")) return 0.90;
+    return 0;
+  }
+  if (aura.type === "WARRIOR") {
+    if (nearCap && (roleOrAction === "DF" || roleOrAction === "GK")) {
+      return (isTrailing || curMin >= 70) ? 1.50 : 1.05;
+    }
+    if (hasCapPass) return 0.95;
+    return 0;
+  }
+  if (aura.type === "KEEPER_WALL") {
+    if (nearCap && (roleOrAction === "GK" || roleOrAction === "DF")) return 1.25;
+    if (hasCapPass && roleOrAction === "DF") return 0.95;
+    return 0;
+  }
+  if (aura.type === "COLLECTIVE") {
+    if (hasCapPass) return 1.20;
+    if (nearCap) return 0.75;
+  }
+  return 0;
+}
+
 function getElementEdge(atkElem, defElem) {
   if (!atkElem || !defElem) return 0;
   // Sistema Elemental canônico de Inazuma Eleven:
@@ -890,46 +981,7 @@ function calcNodeDuelScore(node, teamSupportBonus, opponentElem = null, actionKi
       }
 
       // Aura do Capitão do Time (proximidade <= 24u + buff após passe do Capitão)
-      if (typeof getActiveTeamCaptain === "function" && typeof getCaptainAuraInfo === "function") {
-        const capObj = getActiveTeamCaptain();
-        if (capObj) {
-          const capTacRole = capObj.player?.id && capObj.player.id === getTactics().acePlayerId ? "CAMISA_10" : "NONE";
-          const aura = getCaptainAuraInfo(capObj.player, capObj.role, capTacRole);
-          const isTrailing = (activeStage?.userScore || 0) < (activeStage?.oppScore || 0);
-          const capNode = livePitch?.userNodes?.find((un) => un.player?.id === capObj.player.id) || null;
-          const capDist = capNode
-            ? (typeof visualPitchDist === "function"
-              ? visualPitchDist(capNode.x, capNode.y, node.x, node.y)
-              : Math.hypot(capNode.x - node.x, capNode.y - node.y))
-            : 999;
-          const nearCap = Boolean(capNode && (capNode.uid === node.uid || capDist <= 24));
-          const hasCapPass = Boolean((node.captainPassBuffTimer || 0) > 0 && node.captainPassAuraType === aura.type);
-
-          if (aura.type === "EGO_STRIKER") {
-            if (hasCapPass && roleOrAction === "SH") tacticalAndEnergyAdj += 1.65;
-            else if (nearCap && (roleOrAction === "SH" || roleOrAction === "OF")) tacticalAndEnergyAdj += 1.25;
-            else if (roleOrAction === "SH") tacticalAndEnergyAdj += 0.45;
-          } else if (aura.type === "STRATEGIST") {
-            if (hasCapPass && (roleOrAction === "SH" || roleOrAction === "OF")) tacticalAndEnergyAdj += 1.35;
-            else if (nearCap && (roleOrAction === "OF" || roleOrAction === "SH")) tacticalAndEnergyAdj += 0.85;
-          } else if (aura.type === "PACE_LEADER") {
-            if (hasCapPass && (roleOrAction === "OF" || roleOrAction === "SH")) tacticalAndEnergyAdj += 1.30;
-            else if (nearCap && (roleOrAction === "OF" || roleOrAction === "DF")) tacticalAndEnergyAdj += 0.90;
-          } else if (aura.type === "WARRIOR") {
-            if (nearCap && (roleOrAction === "DF" || roleOrAction === "GK")) {
-              tacticalAndEnergyAdj += (isTrailing || curMin >= 70) ? 1.50 : 1.05;
-            } else if (hasCapPass) {
-              tacticalAndEnergyAdj += 0.95;
-            }
-          } else if (aura.type === "KEEPER_WALL") {
-            if (nearCap && (roleOrAction === "GK" || roleOrAction === "DF")) tacticalAndEnergyAdj += 1.25;
-            else if (hasCapPass && roleOrAction === "DF") tacticalAndEnergyAdj += 0.95;
-          } else if (aura.type === "COLLECTIVE") {
-            if (hasCapPass) tacticalAndEnergyAdj += 1.20;
-            else if (nearCap) tacticalAndEnergyAdj += 0.75;
-          }
-        }
-      }
+      tacticalAndEnergyAdj += calcCaptainAuraDuelBonus(node, roleOrAction, livePitch, activeStage);
 
       // Tática Especial Ativa (Hissatsu Tactic!)
       if (livePitch && (livePitch.hissatsuTacticTimer || 0) > 0) {
@@ -970,6 +1022,10 @@ function calcNodeDuelScore(node, teamSupportBonus, opponentElem = null, actionKi
   } else if (node.side === "opp") {
     const sIdx = !isIn5v5 && !activeStage?.isStoryFriendly ? (state.tournament?.stageIndex || 0) : 0;
     tacticalAndEnergyAdj += Math.min(1.5, Math.max(0, sIdx - 1) * 0.18);
+
+    if (!isIn5v5) {
+      tacticalAndEnergyAdj += calcCaptainAuraDuelBonus(node, roleOrAction, livePitch, activeStage);
+    }
 
     const oppPost = getOpponentDynamicPosture();
     if (oppPost === "offensive") {
@@ -1048,22 +1104,26 @@ function spendStamina(node, cost) {
     if (lp && (lp.hissatsuTacticTimer || 0) > 0 && lp.activeHissatsuTacticId === "lightning_press") {
       extraMul *= 1.20;
     }
-    if (typeof getActiveTeamCaptain === "function" && typeof getCaptainAuraInfo === "function") {
-      const capObj = getActiveTeamCaptain();
-      const capTacRole = capObj?.player?.id && capObj.player.id === tac.acePlayerId ? "CAMISA_10" : "NONE";
-      const aura = capObj ? getCaptainAuraInfo(capObj.player, capObj.role, capTacRole) : null;
-      const isTrailing = (activeStage?.userScore || 0) < (activeStage?.oppScore || 0);
-      const capNode = lp?.userNodes?.find((un) => un.player?.id === capObj?.player?.id) || null;
+  }
+  if (!isIn5v5) {
+    const lpSide = activeStage?.pitch;
+    const capBundle = getSideCaptainBundle(lpSide, node.side === "opp" ? "opp" : "user");
+    const aura = capBundle?.aura || null;
+    if (aura) {
+      const isTrailing = node.side === "opp"
+        ? (activeStage?.oppScore || 0) < (activeStage?.userScore || 0)
+        : (activeStage?.userScore || 0) < (activeStage?.oppScore || 0);
+      const capNode = capBundle.node || null;
       const capDist = capNode
         ? (typeof visualPitchDist === "function"
           ? visualPitchDist(capNode.x, capNode.y, node.x, node.y)
           : Math.hypot(capNode.x - node.x, capNode.y - node.y))
         : 999;
       const nearCap = Boolean(capNode && (capNode.uid === node.uid || capDist <= 24));
-      const hasCapPass = Boolean((node.captainPassBuffTimer || 0) > 0 && node.captainPassAuraType === aura?.type);
-      if (aura?.type === "WARRIOR" && (hasCapPass || (nearCap && (isTrailing || curMinute >= 70)))) {
+      const hasCapPass = Boolean((node.captainPassBuffTimer || 0) > 0 && node.captainPassAuraType === aura.type);
+      if (aura.type === "WARRIOR" && (hasCapPass || (nearCap && (isTrailing || curMinute >= 70)))) {
         extraMul *= hasCapPass ? 0.85 : 0.88;
-      } else if (aura?.type === "KEEPER_WALL" && (nearCap || hasCapPass)) {
+      } else if (aura.type === "KEEPER_WALL" && (nearCap || hasCapPass)) {
         extraMul *= 0.88;
       }
     }
@@ -1239,6 +1299,7 @@ function initMatchPitchState(st, stageIdx) {
       userSteals: 0,
       userBlocks: 0,
       userSaves: 0,
+      oppSaves: 0,
       userShots: 0,
       oppShots: 0,
       fouls: 0,
@@ -3955,8 +4016,8 @@ function buildMatchRecapBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats 
         </div>
         <div class="recap-stat-item">
           <small>Defesas (GOL)</small>
-          <strong style="color:#facc15;">${s.userSaves || 0}</strong>
-          <span>${pluralPt(s.userGkReleases || 0, "reposição", "reposições")}</span>
+          <strong style="color:#facc15;">${s.userSaves || 0} × ${s.oppSaves || 0}</strong>
+          <span>${pluralPt(s.userGkReleases || 0, "reposição", "reposições")} · Rival ${s.oppSaves || 0}</span>
         </div>
         <div class="recap-stat-item">
           <small>Destaque</small>

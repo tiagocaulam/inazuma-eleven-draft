@@ -1317,6 +1317,7 @@ function compactPitchStatsForSave(ps) {
     userSteals: Number(ps.userSteals) || 0,
     userBlocks: Number(ps.userBlocks) || 0,
     userSaves: Number(ps.userSaves) || 0,
+    oppSaves: Number(ps.oppSaves) || 0,
     fouls: Number(ps.fouls) || 0,
     yellowCards: Number(ps.yellowCards) || 0,
     redCards: Number(ps.redCards) || 0,

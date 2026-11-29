@@ -1328,6 +1328,51 @@ function simulateClubPlayerStatsForAiTeam(league, teamRow, gf, ga) {
   });
 }
 
+function computeStoryAiTeamStrength(team) {
+  if (Array.isArray(team?.players) && team.players.length > 0) {
+    let total = 0;
+    let keshinCount = 0;
+    for (let i = 0; i < team.players.length; i++) {
+      const p = team.players[i];
+      if (!p) continue;
+      const avg = typeof getPlayerAttrAvg === "function"
+        ? getPlayerAttrAvg(p, p.pos || "MF")
+        : ((Number(p.ovr) || 82) + ((Number(p.level) || 1) - 1) * 1.2);
+      total += avg;
+      if (p.keshin) keshinCount++;
+    }
+    return total / team.players.length + Math.min(2.4, keshinCount * 0.6);
+  }
+  return Number(team?.baseOvr) || 84;
+}
+
+function sampleStoryPoissonGoals(lambda, maxGoals = 6) {
+  const safeLambda = Math.max(0.08, Math.min(4.5, Number(lambda) || 1.2));
+  const L = Math.exp(-safeLambda);
+  let k = 0;
+  let p = 1;
+  do {
+    k++;
+    p *= Math.random();
+  } while (p > L && k <= maxGoals + 1);
+  return Math.min(maxGoals, Math.max(0, k - 1));
+}
+
+function simulateStoryAiMatchScore(homeTeam, awayTeam, opts = {}) {
+  const strH = computeStoryAiTeamStrength(homeTeam);
+  const strA = computeStoryAiTeamStrength(awayTeam);
+  const diff = strH - strA;
+  const homeEdge = opts.neutralVenue ? 0 : 0.10;
+  const baseMean = opts.isKnockout ? 1.28 : 1.38;
+  const lambdaH = Math.max(0.32, Math.min(3.40, baseMean + homeEdge + diff * 0.085));
+  const lambdaA = Math.max(0.28, Math.min(3.25, baseMean - homeEdge * 0.6 - diff * 0.085));
+  return {
+    scoreH: sampleStoryPoissonGoals(lambdaH, 6),
+    scoreA: sampleStoryPoissonGoals(lambdaA, 6),
+    diff
+  };
+}
+
 function finalizeStoryLeagueRound(st) {
   if (!st || !st.isStoryLeague || st._storyRecorded) return;
   const sr = state.storyRun;
@@ -1422,13 +1467,7 @@ function finalizeStoryLeagueRound(st) {
     } else if (!m.played) {
       const hTeam = teamsById[m.homeId];
       const aTeam = teamsById[m.awayId];
-      const hOvr = hTeam?.baseOvr || 84;
-      const aOvr = aTeam?.baseOvr || 84;
-      const diff = (hOvr - aOvr) * 0.08 + 0.15;
-      const expH = Math.max(0.35, Math.min(3.4, 1.35 + diff + (Math.random() - 0.5) * 1.4));
-      const expA = Math.max(0.30, Math.min(3.2, 1.25 - diff + (Math.random() - 0.5) * 1.4));
-      const scoreH = Math.min(5, Math.max(0, Math.round(expH + (Math.random() - 0.45) * 1.1)));
-      const scoreA = Math.min(5, Math.max(0, Math.round(expA + (Math.random() - 0.45) * 1.1)));
+      const { scoreH, scoreA } = simulateStoryAiMatchScore(hTeam, aTeam);
       m.scoreH = scoreH;
       m.scoreA = scoreA;
       m.played = true;
@@ -3573,9 +3612,9 @@ function finalizeStoryCwcMatch(st) {
             });
           }
         } else {
-          const diff = ((hT.baseOvr || 84) - (aT.baseOvr || 84)) * 0.08 + 0.1;
-          m.scoreH = Math.min(5, Math.max(0, Math.round(1.3 + diff + (Math.random() - 0.5) * 1.4)));
-          m.scoreA = Math.min(5, Math.max(0, Math.round(1.2 - diff + (Math.random() - 0.5) * 1.4)));
+          const simG = simulateStoryAiMatchScore(hT, aT, { neutralVenue: true });
+          m.scoreH = simG.scoreH;
+          m.scoreA = simG.scoreA;
           m.played = true;
           applyMatchScoreToTableRow(hT, m.scoreH, m.scoreA);
           applyMatchScoreToTableRow(aT, m.scoreA, m.scoreH);
@@ -3669,8 +3708,9 @@ function finalizeStoryCwcMatch(st) {
         roundRatings.push(...simulateCwcTeamRoundRatings(oppT, st.oppScore || 0, st.userScore || 0));
         roundTeams.push(oppT);
       } else {
-        tie.leg1A = Math.min(4, Math.floor(Math.random() * 4));
-        tie.leg1B = Math.min(4, Math.floor(Math.random() * 4));
+        const simL1 = simulateStoryAiMatchScore(tie.a, tie.b, { isKnockout: true });
+        tie.leg1A = simL1.scoreH;
+        tie.leg1B = simL1.scoreA;
         roundRatings.push(...simulateCwcTeamRoundRatings(tie.a, tie.leg1A, tie.leg1B));
         roundRatings.push(...simulateCwcTeamRoundRatings(tie.b, tie.leg1B, tie.leg1A));
         roundTeams.push(tie.a, tie.b);
@@ -3736,12 +3776,14 @@ function finalizeStoryCwcMatch(st) {
         roundRatings.push(...simulateCwcTeamRoundRatings(oppT, st.oppScore || 0, st.userScore || 0));
         roundTeams.push(oppT);
       } else {
-        tie.leg2A = Math.min(4, Math.floor(Math.random() * 4));
-        tie.leg2B = Math.min(4, Math.floor(Math.random() * 4));
+        const simL2 = simulateStoryAiMatchScore(tie.b, tie.a, { isKnockout: true });
+        tie.leg2A = simL2.scoreA;
+        tie.leg2B = simL2.scoreH;
         tie.aggA = (tie.leg1A || 0) + tie.leg2A;
         tie.aggB = (tie.leg1B || 0) + tie.leg2B;
         if (tie.aggA === tie.aggB) {
-          tie.winner = Math.random() < 0.5 ? tie.a : tie.b;
+          const tieWinProbA = 0.5 + Math.max(-0.12, Math.min(0.12, (-simL2.diff) * 0.015));
+          tie.winner = Math.random() < tieWinProbA ? tie.a : tie.b;
           tie.penText = "Pên.";
         } else {
           tie.winner = tie.aggA > tie.aggB ? tie.a : tie.b;

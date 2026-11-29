@@ -832,9 +832,13 @@ function resolveInMatchPenaltyChoice(st, cornerId = 0) {
       if (scoreOppEl) scoreOppEl.textContent = st.oppScore;
     }
     if (typeof playSfx === "function") playSfx("goal");
-  } else if (outcome === "SAVED" && !isUserKicking) {
-    pitch.stats.userSaves++;
-    if (typeof recordUserPlayerStat === "function") recordUserPlayerStat(pitch, keeper, "saves", 1);
+  } else if (outcome === "SAVED") {
+    if (!isUserKicking) {
+      pitch.stats.userSaves++;
+      if (typeof recordUserPlayerStat === "function") recordUserPlayerStat(pitch, keeper, "saves", 1);
+    } else {
+      pitch.stats.oppSaves = (pitch.stats.oppSaves || 0) + 1;
+    }
     if (typeof playSfx === "function") playSfx("save");
   } else {
     if (typeof playSfx === "function") playSfx("save");
