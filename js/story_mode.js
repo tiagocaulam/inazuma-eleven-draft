@@ -2214,7 +2214,7 @@ function renderStoryPreseasonScreen() {
     { key: "team", label: benchList.length > 0 ? `Time (${benchList.length}/5)` : "Time" },
     { key: "tactics", label: "Táticas" },
     { key: "table", label: "Tabela (10)" },
-    { key: "news", label: "📰 InaNews", badge: unread > 0 && pre.activeTab !== "news" ? unread : null }
+    { key: "news", label: "InaNews", badge: unread > 0 && pre.activeTab !== "news" ? unread : null }
   ];
   const activeTab = preTabs.some((tb) => tb.key === pre.activeTab) ? pre.activeTab : "preseason";
   pre.activeTab = activeTab;
@@ -3584,7 +3584,7 @@ function buildStorySeasonEndHTML(t, stats) {
     { key: "awards", label: "Prêmios" },
     { key: "comp", label: isCwcEnd && sr?.cwc ? "Mundial de Clubes" : "Tabela Final" },
     { key: "stats", label: "Estatísticas" },
-    { key: "news", label: "📰 InaNews" }
+    { key: "news", label: "InaNews" }
   ];
   const activeEndTab = endTabs.some((tb) => tb.key === sr.seasonEndTab) ? sr.seasonEndTab : "awards";
   sr.seasonEndTab = activeEndTab;

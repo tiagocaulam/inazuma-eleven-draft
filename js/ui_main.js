@@ -1498,9 +1498,15 @@ function renderTournamentScreen() {
     const syncLiveTabLabels = () => {
       if (!tacModal) return;
       const sqTab = tacModal.querySelector('#live-tac-tabs-bar [data-game-tab="squad"]');
-      if (sqTab) sqTab.textContent = `Formação (${state.formation})`;
+      if (sqTab) {
+        const lbl = sqTab.querySelector(".gtab-label") || sqTab;
+        lbl.textContent = `Formação (${state.formation})`;
+      }
       const subTab = tacModal.querySelector('#live-tac-tabs-bar [data-game-tab="subs"]');
-      if (subTab) subTab.textContent = `Substituições (${st.storySubsUsed || 0}/5)`;
+      if (subTab) {
+        const lbl = subTab.querySelector(".gtab-label") || subTab;
+        lbl.textContent = `Substituições (${st.storySubsUsed || 0}/5)`;
+      }
     };
 
     const setLiveTacTab = (tabKey) => {

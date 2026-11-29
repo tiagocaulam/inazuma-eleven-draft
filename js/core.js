@@ -3041,6 +3041,33 @@ function calcOpponentStats(oppTeam, stageIdx) {
   return res;
 }
 
+function getGameTopTabIconHTML(tabKey) {
+  const escAttr = typeof escapeHtmlAttr === "function" ? escapeHtmlAttr : (s) => String(s || "").replace(/"/g, "&quot;");
+  if (tabKey === "chat" && typeof buildInazumaChatSVG === "function") {
+    return buildInazumaChatSVG("gtab-svg-ico");
+  }
+  const u = typeof UI !== "undefined" && UI ? UI : {};
+  const map = {
+    city: u.iconDestVR || u.locTown || u.ffLogo,
+    preseason: u.iconDestVR || u.locTown || u.ffLogo,
+    team: u.formation || u.raimonEmblem,
+    squad: u.formation || u.raimonEmblem,
+    field: u.formation || u.raimonEmblem,
+    tactics: u.manualSkill || u.manualInazuma,
+    scout: u.iconBattleVR || u.ffLogo,
+    comp: u.ffLogo || u.raimonEmblem,
+    table: u.ffLogo || u.raimonEmblem,
+    stats: u.iconSpecialTrainVR || u.keshinCoin || u.ffLogo,
+    news: u.manualInazuma || u.ffLogo,
+    chat: u.iconDestVR || u.ffLogo,
+    draft: u.raimonEmblem || u.ffLogo,
+    subs: u.iconCampinho || u.sportsDrink || u.formation,
+    awards: u.captain || u.ffLogo
+  };
+  const src = map[tabKey] || "";
+  return src ? `<img class="gtab-ico" src="${escAttr(src)}" alt="" />` : "";
+}
+
 function buildGameTopTabsBarHTML(tabs, activeKey, opts = {}) {
   const { wrapperClass = "", rightHTML = "", barId = "" } = opts;
   const esc = typeof escapeHtml === "function" ? escapeHtml : (s) => String(s || "");
@@ -3048,9 +3075,11 @@ function buildGameTopTabsBarHTML(tabs, activeKey, opts = {}) {
   const tabsHTML = (tabs || [])
     .map((tb) => {
       const isActive = tb.key === activeKey;
+      const icoHTML = tb.iconHTML !== undefined ? tb.iconHTML : getGameTopTabIconHTML(tb.key);
+      const cleanLabel = String(tb.label || "").replace(/^📰\s*/, "").trim();
       const badgeHTML = tb.badge ? `<span class="gtab-badge">${esc(String(tb.badge))}</span>` : "";
       const idAttr = tb.id ? ` id="${escAttr(tb.id)}"` : "";
-      return `<button type="button" class="game-top-tab ${isActive ? "is-active" : ""}" data-game-tab="${escAttr(tb.key)}"${idAttr}>${tb.iconHTML || ""}<span>${esc(tb.label)}</span>${badgeHTML}</button>`;
+      return `<button type="button" class="game-top-tab ${isActive ? "is-active" : ""}" data-game-tab="${escAttr(tb.key)}"${idAttr}><span class="gtab-inner">${icoHTML}<span class="gtab-label">${esc(cleanLabel)}</span>${badgeHTML}</span></button>`;
     })
     .join("");
   return `

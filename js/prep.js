@@ -11173,7 +11173,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
     if (isStory) {
       prepTabs.push({ key: "comp", label: isCwcStage ? "Mundial" : "Tabela (10)" });
       prepTabs.push({ key: "stats", label: "Estatísticas" });
-      prepTabs.push({ key: "news", label: "📰 InaNews", badge: unreadNews > 0 ? unreadNews : null });
+      prepTabs.push({ key: "news", label: "InaNews", badge: unreadNews > 0 ? unreadNews : null });
     } else {
       if (hasBracketOrGroup) {
         prepTabs.push({ key: "comp", label: t.worldUnlocked && t.worldGroup && prep.nextStageIdx <= 6 ? "Grupo & Chave" : "Chaveamento" });
