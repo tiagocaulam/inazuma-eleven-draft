@@ -1048,6 +1048,9 @@ function startStorySerieACampaign() {
   state.storyRun.usedFullNames = [...usedKeys];
   state.storyRun.leagueFullNames = [...usedKeys];
   state.storyRun.freeAgentPool = freeAgents;
+  state.storyRun.calendarDay = 1;
+  state.storyRun.lastAnnouncedDayKey = null;
+  state.storyRun._lastCwcAnnouncedStageIdx = -1;
   state.storyRun.preseason = {
     dayIndex: 0,
     maxDays: 3,
@@ -1096,6 +1099,14 @@ function startStorySerieACampaign() {
   }
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
   renderMainScreen();
+  const r1Opp = state.tournament?.stages?.[0]?.oppTeam?.name || "Série A";
+  showStoryDaySplashModal({
+    key: "PRESEASON_DAY_1",
+    day: 1,
+    tag: "FASE 2 · PRÉ-TEMPORADA",
+    title: "Pré-Temporada · Dia 1 de 3",
+    subtitle: `Prepare seu elenco no mapa antes da estreia contra ${r1Opp} (Dia 4)! Use o InaZap sem gastar ações.`
+  });
 }
 
 // ============================================================================
@@ -2074,6 +2085,250 @@ function generateStoryInaNewsIssue(sr, { editionLabel = "Série A", roundResults
 }
 
 // ============================================================================
+// CALENDÁRIO DE DIAS (PRÉ-TEMPORADA, SÉRIE A, MUNDIAL) & MODAL DE TRANSIÇÃO
+// ============================================================================
+function getStoryCurrentCalendarDay(sr = state.storyRun) {
+  if (!sr) return 1;
+  if (sr.phase === "PRESEASON" && sr.preseason) {
+    const preDay = (Number(sr.preseason.dayIndex) || 0) + 1;
+    sr.calendarDay = preDay;
+    return preDay;
+  }
+  if (Number.isFinite(Number(sr.calendarDay)) && Number(sr.calendarDay) >= 1) {
+    return Math.round(Number(sr.calendarDay));
+  }
+  if (sr.phase === "CWC") {
+    sr.calendarDay = 31;
+    return 31;
+  }
+  const rIdx = Math.max(0, Number(sr.league?.roundIndex) || 0);
+  sr.calendarDay = 4 + rIdx * 3;
+  return sr.calendarDay;
+}
+
+function buildStoryCalendarTimelineHTML(sr = state.storyRun, t = state.tournament) {
+  if (!sr || typeof isStoryMode !== "function" || !isStoryMode()) return "";
+  const curDay = getStoryCurrentCalendarDay(sr);
+  const stages = Array.isArray(t?.stages) ? t.stages : [];
+  const stageIdx = t?.prep?.nextStageIdx ?? t?.stageIndex ?? 0;
+  const r1Opp = stages.find((s) => s && !s.isStoryFriendly)?.oppTeam?.name || "Série A";
+  const items = [];
+
+  if (sr.phase === "PRESEASON" && sr.preseason) {
+    const preDay = Math.min(3, (Number(sr.preseason.dayIndex) || 0) + 1);
+    for (let d = 1; d <= 3; d++) {
+      items.push({
+        dayTxt: `DIA ${d}`,
+        label: "Pré-Temporada",
+        cls: d < preDay ? "is-done" : d === preDay ? "is-current" : ""
+      });
+    }
+    items.push({
+      dayTxt: "DIA 4",
+      label: `Jogo: ${r1Opp}`,
+      cls: "is-matchday"
+    });
+  } else if (sr.phase === "CWC" && sr.cwc) {
+    const curStage = stages[stageIdx] || {};
+    const curOpp = curStage?.oppTeam?.name || "Rival Mundial";
+    const cwcStage = sr.cwc.stage || "GROUPS";
+    const phaseShort = cwcStage === "PLAY_IN"
+      ? "Play-In"
+      : cwcStage === "GROUPS"
+      ? "Grupos"
+      : cwcStage === "QF"
+      ? "Quartas"
+      : cwcStage === "SF"
+      ? "Semifinal"
+      : "Final";
+    const nextPhase = cwcStage === "PLAY_IN"
+      ? "Grupos do Mundial"
+      : cwcStage === "GROUPS"
+      ? "Quartas de Final"
+      : cwcStage === "QF"
+      ? "Semifinal"
+      : cwcStage === "SF"
+      ? "Grande Final"
+      : "Título Mundial";
+    items.push({ dayTxt: `DIA ${Math.max(28, curDay - 3)}`, label: "Fase Anterior", cls: "is-done" });
+    items.push({ dayTxt: `DIA ${curDay}`, label: `${phaseShort}: ${curOpp}`, cls: "is-current is-matchday" });
+    items.push({ dayTxt: `DIA ${curDay + 3}`, label: nextPhase, cls: "" });
+  } else {
+    const rIdx = Math.max(0, Number(sr.league?.roundIndex) || 0);
+    const rNum = rIdx + 1;
+    const prevLbl = rIdx === 0 ? "Pré-Temporada" : `Rodada ${rIdx}`;
+    items.push({
+      dayTxt: `DIA ${rIdx === 0 ? 3 : Math.max(1, curDay - 3)}`,
+      label: prevLbl,
+      cls: "is-done"
+    });
+    const curOpp = stages[stageIdx]?.oppTeam?.name || "Série A";
+    items.push({
+      dayTxt: `DIA ${curDay}`,
+      label: `Jogo R${rNum}: ${curOpp}`,
+      cls: "is-current is-matchday"
+    });
+    if (rIdx + 1 < 9) {
+      const nextOpp = stages[stageIdx + 1]?.oppTeam?.name || `Rodada ${rNum + 1}`;
+      items.push({
+        dayTxt: `DIA ${curDay + 3}`,
+        label: `R${rNum + 1}: ${nextOpp}`,
+        cls: "is-matchday"
+      });
+    } else {
+      items.push({
+        dayTxt: `DIA ${curDay + 3}`,
+        label: "Mundial / Fim da Liga",
+        cls: ""
+      });
+    }
+    if (rIdx + 2 < 9) {
+      const nextOpp2 = stages[stageIdx + 2]?.oppTeam?.name || `Rodada ${rNum + 2}`;
+      items.push({
+        dayTxt: `DIA ${curDay + 6}`,
+        label: `R${rNum + 2}: ${nextOpp2}`,
+        cls: ""
+      });
+    }
+  }
+
+  return `
+    <div class="story-calendar-strip" aria-label="Calendário da Temporada">
+      ${items
+        .map(
+          (it, idx) => `
+            ${idx > 0 ? `<span class="scs-arrow" aria-hidden="true">›</span>` : ""}
+            <div class="scs-item ${it.cls || ""}">
+              <span class="scs-day">${escapeHtml(it.dayTxt)}</span>
+              <span class="scs-label">${escapeHtml(it.label)}</span>
+            </div>
+          `
+        )
+        .join("")}
+    </div>
+  `;
+}
+
+function buildStoryDaySplashModalHTML(opts = {}) {
+  const dayNum = Math.max(1, Math.round(Number(opts.day) || 1));
+  const isMatch = Boolean(opts.isMatchDay);
+  const tagTxt = opts.tag || (isMatch ? "DIA DE JOGO" : "CALENDÁRIO");
+  const titleTxt = opts.title || `Dia ${dayNum}`;
+  const subTxt = opts.subtitle || "";
+  const matchupHTML = isMatch && opts.oppName ? `
+    <div class="sds-matchup">
+      <div class="sds-club">
+        ${opts.userEmblem ? `<img src="${opts.userEmblem}" alt="" />` : ""}
+        <span>${escapeHtml(opts.userName || "Seu Clube")}</span>
+      </div>
+      <span class="sds-vs">VS</span>
+      <div class="sds-club">
+        ${opts.oppEmblem ? `<img src="${opts.oppEmblem}" alt="" />` : ""}
+        <span>${escapeHtml(opts.oppName)}</span>
+      </div>
+    </div>
+  ` : "";
+
+  return `
+    <div class="story-day-splash-card ${isMatch ? "is-matchday" : ""}">
+      <span class="sds-tag">${escapeHtml(tagTxt)}</span>
+      <div class="sds-day-num">DIA ${dayNum}</div>
+      <h3 class="sds-title">${escapeHtml(titleTxt)}</h3>
+      ${matchupHTML}
+      ${subTxt ? `<p class="sds-sub">${escapeHtml(subTxt)}</p>` : ""}
+      <button type="button" class="ie-cmd-btn ${isMatch ? "ie-cmd-gold" : "ie-cmd-green"}" id="btn-close-day-splash">
+        <span>Continuar ▶</span>
+      </button>
+    </div>
+  `;
+}
+
+let _pendingStoryDaySplashOpts = null;
+
+function showStoryDaySplashModal(opts = {}) {
+  const sr = state.storyRun;
+  if (opts.key && sr && sr.lastAnnouncedDayKey === opts.key) return false;
+  if (opts.key && sr) sr.lastAnnouncedDayKey = opts.key;
+  if (opts.deferModal) {
+    _pendingStoryDaySplashOpts = { ...opts, deferModal: false };
+    return true;
+  }
+  if (typeof document === "undefined" || !document.body || typeof document.body.appendChild !== "function" || typeof document.createElement !== "function") {
+    return false;
+  }
+  const old = typeof document.getElementById === "function" ? document.getElementById("story-day-splash-overlay") : null;
+  if (old && typeof old.remove === "function") old.remove();
+
+  const overlay = document.createElement("div");
+  overlay.id = "story-day-splash-overlay";
+  overlay.className = "story-day-splash-overlay";
+  overlay.innerHTML = buildStoryDaySplashModalHTML(opts);
+  document.body.appendChild(overlay);
+  if (typeof playSfx === "function") playSfx("prep_reward");
+
+  const closeSplash = () => {
+    if (typeof overlay.remove === "function") overlay.remove();
+    if (typeof playSfx === "function") playSfx("click");
+  };
+  const closeBtn = typeof document.getElementById === "function" ? document.getElementById("btn-close-day-splash") : null;
+  if (closeBtn && typeof closeBtn.addEventListener === "function") {
+    closeBtn.addEventListener("click", closeSplash);
+  }
+  if (typeof overlay.addEventListener === "function") {
+    overlay.addEventListener("click", (ev) => {
+      if (ev.target === overlay) closeSplash();
+    });
+  }
+  return true;
+}
+
+function flushPendingStoryDaySplash() {
+  if (!_pendingStoryDaySplashOpts) return;
+  const opts = _pendingStoryDaySplashOpts;
+  _pendingStoryDaySplashOpts = null;
+  showStoryDaySplashModal(opts);
+}
+
+function syncAndAnnounceStoryMatchDay(stageIdx, sr = state.storyRun, t = state.tournament, opts = {}) {
+  if (!sr || sr.phase === "PRESEASON") return;
+  const stageObj = t?.stages?.[stageIdx] || {};
+  const opp = stageObj?.oppTeam || null;
+  if (sr.phase === "SERIE_A") {
+    const rIdx = Math.max(0, Number(sr.league?.roundIndex) || 0);
+    sr.calendarDay = 4 + rIdx * 3;
+  } else if (sr.phase === "CWC") {
+    if (sr._lastCwcAnnouncedStageIdx !== stageIdx) {
+      sr._lastCwcAnnouncedStageIdx = stageIdx;
+      const curD = Number(sr.calendarDay) || 28;
+      sr.calendarDay = Math.max(31, curD + 3);
+    }
+  }
+  const day = getStoryCurrentCalendarDay(sr);
+  const rNum = (Number(sr.league?.roundIndex) || 0) + 1;
+  const isCwc = sr.phase === "CWC";
+  const tag = isCwc ? "DIA DE JOGO · MUNDIAL DE CLUBES" : `DIA DE JOGO · SÉRIE A (RODADA ${rNum}/9)`;
+  const title = stageObj?.stageName || (isCwc ? "Mundial de Clubes" : `Rodada ${rNum} da Série A`);
+  const subtitle = isCwc
+    ? "Prepare a equipe na cidade e avance para a partida decisiva do Mundial!"
+    : `Prepare o elenco no mapa (treinos, scout e descanso) antes de encarar ${opp?.name || "o rival"}!`;
+  const userEmblem = sr.userEmblem || UI.raimonEmblem || "";
+  const oppEmblem = opp?.emblem || "";
+  showStoryDaySplashModal({
+    key: `${sr.phase}_S${stageIdx}_D${day}`,
+    day,
+    isMatchDay: true,
+    tag,
+    title,
+    subtitle,
+    userName: typeof getActiveTeamName === "function" ? getActiveTeamName() : "Seu Clube",
+    userEmblem,
+    oppName: opp?.name || "Adversário",
+    oppEmblem,
+    deferModal: Boolean(opts.deferModal)
+  });
+}
+
+// ============================================================================
 // PRÉ-TEMPORADA DE 3 DIAS (TREINO vs AMISTOSO vs DESCANSO) + INAZAP
 // ============================================================================
 function beginStorySerieAFromPreseason() {
@@ -2083,6 +2338,7 @@ function beginStorySerieAFromPreseason() {
   t.stages = (t.stages || []).filter((s) => !s.isStoryFriendly);
   t.stageIndex = 0;
   sr.phase = "SERIE_A";
+  sr.calendarDay = 4;
   openBetweenMatchPrep(0);
 }
 
@@ -2398,6 +2654,7 @@ function executeStoryPreseasonRestOption(restKey = "sleep") {
     beginStorySerieAFromPreseason();
   } else {
     const nextDay = pre.dayIndex + 1;
+    sr.calendarDay = nextDay;
     ensureStoryPreseasonDayChat(nextDay, sr, state.tournament);
     pre.lastReport = {
       kind: "DAY_TURN",
@@ -2422,6 +2679,16 @@ function executeStoryPreseasonRestOption(restKey = "sleep") {
     pre.viewPhase = "REPORT";
     if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
     renderMainScreen();
+    const r1Name = state.tournament?.stages?.find((s) => s && !s.isStoryFriendly)?.oppTeam?.name || "Série A";
+    showStoryDaySplashModal({
+      key: `PRESEASON_DAY_${nextDay}`,
+      day: nextDay,
+      tag: `PRÉ-TEMPORADA · DIA ${nextDay} DE ${pre.maxDays}`,
+      title: `Pré-Temporada · Dia ${nextDay}`,
+      subtitle: nextDay === pre.maxDays
+        ? `Último dia de preparação antes da estreia na Série A contra ${r1Name} (Dia 4)!`
+        : `Novo dia no CT! Você ganhou ${pre.actionsLeft} ações no mapa e uma nova conversa no InaZap.`
+    });
   }
 }
 
@@ -3184,7 +3451,12 @@ function buildStoryPreseasonReportHTML(pre) {
           .map((sg) => `<span class="spr-stat-chip is-${sg.key}">+${sg.delta} ${sg.label}</span>`)
           .join("");
         const movesHTML = (Array.isArray(pr.learnedMoves) ? pr.learnedMoves : [])
-          .map((mv) => `<span class="spr-move-chip">⚡ Nova Técnica: ${escapeHtml(mv)}</span>`)
+          .map((mv) => {
+            const mvName = typeof mv === "string" ? mv : (mv?.move || mv?.name || "Técnica");
+            const mvCat = typeof mv === "object" && mv?.cat ? mv.cat : "";
+            const mvIco = mvCat && typeof moveIconHTML === "function" ? moveIconHTML(mvCat) : "⚡";
+            return `<span class="spr-move-chip">${mvIco} Nova Técnica: ${escapeHtml(mvName)}${mvCat ? ` (${escapeHtml(mvCat)})` : ""}</span>`;
+          })
           .join("");
         return `
           <div class="spr-player-card ${pr.levelsGained > 0 ? "is-leveled" : ""} ${pr.isFocus ? "is-focus" : ""}">
@@ -3361,8 +3633,8 @@ function renderStoryPreseasonScreen() {
       title: isNight
         ? "Anoiteceu — abra o Dormitório"
         : "Centro de Treino • Escolha treinar Ataque, Meio-Campo ou Defesa/GOL (-14% Energia)",
-      badgeIcon: UI.iconSecretTrain || UI.keshinPegasus || "",
-      subIcon: UI.iconSpecialTrainVR || UI.steelTowerIcon || "",
+      badgeIcon: UI.iconSpecialTrainVR || UI.formation || "",
+      subIcon: UI.itemShoesThunder || UI.itemShoesLegend || "",
       mapX: 76,
       mapY: 64,
       tagTxt: isNight ? "Noite" : "-14% · 3 opções",
@@ -3506,6 +3778,7 @@ function renderStoryPreseasonScreen() {
 
         ${buildTeamEnergyBarHTML(false)}
         ${getStoryInjuryBannerHTML(curE)}
+        ${buildStoryCalendarTimelineHTML(sr, t)}
         ${preMapHTML}
 
         ${pre.log?.length > 0 ? `
@@ -5880,6 +6153,9 @@ function serializeStoryRunForSave(sr) {
     active: Boolean(sr.active),
     wip: true,
     phase: sr.phase || "SERIE_A",
+    calendarDay: Number(sr.calendarDay) || 1,
+    lastAnnouncedDayKey: sr.lastAnnouncedDayKey || null,
+    _lastCwcAnnouncedStageIdx: Number.isFinite(sr._lastCwcAnnouncedStageIdx) ? sr._lastCwcAnnouncedStageIdx : -1,
     usedFullNames: Array.isArray(sr.usedFullNames) ? [...sr.usedFullNames] : [],
     leagueFullNames: Array.isArray(sr.leagueFullNames) ? [...sr.leagueFullNames] : [],
     freeAgentPool: Array.isArray(sr.freeAgentPool) ? [...sr.freeAgentPool] : [],
@@ -6213,10 +6489,19 @@ function deserializeStoryRunFromSave(raw) {
   const newsIssues = Array.isArray(raw.newsIssues) ? JSON.parse(JSON.stringify(raw.newsIssues)) : [];
   migrateSavedStoryClubNames(league, preseason, cwc, newsIssues);
 
+  const restoredPhase = raw.phase || "SERIE_A";
+  const fallbackCalDay = restoredPhase === "PRESEASON" && preseason
+    ? (Number(preseason.dayIndex) || 0) + 1
+    : restoredPhase === "CWC"
+    ? 31
+    : 4 + (Number(league?.roundIndex) || 0) * 3;
   return {
     active: Boolean(raw.active),
     wip: true,
-    phase: raw.phase || "SERIE_A",
+    phase: restoredPhase,
+    calendarDay: Number.isFinite(Number(raw.calendarDay)) && Number(raw.calendarDay) >= 1 ? Math.round(Number(raw.calendarDay)) : fallbackCalDay,
+    lastAnnouncedDayKey: raw.lastAnnouncedDayKey || null,
+    _lastCwcAnnouncedStageIdx: Number.isFinite(Number(raw._lastCwcAnnouncedStageIdx)) ? Number(raw._lastCwcAnnouncedStageIdx) : -1,
     usedFullNames: Array.isArray(raw.usedFullNames) ? [...raw.usedFullNames] : [],
     leagueFullNames: Array.isArray(raw.leagueFullNames) ? [...raw.leagueFullNames] : [],
     freeAgentPool: Array.isArray(raw.freeAgentPool) ? [...raw.freeAgentPool] : [],

@@ -14996,6 +14996,217 @@ body.phase-menu .screen-card,
   color: #6ee7b7;
 }
 
+/* Calendário de Dias no Mapa + Modal Cinemático de Dia */
+.story-calendar-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(23, 37, 84, 0.78));
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.scs-item {
+  flex: 1 1 0;
+  min-width: 118px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.scs-item.is-done {
+  opacity: 0.68;
+  border-color: rgba(74, 222, 128, 0.38);
+  background: rgba(20, 83, 45, 0.28);
+}
+
+.scs-item.is-current {
+  border-color: #38bdf8;
+  background: linear-gradient(135deg, rgba(30, 64, 175, 0.72), rgba(15, 23, 42, 0.92));
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+}
+
+.scs-item.is-matchday {
+  border-color: rgba(250, 204, 21, 0.62);
+}
+
+.scs-item.is-current.is-matchday {
+  background: linear-gradient(135deg, rgba(146, 64, 14, 0.72), rgba(15, 23, 42, 0.94));
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.32);
+}
+
+.scs-day {
+  font-size: 0.63rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+  color: #7dd3fc;
+}
+
+.scs-item.is-matchday .scs-day {
+  color: #fde047;
+}
+
+.scs-item.is-done .scs-day {
+  color: #86efac;
+}
+
+.scs-label {
+  font-size: 0.73rem;
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scs-arrow {
+  color: #64748b;
+  font-weight: 900;
+  font-size: 0.82rem;
+  flex-shrink: 0;
+}
+
+.story-day-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(5px);
+  animation: sdsFadeIn 0.22s ease-out;
+}
+
+@keyframes sdsFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.story-day-splash-card {
+  width: min(460px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 22px 20px;
+  border-radius: 18px;
+  background: linear-gradient(155deg, #0f172a, #172554 55%, #0f172a);
+  border: 2px solid rgba(56, 189, 248, 0.62);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72), 0 0 28px rgba(56, 189, 248, 0.24);
+  animation: sdsPopIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.story-day-splash-card.is-matchday {
+  border-color: rgba(250, 204, 21, 0.75);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.75), 0 0 30px rgba(250, 204, 21, 0.24);
+}
+
+@keyframes sdsPopIn {
+  from { opacity: 0; transform: scale(0.92) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.sds-tag {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+}
+
+.story-day-splash-card.is-matchday .sds-tag {
+  background: rgba(250, 204, 21, 0.2);
+  border-color: rgba(250, 204, 21, 0.65);
+  color: #fef08a;
+}
+
+.sds-day-num {
+  font-size: 2.25rem;
+  font-weight: 950;
+  line-height: 1;
+  letter-spacing: 1px;
+  color: #fff;
+  text-shadow: 0 3px 14px rgba(56, 189, 248, 0.5);
+}
+
+.story-day-splash-card.is-matchday .sds-day-num {
+  color: #fde047;
+  text-shadow: 0 3px 14px rgba(250, 204, 21, 0.45);
+}
+
+.sds-title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.sds-matchup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(2, 6, 23, 0.58);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+}
+
+.sds-club {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.sds-club img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+
+.sds-club span {
+  font-size: 0.75rem;
+  font-weight: 900;
+  color: #f1f5f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.sds-vs {
+  font-size: 0.92rem;
+  font-weight: 950;
+  color: #facc15;
+}
+
+.sds-sub {
+  margin: 0;
+  font-size: 0.79rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
 @media (max-width: 960px) {
   .game-top-tabs-bar,
   .game-top-tabs-bar.story-league-bar {

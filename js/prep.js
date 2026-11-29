@@ -1643,7 +1643,14 @@ function openBetweenMatchPrep(nextStageIdx, opts = {}) {
   if (typeof isBetaMode === "function" && isBetaMode() && typeof generateInitialRoundTeamChats === "function") {
     generateInitialRoundTeamChats(t);
   }
+  const shouldStoryAnnounce = typeof isStoryMode === "function" && isStoryMode() && state.storyRun && state.storyRun.phase !== "PRESEASON";
+  if (shouldStoryAnnounce && typeof syncAndAnnounceStoryMatchDay === "function") {
+    syncAndAnnounceStoryMatchDay(nextStageIdx, state.storyRun, t, { deferModal: true });
+  }
   renderAll();
+  if (shouldStoryAnnounce && typeof flushPendingStoryDaySplash === "function") {
+    flushPendingStoryDaySplash();
+  }
 }
 
 function isPrepNightTime(t = state.tournament) {
@@ -11743,14 +11750,21 @@ function buildBetweenMatchPrepHTML(t, stats) {
       : "";
 
     const mapImgSrc = UI.inazumaMap || UI.locTown || UI.stadiumBg;
+    const storyDayTag = isStory && typeof getStoryCurrentCalendarDay === "function"
+      ? `Dia ${getStoryCurrentCalendarDay()} (Dia de Jogo)`
+      : "Dia";
     const mapHeaderTxt = !isNight
-      ? `${PREP_SVG_SUN}<span>Dia • ${remActions} ${remActions === 1 ? "ação restante" : "ações restantes"}</span>`
+      ? `${PREP_SVG_SUN}<span>${storyDayTag} • ${remActions} ${remActions === 1 ? "ação restante" : "ações restantes"}</span>`
       : !prep.restUsedThisRound
       ? `${PREP_SVG_MOON}<span>Anoiteceu • Visite o Dormitório do Clube</span>`
       : `${PREP_SVG_MOON}<span>Noite encerrada • Pronto para jogar</span>`;
+    const storyCalendarHTML = isStory && typeof buildStoryCalendarTimelineHTML === "function"
+      ? buildStoryCalendarTimelineHTML(state.storyRun, t)
+      : "";
     const showBetaChatFab = isBeta && betaChatsList.length > 0;
     const mapStageHTML = mapImgSrc
       ? `
+        ${storyCalendarHTML}
         <div class="prep-inazuma-map-stage ${isNight ? "is-night-mode" : ""} ${showBetaChatFab ? "has-beta-chat-fab" : ""}">
           <img class="prep-inazuma-map-img" src="${mapImgSrc}" alt="Mapa da Cidade de Inazuma" />
           <div class="prep-inazuma-map-shade"></div>
