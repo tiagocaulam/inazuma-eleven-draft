@@ -14642,6 +14642,133 @@ body.phase-menu .screen-card,
   gap: 10px;
 }
 
+/* Pré-Temporada no Mapa da Cidade (Modo História) */
+.story-pre-briefing {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(23, 37, 84, 0.78));
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.story-pre-brief-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.story-pre-brief-head h2 {
+  margin: 4px 0 0;
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #fff;
+}
+
+.story-pre-brief-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #dbeafe;
+}
+
+.story-pre-steps {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.story-pre-step {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #94a3b8;
+}
+
+.story-pre-step.is-done {
+  background: rgba(22, 101, 52, 0.55);
+  border-color: rgba(74, 222, 128, 0.55);
+  color: #bbf7d0;
+}
+
+.story-pre-step.is-current {
+  background: rgba(37, 99, 235, 0.75);
+  border-color: #7dd3fc;
+  color: #fff;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+}
+
+.story-pre-step.is-goal {
+  border-color: rgba(250, 204, 21, 0.45);
+  color: #fde047;
+}
+
+.prep-map-pin.is-friendly-pin .prep-map-pin-orb {
+  border-color: #4ade80;
+  box-shadow: 0 0 16px rgba(74, 222, 128, 0.52);
+}
+
+.story-pre-guide {
+  margin-top: 10px;
+}
+
+.story-pre-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.story-pre-legend-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: rgba(15, 23, 42, 0.82);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.12s ease, background-color 0.16s ease;
+}
+
+.story-pre-legend-chip:hover:not(:disabled) {
+  border-color: #7dd3fc;
+  background: rgba(30, 58, 138, 0.6);
+  transform: translateY(-1px);
+}
+
+.story-pre-legend-chip.is-friendly {
+  border-color: rgba(74, 222, 128, 0.52);
+  background: rgba(20, 83, 45, 0.38);
+}
+
+.story-pre-legend-chip.is-disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.story-pre-legend-chip strong {
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: #fff;
+}
+
+.story-pre-legend-chip span {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #93c5fd;
+}
+
 @media (max-width: 720px) {
   .story-preseason-actions-grid,
   .story-friendly-grid,
@@ -14681,5 +14808,13 @@ body.phase-menu .screen-card,
   .game-tab-panel {
     padding: 10px;
     gap: 10px;
+  }
+
+  .story-pre-briefing {
+    padding: 10px;
+  }
+
+  .story-pre-legend {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

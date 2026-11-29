@@ -731,41 +731,58 @@ function pickTieredUniquePlayersForClub(buckets, formKey, usedKeys, tier = "CONT
   return roster.filter(Boolean);
 }
 
-function buildStoryFriendlyClubs(buckets, baseUsedKeys, freeAgentKeys) {
+const STORY_FRIENDLY_INVENTED_CLUB_NAMES = [
+  "Big Eleven",
+  "Storm Giraffes",
+  "Thunder Foxes",
+  "Crimson Rhinos",
+  "Turbo Owls",
+  "Iron Sharks",
+  "Solar Wolves",
+  "Vortex Bears",
+  "Neon Falcons",
+  "Blaze Cobras",
+  "Hyper Penguins",
+  "Frost Lions",
+  "Shadow Stags",
+  "Volt Tigers"
+];
+
+function buildStoryFriendlyClubs(buckets, baseUsedKeys, freeAgentKeys, usedClubIds = new Set()) {
   const friendlyUsed = new Set([...baseUsedKeys, ...freeAgentKeys]);
   const defs = [
     {
       id: "story_friendly_leve",
       difficulty: "LEVE",
-      diffLabel: "Leve · Sub-17 Scouts",
-      desc: "Time leve de olheiros (OVR < 80) ideal para testar formação e soltar reservas.",
-      name: "Seleção Sub-17 de Inazuma",
+      diffLabel: "Leve · Clube Convidado",
+      desc: "Adversário acessível (OVR < 80) ideal para testar a formação e ganhar ritmo sem pressão.",
+      name: "Big Eleven",
       tier: "FRIENDLY_LEVE",
       formKey: "4-4-2",
       baseCenter: 80,
       maxCapOvr: 79,
       xpReward: 75,
-      emblem: UI.campinhoBg || UI.ffLogo || ""
+      emblem: UI.ffLogo || UI.raimonEmblem || ""
     },
     {
       id: "story_friendly_eq",
       difficulty: "EQUILIBRADO",
-      diffLabel: "Equilibrado · Scouts da Cidade",
-      desc: "Combinado organizado de olheiros locais (OVR ≤ 80) bom para ritmo de jogo e entrosamento.",
-      name: "Combinado Scouts da Cidade",
+      diffLabel: "Equilibrado · Amistoso Tático",
+      desc: "Elenco equilibrado (OVR ≤ 80) ótimo para testar entrosamento, velocidade e bola aérea.",
+      name: "Storm Giraffes",
       tier: "FRIENDLY_EQ",
       formKey: "4-3-3",
       baseCenter: 82,
       maxCapOvr: 80,
       xpReward: 105,
-      emblem: UI.inazumaLogo || UI.ffLogo || ""
+      emblem: UI.ffLogo || UI.raimonEmblem || ""
     },
     {
       id: "story_friendly_forte",
       difficulty: "FORTE",
-      diffLabel: "Forte · Academia Nacional",
-      desc: "Teste exigente contra talentos da Academia Nacional (+bônus de XP e evolução).",
-      name: "Academia Nacional All-Stars",
+      diffLabel: "Forte · Desafio Especial",
+      desc: "Teste exigente para medir força contra titulares fortes (+bônus alto de XP em campo).",
+      name: "Thunder Foxes",
       tier: "FRIENDLY_FORTE",
       formKey: "3-5-2",
       baseCenter: 84,
@@ -775,7 +792,17 @@ function buildStoryFriendlyClubs(buckets, baseUsedKeys, freeAgentKeys) {
     }
   ];
 
-  return defs.map((def) => {
+  const pickedNames = shuffleStoryCopy(STORY_FRIENDLY_INVENTED_CLUB_NAMES).slice(0, defs.length);
+  const nonLeagueCrestTeams = shuffleStoryCopy(
+    (DB.teams || []).filter((tm) => tm && tm.id && tm.emblem && !usedClubIds.has(tm.id))
+  );
+  const fallbackCrestTeams = shuffleStoryCopy(
+    (DB.teams || []).filter((tm) => tm && tm.id && tm.emblem && !nonLeagueCrestTeams.some((n) => n.id === tm.id))
+  );
+  const crestPool = [...nonLeagueCrestTeams, ...fallbackCrestTeams];
+
+  return defs.map((def, idx) => {
+    const crestTeam = crestPool[idx] || null;
     const roster = pickTieredUniquePlayersForClub(buckets, def.formKey, friendlyUsed, def.tier, def.baseCenter, def.maxCapOvr);
     const ovrList = roster.map((p) => p.ovr || 76);
     const avgOvr = ovrList.length > 0 ? Math.round(ovrList.reduce((a, b) => a + b, 0) / ovrList.length) : 76;
@@ -783,12 +810,13 @@ function buildStoryFriendlyClubs(buckets, baseUsedKeys, freeAgentKeys) {
     const maxOvr = ovrList.length > 0 ? Math.max(...ovrList) : 79;
     return {
       id: def.id,
+      sourceTeamId: crestTeam?.id || null,
       difficulty: def.difficulty,
       diffLabel: def.diffLabel,
       desc: def.desc,
       xpReward: def.xpReward,
-      name: def.name,
-      emblem: def.emblem,
+      name: pickedNames[idx] || def.name,
+      emblem: crestTeam?.emblem || def.emblem,
       formation: def.formKey,
       baseOvr: avgOvr,
       ovrRange: `${minOvr}–${maxOvr}`,
@@ -910,8 +938,9 @@ function startStorySerieACampaign() {
   pickFreeAgentsByPos("MF", 24);
   pickFreeAgentsByPos("FW", 18);
 
-  // 3 clubes convidados para Amistosos de Pré-Temporada (OVR < 80 / Scouts fora da Série A & Agentes Livres)
-  const friendlyClubs = buildStoryFriendlyClubs(buckets, usedKeys, freeAgentKeys);
+  // 3 clubes convidados para Amistosos de Pré-Temporada (nomes inventados + emblemas reais + jogadores OVR < 80 fora da Série A)
+  const usedLeagueClubIds = new Set(clubIdentities.map((c) => c.id));
+  const friendlyClubs = buildStoryFriendlyClubs(buckets, usedKeys, freeAgentKeys, usedLeagueClubIds);
 
   const userClubEntry = {
     id: "story_user",
@@ -1812,6 +1841,20 @@ function beginStorySerieAFromPreseason() {
   openBetweenMatchPrep(0);
 }
 
+function advanceStoryPreseasonDay(pre, logLine, sfxKey = "prep_reward") {
+  pre.log.unshift(logLine);
+  pre.dayIndex++;
+  pre.completedDays++;
+  pre.pickingFriendly = false;
+  if (typeof playSfx === "function") playSfx(sfxKey);
+  if (pre.dayIndex >= pre.maxDays) {
+    beginStorySerieAFromPreseason();
+  } else {
+    if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+    renderMainScreen();
+  }
+}
+
 function runStoryPreseasonTraining() {
   const sr = state.storyRun;
   const pre = sr?.preseason;
@@ -1836,17 +1879,52 @@ function runStoryPreseasonTraining() {
     }
   }
 
-  pre.log.unshift(`Dia ${day}: Treino Extra Intensivo (+2 Status em campo, +75 XP, -16% Energia).${injuryMsg}`);
-  pre.dayIndex++;
-  pre.completedDays++;
-  pre.pickingFriendly = false;
-  if (typeof playSfx === "function") playSfx("level_up");
-  if (pre.dayIndex >= pre.maxDays) {
-    beginStorySerieAFromPreseason();
-  } else {
-    if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
-    renderMainScreen();
+  advanceStoryPreseasonDay(
+    pre,
+    `Dia ${day}: Treino Forte (+2 Status em campo, +75 XP, -16% Energia).${injuryMsg}`,
+    "level_up"
+  );
+}
+
+function runStoryPreseasonCityPrep() {
+  const sr = state.storyRun;
+  const pre = sr?.preseason;
+  if (!sr || !pre || pre.dayIndex >= pre.maxDays) return;
+  const day = pre.dayIndex + 1;
+  applyStorySquadAttrGain(1);
+  if (state.tournament?.prepBonuses) {
+    state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 4;
   }
+  (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
+    const p = state.squad?.[s.id];
+    if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, 45, s.role);
+  });
+  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(-10);
+  advanceStoryPreseasonDay(
+    pre,
+    `Dia ${day}: Centro Tático (+1 Status em campo, +4% Entrosamento, +45 XP, -10% Energia).`,
+    "prep_reward"
+  );
+}
+
+function runStoryPreseasonScrimmage() {
+  const sr = state.storyRun;
+  const pre = sr?.preseason;
+  if (!sr || !pre || pre.dayIndex >= pre.maxDays) return;
+  const day = pre.dayIndex + 1;
+  if (state.tournament?.prepBonuses) {
+    state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 3;
+  }
+  (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
+    const p = state.squad?.[s.id];
+    if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, 100, s.role);
+  });
+  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(-12);
+  advanceStoryPreseasonDay(
+    pre,
+    `Dia ${day}: Campinho — Jogo-Treino (+100 XP no elenco, +3% Entrosamento, -12% Energia).`,
+    "level_up"
+  );
 }
 
 function runStoryPreseasonRest() {
@@ -1860,17 +1938,11 @@ function runStoryPreseasonRest() {
   }
   const healed = healStoryInjuriesBy(1);
   const dmTxt = healed.length > 0 ? ` DM liberou: ${healed.join(", ")}.` : "";
-  pre.log.unshift(`Dia ${day}: Descanso & Integração (+24% Energia, +3% Entrosamento).${dmTxt}`);
-  pre.dayIndex++;
-  pre.completedDays++;
-  pre.pickingFriendly = false;
-  if (typeof playSfx === "function") playSfx("prep_reward");
-  if (pre.dayIndex >= pre.maxDays) {
-    beginStorySerieAFromPreseason();
-  } else {
-    if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
-    renderMainScreen();
-  }
+  advanceStoryPreseasonDay(
+    pre,
+    `Dia ${day}: Dormitório (+24% Energia, +3% Entrosamento).${dmTxt}`,
+    "prep_reward"
+  );
 }
 
 function startStoryPreseasonFriendly(clubIdx) {
@@ -1973,11 +2045,19 @@ function renderStoryPreseasonScreen() {
     </div>
   `;
 
+  const benchList = Array.isArray(sr.bench) ? sr.bench : [];
+  const injuredCount = typeof countStoryInjuredPlayers === "function" ? countStoryInjuredPlayers() : 0;
+  const canUseRest = curE < 95 || injuredCount > 0;
+  const remDays = Math.max(0, (pre.maxDays || 3) - (pre.dayIndex || 0));
+  const nextRivalName = t.stages?.[0]?.oppTeam?.name || "Série A";
   const friendlyPickerHTML = pre.pickingFriendly ? `
     <div class="story-friendly-picker">
       <div class="story-friendly-picker-head">
-        <strong>Escolha o Adversário do Amistoso (Sem clones da Série A)</strong>
-        <button type="button" class="ie-cmd-btn" id="btn-cancel-friendly-pick" style="padding:4px 10px; font-size:0.72rem; background:#334155;"><span>Voltar</span></button>
+        <div>
+          <strong>Amistosos no Estádio • Escolha o Adversário</strong>
+          <small style="display:block; font-size:0.72rem; color:#93c5fd; margin-top:2px;">Clubes convidados fora da Série A (nomes inéditos e emblemas clássicos) para ganhar XP e testar escalação.</small>
+        </div>
+        <button type="button" class="ie-cmd-btn" id="btn-cancel-friendly-pick" style="padding:5px 12px; font-size:0.72rem; background:#334155;"><span>← Voltar ao Mapa</span></button>
       </div>
       <div class="story-friendly-grid">
         ${friendlyClubs.map((fc, idx) => `
@@ -1998,9 +2078,139 @@ function renderStoryPreseasonScreen() {
     </div>
   ` : "";
 
-  const benchList = Array.isArray(sr.bench) ? sr.bench : [];
+  const preLocations = [
+    {
+      id: "friendly",
+      locLabel: "Amistoso",
+      title: "Estádio • Jogar Amistoso (3 Clubes Convidados)",
+      badgeIcon: UI.ffLogo || UI.stadiumBg || "",
+      subIcon: UI.iconBattleVR || UI.ffLogo || "",
+      mapX: 74,
+      mapY: 28,
+      tagTxt: "3 Clubes",
+      tagCls: "is-gain",
+      extraCls: "is-friendly-pin",
+      effectTxt: "Testar XI + ganhar XP real",
+      disabled: false
+    },
+    {
+      id: "train",
+      locLabel: "Treino Forte",
+      title: "Treino Forte • +2 Status em campo, +75 XP (-16% Energia)",
+      badgeIcon: UI.iconSecretTrain || UI.keshinPegasus || "",
+      subIcon: UI.iconSpecialTrainVR || UI.steelTowerIcon || "",
+      mapX: 82,
+      mapY: 66,
+      tagTxt: "-16%",
+      tagCls: "is-cost",
+      extraCls: "",
+      effectTxt: "+2 Status · +75 XP (-16%)",
+      disabled: false
+    },
+    {
+      id: "city",
+      locLabel: "Centro Tático",
+      title: "Centro Tático • +1 Status, +4% Entrosamento, +45 XP (-10% Energia)",
+      badgeIcon: UI.iconShopBag || UI.itemShoesLegend || "",
+      subIcon: UI.iconShopBoots || UI.itemShoesLegend || "",
+      mapX: 50,
+      mapY: 46,
+      tagTxt: "-10%",
+      tagCls: "is-cost",
+      extraCls: "",
+      effectTxt: "+1 Status · +4% Quím (-10%)",
+      disabled: false
+    },
+    {
+      id: "scrimmage",
+      locLabel: "Campinho",
+      title: "Campinho • Jogo-Treino (+100 XP no elenco, +3% Entrosamento, -12% Energia)",
+      badgeIcon: UI.iconCampinho || UI.ffLogo || "",
+      subIcon: UI.iconBattleVR || UI.ffLogo || "",
+      mapX: 31,
+      mapY: 71,
+      tagTxt: "-12%",
+      tagCls: "is-cost",
+      extraCls: "",
+      effectTxt: "+100 XP · +3% Quím (-12%)",
+      disabled: false
+    },
+    {
+      id: "rest",
+      locLabel: "Dormitório",
+      title: canUseRest
+        ? "Dormitório • Recupera +24% Energia, +3% Entrosamento e cura -1J DM"
+        : `Energia cheia (${curE}%) — treine ou jogue antes de descansar`,
+      badgeIcon: UI.raimonEmblem || UI.iconDestVR || UI.ffLogo || "",
+      subIcon: UI.onigiriIcon || UI.sportsDrink || UI.tpPendant || "",
+      mapX: 19,
+      mapY: 46,
+      tagTxt: canUseRest ? "+24%" : `Cheia (${curE}%)`,
+      tagCls: canUseRest ? "is-gain" : "is-cost",
+      extraCls: `is-rest-pin ${canUseRest ? "is-rest-open" : ""}`,
+      effectTxt: canUseRest ? "+24% Energia · -1J DM" : "Disponível após gastar energia",
+      disabled: !canUseRest
+    }
+  ];
+
+  const preMapImgSrc = UI.inazumaMap || UI.locTown || UI.stadiumBg;
+  const preMapHTML = preMapImgSrc ? `
+    <div class="prep-inazuma-map-stage is-preseason-map">
+      <img class="prep-inazuma-map-img" src="${preMapImgSrc}" alt="Mapa da Cidade na Pré-Temporada" />
+      <div class="prep-inazuma-map-shade"></div>
+      <div class="prep-map-header-tag">
+        <span>Pré-Temporada • Dia ${day}/${pre.maxDays} • Escolha um ponto no mapa</span>
+      </div>
+      <div class="prep-map-footer-tag">
+        ${UI.iconDestVR ? `<img src="${UI.iconDestVR}" alt="" />` : ""}
+        <span>Inazuma • Preparação</span>
+      </div>
+      ${preLocations
+        .map(
+          (loc) => `
+        <div class="prep-map-pin ${loc.extraCls} ${loc.disabled ? "is-disabled" : ""}" data-preseason-loc="${loc.id}" style="left:${loc.mapX}%; top:${loc.mapY}%;" title="${escapeHtmlAttr(loc.title)}">
+          <div class="prep-map-pin-orb">
+            ${loc.badgeIcon ? `<img class="pin-main-icon" src="${loc.badgeIcon}" alt="" />` : ""}
+            ${loc.subIcon ? `<span class="prep-map-pin-sub"><img src="${loc.subIcon}" alt="" /></span>` : ""}
+            <span class="pin-energy-tag ${loc.tagCls}">${loc.tagTxt}</span>
+          </div>
+          <span class="prep-map-pin-label">${loc.locLabel}</span>
+        </div>
+      `
+        )
+        .join("")}
+    </div>
+    <div class="story-pre-guide">
+      <div class="story-pre-legend">
+        ${preLocations
+          .map(
+            (loc) => `
+          <button type="button" class="story-pre-legend-chip ${loc.id === "friendly" ? "is-friendly" : ""} ${loc.disabled ? "is-disabled" : ""}" data-preseason-loc="${loc.id}" ${loc.disabled ? "disabled" : ""}>
+            <strong>${loc.locLabel}</strong>
+            <span>${loc.effectTxt}</span>
+          </button>
+        `
+          )
+          .join("")}
+      </div>
+    </div>
+  ` : "";
+
+  const preStepsHTML = `
+    <div class="story-pre-steps">
+      ${[1, 2, 3]
+        .map((n) => {
+          const isDone = n - 1 < (pre.dayIndex || 0);
+          const isCur = n === day;
+          return `<span class="story-pre-step ${isDone ? "is-done" : isCur ? "is-current" : ""}">${isDone ? "✓ " : ""}Dia ${n}</span>`;
+        })
+        .join("")}
+      <span class="story-pre-step is-goal">Série A (Rodada 1)</span>
+    </div>
+  `;
+
   const preTabs = [
-    { key: "preseason", label: "Pré-Temporada" },
+    { key: "preseason", label: `Cidade (Dia ${day}/${pre.maxDays})` },
     { key: "team", label: benchList.length > 0 ? `Time (${benchList.length}/5)` : "Time" },
     { key: "tactics", label: "Táticas" },
     { key: "table", label: "Tabela (10)" },
@@ -2024,36 +2234,24 @@ function renderStoryPreseasonScreen() {
   let tabBodyHTML = "";
   if (activeTab === "preseason") {
     tabBodyHTML = `
-      <div class="story-preseason-top">
-        <div>
-          <span class="story-wip-pill">FASE 2 · PRÉ-TEMPORADA · DIA ${day} DE ${pre.maxDays}</span>
-          <h2>Centro de Treinamento — ${escapeHtml(getActiveTeamName())}</h2>
-          ${teamAttrsHTML}
+      <div class="story-pre-briefing">
+        <div class="story-pre-brief-head">
+          <div>
+            <span class="story-wip-pill">FASE 2 · PRÉ-TEMPORADA · DIA ${day} DE ${pre.maxDays}</span>
+            <h2>Inazuma • Preparação de ${escapeHtml(getActiveTeamName())}</h2>
+          </div>
+          ${preStepsHTML}
         </div>
+        <p class="story-pre-brief-desc">
+          Antes da estreia na Série A contra <strong>${escapeHtml(nextRivalName)}</strong>, você tem <strong>${remDays} ${remDays === 1 ? "dia" : "dias"}</strong> livres: escolha um local no mapa para evoluir o time ou jogar um <strong>Amistoso</strong>, ou ajuste formação e reservas nas abas <strong>Time</strong> e <strong>Táticas</strong> acima. Se quiser estrear agora, clique em <strong>Iniciar Série A</strong>.
+        </p>
+        ${teamAttrsHTML}
       </div>
 
       ${buildTeamEnergyBarHTML(false)}
       ${getStoryInjuryBannerHTML(curE)}
 
-      ${friendlyPickerHTML || `
-        <div class="story-preseason-actions-grid">
-          <button type="button" class="story-pre-action-card is-train" id="btn-preseason-train">
-            <span class="spac-badge">+2 STATUS · +75 XP</span>
-            <h3>Treino Extra Intensivo</h3>
-            <p>Evolui FOR/TEC/DEF/VEL/FIS de todos os 11 titulares em -16% Energia.${curE < 42 ? " ⚠️ Risco muscular!" : ""}</p>
-          </button>
-          <button type="button" class="story-pre-action-card is-friendly" id="btn-preseason-friendly">
-            <span class="spac-badge">3 CLUBES SCOUTS</span>
-            <h3>Amistoso Preparatório</h3>
-            <p>Escolha Leve, Equilibrado ou Forte (jogadores scouts &lt;80 fora da Série A) para ganhar XP e notas reais.</p>
-          </button>
-          <button type="button" class="story-pre-action-card is-rest" id="btn-preseason-rest">
-            <span class="spac-badge">+24% ENERGIA · DM -1J</span>
-            <h3>Descanso &amp; Integração</h3>
-            <p>Recupera fôlego do elenco, soma +3% Entrosamento e acelera recuperação de atletas no DM.</p>
-          </button>
-        </div>
-      `}
+      ${friendlyPickerHTML || preMapHTML}
 
       ${pre.log?.length > 0 ? `
         <div class="story-preseason-log">
@@ -2179,17 +2377,26 @@ function renderStoryPreseasonScreen() {
     });
   }
 
-  const trainBtn = document.getElementById("btn-preseason-train");
-  if (trainBtn) trainBtn.addEventListener("click", runStoryPreseasonTraining);
-  const restBtn = document.getElementById("btn-preseason-rest");
-  if (restBtn) restBtn.addEventListener("click", runStoryPreseasonRest);
-  const friendBtn = document.getElementById("btn-preseason-friendly");
-  if (friendBtn) {
-    friendBtn.addEventListener("click", () => {
-      pre.pickingFriendly = true;
-      renderStoryPreseasonScreen();
+  container.querySelectorAll("[data-preseason-loc]").forEach((locEl) => {
+    locEl.addEventListener("click", () => {
+      if (locEl.classList?.contains("is-disabled") || locEl.disabled) return;
+      const locId = locEl.getAttribute("data-preseason-loc");
+      if (locId === "friendly") {
+        pre.pickingFriendly = true;
+        renderStoryPreseasonScreen();
+      } else if (locId === "train") {
+        runStoryPreseasonTraining();
+      } else if (locId === "city") {
+        runStoryPreseasonCityPrep();
+      } else if (locId === "scrimmage") {
+        runStoryPreseasonScrimmage();
+      } else if (locId === "rest") {
+        const restCurE = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
+        const injCnt = typeof countStoryInjuredPlayers === "function" ? countStoryInjuredPlayers() : 0;
+        if (restCurE < 95 || injCnt > 0) runStoryPreseasonRest();
+      }
     });
-  }
+  });
   const cancelBtn = document.getElementById("btn-cancel-friendly-pick");
   if (cancelBtn) {
     cancelBtn.addEventListener("click", () => {
