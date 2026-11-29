@@ -991,6 +991,12 @@ function startStorySerieACampaign() {
   state.storyRun.preseason = {
     dayIndex: 0,
     maxDays: 3,
+    actionsLeft: 3,
+    maxActionsPerDay: 3,
+    friendlyPlayedToday: false,
+    lastFriendlySummary: null,
+    dayDialogueSeen: {},
+    lastDialogueReaction: null,
     completedDays: 0,
     pickingFriendly: false,
     log: [],
@@ -1841,24 +1847,33 @@ function beginStorySerieAFromPreseason() {
   openBetweenMatchPrep(0);
 }
 
-function advanceStoryPreseasonDay(pre, logLine, sfxKey = "prep_reward") {
+function ensurePreseasonDayFields(pre) {
+  if (!pre || typeof pre !== "object") return;
+  if (!Number.isFinite(pre.maxDays)) pre.maxDays = 3;
+  if (!Number.isFinite(pre.maxActionsPerDay)) pre.maxActionsPerDay = 3;
+  if (!Number.isFinite(pre.actionsLeft)) pre.actionsLeft = pre.maxActionsPerDay;
+  if (typeof pre.friendlyPlayedToday !== "boolean") pre.friendlyPlayedToday = false;
+  if (!pre.dayDialogueSeen || typeof pre.dayDialogueSeen !== "object") pre.dayDialogueSeen = {};
+  if (!Array.isArray(pre.log)) pre.log = [];
+}
+
+function consumeStoryPreseasonAction(pre, logLine, sfxKey = "prep_reward") {
+  ensurePreseasonDayFields(pre);
+  pre.actionsLeft = Math.max(0, pre.actionsLeft - 1);
   pre.log.unshift(logLine);
-  pre.dayIndex++;
-  pre.completedDays++;
+  if (pre.log.length > 12) pre.log = pre.log.slice(0, 12);
   pre.pickingFriendly = false;
   if (typeof playSfx === "function") playSfx(sfxKey);
-  if (pre.dayIndex >= pre.maxDays) {
-    beginStorySerieAFromPreseason();
-  } else {
-    if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
-    renderMainScreen();
-  }
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderMainScreen();
 }
 
 function runStoryPreseasonTraining() {
   const sr = state.storyRun;
   const pre = sr?.preseason;
   if (!sr || !pre || pre.dayIndex >= pre.maxDays) return;
+  ensurePreseasonDayFields(pre);
+  if (pre.actionsLeft <= 0) return;
   const day = pre.dayIndex + 1;
   const curE = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
   const lowEnergy = curE < 42;
@@ -1879,7 +1894,7 @@ function runStoryPreseasonTraining() {
     }
   }
 
-  advanceStoryPreseasonDay(
+  consumeStoryPreseasonAction(
     pre,
     `Dia ${day}: Treino Forte (+2 Status em campo, +75 XP, -16% Energia).${injuryMsg}`,
     "level_up"
@@ -1890,6 +1905,8 @@ function runStoryPreseasonCityPrep() {
   const sr = state.storyRun;
   const pre = sr?.preseason;
   if (!sr || !pre || pre.dayIndex >= pre.maxDays) return;
+  ensurePreseasonDayFields(pre);
+  if (pre.actionsLeft <= 0) return;
   const day = pre.dayIndex + 1;
   applyStorySquadAttrGain(1);
   if (state.tournament?.prepBonuses) {
@@ -1900,7 +1917,7 @@ function runStoryPreseasonCityPrep() {
     if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, 45, s.role);
   });
   if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(-10);
-  advanceStoryPreseasonDay(
+  consumeStoryPreseasonAction(
     pre,
     `Dia ${day}: Centro Tático (+1 Status em campo, +4% Entrosamento, +45 XP, -10% Energia).`,
     "prep_reward"
@@ -1911,6 +1928,8 @@ function runStoryPreseasonScrimmage() {
   const sr = state.storyRun;
   const pre = sr?.preseason;
   if (!sr || !pre || pre.dayIndex >= pre.maxDays) return;
+  ensurePreseasonDayFields(pre);
+  if (pre.actionsLeft <= 0) return;
   const day = pre.dayIndex + 1;
   if (state.tournament?.prepBonuses) {
     state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 3;
@@ -1920,7 +1939,7 @@ function runStoryPreseasonScrimmage() {
     if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, 100, s.role);
   });
   if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(-12);
-  advanceStoryPreseasonDay(
+  consumeStoryPreseasonAction(
     pre,
     `Dia ${day}: Campinho — Jogo-Treino (+100 XP no elenco, +3% Entrosamento, -12% Energia).`,
     "level_up"
@@ -1931,26 +1950,44 @@ function runStoryPreseasonRest() {
   const sr = state.storyRun;
   const pre = sr?.preseason;
   if (!sr || !pre || pre.dayIndex >= pre.maxDays) return;
+  ensurePreseasonDayFields(pre);
+  const curE = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
+  const injCnt = typeof countStoryInjuredPlayers === "function" ? countStoryInjuredPlayers() : 0;
+  if (pre.actionsLeft > 0 && curE >= 95 && injCnt === 0) return;
+
   const day = pre.dayIndex + 1;
-  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(24);
+  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(28);
   if (state.tournament?.prepBonuses) {
     state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 3;
   }
   const healed = healStoryInjuriesBy(1);
   const dmTxt = healed.length > 0 ? ` DM liberou: ${healed.join(", ")}.` : "";
-  advanceStoryPreseasonDay(
-    pre,
-    `Dia ${day}: Dormitório (+24% Energia, +3% Entrosamento).${dmTxt}`,
-    "prep_reward"
-  );
+  pre.log.unshift(`Dia ${day}: Dormitório — Virada de dia (+28% Energia, +3% Entrosamento).${dmTxt}`);
+  if (pre.log.length > 12) pre.log = pre.log.slice(0, 12);
+  pre.dayIndex++;
+  pre.completedDays++;
+  pre.actionsLeft = pre.maxActionsPerDay || 3;
+  pre.friendlyPlayedToday = false;
+  pre.lastDialogueReaction = null;
+  pre.pickingFriendly = false;
+  if (typeof playSfx === "function") playSfx("prep_reward");
+  if (pre.dayIndex >= pre.maxDays) {
+    beginStorySerieAFromPreseason();
+  } else {
+    if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+    renderMainScreen();
+  }
 }
 
 function startStoryPreseasonFriendly(clubIdx) {
   const sr = state.storyRun;
   const pre = sr?.preseason;
   const t = state.tournament;
+  if (!sr || !pre || !t) return;
+  ensurePreseasonDayFields(pre);
+  if (pre.dayIndex >= pre.maxDays || pre.actionsLeft <= 0 || pre.friendlyPlayedToday) return;
   const club = pre?.friendlyClubs?.[clubIdx];
-  if (!sr || !pre || !t || !club) return;
+  if (!club) return;
   ensureHealthyStoryStartingXI();
 
   const day = pre.dayIndex + 1;
@@ -1996,19 +2033,150 @@ function finalizeStoryFriendlyMatch(st) {
   st.storyPlayerRatings = ratings;
 
   const bonusXp = st.oppTeam?.xpReward || 85;
+  applyStorySquadAttrGain(2);
+  if (state.tournament?.prepBonuses) {
+    state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 5;
+  }
   (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
     const p = state.squad?.[s.id];
     if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, bonusXp, s.role);
   });
+  (sr?.bench || []).forEach((bp) => {
+    if (bp && typeof gainPlayerXp === "function") gainPlayerXp(bp, Math.round(bonusXp * 0.5), bp.pos || "MF");
+  });
   tickStoryInjuriesAfterMatch(st);
-  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(14);
+  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(-28);
 
   if (pre) {
+    ensurePreseasonDayFields(pre);
     const day = pre.dayIndex + 1;
-    pre.log.unshift(`Dia ${day}: Amistoso ${st.userScore}×${st.oppScore} ${st.oppTeam?.name} (+${bonusXp} XP no elenco).`);
-    pre.dayIndex = Math.min(pre.maxDays, pre.dayIndex + 1);
-    pre.completedDays++;
+    pre.actionsLeft = Math.max(0, pre.actionsLeft - 1);
+    pre.friendlyPlayedToday = true;
+    pre.lastFriendlySummary = {
+      oppName: st.oppTeam?.name || "Convidado",
+      userScore: st.userScore || 0,
+      oppScore: st.oppScore || 0
+    };
+    pre.log.unshift(
+      `Dia ${day}: Amistoso ${st.userScore}×${st.oppScore} ${st.oppTeam?.name} (+2 Status em campo, +5% Quím, +${bonusXp} XP, -28% Energia).`
+    );
+    if (pre.log.length > 12) pre.log = pre.log.slice(0, 12);
   }
+}
+
+function pickPreseasonDialogueTrio() {
+  const slots = typeof getSlots === "function" ? getSlots() : [];
+  const entries = slots.map((s) => ({ slot: s, player: state.squad?.[s.id] })).filter((x) => Boolean(x.player));
+  if (entries.length === 0) return [];
+  const capObj = typeof getActiveTeamCaptain === "function" ? getActiveTeamCaptain() : null;
+  const cap = entries.find((x) => x.player.id === capObj?.player?.id) || entries[0];
+  const fw = entries.find((x) => x.player.id !== cap.player.id && x.slot.role === "FW")
+    || entries.find((x) => x.player.id !== cap.player.id)
+    || cap;
+  const mf = entries.find((x) => x.player.id !== cap.player.id && x.player.id !== fw.player.id && (x.slot.role === "MF" || x.slot.role === "DF"))
+    || entries.find((x) => x.player.id !== cap.player.id && x.player.id !== fw.player.id)
+    || entries.find((x) => x.player.id !== cap.player.id)
+    || cap;
+  return [cap, fw, mf];
+}
+
+function buildStoryPreseasonDayDialogue(day, sr, t) {
+  const trio = pickPreseasonDialogueTrio();
+  if (trio.length === 0) return null;
+  const [cap, fw, mf] = trio;
+  const teamName = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Nosso Clube";
+  const nextRival = t?.stages?.[0]?.oppTeam?.name || "o primeiro rival";
+  const fwMove = (fw.player && typeof getPrimaryMoveForRole === "function" && getPrimaryMoveForRole(fw.player, fw.slot.role))
+    || fw.player?.hissatsu
+    || "minha melhor técnica";
+  const mfMove = (mf.player && typeof getPrimaryMoveForRole === "function" && getPrimaryMoveForRole(mf.player, mf.slot.role))
+    || mf.player?.hissatsu
+    || "nossa saída de bola";
+  const lastFr = sr?.preseason?.lastFriendlySummary;
+
+  const mkSpeaker = (entry) => ({
+    name: entry.player.name,
+    role: entry.slot.role,
+    sprite: getPlayerFormSprite(entry.player, entry.slot.role)
+  });
+
+  if (day === 1) {
+    return {
+      title: "Dia 1 • Primeiro Encontro no CT",
+      subtitle: "Jogadores de times diferentes se reunindo pela 1ª vez",
+      lines: [
+        { ...mkSpeaker(cap), text: `Pessoal, acabamos de montar o elenco de ${teamName}! Cada um veio de um canto — precisamos nos conhecer dentro de campo.` },
+        { ...mkSpeaker(fw), text: `Se o passe entrar limpo perto da área pra encaixar ${fwMove}, eu garanto o perigo lá na frente!` },
+        { ...mkSpeaker(mf), text: `Ainda não pegamos ritmo juntos com ${mfMove}. Um Amistoso hoje ou treino no mapa vai dizer onde precisamos ajustar!` }
+      ],
+      choices: [
+        { label: "Vamos entrosar rápido e testar num Amistoso!", effect: { type: "chem", val: 3 }, reaction: "+3% Entrosamento — Elenco animado para o 1º teste em campo!" },
+        { label: "Hoje é dia de puxar treino físico forte.", effect: { type: "xp", val: 25 }, reaction: "+25 XP em campo — Titulares ligados no ritmo de treino!" },
+        { label: "Calma: primeiro vamos alinhar tática e funções.", effect: { type: "attr", val: 1 }, reaction: "+1 Status em campo — Posicionamento alinhado antes da ação!" }
+      ]
+    };
+  }
+  if (day === 2) {
+    return {
+      title: "Dia 2 • Ajustando a Engrenagem",
+      subtitle: lastFr ? `Pós-Amistoso vs ${lastFr.oppName}` : "Segundo dia de entrosamento",
+      lines: [
+        { ...mkSpeaker(mf), text: lastFr
+          ? `Depois daquele ${lastFr.userScore}×${lastFr.oppScore} contra ${lastFr.oppName}, já deu pra ler onde a bola corre melhor no meio!`
+          : `Dia 1 passou e a conversa no vestiário tá solta — só falta testar essa linha de passe contra alguém de fora!` },
+        { ...mkSpeaker(fw), text: `Começando a entender o tempo da sua bola. Mais um ajuste no mapa e vamos incomodar muito ${nextRival}!` },
+        { ...mkSpeaker(cap), text: `Temos 3 ações hoje antes de descansar. Qual a prioridade do Dia 2, técnico?` }
+      ],
+      choices: [
+        { label: "Focar na tabela rápida entre meio e ataque!", effect: { type: "chem", val: 4 }, reaction: "+4% Entrosamento — Conexão meio-ataque mais afiada!" },
+        { label: "Lapidar fundamentos e finalizações.", effect: { type: "xp", val: 30 }, reaction: "+30 XP em campo — Mais precisão nos passes e chutes!" },
+        { label: "Dosar o ritmo para não estourar o elenco.", effect: { type: "energy", val: 6 }, reaction: "+6% Energia — Grupo dosando fôlego com inteligência." }
+      ]
+    };
+  }
+  return {
+    title: `Dia 3 • Véspera da Série A vs ${nextRival}`,
+    subtitle: "Últimos acertos antes da estreia oficial",
+    lines: [
+      { ...mkSpeaker(cap), text: `Último dia da pré-temporada! Aquele grupo estranho do Dia 1 já virou um time de verdade pra enfrentar ${nextRival}.` },
+      { ...mkSpeaker(fw), text: `Se fecharmos o dia inteiros, entro amanhã pronto pra soltar ${fwMove} no primeiro espaço que abrir!` },
+      { ...mkSpeaker(mf), text: `Formação, capitão e última olhada na tabela — comando é seu antes da rodada 1, professor!` }
+    ],
+    choices: [
+      { label: "Mentalidade agressiva: ganhar duelos desde o 1º minuto!", effect: { type: "attr", val: 1 }, reaction: "+1 Status em campo — Time pronto para pressionar!" },
+      { label: "Fechar o vestiário unido como uma família!", effect: { type: "chem", val: 4 }, reaction: "+4% Entrosamento — Espírito de grupo no auge!" },
+      { label: "Pés leves e cabeça fria para a estreia.", effect: { type: "energy", val: 8 }, reaction: "+8% Energia — Elenco descansado e focado na Rodada 1!" }
+    ]
+  };
+}
+
+function applyStoryPreseasonDialogueChoice(choiceIdx) {
+  const sr = state.storyRun;
+  const pre = sr?.preseason;
+  if (!sr || !pre) return;
+  ensurePreseasonDayFields(pre);
+  const day = Math.min(pre.maxDays, pre.dayIndex + 1);
+  const dlg = buildStoryPreseasonDayDialogue(day, sr, state.tournament);
+  pre.dayDialogueSeen[day] = true;
+  const picked = dlg?.choices?.[choiceIdx] || null;
+  if (picked?.effect) {
+    if (picked.effect.type === "chem" && state.tournament?.prepBonuses) {
+      state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + picked.effect.val;
+    } else if (picked.effect.type === "attr") {
+      applyStorySquadAttrGain(picked.effect.val || 1);
+    } else if (picked.effect.type === "xp") {
+      (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
+        const p = state.squad?.[s.id];
+        if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, picked.effect.val || 25, s.role);
+      });
+    } else if (picked.effect.type === "energy" && typeof adjustTeamEnergy === "function") {
+      adjustTeamEnergy(picked.effect.val || 6);
+    }
+    pre.lastDialogueReaction = picked.reaction || "Elenco respondeu bem ao papo no vestiário!";
+  }
+  if (typeof playSfx === "function") playSfx("prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderMainScreen();
 }
 
 function renderStoryPreseasonScreen() {
@@ -2018,7 +2186,11 @@ function renderStoryPreseasonScreen() {
   const t = state.tournament;
   if (!container || !sr || !pre || !t) return;
 
+  ensurePreseasonDayFields(pre);
   const day = Math.min(pre.maxDays, pre.dayIndex + 1);
+  const actionsLeft = pre.actionsLeft;
+  const maxActions = pre.maxActionsPerDay || 3;
+  const isNight = actionsLeft <= 0;
   const stats = calcSquadStats();
   const curE = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
   const unread = sr.unreadNews || 0;
@@ -2047,15 +2219,17 @@ function renderStoryPreseasonScreen() {
 
   const benchList = Array.isArray(sr.bench) ? sr.bench : [];
   const injuredCount = typeof countStoryInjuredPlayers === "function" ? countStoryInjuredPlayers() : 0;
-  const canUseRest = curE < 95 || injuredCount > 0;
-  const remDays = Math.max(0, (pre.maxDays || 3) - (pre.dayIndex || 0));
+  const canUseRest = isNight || curE < 95 || injuredCount > 0;
+  const friendlyBlocked = isNight || pre.friendlyPlayedToday;
   const nextRivalName = t.stages?.[0]?.oppTeam?.name || "Série A";
+  const boltSvg = typeof buildInazumaBoltSVG === "function" ? buildInazumaBoltSVG("inline-svg-icon") : "";
+
   const friendlyPickerHTML = pre.pickingFriendly ? `
     <div class="story-friendly-picker">
       <div class="story-friendly-picker-head">
         <div>
-          <strong>Amistosos no Estádio • Escolha o Adversário</strong>
-          <small style="display:block; font-size:0.72rem; color:#93c5fd; margin-top:2px;">Clubes convidados fora da Série A (nomes inéditos e emblemas clássicos) para ganhar XP e testar escalação.</small>
+          <strong>Amistosos no Estádio • Escolha o Adversário (1 por dia)</strong>
+          <small style="display:block; font-size:0.72rem; color:#93c5fd; margin-top:2px;">Cansa -28% Energia, mas evolui +2 Status, +5% Entrosamento e XP em todo o elenco.</small>
         </div>
         <button type="button" class="ie-cmd-btn" id="btn-cancel-friendly-pick" style="padding:5px 12px; font-size:0.72rem; background:#334155;"><span>← Voltar ao Mapa</span></button>
       </div>
@@ -2081,89 +2255,102 @@ function renderStoryPreseasonScreen() {
   const preLocations = [
     {
       id: "friendly",
-      locLabel: "Amistoso",
-      title: "Estádio • Jogar Amistoso (3 Clubes Convidados)",
+      locLabel: pre.friendlyPlayedToday ? "Amistoso (Feito)" : "Amistoso (-28%)",
+      title: isNight
+        ? "Anoiteceu — descanse no Dormitório para virar o dia"
+        : pre.friendlyPlayedToday
+        ? "Limite de 1 Amistoso por dia já atingido hoje"
+        : "Estádio • 1 Amistoso por dia (-28% Energia, +2 Status, +5% Entrosamento e XP)",
       badgeIcon: UI.ffLogo || UI.stadiumBg || "",
       subIcon: UI.iconBattleVR || UI.ffLogo || "",
       mapX: 74,
       mapY: 28,
-      tagTxt: "3 Clubes",
-      tagCls: "is-gain",
+      tagTxt: isNight ? "Noite" : pre.friendlyPlayedToday ? "Feito Hoje" : "-28% · 1/dia",
+      tagCls: friendlyBlocked ? "is-cost" : "is-gain",
       extraCls: "is-friendly-pin",
-      effectTxt: "Testar XI + ganhar XP real",
-      disabled: false
+      disabled: friendlyBlocked
     },
     {
       id: "train",
-      locLabel: "Treino Forte",
-      title: "Treino Forte • +2 Status em campo, +75 XP (-16% Energia)",
+      locLabel: "Treino (+2 St)",
+      title: isNight
+        ? "Anoiteceu — descanse no Dormitório"
+        : "Treino Forte • +2 Status em campo, +75 XP (-16% Energia)",
       badgeIcon: UI.iconSecretTrain || UI.keshinPegasus || "",
       subIcon: UI.iconSpecialTrainVR || UI.steelTowerIcon || "",
       mapX: 82,
       mapY: 66,
-      tagTxt: "-16%",
+      tagTxt: isNight ? "Noite" : "-16%",
       tagCls: "is-cost",
       extraCls: "",
-      effectTxt: "+2 Status · +75 XP (-16%)",
-      disabled: false
+      disabled: isNight
     },
     {
       id: "city",
-      locLabel: "Centro Tático",
-      title: "Centro Tático • +1 Status, +4% Entrosamento, +45 XP (-10% Energia)",
+      locLabel: "Tático (+1 St/+4%Q)",
+      title: isNight
+        ? "Anoiteceu — descanse no Dormitório"
+        : "Centro Tático • +1 Status, +4% Entrosamento, +45 XP (-10% Energia)",
       badgeIcon: UI.iconShopBag || UI.itemShoesLegend || "",
       subIcon: UI.iconShopBoots || UI.itemShoesLegend || "",
       mapX: 50,
       mapY: 46,
-      tagTxt: "-10%",
+      tagTxt: isNight ? "Noite" : "-10%",
       tagCls: "is-cost",
       extraCls: "",
-      effectTxt: "+1 Status · +4% Quím (-10%)",
-      disabled: false
+      disabled: isNight
     },
     {
       id: "scrimmage",
-      locLabel: "Campinho",
-      title: "Campinho • Jogo-Treino (+100 XP no elenco, +3% Entrosamento, -12% Energia)",
+      locLabel: "Campinho (+100 XP)",
+      title: isNight
+        ? "Anoiteceu — descanse no Dormitório"
+        : "Campinho • Jogo-Treino (+100 XP no elenco, +3% Entrosamento, -12% Energia)",
       badgeIcon: UI.iconCampinho || UI.ffLogo || "",
       subIcon: UI.iconBattleVR || UI.ffLogo || "",
       mapX: 31,
       mapY: 71,
-      tagTxt: "-12%",
+      tagTxt: isNight ? "Noite" : "-12%",
       tagCls: "is-cost",
       extraCls: "",
-      effectTxt: "+100 XP · +3% Quím (-12%)",
-      disabled: false
+      disabled: isNight
     },
     {
       id: "rest",
-      locLabel: "Dormitório",
-      title: canUseRest
-        ? "Dormitório • Recupera +24% Energia, +3% Entrosamento e cura -1J DM"
-        : `Energia cheia (${curE}%) — treine ou jogue antes de descansar`,
+      locLabel: isNight ? "Dormitório (Virar Dia)" : "Dormitório",
+      title: isNight
+        ? `Dormitório • Encerra o Dia ${day} (+28% Energia, +3% Quím, -1J DM)`
+        : canUseRest
+        ? "Dormitório • Descansa e vira o dia antecipado (+28% Energia, +3% Quím, -1J DM)"
+        : `Energia cheia (${curE}%) — use suas ações do dia antes de descansar`,
       badgeIcon: UI.raimonEmblem || UI.iconDestVR || UI.ffLogo || "",
       subIcon: UI.onigiriIcon || UI.sportsDrink || UI.tpPendant || "",
       mapX: 19,
       mapY: 46,
-      tagTxt: canUseRest ? "+24%" : `Cheia (${curE}%)`,
+      tagTxt: isNight ? "Virar Dia +28%" : canUseRest ? "+28%" : `Cheia (${curE}%)`,
       tagCls: canUseRest ? "is-gain" : "is-cost",
-      extraCls: `is-rest-pin ${canUseRest ? "is-rest-open" : ""}`,
-      effectTxt: canUseRest ? "+24% Energia · -1J DM" : "Disponível após gastar energia",
+      extraCls: `is-rest-pin ${isNight ? "is-night-highlight" : canUseRest ? "is-rest-open" : ""}`,
       disabled: !canUseRest
     }
   ];
 
   const preMapImgSrc = UI.inazumaMap || UI.locTown || UI.stadiumBg;
+  const mapTopText = isNight
+    ? day < pre.maxDays
+      ? `Anoiteceu no Dia ${day} • Clique no Dormitório para ir ao Dia ${day + 1}`
+      : "Noite do último dia • Clique no Dormitório para iniciar a Série A!"
+    : `Dia ${day}/${pre.maxDays} • ${actionsLeft}/${maxActions} ações hoje • Toque em um local no mapa`;
+
   const preMapHTML = preMapImgSrc ? `
-    <div class="prep-inazuma-map-stage is-preseason-map">
+    <div class="prep-inazuma-map-stage is-preseason-map ${isNight ? "is-night-mode" : ""}">
       <img class="prep-inazuma-map-img" src="${preMapImgSrc}" alt="Mapa da Cidade na Pré-Temporada" />
       <div class="prep-inazuma-map-shade"></div>
       <div class="prep-map-header-tag">
-        <span>Pré-Temporada • Dia ${day}/${pre.maxDays} • Escolha um ponto no mapa</span>
+        <span>${mapTopText}</span>
       </div>
       <div class="prep-map-footer-tag">
         ${UI.iconDestVR ? `<img src="${UI.iconDestVR}" alt="" />` : ""}
-        <span>Inazuma • Preparação</span>
+        <span>${isNight ? "Noite em Inazuma" : "Inazuma • Dia " + day}</span>
       </div>
       ${preLocations
         .map(
@@ -2180,14 +2367,42 @@ function renderStoryPreseasonScreen() {
         )
         .join("")}
     </div>
-    <div class="story-pre-guide">
-      <div class="story-pre-legend">
-        ${preLocations
+  ` : "";
+
+  const activeDialogue = !pre.dayDialogueSeen[day] && !pre.pickingFriendly
+    ? buildStoryPreseasonDayDialogue(day, sr, t)
+    : null;
+  const dialogueCardHTML = activeDialogue ? `
+    <div class="story-pre-dialogue-card">
+      <div class="spd-head">
+        <div>
+          <span class="spd-badge">${boltSvg} RESENHA DO ELENCO</span>
+          <h4>${escapeHtml(activeDialogue.title)}</h4>
+          <small>${escapeHtml(activeDialogue.subtitle)}</small>
+        </div>
+        <button type="button" class="spd-skip-btn" id="btn-skip-pre-dialogue">✕ Fechar</button>
+      </div>
+      <div class="spd-lines">
+        ${activeDialogue.lines
           .map(
-            (loc) => `
-          <button type="button" class="story-pre-legend-chip ${loc.id === "friendly" ? "is-friendly" : ""} ${loc.disabled ? "is-disabled" : ""}" data-preseason-loc="${loc.id}" ${loc.disabled ? "disabled" : ""}>
-            <strong>${loc.locLabel}</strong>
-            <span>${loc.effectTxt}</span>
+            (ln) => `
+          <div class="spd-line">
+            <img class="spd-avatar" src="${ln.sprite}" alt="${escapeHtmlAttr(ln.name)}" />
+            <div class="spd-bubble">
+              <div class="spd-speaker">${posIconHTML(ln.role, true)} <strong>${escapeHtml(ln.name)}</strong></div>
+              <p>${escapeHtml(ln.text)}</p>
+            </div>
+          </div>
+        `
+          )
+          .join("")}
+      </div>
+      <div class="spd-choices">
+        ${activeDialogue.choices
+          .map(
+            (ch, idx) => `
+          <button type="button" class="spd-choice-btn" data-pre-dialogue-choice="${idx}">
+            <span>${escapeHtml(ch.label)}</span>
           </button>
         `
           )
@@ -2198,6 +2413,7 @@ function renderStoryPreseasonScreen() {
 
   const preStepsHTML = `
     <div class="story-pre-steps">
+      <span class="story-pre-actions-badge">${boltSvg} ${actionsLeft}/${maxActions} Ações Hoje</span>
       ${[1, 2, 3]
         .map((n) => {
           const isDone = n - 1 < (pre.dayIndex || 0);
@@ -2205,7 +2421,7 @@ function renderStoryPreseasonScreen() {
           return `<span class="story-pre-step ${isDone ? "is-done" : isCur ? "is-current" : ""}">${isDone ? "✓ " : ""}Dia ${n}</span>`;
         })
         .join("")}
-      <span class="story-pre-step is-goal">Série A (Rodada 1)</span>
+      <span class="story-pre-step is-goal">Série A</span>
     </div>
   `;
 
@@ -2233,6 +2449,9 @@ function renderStoryPreseasonScreen() {
 
   let tabBodyHTML = "";
   if (activeTab === "preseason") {
+    const descLine = isNight
+      ? `Suas <strong>${maxActions} ações</strong> do Dia ${day} acabaram! Vá ao <strong>Dormitório</strong> no mapa para descansar (+28% Energia) e ${day < pre.maxDays ? `avançar ao Dia ${day + 1}` : "abrir a Série A"}.`
+      : `Antes de estrear contra <strong>${escapeHtml(nextRivalName)}</strong>, você tem <strong>${maxActions} ações por dia</strong> durante 3 dias no mapa (máx. <strong>1 Amistoso/dia</strong>). Ajuste formação e titulares na aba <strong>Time</strong> ou vá direto pela barra superior.`;
     tabBodyHTML = `
       <div class="story-pre-briefing">
         <div class="story-pre-brief-head">
@@ -2242,15 +2461,14 @@ function renderStoryPreseasonScreen() {
           </div>
           ${preStepsHTML}
         </div>
-        <p class="story-pre-brief-desc">
-          Antes da estreia na Série A contra <strong>${escapeHtml(nextRivalName)}</strong>, você tem <strong>${remDays} ${remDays === 1 ? "dia" : "dias"}</strong> livres: escolha um local no mapa para evoluir o time ou jogar um <strong>Amistoso</strong>, ou ajuste formação e reservas nas abas <strong>Time</strong> e <strong>Táticas</strong> acima. Se quiser estrear agora, clique em <strong>Iniciar Série A</strong>.
-        </p>
+        <p class="story-pre-brief-desc">${descLine}</p>
         ${teamAttrsHTML}
       </div>
 
       ${buildTeamEnergyBarHTML(false)}
       ${getStoryInjuryBannerHTML(curE)}
-
+      ${pre.lastDialogueReaction ? `<div class="story-pre-reaction-toast">${boltSvg} <span>${escapeHtml(pre.lastDialogueReaction)}</span></div>` : ""}
+      ${dialogueCardHTML}
       ${friendlyPickerHTML || preMapHTML}
 
       ${pre.log?.length > 0 ? `
@@ -2377,11 +2595,27 @@ function renderStoryPreseasonScreen() {
     });
   }
 
+  container.querySelectorAll("[data-pre-dialogue-choice]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-pre-dialogue-choice"));
+      applyStoryPreseasonDialogueChoice(Number.isFinite(idx) ? idx : 0);
+    });
+  });
+  const skipDlgBtn = document.getElementById("btn-skip-pre-dialogue");
+  if (skipDlgBtn) {
+    skipDlgBtn.addEventListener("click", () => {
+      pre.dayDialogueSeen[day] = true;
+      if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+      renderStoryPreseasonScreen();
+    });
+  }
+
   container.querySelectorAll("[data-preseason-loc]").forEach((locEl) => {
     locEl.addEventListener("click", () => {
       if (locEl.classList?.contains("is-disabled") || locEl.disabled) return;
       const locId = locEl.getAttribute("data-preseason-loc");
       if (locId === "friendly") {
+        if (pre.actionsLeft <= 0 || pre.friendlyPlayedToday) return;
         pre.pickingFriendly = true;
         renderStoryPreseasonScreen();
       } else if (locId === "train") {
@@ -2391,9 +2625,7 @@ function renderStoryPreseasonScreen() {
       } else if (locId === "scrimmage") {
         runStoryPreseasonScrimmage();
       } else if (locId === "rest") {
-        const restCurE = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
-        const injCnt = typeof countStoryInjuredPlayers === "function" ? countStoryInjuredPlayers() : 0;
-        if (restCurE < 95 || injCnt > 0) runStoryPreseasonRest();
+        runStoryPreseasonRest();
       }
     });
   });

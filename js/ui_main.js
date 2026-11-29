@@ -1142,15 +1142,22 @@ function renderTournamentScreen() {
     if (st.isStoryFriendly) {
       const pre = state.storyRun?.preseason;
       const donePre = Boolean(pre && pre.dayIndex >= pre.maxDays);
+      const actLeft = Number(pre?.actionsLeft ?? 0);
+      const dayNum = Math.min(pre?.maxDays || 3, (pre?.dayIndex || 0) + 1);
+      const nextStepNote = donePre
+        ? "Pré-temporada concluída — hora da Série A!"
+        : actLeft > 0
+        ? `Dia ${dayNum}/${pre?.maxDays || 3} • ${actLeft} ${actLeft === 1 ? "ação restante" : "ações restantes"} hoje no mapa.`
+        : `Anoiteceu no Dia ${dayNum}/${pre?.maxDays || 3} — vá ao Dormitório para virar o dia!`;
       const fResTxt = st.won ? "Vitória no Amistoso!" : st.isDraw ? "Empate no Amistoso!" : `Teste concluído vs ${st.oppTeam.name}`;
       postMatchBarHTML = `
         <div class="match-finish-bar ${st.won ? "is-win" : st.isDraw ? "" : "is-loss"}">
           <div>
             <strong>${fResTxt}</strong>
-            <span>XP, entrosamento e notas 0–10 aplicados! ${donePre ? "Pré-temporada concluída — hora da Série A!" : `Progresso: Dia ${pre?.dayIndex || 1}/${pre?.maxDays || 3}.`}</span>
+            <span>+2 Status em campo, +5% Entrosamento, XP e notas 0–10 aplicados! ${nextStepNote}</span>
           </div>
           <button class="ie-cmd-btn ie-cmd-green" id="btn-continue-preseason">
-            <span>${donePre ? "Iniciar Série A (Rodada 1) →" : "Continuar Pré-Temporada →"}</span>
+            <span>${donePre ? "Iniciar Série A (Rodada 1) →" : "Voltar ao Mapa →"}</span>
           </button>
         </div>
       `;

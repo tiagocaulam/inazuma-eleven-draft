@@ -14796,57 +14796,166 @@ body.phase-menu .screen-card,
   box-shadow: 0 0 16px rgba(74, 222, 128, 0.52);
 }
 
-.story-pre-guide {
-  margin-top: 10px;
+.story-pre-actions-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.69rem;
+  font-weight: 900;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.6);
+  color: #fef08a;
 }
 
-.story-pre-legend {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px;
+.story-pre-reaction-toast {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: rgba(20, 83, 45, 0.55);
+  border: 1px solid rgba(74, 222, 128, 0.52);
+  color: #dcfce7;
+  font-size: 0.76rem;
+  font-weight: 800;
 }
 
-.story-pre-legend-chip {
+.story-pre-dialogue-card {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 8px 10px;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
   border-radius: 10px;
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  background: rgba(15, 23, 42, 0.82);
-  color: #f8fafc;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.16s ease, transform 0.12s ease, background-color 0.16s ease;
+  background: linear-gradient(135deg, rgba(11, 27, 68, 0.94), rgba(15, 23, 42, 0.96));
+  border: 1.5px solid rgba(56, 189, 248, 0.36);
+  border-left: 5px solid var(--ie-gold);
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.42);
 }
 
-.story-pre-legend-chip:hover:not(:disabled) {
-  border-color: #7dd3fc;
-  background: rgba(30, 58, 138, 0.6);
-  transform: translateY(-1px);
+.spd-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-.story-pre-legend-chip.is-friendly {
-  border-color: rgba(74, 222, 128, 0.52);
-  background: rgba(20, 83, 45, 0.38);
+.spd-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.64rem;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  color: var(--ie-gold);
+  letter-spacing: 0.4px;
 }
 
-.story-pre-legend-chip.is-disabled {
-  opacity: 0.52;
-  cursor: not-allowed;
-}
-
-.story-pre-legend-chip strong {
-  font-size: 0.76rem;
+.spd-head h4 {
+  margin: 2px 0 0;
+  font-size: 0.94rem;
   font-weight: 900;
   color: #fff;
 }
 
-.story-pre-legend-chip span {
-  font-size: 0.68rem;
-  font-weight: 700;
+.spd-head small {
+  font-size: 0.72rem;
   color: #93c5fd;
+  font-weight: 700;
+}
+
+.spd-skip-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.spd-skip-btn:hover {
+  border-color: var(--ie-gold);
+  color: #fff;
+}
+
+.spd-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.spd-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.76);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+}
+
+.spd-avatar {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: rgba(30, 58, 138, 0.45);
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  flex-shrink: 0;
+}
+
+.spd-bubble {
+  min-width: 0;
+  flex: 1;
+}
+
+.spd-speaker {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  color: #fde047;
+  margin-bottom: 2px;
+}
+
+.spd-bubble p {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: #e2e8f0;
+}
+
+.spd-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.spd-choice-btn {
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1.5px solid rgba(56, 189, 248, 0.4);
+  background: linear-gradient(180deg, #1d428a 0%, #0f265c 100%);
+  color: #f8fafc;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #050f2b;
+  transition: border-color 0.14s ease, transform 0.12s ease, filter 0.14s ease;
+}
+
+.spd-choice-btn:hover {
+  border-color: var(--ie-gold);
+  filter: brightness(1.12);
+  transform: translateY(-1px);
 }
 
 @media (max-width: 720px) {
@@ -14919,7 +15028,11 @@ body.phase-menu .screen-card,
     padding: 10px;
   }
 
-  .story-pre-legend {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .story-pre-dialogue-card {
+    padding: 10px;
+  }
+
+  .spd-choices {
+    grid-template-columns: 1fr;
   }
 }
