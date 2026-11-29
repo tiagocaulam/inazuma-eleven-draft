@@ -1058,7 +1058,9 @@ function startStorySerieACampaign() {
     dayDialogueSeen: {},
     lastDialogueReaction: null,
     completedDays: 0,
+    viewPhase: "MAP",
     pickingFriendly: false,
+    lastReport: null,
     teamChats: [],
     inazapOpen: false,
     activeChatId: null,
@@ -2095,7 +2097,111 @@ function ensurePreseasonDayFields(pre) {
   if (typeof pre.inazapOpen !== "boolean") pre.inazapOpen = false;
   if (pre.activeChatId === undefined) pre.activeChatId = null;
   if (!Array.isArray(pre.log)) pre.log = [];
+  const validPhases = ["MAP", "TRAIN_PICK", "FRIENDLY_PICK", "REST_PICK", "REPORT"];
+  if (!validPhases.includes(pre.viewPhase)) {
+    pre.viewPhase = pre.pickingFriendly ? "FRIENDLY_PICK" : "MAP";
+  }
+  if (pre.viewPhase === "REPORT" && !pre.lastReport) pre.viewPhase = "MAP";
+  pre.pickingFriendly = pre.viewPhase === "FRIENDLY_PICK";
+  if (pre.lastReport === undefined) pre.lastReport = null;
 }
+
+const STORY_PRESEASON_ATTR_META = {
+  for: "FOR",
+  tec: "TEC",
+  def: "DEF",
+  vel: "VEL",
+  fis: "FIS"
+};
+
+function applyStoryTargetedAttrGain(player, deltas = {}) {
+  if (!player || !deltas || typeof deltas !== "object") return [];
+  if (!player.bonusStats) player.bonusStats = { for: 0, tec: 0, def: 0, vel: 0, fis: 0 };
+  const applied = [];
+  ["for", "tec", "def", "vel", "fis"].forEach((k) => {
+    const val = Math.round(Number(deltas[k]) || 0);
+    if (val > 0) {
+      player.bonusStats[k] = (player.bonusStats[k] || 0) + val;
+      applied.push({ key: k, label: STORY_PRESEASON_ATTR_META[k], delta: val });
+    }
+  });
+  return applied;
+}
+
+function computeStorySectorAvg(roles = null) {
+  const slots = typeof getSlots === "function" ? getSlots() : [];
+  const targetSet = Array.isArray(roles) && roles.length > 0 ? new Set(roles) : null;
+  let sum = 0;
+  let cnt = 0;
+  slots.forEach((sl) => {
+    if (targetSet && !targetSet.has(sl.role)) return;
+    const p = state.squad?.[sl.id];
+    if (!p) return;
+    sum += getPlayerAttrAvg(p, sl.role);
+    cnt++;
+  });
+  return cnt > 0 ? Math.round((sum / cnt) * 10) / 10 : 75;
+}
+
+const STORY_PRESEASON_DRILLS = [
+  {
+    key: "attack",
+    badge: "ATAQUE",
+    rarityCls: "rarity-nv3",
+    scope: "FOCO: ATAQUE (FW)",
+    title: "Treino de Ataque & Finalização",
+    buffPill: "+3 FOR · +2 VEL · +1 TEC · +110 XP (FW)",
+    summary: "Prioriza seus atacantes (FW) em chutes, arranques e finalizações. MFs ganham +1 TEC (+45 XP), GKs +1 DEF (+40 XP) e DFs +30 XP.",
+    focusSectorLabel: "Ataque (FW)",
+    focusRoles: ["FW"],
+    energyCost: 14,
+    chemGain: 0,
+    byRole: {
+      FW: { attrs: { for: 3, vel: 2, tec: 1 }, xp: 110 },
+      MF: { attrs: { tec: 1 }, xp: 45 },
+      GK: { attrs: { def: 1 }, xp: 40 },
+      DF: { attrs: {}, xp: 30 }
+    }
+  },
+  {
+    key: "midfield",
+    badge: "MEIO-CAMPO",
+    rarityCls: "rarity-nv2",
+    scope: "FOCO: MEIO (MF)",
+    title: "Treino de Meio-Campo & Armação",
+    buffPill: "+3 TEC · +2 VEL · +1 FOR · +110 XP (MF) · +4% Quím",
+    summary: "Prioriza os meias (MF) em tabelas, visão e ritmo, com jogo-treino tático (+4% Química). FW e DF ganham +1 TEC (+40 XP), GKs +30 XP.",
+    focusSectorLabel: "Meio-Campo (MF)",
+    focusRoles: ["MF"],
+    energyCost: 14,
+    chemGain: 4,
+    byRole: {
+      MF: { attrs: { tec: 3, vel: 2, for: 1 }, xp: 110 },
+      FW: { attrs: { tec: 1 }, xp: 40 },
+      DF: { attrs: { tec: 1 }, xp: 40 },
+      GK: { attrs: {}, xp: 30 }
+    }
+  },
+  {
+    key: "defense",
+    badge: "DEFESA & GOL",
+    rarityCls: "rarity-nv1",
+    scope: "FOCO: DEF & GOL",
+    title: "Treino de Defesa & Goleiro",
+    buffPill: "+3 DEF · +2 FIS · +1 TEC · +110 XP (DF/GK)",
+    summary: "Prioriza defensores e goleiro em desarmes, bolas aéreas e reflexo no gol. MFs ganham +1 FIS (+45 XP) e FWs +30 XP.",
+    focusSectorLabel: "Defesa & Goleiro (DF/GK)",
+    focusRoles: ["DF", "GK"],
+    energyCost: 14,
+    chemGain: 0,
+    byRole: {
+      DF: { attrs: { def: 3, fis: 2, tec: 1 }, xp: 110 },
+      GK: { attrs: { def: 3, fis: 2, tec: 1 }, xp: 110 },
+      MF: { attrs: { fis: 1 }, xp: 45 },
+      FW: { attrs: {}, xp: 30 }
+    }
+  }
+];
 
 function consumeStoryPreseasonAction(pre, logLine, sfxKey = "prep_reward") {
   ensurePreseasonDayFields(pre);
@@ -2108,101 +2214,175 @@ function consumeStoryPreseasonAction(pre, logLine, sfxKey = "prep_reward") {
   renderMainScreen();
 }
 
-function runStoryPreseasonTraining() {
+function executeStoryPreseasonDrill(focusKey = "attack") {
   const sr = state.storyRun;
   const pre = sr?.preseason;
   if (!sr || !pre || pre.dayIndex >= pre.maxDays) return;
   ensurePreseasonDayFields(pre);
   if (pre.actionsLeft <= 0) return;
+
+  const drill = STORY_PRESEASON_DRILLS.find((d) => d.key === focusKey) || STORY_PRESEASON_DRILLS[0];
   const day = pre.dayIndex + 1;
   const curE = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
   const lowEnergy = curE < 42;
-  applyStorySquadAttrGain(2);
-  (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
+  const chemBefore = Math.round(typeof calcSquadStats === "function" ? (calcSquadStats()?.chem || 45) : 45);
+  const sectorBefore = computeStorySectorAvg(drill.focusRoles);
+
+  const playerReports = [];
+  let levelUpCount = 0;
+  const slots = typeof getSlots === "function" ? getSlots() : [];
+  slots.forEach((s) => {
     const p = state.squad?.[s.id];
-    if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, 75, s.role);
+    if (!p) return;
+    const cfg = drill.byRole[s.role] || { attrs: {}, xp: 35 };
+    const oldLevel = typeof getPlayerLevel === "function" ? getPlayerLevel(p) : (p.level || 1);
+    const statGains = applyStoryTargetedAttrGain(p, cfg.attrs);
+    const xpRes = typeof gainPlayerXp === "function"
+      ? gainPlayerXp(p, cfg.xp || 35, s.role)
+      : { xpGained: cfg.xp || 35, levelsGained: 0, learnedMoves: [] };
+    const newLevel = typeof getPlayerLevel === "function" ? getPlayerLevel(p) : oldLevel + (xpRes.levelsGained || 0);
+    if ((xpRes.levelsGained || 0) > 0) levelUpCount++;
+    playerReports.push({
+      id: p.id,
+      name: p.name,
+      role: s.role,
+      isFocus: drill.focusRoles.includes(s.role),
+      oldLevel,
+      newLevel,
+      levelsGained: xpRes.levelsGained || 0,
+      xpGained: xpRes.xpGained || cfg.xp || 0,
+      statGains,
+      learnedMoves: Array.isArray(xpRes.learnedMoves) ? [...xpRes.learnedMoves] : []
+    });
   });
-  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(-16);
+
+  if (drill.chemGain > 0 && state.tournament?.prepBonuses) {
+    state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + drill.chemGain;
+  }
+  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(-drill.energyCost);
+  const energyAfter = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : Math.max(0, curE - drill.energyCost));
+  const chemAfter = Math.round(typeof calcSquadStats === "function" ? (calcSquadStats()?.chem || chemBefore) : chemBefore);
+  const sectorAfter = computeStorySectorAvg(drill.focusRoles);
 
   let injuryMsg = "";
   if (lowEnergy && countStoryInjuredPlayers() < 2 && Math.random() < 0.24) {
-    const fieldCands = (typeof getSlots === "function" ? getSlots() : [])
-      .filter((s) => s.role !== "GK" && state.squad?.[s.id] && !state.squad[s.id].injury);
+    const fieldCands = slots.filter((s) => s.role !== "GK" && state.squad?.[s.id] && !state.squad[s.id].injury);
     const chSlot = fieldCands[Math.floor(Math.random() * fieldCands.length)];
     if (chSlot && applyStoryInjury(state.squad[chSlot.id], 1, "Excesso de treino em baixa energia")) {
-      injuryMsg = ` ⚠️ ${state.squad[chSlot.id].name} sentiu fadiga muscular (1 jogo no DM).`;
+      injuryMsg = `${state.squad[chSlot.id].name} sentiu fadiga muscular (1 jogo no DM).`;
     }
   }
 
+  playerReports.sort((a, b) => {
+    if (Boolean(b.levelsGained) !== Boolean(a.levelsGained)) return (b.levelsGained || 0) - (a.levelsGained || 0);
+    if (Boolean(b.isFocus) !== Boolean(a.isFocus)) return (b.isFocus ? 1 : 0) - (a.isFocus ? 1 : 0);
+    return (b.xpGained || 0) - (a.xpGained || 0);
+  });
+
+  const actionsAfter = Math.max(0, pre.actionsLeft - 1);
+  pre.lastReport = {
+    kind: "TRAIN",
+    day,
+    badge: `TREINO · ${drill.badge}`,
+    title: drill.title,
+    subtitle: `${drill.focusSectorLabel} liderou o treino de hoje.${levelUpCount > 0 ? ` ${levelUpCount} jogador(es) subiram de nível!` : ""}`,
+    focusSectorLabel: drill.focusSectorLabel,
+    sectorBefore,
+    sectorAfter,
+    energyBefore: curE,
+    energyAfter,
+    chemBefore,
+    chemAfter,
+    actionsLeftAfter: actionsAfter,
+    levelUpCount,
+    injuryMsg,
+    healedNames: [],
+    players: playerReports
+  };
+  pre.viewPhase = "REPORT";
   consumeStoryPreseasonAction(
     pre,
-    `Dia ${day}: Treino Forte (+2 Status em campo, +75 XP, -16% Energia).${injuryMsg}`,
-    "level_up"
+    `Dia ${day}: ${drill.title} (${sectorBefore} → ${sectorAfter} média no setor${levelUpCount > 0 ? `, ${levelUpCount} Nv.+` : ""}).${injuryMsg ? ` ⚠️ ${injuryMsg}` : ""}`,
+    levelUpCount > 0 ? "level_up" : "prep_reward"
   );
+}
+
+function runStoryPreseasonTraining(focusKey = "attack") {
+  executeStoryPreseasonDrill(focusKey || "attack");
 }
 
 function runStoryPreseasonCityPrep() {
-  const sr = state.storyRun;
-  const pre = sr?.preseason;
-  if (!sr || !pre || pre.dayIndex >= pre.maxDays) return;
-  ensurePreseasonDayFields(pre);
-  if (pre.actionsLeft <= 0) return;
-  const day = pre.dayIndex + 1;
-  applyStorySquadAttrGain(1);
-  if (state.tournament?.prepBonuses) {
-    state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 4;
-  }
-  (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
-    const p = state.squad?.[s.id];
-    if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, 45, s.role);
-  });
-  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(-10);
-  consumeStoryPreseasonAction(
-    pre,
-    `Dia ${day}: Centro Tático (+1 Status em campo, +4% Entrosamento, +45 XP, -10% Energia).`,
-    "prep_reward"
-  );
+  executeStoryPreseasonDrill("midfield");
 }
 
 function runStoryPreseasonScrimmage() {
-  const sr = state.storyRun;
-  const pre = sr?.preseason;
-  if (!sr || !pre || pre.dayIndex >= pre.maxDays) return;
-  ensurePreseasonDayFields(pre);
-  if (pre.actionsLeft <= 0) return;
-  const day = pre.dayIndex + 1;
-  if (state.tournament?.prepBonuses) {
-    state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 3;
-  }
-  (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
-    const p = state.squad?.[s.id];
-    if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, 100, s.role);
-  });
-  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(-12);
-  consumeStoryPreseasonAction(
-    pre,
-    `Dia ${day}: Campinho — Jogo-Treino (+100 XP no elenco, +3% Entrosamento, -12% Energia).`,
-    "level_up"
-  );
+  executeStoryPreseasonDrill("midfield");
 }
 
-function runStoryPreseasonRest() {
+function executeStoryPreseasonRestOption(restKey = "sleep") {
   const sr = state.storyRun;
   const pre = sr?.preseason;
   if (!sr || !pre || pre.dayIndex >= pre.maxDays) return;
   ensurePreseasonDayFields(pre);
   const curE = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
   const injCnt = typeof countStoryInjuredPlayers === "function" ? countStoryInjuredPlayers() : 0;
-  if (pre.actionsLeft > 0 && curE >= 95 && injCnt === 0) return;
-
+  const chemBefore = Math.round(typeof calcSquadStats === "function" ? (calcSquadStats()?.chem || 45) : 45);
   const day = pre.dayIndex + 1;
-  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(28);
+
+  if (restKey === "nap" || restKey === "physio") {
+    if (pre.actionsLeft <= 0 || (curE >= 95 && injCnt === 0)) return;
+    const isPhysio = restKey === "physio";
+    const eGain = isPhysio ? 14 : 20;
+    const cGain = isPhysio ? 3 : 0;
+    if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(eGain);
+    if (cGain > 0 && state.tournament?.prepBonuses) {
+      state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + cGain;
+    }
+    const healed = isPhysio ? healStoryInjuriesBy(1) : [];
+    const energyAfter = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : Math.min(100, curE + eGain));
+    const chemAfter = Math.round(typeof calcSquadStats === "function" ? (calcSquadStats()?.chem || chemBefore) : chemBefore);
+    const actionsAfter = Math.max(0, pre.actionsLeft - 1);
+    pre.lastReport = {
+      kind: "REST",
+      day,
+      badge: isPhysio ? "FISIOTERAPIA & DM" : "DESCANSO CURTO",
+      title: isPhysio ? "Fisioterapia & Recuperação no DM" : "Descanso Curto & Lanche no Alojamento",
+      subtitle: isPhysio
+        ? `Recuperou +${eGain}% Energia, +${cGain}% Química${healed.length > 0 ? ` e liberou ${healed.join(", ")} do DM` : ""}. Continua no Dia ${day}!`
+        : `Recuperou +${eGain}% Energia sem encerrar o Dia ${day} (${actionsAfter} ação(ões) restante(s)).`,
+      focusSectorLabel: "Energia do Elenco",
+      sectorBefore: curE,
+      sectorAfter: energyAfter,
+      energyBefore: curE,
+      energyAfter,
+      chemBefore,
+      chemAfter,
+      actionsLeftAfter: actionsAfter,
+      levelUpCount: 0,
+      injuryMsg: "",
+      healedNames: healed,
+      players: []
+    };
+    pre.viewPhase = "REPORT";
+    consumeStoryPreseasonAction(
+      pre,
+      `Dia ${day}: ${isPhysio ? "Fisioterapia & DM" : "Descanso Curto"} (+${eGain}% Energia${cGain ? `, +${cGain}% Quím` : ""}${healed.length ? `, DM: ${healed.join(", ")}` : ""}).`,
+      "prep_reward"
+    );
+    return;
+  }
+
+  // Dormir e virar o dia
+  if (pre.actionsLeft > 0 && curE >= 95 && injCnt === 0) return;
+  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(30);
   if (state.tournament?.prepBonuses) {
     state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 3;
   }
   const healed = healStoryInjuriesBy(1);
   const dmTxt = healed.length > 0 ? ` DM liberou: ${healed.join(", ")}.` : "";
-  pre.log.unshift(`Dia ${day}: Dormitório — Virada de dia (+28% Energia, +3% Entrosamento).${dmTxt}`);
+  const energyAfter = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : Math.min(100, curE + 30));
+  const chemAfter = Math.round(typeof calcSquadStats === "function" ? (calcSquadStats()?.chem || chemBefore) : chemBefore);
+  pre.log.unshift(`Dia ${day}: Dormitório — Virada de dia (+30% Energia, +3% Entrosamento).${dmTxt}`);
   if (pre.log.length > 12) pre.log = pre.log.slice(0, 12);
   pre.dayIndex++;
   pre.completedDays++;
@@ -2213,12 +2393,40 @@ function runStoryPreseasonRest() {
   pre.inazapOpen = false;
   if (typeof playSfx === "function") playSfx("prep_reward");
   if (pre.dayIndex >= pre.maxDays) {
+    pre.lastReport = null;
+    pre.viewPhase = "MAP";
     beginStorySerieAFromPreseason();
   } else {
-    ensureStoryPreseasonDayChat(pre.dayIndex + 1, sr, state.tournament);
+    const nextDay = pre.dayIndex + 1;
+    ensureStoryPreseasonDayChat(nextDay, sr, state.tournament);
+    pre.lastReport = {
+      kind: "DAY_TURN",
+      day,
+      nextDay,
+      badge: `VIRADA PARA O DIA ${nextDay}`,
+      title: `Dia ${day} Encerrado • Bom Dia, Dia ${nextDay}!`,
+      subtitle: `Elenco descansou no Dormitório (+30% Energia, +3% Química) e ganhou ${pre.actionsLeft} novas ações hoje.${dmTxt}`,
+      focusSectorLabel: "Energia do Elenco",
+      sectorBefore: curE,
+      sectorAfter: energyAfter,
+      energyBefore: curE,
+      energyAfter,
+      chemBefore,
+      chemAfter,
+      actionsLeftAfter: pre.actionsLeft,
+      levelUpCount: 0,
+      injuryMsg: "",
+      healedNames: healed,
+      players: []
+    };
+    pre.viewPhase = "REPORT";
     if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
     renderMainScreen();
   }
+}
+
+function runStoryPreseasonRest(restKey = "sleep") {
+  executeStoryPreseasonRestOption(restKey || "sleep");
 }
 
 function startStoryPreseasonFriendly(clubIdx) {
@@ -2246,6 +2454,7 @@ function startStoryPreseasonFriendly(clubIdx) {
   });
   t.stages.push(friendlyStage);
   const friendlyIdx = t.stages.length - 1;
+  pre.viewPhase = "MAP";
   pre.pickingFriendly = false;
   runLiveMatchSimulation(friendlyIdx);
 }
@@ -2275,19 +2484,47 @@ function finalizeStoryFriendlyMatch(st) {
   st.storyPlayerRatings = ratings;
 
   const bonusXp = st.oppTeam?.xpReward || 85;
-  applyStorySquadAttrGain(2);
+  const energyBefore = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
+  const chemBefore = Math.round(typeof calcSquadStats === "function" ? (calcSquadStats()?.chem || 45) : 45);
+  const sectorBefore = computeStorySectorAvg(null);
+  const playerReports = [];
+  let levelUpCount = 0;
+
   if (state.tournament?.prepBonuses) {
     state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 5;
   }
   (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
     const p = state.squad?.[s.id];
-    if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, bonusXp, s.role);
+    if (!p) return;
+    const oldLevel = typeof getPlayerLevel === "function" ? getPlayerLevel(p) : (p.level || 1);
+    const deltaMap = s.role === "FW" ? { for: 1, vel: 1 } : s.role === "MF" ? { tec: 1, vel: 1 } : { def: 1, fis: 1 };
+    const statGains = applyStoryTargetedAttrGain(p, deltaMap);
+    const xpRes = typeof gainPlayerXp === "function"
+      ? gainPlayerXp(p, bonusXp, s.role)
+      : { xpGained: bonusXp, levelsGained: 0, learnedMoves: [] };
+    const newLevel = typeof getPlayerLevel === "function" ? getPlayerLevel(p) : oldLevel + (xpRes.levelsGained || 0);
+    if ((xpRes.levelsGained || 0) > 0) levelUpCount++;
+    playerReports.push({
+      id: p.id,
+      name: p.name,
+      role: s.role,
+      isFocus: true,
+      oldLevel,
+      newLevel,
+      levelsGained: xpRes.levelsGained || 0,
+      xpGained: xpRes.xpGained || bonusXp,
+      statGains,
+      learnedMoves: Array.isArray(xpRes.learnedMoves) ? [...xpRes.learnedMoves] : []
+    });
   });
   (sr?.bench || []).forEach((bp) => {
     if (bp && typeof gainPlayerXp === "function") gainPlayerXp(bp, Math.round(bonusXp * 0.5), bp.pos || "MF");
   });
   tickStoryInjuriesAfterMatch(st);
-  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(-28);
+  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(-24);
+  const energyAfter = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : Math.max(0, energyBefore - 24));
+  const chemAfter = Math.round(typeof calcSquadStats === "function" ? (calcSquadStats()?.chem || chemBefore) : chemBefore);
+  const sectorAfter = computeStorySectorAvg(null);
 
   if (pre) {
     ensurePreseasonDayFields(pre);
@@ -2299,8 +2536,30 @@ function finalizeStoryFriendlyMatch(st) {
       userScore: st.userScore || 0,
       oppScore: st.oppScore || 0
     };
+    playerReports.sort((a, b) => (b.levelsGained || 0) - (a.levelsGained || 0));
+    pre.lastReport = {
+      kind: "FRIENDLY",
+      day,
+      badge: `AMISTOSO · ${st.userScore || 0}×${st.oppScore || 0}`,
+      title: `Amistoso vs ${st.oppTeam?.name || "Convidado"} (${st.userScore || 0}×${st.oppScore || 0})`,
+      subtitle: `+1 Status em todo o XI, +5% Química e +${bonusXp} XP (${Math.round(bonusXp * 0.5)} XP para reservas).${levelUpCount > 0 ? ` ${levelUpCount} jogador(es) subiram de nível!` : ""}`,
+      focusSectorLabel: "Média Geral do XI",
+      sectorBefore,
+      sectorAfter,
+      energyBefore,
+      energyAfter,
+      chemBefore,
+      chemAfter,
+      actionsLeftAfter: pre.actionsLeft,
+      levelUpCount,
+      injuryMsg: "",
+      healedNames: [],
+      players: playerReports
+    };
+    pre.viewPhase = "REPORT";
+    pre.pickingFriendly = false;
     pre.log.unshift(
-      `Dia ${day}: Amistoso ${st.userScore}×${st.oppScore} ${st.oppTeam?.name} (+2 Status em campo, +5% Quím, +${bonusXp} XP, -28% Energia).`
+      `Dia ${day}: Amistoso ${st.userScore}×${st.oppScore} ${st.oppTeam?.name} (+1 Status geral, +5% Quím, +${bonusXp} XP, -24% Energia).`
     );
     if (pre.log.length > 12) pre.log = pre.log.slice(0, 12);
   }
@@ -2733,6 +2992,275 @@ function applyStoryPreseasonDialogueChoice(choiceIdx) {
   renderMainScreen();
 }
 
+function buildStoryPreseasonDrillPickerHTML(pre, day) {
+  const heroBg = UI.locTraining || UI.stadiumBg || "";
+  const slots = typeof getSlots === "function" ? getSlots() : [];
+  const roleCounts = { FW: 0, MF: 0, DF: 0, GK: 0 };
+  slots.forEach((sl) => {
+    if (state.squad?.[sl.id] && roleCounts[sl.role] !== undefined) roleCounts[sl.role]++;
+  });
+
+  const colsHTML = STORY_PRESEASON_DRILLS.map((drill) => {
+    const targetCount = drill.focusRoles.reduce((sum, r) => sum + (roleCounts[r] || 0), 0);
+    const curSectorAvg = computeStorySectorAvg(drill.focusRoles);
+    const drillIcon =
+      drill.key === "attack"
+        ? (UI.moveSH || UI.iconSpecialTrainVR || "")
+        : drill.key === "midfield"
+        ? (UI.moveOF || UI.iconSecretTrain || "")
+        : (UI.moveDF || UI.moveGK || "");
+    return `
+      <div class="prep-slot-col is-clickable-choice ${drill.rarityCls}" data-preseason-drill="${drill.key}">
+        <div class="prep-slot-col-header">
+          <span class="prep-slot-badge">${drill.badge}</span>
+          <span class="prep-slot-scope">${drill.scope} (${targetCount})</span>
+        </div>
+        <div class="prep-choice-card-body is-revealed-choice">
+          <div class="prep-choice-name">${drill.title}</div>
+          <div class="prep-choice-icon-wrap">
+            ${drillIcon ? `<img src="${drillIcon}" alt="" />` : ""}
+          </div>
+          <div class="prep-choice-buff-pill">${drill.buffPill}</div>
+          <div class="prep-choice-summary">${drill.summary}</div>
+          <div class="story-pre-drill-meta">Média atual do setor: <strong>${curSectorAvg}</strong> · Custo: <strong>-${drill.energyCost}% Energia</strong></div>
+          <button type="button" class="ie-cmd-btn ie-cmd-gold prep-btn-pick">
+            <span>ESCOLHER TREINO</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  return `
+    <div class="prep-triple-slot-container">
+      <div class="prep-triple-header ${heroBg ? "has-loc-hero" : ""}">
+        ${heroBg ? `<img class="prep-loc-hero-bg" src="${heroBg}" alt="Centro de Treino" />` : ""}
+        <div class="prep-loc-hero-shade"></div>
+        <div class="prep-loc-hero-content story-pre-picker-headrow">
+          <div>
+            <div style="font-size:0.68rem; font-weight:900; color:#facc15; text-transform:uppercase; letter-spacing:0.4px;">PRÉ-TEMPORADA · DIA ${day} DE ${pre.maxDays}</div>
+            <div style="font-size:1.15rem; font-weight:900; color:#fff; line-height:1.2; text-shadow:0 2px 6px rgba(0,0,0,0.8);">Centro de Treino • Escolha o Foco</div>
+            <div class="prep-triple-choose-prompt" style="font-size:0.78rem; color:#bae6fd; font-weight:800; margin-top:2px;">
+              Escolha 1 setor para priorizar (${pre.actionsLeft} ação(ões) restante(s) hoje):
+            </div>
+          </div>
+          <button type="button" class="ie-cmd-btn story-pre-picker-back" id="btn-preseason-back-map">
+            <span>← Voltar ao Mapa</span>
+          </button>
+        </div>
+      </div>
+      <div class="prep-triple-grid">${colsHTML}</div>
+    </div>
+  `;
+}
+
+function buildStoryPreseasonRestPickerHTML(pre, day, curE, injuredCount) {
+  const heroBg = UI.locRest || UI.raimonEmblem || "";
+  const isNight = (pre.actionsLeft || 0) <= 0;
+  const canDayRest = !isNight && (curE < 95 || injuredCount > 0);
+
+  const restOptions = [
+    {
+      key: "nap",
+      badge: "RECUPERAÇÃO",
+      rarityCls: "rarity-nv1",
+      scope: "CONSUME 1 AÇÃO",
+      title: "Descanso Curto & Lanche",
+      icon: UI.onigiriIcon || UI.sportsDrink || "",
+      buffPill: "+20% Energia · Continua no mesmo dia",
+      summary: `Recupera fôlego rapidamente no alojamento e mantém suas ações restantes no Dia ${day} (ex.: treinar novamente ou jogar o Amistoso).`,
+      cta: "DESCANSO CURTO",
+      disabled: !canDayRest,
+      disabledNote: isNight ? "Noite: use Encerrar Dia" : "Energia já cheia"
+    },
+    {
+      key: "physio",
+      badge: "DM & QUÍMICA",
+      rarityCls: "rarity-nv2",
+      scope: "CONSUME 1 AÇÃO",
+      title: "Fisioterapia & Departamento Médico",
+      icon: UI.tpPendant || UI.sportsDrink || "",
+      buffPill: `+14% Energia · +3% Química${injuredCount > 0 ? " · -1J DM" : ""}`,
+      summary: injuredCount > 0
+        ? `Atende ${injuredCount} jogador(es) no DM (-1 jogo) e recupera o grupo sem encerrar o Dia ${day}.`
+        : `Sessão leve de recuperação física com o grupo (+14% Energia e +3% Química) mantendo você no Dia ${day}.`,
+      cta: "FAZER FISIOTERAPIA",
+      disabled: !canDayRest,
+      disabledNote: isNight ? "Noite: use Encerrar Dia" : "Energia e DM ok"
+    },
+    {
+      key: "sleep",
+      badge: isNight ? "VIRAR O DIA" : "ENCERRAR DIA",
+      rarityCls: "rarity-nv3",
+      scope: day < pre.maxDays ? `DIA ${day} → DIA ${day + 1}` : `DIA ${day} → SÉRIE A`,
+      title: day < pre.maxDays ? `Dormir & Avançar ao Dia ${day + 1}` : "Dormir & Iniciar a Série A",
+      icon: UI.raimonEmblem || UI.iconDestVR || "",
+      buffPill: `+30% Energia · +3% Química${injuredCount > 0 ? " · -1J DM" : ""}`,
+      summary: day < pre.maxDays
+        ? `Encerra o Dia ${day}, recupera +30% Energia${injuredCount > 0 ? ", trata 1 dia no DM" : ""} e abre o Dia ${day + 1} com ${pre.maxActionsPerDay || 3} novas ações e novo chat no InaZap.`
+        : `Encerra o último dia da Pré-Temporada (+30% Energia, +3% Química) e abre a estreia da Série A (Rodada 1).`,
+      cta: day < pre.maxDays ? `IR PARA O DIA ${day + 1} ▶` : "INICIAR SÉRIE A ▶",
+      disabled: false
+    }
+  ];
+
+  const colsHTML = restOptions.map((opt) => `
+    <div class="prep-slot-col ${opt.disabled ? "is-disabled-choice" : "is-clickable-choice"} ${opt.rarityCls}" ${opt.disabled ? "" : `data-preseason-rest="${opt.key}"`}>
+      <div class="prep-slot-col-header">
+        <span class="prep-slot-badge">${opt.badge}</span>
+        <span class="prep-slot-scope">${opt.scope}</span>
+      </div>
+      <div class="prep-choice-card-body is-revealed-choice">
+        <div class="prep-choice-name">${opt.title}</div>
+        <div class="prep-choice-icon-wrap">
+          ${opt.icon ? `<img src="${opt.icon}" alt="" />` : ""}
+        </div>
+        <div class="prep-choice-buff-pill">${opt.buffPill}</div>
+        <div class="prep-choice-summary">${opt.summary}</div>
+        <button type="button" class="ie-cmd-btn ${opt.disabled ? "" : opt.key === "sleep" ? "ie-cmd-green" : "ie-cmd-gold"} prep-btn-pick" ${opt.disabled ? "disabled" : ""}>
+          <span>${opt.disabled ? opt.disabledNote : opt.cta}</span>
+        </button>
+      </div>
+    </div>
+  `).join("");
+
+  return `
+    <div class="prep-triple-slot-container">
+      <div class="prep-triple-header ${heroBg ? "has-loc-hero" : ""}">
+        ${heroBg ? `<img class="prep-loc-hero-bg" src="${heroBg}" alt="Dormitório do Clube" />` : ""}
+        <div class="prep-loc-hero-shade"></div>
+        <div class="prep-loc-hero-content story-pre-picker-headrow">
+          <div>
+            <div style="font-size:0.68rem; font-weight:900; color:#facc15; text-transform:uppercase; letter-spacing:0.4px;">DORMITÓRIO • DIA ${day} DE ${pre.maxDays}</div>
+            <div style="font-size:1.15rem; font-weight:900; color:#fff; line-height:1.2; text-shadow:0 2px 6px rgba(0,0,0,0.8);">Escolha Como Recuperar o Elenco</div>
+          </div>
+          <button type="button" class="ie-cmd-btn story-pre-picker-back" id="btn-preseason-back-map">
+            <span>← Voltar ao Mapa</span>
+          </button>
+        </div>
+      </div>
+      <div class="prep-rest-energy-preview">
+        ${buildTeamEnergyBarHTML(false)}
+        ${!isNight ? `
+          <div class="prep-early-rest-warn">
+            ${typeof PREP_SVG_MOON === "string" ? PREP_SVG_MOON : ""} <span>Você ainda tem <strong>${pre.actionsLeft}</strong> ação(ões) hoje: escolha <strong>Descanso Curto</strong>/<strong>Fisioterapia</strong> para seguir no Dia ${day}, ou <strong>Dormir</strong> para virar o dia.</span>
+          </div>
+        ` : ""}
+      </div>
+      <div class="prep-triple-grid">${colsHTML}</div>
+    </div>
+  `;
+}
+
+function buildStoryPreseasonReportHTML(pre) {
+  const r = pre?.lastReport;
+  if (!r) return "";
+  const squadById = new Map();
+  Object.values(state.squad || {}).forEach((p) => {
+    if (p?.id) squadById.set(String(p.id), p);
+  });
+
+  const sectorDelta = Math.round(((r.sectorAfter || 0) - (r.sectorBefore || 0)) * 10) / 10;
+  const energyDelta = (r.energyAfter || 0) - (r.energyBefore || 0);
+  const chemDelta = (r.chemAfter || 0) - (r.chemBefore || 0);
+  const continueLbl = r.kind === "DAY_TURN"
+    ? `Começar Dia ${r.nextDay} ▶`
+    : (r.actionsLeftAfter || 0) <= 0
+    ? "Voltar ao Mapa (Dormitório) ▶"
+    : "Continuar no Mapa ▶";
+
+  const playersGridHTML = Array.isArray(r.players) && r.players.length > 0 ? `
+    <div class="story-pre-report-grid">
+      ${r.players.map((pr) => {
+        const liveP = squadById.get(String(pr.id)) || null;
+        const spriteSrc = liveP && typeof getPlayerFormSprite === "function"
+          ? getPlayerFormSprite(liveP, pr.role || liveP.pos || "MF")
+          : (UI.captain || UI.ffLogo || "");
+        const posIco = typeof posIconHTML === "function" ? posIconHTML(pr.role || "MF", true) : `<span>${escapeHtml(pr.role || "MF")}</span>`;
+        const lvlHTML = (pr.levelsGained || 0) > 0
+          ? `<span class="spr-lvl-up-badge">⬆️ Nv. ${pr.oldLevel} → Nv. ${pr.newLevel}</span>`
+          : `<span class="spr-lvl-chip">Nv. ${pr.newLevel}</span>`;
+        const statsHTML = (Array.isArray(pr.statGains) ? pr.statGains : [])
+          .map((sg) => `<span class="spr-stat-chip is-${sg.key}">+${sg.delta} ${sg.label}</span>`)
+          .join("");
+        const movesHTML = (Array.isArray(pr.learnedMoves) ? pr.learnedMoves : [])
+          .map((mv) => `<span class="spr-move-chip">⚡ Nova Técnica: ${escapeHtml(mv)}</span>`)
+          .join("");
+        return `
+          <div class="spr-player-card ${pr.levelsGained > 0 ? "is-leveled" : ""} ${pr.isFocus ? "is-focus" : ""}">
+            <div class="spr-player-top">
+              ${spriteSrc ? `<img class="spr-player-avatar" src="${spriteSrc}" alt="${escapeHtmlAttr(pr.name)}" />` : ""}
+              <div class="spr-player-id">
+                <div class="spr-player-name-row">
+                  ${posIco}
+                  <strong>${escapeHtml(pr.name)}</strong>
+                </div>
+                <div class="spr-player-sub">
+                  ${lvlHTML}
+                  ${pr.isFocus ? `<span class="spr-focus-tag">FOCO</span>` : ""}
+                </div>
+              </div>
+            </div>
+            <div class="spr-chips-row">
+              ${statsHTML}
+              ${pr.xpGained > 0 ? `<span class="spr-xp-chip">+${pr.xpGained} XP</span>` : ""}
+            </div>
+            ${movesHTML ? `<div class="spr-moves-row">${movesHTML}</div>` : ""}
+          </div>
+        `;
+      }).join("")}
+    </div>
+  ` : "";
+
+  return `
+    <div class="story-pre-report-card">
+      <div class="story-pre-report-head">
+        <div>
+          <span class="story-wip-pill">${escapeHtml(r.badge || "RELATÓRIO")}</span>
+          <h2>${escapeHtml(r.title || "Resultado da Sessão")}</h2>
+          <p class="story-pre-report-sub">${escapeHtml(r.subtitle || "")}</p>
+        </div>
+        <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-preseason-report-continue">
+          <span>${continueLbl}</span>
+        </button>
+      </div>
+      <div class="story-pre-report-kpis">
+        <div class="spr-kpi-pill">
+          <small>${escapeHtml(r.focusSectorLabel || "Setor")}</small>
+          <strong>${r.sectorBefore} → ${r.sectorAfter}${sectorDelta > 0 ? ` <em>(+${sectorDelta})</em>` : ""}</strong>
+        </div>
+        <div class="spr-kpi-pill ${energyDelta >= 0 ? "is-gain" : "is-cost"}">
+          <small>Energia do Time</small>
+          <strong>${r.energyBefore}% → ${r.energyAfter}% <em>(${energyDelta >= 0 ? "+" : ""}${energyDelta}%)</em></strong>
+        </div>
+        ${chemDelta > 0 ? `
+          <div class="spr-kpi-pill is-gain">
+            <small>Entrosamento</small>
+            <strong>${r.chemBefore}% → ${r.chemAfter}% <em>(+${chemDelta}%)</em></strong>
+          </div>
+        ` : ""}
+        ${(r.levelUpCount || 0) > 0 ? `
+          <div class="spr-kpi-pill is-leveled">
+            <small>Evolução de Nível</small>
+            <strong>⬆️ ${r.levelUpCount} ${r.levelUpCount === 1 ? "jogador subiu" : "jogadores subiram"}</strong>
+          </div>
+        ` : ""}
+        <div class="spr-kpi-pill">
+          <small>Ações Restantes Hoje</small>
+          <strong>${r.actionsLeftAfter ?? pre.actionsLeft}/${pre.maxActionsPerDay || 3}</strong>
+        </div>
+      </div>
+      ${Array.isArray(r.healedNames) && r.healedNames.length > 0 ? `
+        <div class="story-pre-report-alert is-heal">💚 Departamento Médico liberou: <strong>${escapeHtml(r.healedNames.join(", "))}</strong></div>
+      ` : ""}
+      ${r.injuryMsg ? `
+        <div class="story-pre-report-alert is-warn">⚠️ ${escapeHtml(r.injuryMsg)}</div>
+      ` : ""}
+      ${playersGridHTML}
+    </div>
+  `;
+}
+
 function renderStoryPreseasonScreen() {
   if (typeof clearWppRevealTimers === "function") clearWppRevealTimers();
   const container = document.getElementById("main-screen-container");
@@ -2781,12 +3309,12 @@ function renderStoryPreseasonScreen() {
   const nextRivalName = t.stages?.[0]?.oppTeam?.name || "Série A";
   const boltSvg = typeof buildInazumaBoltSVG === "function" ? buildInazumaBoltSVG("inline-svg-icon") : "";
 
-  const friendlyPickerHTML = pre.pickingFriendly ? `
+  const friendlyPickerHTML = pre.viewPhase === "FRIENDLY_PICK" ? `
     <div class="story-friendly-picker">
       <div class="story-friendly-picker-head">
         <div>
           <strong>Amistosos no Estádio • Escolha o Adversário (1 por dia)</strong>
-          <small style="display:block; font-size:0.72rem; color:#93c5fd; margin-top:2px;">Cansa -28% Energia, mas evolui +2 Status, +5% Entrosamento e XP em todo o elenco.</small>
+          <small style="display:block; font-size:0.72rem; color:#93c5fd; margin-top:2px;">Cansa -24% Energia, evolui +1 Status em todos, +5% Entrosamento e +XP real (com relatório pós-jogo).</small>
         </div>
         <button type="button" class="ie-cmd-btn" id="btn-cancel-friendly-pick" style="padding:5px 12px; font-size:0.72rem; background:#334155;"><span>← Voltar ao Mapa</span></button>
       </div>
@@ -2812,64 +3340,49 @@ function renderStoryPreseasonScreen() {
   const preLocations = [
     {
       id: "friendly",
-      locLabel: pre.friendlyPlayedToday ? "Amistoso (Feito)" : "Amistoso (-28% · 1/dia)",
+      locLabel: pre.friendlyPlayedToday ? "Amistoso (Feito)" : "Amistoso (-24% · 1/dia)",
       title: isNight
-        ? "Anoiteceu — descanse no Dormitório para virar o dia"
+        ? "Anoiteceu — abra o Dormitório para virar o dia"
         : pre.friendlyPlayedToday
         ? "Limite de 1 Amistoso por dia já atingido hoje"
-        : "Estádio • 1 Amistoso por dia (-28% Energia, +2 Status, +5% Entrosamento e XP)",
+        : "Estádio • Escolha entre 3 rivais (-24% Energia, +1 Status geral, +5% Quím, +XP real)",
       badgeIcon: UI.ffLogo || UI.stadiumBg || "",
       subIcon: UI.iconBattleVR || UI.ffLogo || "",
-      mapX: 74,
+      mapX: 72,
       mapY: 28,
-      tagTxt: isNight ? "Noite" : pre.friendlyPlayedToday ? "Feito Hoje" : "-28% · 1/dia",
+      tagTxt: isNight ? "Noite" : pre.friendlyPlayedToday ? "Feito Hoje" : "-24% · 1/dia",
       tagCls: friendlyBlocked ? "is-cost" : "is-gain",
       extraCls: "is-friendly-pin",
       disabled: friendlyBlocked
     },
     {
       id: "train",
-      locLabel: "Treino Forte (+2 St · -16%)",
+      locLabel: "Centro de Treino (3 focos)",
       title: isNight
-        ? "Anoiteceu — descanse no Dormitório"
-        : "Treino Forte • +2 Status em campo, +75 XP (-16% Energia)",
+        ? "Anoiteceu — abra o Dormitório"
+        : "Centro de Treino • Escolha treinar Ataque, Meio-Campo ou Defesa/GOL (-14% Energia)",
       badgeIcon: UI.iconSecretTrain || UI.keshinPegasus || "",
       subIcon: UI.iconSpecialTrainVR || UI.steelTowerIcon || "",
-      mapX: 80,
-      mapY: 66,
-      tagTxt: isNight ? "Noite" : "-16%",
-      tagCls: "is-cost",
-      extraCls: "",
-      disabled: isNight
-    },
-    {
-      id: "scrimmage",
-      locLabel: "Campinho (+100 XP · -12%)",
-      title: isNight
-        ? "Anoiteceu — descanse no Dormitório"
-        : "Campinho • Jogo-Treino (+100 XP no elenco, +3% Entrosamento, -12% Energia)",
-      badgeIcon: UI.iconCampinho || UI.ffLogo || "",
-      subIcon: UI.iconBattleVR || UI.ffLogo || "",
-      mapX: 39,
-      mapY: 70,
-      tagTxt: isNight ? "Noite" : "-12%",
+      mapX: 76,
+      mapY: 64,
+      tagTxt: isNight ? "Noite" : "-14% · 3 opções",
       tagCls: "is-cost",
       extraCls: "",
       disabled: isNight
     },
     {
       id: "rest",
-      locLabel: isNight ? "Dormitório (Virar Dia +28%)" : "Dormitório",
+      locLabel: isNight ? "Dormitório (Virar Dia +30%)" : "Dormitório",
       title: isNight
-        ? `Dormitório • Encerra o Dia ${day} (+28% Energia, +3% Quím, -1J DM)`
+        ? `Dormitório • Encerra o Dia ${day} (+30% Energia, +3% Quím, -1J DM)`
         : canUseRest
-        ? "Dormitório • Descansa e vira o dia antecipado (+28% Energia, +3% Quím, -1J DM)"
-        : `Energia cheia (${curE}%) — use suas ações do dia antes de descansar`,
+        ? "Dormitório • Escolha Descanso Curto, Fisioterapia ou Virar Dia"
+        : `Energia cheia (${curE}%) — faça treinos ou amistoso antes de descansar`,
       badgeIcon: UI.raimonEmblem || UI.iconDestVR || UI.ffLogo || "",
       subIcon: UI.onigiriIcon || UI.sportsDrink || UI.tpPendant || "",
-      mapX: 21,
-      mapY: 42,
-      tagTxt: isNight ? "Virar Dia +28%" : canUseRest ? "+28%" : `Cheia (${curE}%)`,
+      mapX: 22,
+      mapY: 44,
+      tagTxt: isNight ? "Virar Dia +30%" : canUseRest ? "+20~30% · Opções" : `Cheia (${curE}%)`,
       tagCls: canUseRest ? "is-gain" : "is-cost",
       extraCls: `is-rest-pin ${isNight ? "is-night-highlight" : canUseRest ? "is-rest-open" : ""}`,
       disabled: !canUseRest
@@ -2966,10 +3479,18 @@ function renderStoryPreseasonScreen() {
             dateBanner: `PRÉ-TEMPORADA · DIA ${actChatObj?.day || day} • ESTREIA VS ${String(actChatObj?.oppName || nextRivalName || "SÉRIE A").toUpperCase()}`
           })
         : "";
+    } else if (pre.viewPhase === "TRAIN_PICK") {
+      tabBodyHTML = buildStoryPreseasonDrillPickerHTML(pre, day);
+    } else if (pre.viewPhase === "FRIENDLY_PICK") {
+      tabBodyHTML = friendlyPickerHTML;
+    } else if (pre.viewPhase === "REST_PICK") {
+      tabBodyHTML = buildStoryPreseasonRestPickerHTML(pre, day, curE, injuredCount);
+    } else if (pre.viewPhase === "REPORT" && pre.lastReport) {
+      tabBodyHTML = buildStoryPreseasonReportHTML(pre);
     } else {
       const descLine = isNight
-        ? `Suas <strong>${maxActions} ações</strong> do Dia ${day} acabaram! Vá ao <strong>Dormitório</strong> no mapa para descansar (+28% Energia) e ${day < pre.maxDays ? `avançar ao Dia ${day + 1}` : "abrir a Série A"}.`
-        : `Antes de estrear contra <strong>${escapeHtml(nextRivalName)}</strong>, você tem <strong>${maxActions} ações por dia</strong> durante 3 dias no mapa (máx. <strong>1 Amistoso/dia</strong>). Use o botão verde do <strong>InaZap</strong> no mapa para entrosar o elenco sem gastar ações!`;
+        ? `Suas <strong>${maxActions} ações</strong> do Dia ${day} acabaram! Abra o <strong>Dormitório</strong> no mapa para descansar (+30% Energia) e ${day < pre.maxDays ? `avançar ao Dia ${day + 1}` : "abrir a Série A"}.`
+        : `Antes de estrear contra <strong>${escapeHtml(nextRivalName)}</strong>, toque em um local do mapa para <strong>escolher 1 de 3 opções</strong> (Centro de Treino por setor ou Amistoso). Use o <strong>InaZap</strong> no mapa sem gastar ações!`;
       tabBodyHTML = `
         <div class="story-pre-briefing">
           <div class="story-pre-brief-head">
@@ -2985,7 +3506,7 @@ function renderStoryPreseasonScreen() {
 
         ${buildTeamEnergyBarHTML(false)}
         ${getStoryInjuryBannerHTML(curE)}
-        ${friendlyPickerHTML || preMapHTML}
+        ${preMapHTML}
 
         ${pre.log?.length > 0 ? `
           <div class="story-preseason-log">
@@ -3212,24 +3733,46 @@ function renderStoryPreseasonScreen() {
       const locId = locEl.getAttribute("data-preseason-loc");
       if (locId === "friendly") {
         if (pre.actionsLeft <= 0 || pre.friendlyPlayedToday) return;
+        pre.viewPhase = "FRIENDLY_PICK";
         pre.pickingFriendly = true;
         renderStoryPreseasonScreen();
       } else if (locId === "train") {
-        runStoryPreseasonTraining();
-      } else if (locId === "scrimmage") {
-        runStoryPreseasonScrimmage();
+        if (pre.actionsLeft <= 0) return;
+        pre.viewPhase = "TRAIN_PICK";
+        pre.pickingFriendly = false;
+        renderStoryPreseasonScreen();
       } else if (locId === "rest") {
-        runStoryPreseasonRest();
+        if (!canUseRest) return;
+        pre.viewPhase = "REST_PICK";
+        pre.pickingFriendly = false;
+        renderStoryPreseasonScreen();
       }
     });
   });
-  const cancelBtn = document.getElementById("btn-cancel-friendly-pick");
-  if (cancelBtn) {
-    cancelBtn.addEventListener("click", () => {
-      pre.pickingFriendly = false;
-      renderStoryPreseasonScreen();
+  container.querySelectorAll("[data-preseason-drill]").forEach((cardEl) => {
+    cardEl.addEventListener("click", () => {
+      const drillKey = cardEl.getAttribute("data-preseason-drill");
+      if (drillKey) executeStoryPreseasonDrill(drillKey);
     });
-  }
+  });
+  container.querySelectorAll("[data-preseason-rest]").forEach((cardEl) => {
+    cardEl.addEventListener("click", () => {
+      if (cardEl.classList?.contains("is-disabled-choice")) return;
+      const rKey = cardEl.getAttribute("data-preseason-rest");
+      if (rKey) executeStoryPreseasonRestOption(rKey);
+    });
+  });
+  ["btn-cancel-friendly-pick", "btn-preseason-back-map", "btn-preseason-report-continue"].forEach((btnId) => {
+    const btnEl = document.getElementById(btnId);
+    if (btnEl) {
+      btnEl.addEventListener("click", () => {
+        pre.viewPhase = "MAP";
+        pre.pickingFriendly = false;
+        if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+        renderStoryPreseasonScreen();
+      });
+    }
+  });
   container.querySelectorAll("[data-start-friendly]").forEach((b) => {
     b.addEventListener("click", () => startStoryPreseasonFriendly(Number(b.getAttribute("data-start-friendly"))));
   });
@@ -5312,6 +5855,8 @@ function serializePreseasonForSave(pre) {
     : [];
   return {
     ...pre,
+    viewPhase: pre.viewPhase === "REPORT" && pre.lastReport ? "REPORT" : "MAP",
+    pickingFriendly: false,
     teamChats: slimChats,
     friendlyClubs: (pre.friendlyClubs || []).map(serializeLivingTeamForSave)
   };
