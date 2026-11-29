@@ -21,10 +21,11 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
 
       const initSprite = resolveDynamicNodeSprite(node, pitch);
       const keshinCls = node.keshinState === "ACTIVE" ? "is-keshin-active" : node.keshinState === "EXHAUSTED" ? "is-keshin-exhausted" : "";
+      const sentOffCls = node.sentOff ? "is-sent-off" : "";
       const visX = typeof mapPitchX === "function" ? mapPitchX(pitch, node.x) : node.x;
       const visY = typeof mapPitchY === "function" ? mapPitchY(pitch, node.y) : node.y;
       return `
-        <div id="pnode-${node.uid}" class="pitch-player-token ${sideCls} ${ballCls} ${chalCls} ${tiredCls} ${keshinCls}" style="left:${visX}%; top:${visY}%;">
+        <div id="pnode-${node.uid}" class="pitch-player-token ${sideCls} ${ballCls} ${chalCls} ${tiredCls} ${keshinCls} ${sentOffCls}" style="left:${visX}%; top:${visY}%;">
           <div class="keshin-flame-aura" aria-hidden="true"></div>
           <div id="pbadge-${node.uid}" class="pitch-token-action-badge"></div>
           <img class="pitch-token-avatar" src="${initSprite}" alt="${shortName}" />
@@ -695,6 +696,19 @@ function ensureMatchSupport(st, pitch) {
   const stageIdx = state.tournament.stageIndex || 0;
   const userStats = calcSquadStats();
   const oppStats = calcOpponentStats(st.oppTeam, stageIdx);
+  if (typeof isStoryMode === "function" && isStoryMode()) {
+    const attrDiff = (userStats.avgAttr || userStats.ovr || 80) - (oppStats.avgAttr || oppStats.ovr || 80);
+    const relAttrDiff = attrDiff / 100;
+    pitch.matchSupport = {
+      userTeamSupport: (userStats.chem / 100) * 3.4,
+      oppTeamSupport: (oppStats.chem / 100) * 3.4,
+      powerDiff: attrDiff,
+      relPwrDiff: relAttrDiff,
+      ovrDiff: userStats.ovr - oppStats.ovr
+    };
+    pitch.matchSupportInitialized = true;
+    return;
+  }
   const powerDiff = userStats.power - oppStats.power;
   // Vantagem proporcional (relativa ao nível da fase) gera suporte equilibrado nos duelos!
   const avgPwr = Math.max(1000, (userStats.power + oppStats.power) * 0.5);
@@ -777,6 +791,73 @@ function triggerGoalLightningBurst(pitch, goalSide, targetX = null, targetY = 50
   };
 }
 
+function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, wonDribble, ovrDiff) {
+  if (!st || !pitch || pitch.is5v5 || st.finished || st.inMatchPenalty) return false;
+  if (typeof isStoryMode !== "function" || !isStoryMode()) return false;
+  if ((pitch.foulCooldown || 0) > 0 || (pitch.stats?.fouls || 0) >= 4) return false;
+  if (!marker || marker.role === "GK" || marker.sentOff || !carrier || carrier.role === "GK") return false;
+
+  const baseChance = wonDribble ? 0.04 : 0.14;
+  if (Math.random() >= baseChance) return false;
+
+  pitch.foulCooldown = 14;
+  pitch.stats.fouls = (pitch.stats.fouls || 0) + 1;
+
+  const inOppBox = ((attIsUser && carrier.x >= 82) || (!attIsUser && carrier.x <= 18)) && Math.abs(carrier.y - 50) <= 23;
+  if (inOppBox && (pitch.stats.penaltiesAwarded || 0) < 1 && Math.random() < 0.36 && typeof triggerInMatchPenalty === "function") {
+    pitch.stats.penaltiesAwarded = (pitch.stats.penaltiesAwarded || 0) + 1;
+    if (Math.random() < 0.45) {
+      marker.yellowCards = (marker.yellowCards || 0) + 1;
+      pitch.stats.yellowCards = (pitch.stats.yellowCards || 0) + 1;
+      showNodeBadge(pitch, marker.uid, "🟨 Amarelo", "badge-lost", 1500);
+    }
+    triggerInMatchPenalty(st, attIsUser ? "user" : "opp", carrier, marker);
+    return true;
+  }
+
+  // Falta normal fora da área com chance balanceada de cartão
+  carrier.duelCooldown = 1.4;
+  marker.duelCooldown = 1.8;
+  marker.staggerTimer = 2.0;
+  carrier.carryTime = 0.25;
+  carrier.decisionTimer = 0.35;
+
+  let cardTag = "";
+  if (Math.random() < 0.38) {
+    marker.yellowCards = (marker.yellowCards || 0) + 1;
+    pitch.stats.yellowCards = (pitch.stats.yellowCards || 0) + 1;
+    if (marker.yellowCards >= 2) {
+      marker.sentOff = true;
+      marker.x = 50;
+      marker.y = -12;
+      pitch.stats.redCards = (pitch.stats.redCards || 0) + 1;
+      cardTag = " — 🟥 2º Amarelo (EXPULSO!)";
+      showNodeBadge(pitch, marker.uid, "🟥 EXPULSO!", "badge-lost", 2200);
+    } else {
+      cardTag = " — 🟨 Cartão Amarelo!";
+      showNodeBadge(pitch, marker.uid, "🟨 Cartão Amarelo", "badge-lost", 1700);
+    }
+  } else {
+    showNodeBadge(pitch, carrier.uid, "Falta marcada!", "badge-dribble", 1400);
+  }
+
+  if (typeof prependNarrationLine === "function") {
+    prependNarrationLine(
+      st,
+      "nar-save",
+      `${st.minute}' ⚠️ [Falta] ${marker.player.name} derrubou ${carrier.player.name} na disputa${cardTag}!`,
+      { name: carrier.player.name, sprite: carrier.player.sprite, side: carrier.side },
+      { name: marker.player.name, sprite: marker.player.sprite, side: marker.side },
+      "DF"
+    );
+  }
+  pitch.ticker = `${st.minute}' Falta de ${marker.player.name} sobre ${carrier.player.name}${cardTag}`;
+  syncLivePitchDOM(st);
+  if (typeof playSfx === "function") playSfx("whistle");
+  pauseForPitchBeat(st, "", "", 780, ovrDiff);
+  return true;
+}
+
 function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, defSupport, ovrDiff) {
   const attIsUser = carrier.side === "user";
   const ofPick = pickStaminaGatedMove(carrier, "OF");
@@ -808,6 +889,11 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
 
   applyCoopStaminaCost(carrier, ofPick.cost, coopOf.partners);
   applyCoopStaminaCost(marker, dfPick.cost, coopDf.partners);
+
+  if (maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, wonDribble, ovrDiff)) {
+    return;
+  }
+
   carrier.duelCooldown = 1.45;
   marker.duelCooldown = 1.45;
 
@@ -3085,12 +3171,13 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
 }
 
 function stepContinuousPhysics(st, pitch, dt) {
-  if (!st || !pitch || st.finished || !st.running) return;
+  if (!st || !pitch || st.finished || !st.running || st.inMatchPenalty) return;
   ensureMatchSupport(st, pitch);
   const { userTeamSupport, oppTeamSupport, ovrDiff } = pitch.matchSupport;
 
   pitch.simTime += dt;
   pitch.minuteFloat += dt * 1.45;
+  if ((pitch.foulCooldown || 0) > 0) pitch.foulCooldown = Math.max(0, pitch.foulCooldown - dt);
 
   const allNodes = [...pitch.userNodes, ...pitch.oppNodes];
   const sideHasActiveKeshin = {
@@ -3595,7 +3682,7 @@ function stepContinuousPhysics(st, pitch, dt) {
       let closestDef = null;
       let closestDist = 999;
       defNodes.forEach((d) => {
-        if (d.role === "GK" || d.staggerTimer > 0 || d.duelCooldown > 0) return;
+        if (d.role === "GK" || d.staggerTimer > 0 || d.duelCooldown > 0 || d.sentOff) return;
         const dist = visualPitchDist(d.x, d.y, carrier.x, carrier.y);
         if (dist < closestDist) {
           closestDist = dist;
@@ -4933,7 +5020,7 @@ function stepContinuousPhysics(st, pitch, dt) {
     let bestCollector = null;
     let bestScore = 999;
     [...attNodes, ...defNodes].forEach((n) => {
-      if (n.staggerTimer > 0) return;
+      if (n.staggerTimer > 0 || n.sentOff) return;
       if (n.uid === ls.passerUid && ls.age < 0.35) return;
       const maxCatchZ = n.role === "GK" ? 0.85 : 0.48;
       if ((pitch.ballZ || 0) > maxCatchZ) return;
@@ -5135,6 +5222,10 @@ function runLiveMatchSimulation(stageIdx) {
   st.isDraw = false;
   st.penalties = null;
   st.penaltiesText = null;
+  st.inMatchPenalty = null;
+  if (typeof isStoryMode === "function" && isStoryMode() && typeof ensureHealthyStoryStartingXI === "function") {
+    ensureHealthyStoryStartingXI();
+  }
   st.pitch = initMatchPitchState(st, stageIdx);
 
   renderTournamentScreen();

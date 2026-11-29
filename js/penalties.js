@@ -145,10 +145,12 @@ function finishPenaltyShootout(st) {
     null
   );
   awardPostMatchExperience(st);
-  if (typeof advanceTournamentBracketAfterStage === "function") {
+  if (st.isStoryCwc && typeof finalizeStoryCwcMatch === "function") {
+    finalizeStoryCwcMatch(st);
+  } else if (typeof advanceTournamentBracketAfterStage === "function") {
     advanceTournamentBracketAfterStage(st);
   }
-  if (isTournamentRunTerminal(state.tournament)) {
+  if (!st.isStoryLeague && !st.isStoryFriendly && !st.isStoryCwc && isTournamentRunTerminal(state.tournament)) {
     maybeAutoSaveRunToRanking(state.tournament);
   }
   renderTournamentScreen();
@@ -696,4 +698,255 @@ function attachPenaltyListeners(st) {
       autoResolveRemainingPenalties(st);
     });
   }
+}
+
+// ============================================================================
+// PÊNALTI ÚNICO DURANTE A PARTIDA (6 QUADRANTES — MODO HISTÓRIA)
+// ============================================================================
+function pickInMatchPenaltyParticipants(st, kickingSide) {
+  const pitch = st?.pitch;
+  if (!pitch) return { kicker: null, keeper: null };
+  const attList = (kickingSide === "user" ? pitch.userNodes : pitch.oppNodes).filter((n) => !n.sentOff);
+  const defList = (kickingSide === "user" ? pitch.oppNodes : pitch.userNodes).filter((n) => !n.sentOff);
+  const tac = typeof getTactics === "function" ? getTactics() : null;
+  let kicker = kickingSide === "user" && tac?.acePlayerId
+    ? attList.find((n) => n.player?.id === tac.acePlayerId)
+    : null;
+  if (!kicker) {
+    kicker = attList
+      .filter((n) => n.role !== "GK")
+      .sort((a, b) => ((b.attrs?.for || 80) + (b.attrs?.tec || 80)) - ((a.attrs?.for || 80) + (a.attrs?.tec || 80)))[0] || attList[0];
+  }
+  const keeper = defList.find((n) => n.role === "GK") || defList[0];
+  return { kicker, keeper };
+}
+
+function triggerInMatchPenalty(st, kickingSide = "user", kickerHint = null, foulerNode = null) {
+  const pitch = st?.pitch;
+  if (!st || !pitch || st.finished || st.inMatchPenalty) return false;
+  clearTournamentTimers(true);
+  st.running = false;
+  const parts = pickInMatchPenaltyParticipants(st, kickingSide);
+  const kicker = kickerHint && !kickerHint.sentOff && kickerHint.role !== "GK" ? kickerHint : parts.kicker;
+  const keeper = parts.keeper;
+  if (!kicker || !keeper) return false;
+
+  st.inMatchPenalty = {
+    kickingSide,
+    kicker,
+    keeper,
+    fouler: foulerNode || null,
+    phase: "CHOOSE",
+    outcome: null,
+    shootCorner: null,
+    diveCorner: null,
+    summaryText: ""
+  };
+
+  if (typeof prependNarrationLine === "function") {
+    prependNarrationLine(
+      st,
+      kickingSide === "user" ? "nar-goal-user" : "nar-goal-opp",
+      `${st.minute}' ⚠️ [PÊNALTI!] Falta na área${foulerNode?.player?.name ? ` de ${foulerNode.player.name}` : ""}! ${kicker.player.name} vai para a marca da cal contra ${keeper.player.name}!`,
+      { name: kicker.player.name, sprite: kicker.player.sprite, side: kickingSide },
+      { name: keeper.player.name, sprite: keeper.player.sprite, side: kickingSide === "user" ? "opp" : "user" },
+      "SH"
+    );
+  }
+  pitch.ticker = `${st.minute}' ⚠️ PÊNALTI! Escolha o canto nos 6 quadrantes!`;
+  if (typeof syncLivePitchDOM === "function") syncLivePitchDOM(st);
+  if (typeof playSfx === "function") playSfx("whistle");
+  renderInMatchPenaltyOverlay(st);
+  return true;
+}
+
+function resolveInMatchPenaltyChoice(st, cornerId = 0) {
+  const pen = st?.inMatchPenalty;
+  const pitch = st?.pitch;
+  if (!st || !pitch || !pen || pen.phase !== "CHOOSE") return null;
+
+  const isUserKicking = pen.kickingSide === "user";
+  const kicker = pen.kicker;
+  const keeper = pen.keeper;
+  const kAttr = ((kicker.attrs?.for || 80) * 0.65) + ((kicker.attrs?.tec || 80) * 0.35);
+  const gkAttr = ((keeper.attrs?.def || 80) * 0.70) + ((keeper.attrs?.fis || 80) * 0.30);
+
+  const chosenIdx = Math.max(0, Math.min(PENALTY_CORNERS.length - 1, Number(cornerId) || 0));
+  const shootCorner = isUserKicking ? chosenIdx : Math.floor(Math.random() * PENALTY_CORNERS.length);
+  const gkMatchProb = Math.max(0.22, Math.min(0.42, 0.30 + (gkAttr - kAttr) * 0.008));
+  let diveCorner = chosenIdx;
+  if (isUserKicking) {
+    if (Math.random() < gkMatchProb) {
+      diveCorner = shootCorner;
+    } else {
+      const others = PENALTY_CORNERS.map((c) => c.id).filter((id) => id !== shootCorner);
+      diveCorner = others[Math.floor(Math.random() * others.length)];
+    }
+  }
+
+  const errProb = Math.max(0.04, Math.min(0.14, 0.08 + (82 - kAttr) * 0.004));
+  const matchedCorner = shootCorner === diveCorner;
+  const saveOnMatchProb = Math.max(0.48, Math.min(0.84, 0.64 + (gkAttr - kAttr) * 0.015));
+  const roll = Math.random();
+
+  let outcome = "GOAL";
+  if (roll < errProb) {
+    outcome = Math.random() < 0.55 ? "POST" : "MISS";
+  } else if (matchedCorner && Math.random() < saveOnMatchProb) {
+    outcome = "SAVED";
+  } else if (!matchedCorner && (gkAttr - kAttr) >= 8 && Math.random() < 0.09) {
+    outcome = "SAVED";
+  }
+
+  const shootInfo = PENALTY_CORNERS[shootCorner] || PENALTY_CORNERS[0];
+  const diveInfo = PENALTY_CORNERS[diveCorner] || PENALTY_CORNERS[0];
+  pen.phase = "RESULT";
+  pen.outcome = outcome;
+  pen.shootCorner = shootCorner;
+  pen.diveCorner = diveCorner;
+
+  const isGoal = outcome === "GOAL";
+  if (isGoal) {
+    const goalEntry = {
+      minute: st.minute,
+      name: kicker.player.name,
+      sprite: kicker.player.sprite,
+      shotLabel: "Pênalti convertido",
+      isHissatsu: false,
+      assistName: null
+    };
+    if (isUserKicking) {
+      st.userScore++;
+      st.goalsUser.push(goalEntry);
+      if (typeof recordUserPlayerStat === "function") recordUserPlayerStat(pitch, kicker, "goals", 1);
+      if (typeof appendGoalItemToDOM === "function") appendGoalItemToDOM("user", goalEntry);
+    } else {
+      st.oppScore++;
+      st.goalsOpp.push(goalEntry);
+      if (typeof appendGoalItemToDOM === "function") appendGoalItemToDOM("opp", goalEntry);
+    }
+    if (typeof syncLiveScoreboardDOM === "function") syncLiveScoreboardDOM(st);
+    if (typeof playSfx === "function") playSfx("goal");
+  } else if (outcome === "SAVED" && !isUserKicking) {
+    pitch.stats.userSaves++;
+    if (typeof recordUserPlayerStat === "function") recordUserPlayerStat(pitch, keeper, "saves", 1);
+    if (typeof playSfx === "function") playSfx("save");
+  } else {
+    if (typeof playSfx === "function") playSfx("save");
+  }
+
+  const resText = isGoal
+    ? `${st.minute}' ⚽ GOOOL DE PÊNALTI! ${kicker.player.name} mandou no ${shootInfo.label} (${keeper.player.name} foi no ${diveInfo.label})!`
+    : outcome === "SAVED"
+    ? `${st.minute}' 🧤 DEFENDEU ${keeper.player.name.toUpperCase()}! Voou no ${diveInfo.label} e parou o pênalti de ${kicker.player.name}!`
+    : outcome === "POST"
+    ? `${st.minute}' 💥 NA TRAVE! ${kicker.player.name} soltou a bomba no ${shootInfo.label} e carimbou o poste!`
+    : `${st.minute}' ❌ PRA FORA! ${kicker.player.name} mandou a cobrança por cima do travessão!`;
+
+  pen.summaryText = resText;
+  pitch.ticker = resText;
+  if (typeof prependNarrationLine === "function") {
+    prependNarrationLine(
+      st,
+      isGoal ? (isUserKicking ? "nar-goal-user" : "nar-goal-opp") : "nar-save",
+      resText,
+      { name: kicker.player.name, sprite: kicker.player.sprite, side: pen.kickingSide },
+      { name: keeper.player.name, sprite: keeper.player.sprite, side: isUserKicking ? "opp" : "user" },
+      isGoal ? "SH" : "GK"
+    );
+  }
+  if (typeof syncLivePitchDOM === "function") syncLivePitchDOM(st);
+  renderInMatchPenaltyOverlay(st);
+
+  // Em headless (sem DOM) ou após breve beat na tela, retoma a partida limpa
+  if (typeof document === "undefined" || !document.getElementById("in-match-penalty-overlay")) {
+    closeInMatchPenaltyAndResume(st);
+  } else {
+    setTimeout(() => {
+      if (st.inMatchPenalty === pen) closeInMatchPenaltyAndResume(st);
+    }, state.simSpeed === 4 ? 450 : 1250);
+  }
+  return outcome;
+}
+
+function closeInMatchPenaltyAndResume(st) {
+  const pen = st?.inMatchPenalty;
+  const pitch = st?.pitch;
+  if (!st || !pitch || !pen) return;
+  const wasGoal = pen.outcome === "GOAL";
+  const kickingSide = pen.kickingSide;
+  const keeper = pen.keeper;
+  st.inMatchPenalty = null;
+
+  if (typeof document !== "undefined") {
+    const ov = document.getElementById("in-match-penalty-overlay");
+    if (ov) ov.remove();
+  }
+
+  if (wasGoal && typeof resetPitchForKickoff === "function") {
+    resetPitchForKickoff(pitch, kickingSide === "user" ? "opp" : "user", false);
+  } else if (keeper) {
+    pitch.ballSide = keeper.side;
+    pitch.ballMode = "CARRIED";
+    pitch.carrierUid = keeper.uid;
+    pitch.challengerUid = null;
+    pitch.ballX = keeper.x + (keeper.side === "user" ? 1.8 : -1.8);
+    pitch.ballY = keeper.y;
+    keeper.carryTime = 0;
+    keeper.decisionTimer = 0.45;
+  }
+  if (typeof syncLivePitchDOM === "function") syncLivePitchDOM(st);
+  if (!st.finished) {
+    st.running = true;
+    if (typeof startMatchInterval === "function") startMatchInterval();
+  }
+}
+
+function renderInMatchPenaltyOverlay(st) {
+  if (typeof document === "undefined") return;
+  const pen = st?.inMatchPenalty;
+  const host = document.getElementById("live-tactical-pitch-viewport") || document.getElementById("live-pitch-box");
+  if (!host || !pen) return;
+  let ov = document.getElementById("in-match-penalty-overlay");
+  if (!ov) {
+    ov = document.createElement("div");
+    ov.id = "in-match-penalty-overlay";
+    ov.className = "in-match-penalty-overlay";
+    host.appendChild(ov);
+  }
+  const isUserKicking = pen.kickingSide === "user";
+  const promptTitle = pen.phase === "CHOOSE"
+    ? (isUserKicking
+      ? `⚽ PÊNALTI A FAVOR! Escolha onde ${escapeHtml(pen.kicker?.player?.name || "batedor")} vai bater:`
+      : `🧤 PÊNALTI CONTRA! Escolha o canto para ${escapeHtml(pen.keeper?.player?.name || "goleiro")} saltar:`)
+    : pen.summaryText;
+
+  ov.innerHTML = `
+    <div class="imp-card">
+      <div class="imp-head">
+        <span class="story-wip-pill">PÊNALTI NO TEMPO NORMAL • ${st.minute}'</span>
+        <strong>${promptTitle}</strong>
+      </div>
+      ${pen.phase === "CHOOSE" ? `
+        <div class="imp-goal-grid">
+          ${PENALTY_CORNERS.map((c) => `
+            <button type="button" class="imp-corner-btn" data-imp-corner="${c.id}">
+              <span>${c.short}</span>
+            </button>
+          `).join("")}
+        </div>
+      ` : `
+        <div class="imp-result-box">
+          <button type="button" class="ie-cmd-btn ie-cmd-gold" id="btn-imp-continue"><span>Continuar Partida ▶</span></button>
+        </div>
+      `}
+    </div>
+  `;
+  ov.querySelectorAll("[data-imp-corner]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      resolveInMatchPenaltyChoice(st, Number(btn.getAttribute("data-imp-corner")));
+    });
+  });
+  const contBtn = document.getElementById("btn-imp-continue");
+  if (contBtn) contBtn.addEventListener("click", () => closeInMatchPenaltyAndResume(st));
 }

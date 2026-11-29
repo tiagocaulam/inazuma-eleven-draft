@@ -68,7 +68,15 @@ function renderHeaderAndBonds() {
   headerWrap.style.display = "flex";
   const stats = calcSquadStats();
   const pwrEl = document.getElementById("val-power");
-  if (pwrEl) pwrEl.textContent = stats.power.toLocaleString("pt-BR");
+  const pwrPillSmall = document.getElementById("lbl-hud-power") || (typeof pwrEl?.closest === "function" ? pwrEl.closest(".ovr-pill")?.querySelector("small") : null);
+  if (pwrPillSmall) {
+    pwrPillSmall.textContent = isStory ? "MÉDIA STATUS" : "PODER FINAL";
+  }
+  if (pwrEl) {
+    pwrEl.textContent = isStory
+      ? String(stats.avgAttr || stats.ovr || 80)
+      : stats.power.toLocaleString("pt-BR");
+  }
   const lvlEl = document.getElementById("val-lvl");
   if (lvlEl) lvlEl.textContent = `Nv. ${stats.avgLevel || 1}`;
   document.getElementById("val-ovr").textContent = stats.ovr;
@@ -1186,6 +1194,7 @@ function serializeSquadForSave(squadObj) {
       moveEvoCount: p.moveEvoCount || 0,
       learnedSecretManual: Boolean(p.learnedSecretManual),
       learnedLvlMilestones: Array.isArray(p.learnedLvlMilestones) ? [...p.learnedLvlMilestones] : [],
+      injury: p.injury && Number(p.injury.gamesLeft) > 0 ? { gamesLeft: Number(p.injury.gamesLeft), reason: p.injury.reason || "Desgaste muscular" } : null,
       moves: p.moves ? JSON.parse(JSON.stringify(p.moves)) : null,
       hissatsu: p.hissatsu || "",
       _baseMovesSnapshot: p._baseMovesSnapshot ? JSON.parse(JSON.stringify(p._baseMovesSnapshot)) : null,
@@ -1228,6 +1237,9 @@ function deserializeSquadFromSave(rawSquad) {
     p.moveEvoCount = Number(rawP.moveEvoCount) || 0;
     p.learnedSecretManual = Boolean(rawP.learnedSecretManual);
     p.learnedLvlMilestones = Array.isArray(rawP.learnedLvlMilestones) ? [...rawP.learnedLvlMilestones] : [];
+    p.injury = rawP.injury && Number(rawP.injury.gamesLeft) > 0
+      ? { gamesLeft: Number(rawP.injury.gamesLeft), reason: rawP.injury.reason || "Desgaste muscular" }
+      : null;
     if (rawP.moves && typeof rawP.moves === "object") {
       p.moves = JSON.parse(JSON.stringify(rawP.moves));
     }
@@ -1289,6 +1301,10 @@ function compactPitchStatsForSave(ps) {
     userSteals: Number(ps.userSteals) || 0,
     userBlocks: Number(ps.userBlocks) || 0,
     userSaves: Number(ps.userSaves) || 0,
+    fouls: Number(ps.fouls) || 0,
+    yellowCards: Number(ps.yellowCards) || 0,
+    redCards: Number(ps.redCards) || 0,
+    penaltiesAwarded: Number(ps.penaltiesAwarded) || 0,
     playerStats: compactPlayers
   };
 }
@@ -1613,6 +1629,16 @@ function saveActiveRunProgress() {
         isStoryLeague: Boolean(s.isStoryLeague),
         allowDraw: Boolean(s.allowDraw),
         storyRoundIdx: typeof s.storyRoundIdx === "number" ? s.storyRoundIdx : null,
+        isStoryFriendly: Boolean(s.isStoryFriendly),
+        storyPreseasonDay: typeof s.storyPreseasonDay === "number" ? s.storyPreseasonDay : null,
+        isStoryCwc: Boolean(s.isStoryCwc),
+        cwcPhase: s.cwcPhase || null,
+        isCwcTwoLegSecond: Boolean(s.isCwcTwoLegSecond),
+        cwcLeg1User: Number(s.cwcLeg1User) || 0,
+        cwcLeg1Opp: Number(s.cwcLeg1Opp) || 0,
+        cwcTieId: s.cwcTieId || null,
+        cwcGroupIdx: Number(s.cwcGroupIdx) || 0,
+        cwcGroupRoundIdx: Number(s.cwcGroupRoundIdx) || 0,
         storyPlayerRatings: Array.isArray(s.storyPlayerRatings) ? JSON.parse(JSON.stringify(s.storyPlayerRatings)) : null,
         minute: s.finished ? s.minute : 0,
         maxMinute: s.finished ? s.maxMinute : 90,
@@ -1634,6 +1660,8 @@ function saveActiveRunProgress() {
         _groupRecorded: Boolean(s._groupRecorded),
         _bracketRecorded: Boolean(s._bracketRecorded),
         _storyRecorded: Boolean(s._storyRecorded),
+        _friendlyRecorded: Boolean(s._friendlyRecorded),
+        _cwcRecorded: Boolean(s._cwcRecorded),
         _groupSnapshotBefore: s._groupSnapshotBefore ? serializeWorldGroupForSave(s._groupSnapshotBefore) : null,
         stats: s.finished ? compactPitchStatsForSave(s.pitch?.stats) : null
       }));
@@ -1768,8 +1796,14 @@ function resumeSavedRunProgress() {
   if (save.phase === "tournament" && save.tournament) {
     const rt = save.tournament;
     const fresh = createFreshTournamentState();
+    const storyAllTeams = [
+      ...(state.storyRun?.league?.teams || []),
+      ...(state.storyRun?.preseason?.friendlyClubs || []),
+      ...((state.storyRun?.cwc?.groups || []).flatMap((g) => g.teams || [])),
+      state.storyRun?.cwc?.playInOpp
+    ].filter(Boolean);
     const restoredStages = (rt.stages || []).map((rs, idx) => {
-      const storyTeam = state.storyRun?.league?.teams?.find((tm) => String(tm.id) === String(rs.oppTeamId)) || null;
+      const storyTeam = storyAllTeams.find((tm) => String(tm.id) === String(rs.oppTeamId)) || null;
       const oppTeam = storyTeam || findTeamById(rs.oppTeamId) || DB.teams?.[0];
       const minLvl = STAGE_OPPONENT_LEVELS[Math.min(idx, STAGE_OPPONENT_LEVELS.length - 1)] || 1;
       const stage = createTournamentStage({
@@ -1778,12 +1812,22 @@ function resumeSavedRunProgress() {
         competition: rs.competition || "FF",
         ovrBoost: rs.ovrBoost || 0,
         oppBuffPct: rs.oppBuffPct || 0,
-        oppLevel: rs.isStoryLeague ? (Number(rs.oppLevel) || 1) : Math.max(rs.oppLevel || 1, minLvl),
+        oppLevel: (rs.isStoryLeague || rs.isStoryCwc || rs.isStoryFriendly) ? (Number(rs.oppLevel) || 1) : Math.max(rs.oppLevel || 1, minLvl),
         isGroupStage: Boolean(rs.isGroupStage),
         groupRoundIdx: rs.groupRoundIdx ?? -1,
         isStoryLeague: Boolean(rs.isStoryLeague),
         allowDraw: Boolean(rs.allowDraw),
-        storyRoundIdx: typeof rs.storyRoundIdx === "number" ? rs.storyRoundIdx : null
+        storyRoundIdx: typeof rs.storyRoundIdx === "number" ? rs.storyRoundIdx : null,
+        isStoryFriendly: Boolean(rs.isStoryFriendly),
+        storyPreseasonDay: typeof rs.storyPreseasonDay === "number" ? rs.storyPreseasonDay : null,
+        isStoryCwc: Boolean(rs.isStoryCwc),
+        cwcPhase: rs.cwcPhase || null,
+        isCwcTwoLegSecond: Boolean(rs.isCwcTwoLegSecond),
+        cwcLeg1User: Number(rs.cwcLeg1User) || 0,
+        cwcLeg1Opp: Number(rs.cwcLeg1Opp) || 0,
+        cwcTieId: rs.cwcTieId || null,
+        cwcGroupIdx: Number(rs.cwcGroupIdx) || 0,
+        cwcGroupRoundIdx: Number(rs.cwcGroupRoundIdx) || 0
       });
       stage.finished = Boolean(rs.finished);
       if (stage.finished) {
@@ -1807,6 +1851,8 @@ function resumeSavedRunProgress() {
         stage._groupRecorded = Boolean(rs._groupRecorded);
         stage._bracketRecorded = Boolean(rs._bracketRecorded);
         stage._storyRecorded = Boolean(rs._storyRecorded);
+        stage._friendlyRecorded = Boolean(rs._friendlyRecorded);
+        stage._cwcRecorded = Boolean(rs._cwcRecorded);
         if (rs._groupSnapshotBefore) {
           stage._groupSnapshotBefore = deserializeWorldGroupFromSave(rs._groupSnapshotBefore);
         }

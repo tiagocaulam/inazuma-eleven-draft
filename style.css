@@ -13945,3 +13945,581 @@ body.phase-menu .screen-card,
     min-height: 62px;
   }
 }
+
+/* ==========================================================================
+   MODO HISTÓRIA FASES 2 & 3 — PRÉ-TEMPORADA, INANEWS, MUNDIAL, SUBS & PÊNALTI
+   ========================================================================== */
+.story-hub-btn.is-news {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  color: #f0f9ff;
+}
+
+.story-bench-card.is-injured {
+  border-color: rgba(248, 113, 113, 0.6);
+  background: rgba(127, 29, 29, 0.25);
+}
+
+.pitch-player-token.is-sent-off {
+  opacity: 0.28;
+  filter: grayscale(1);
+  pointer-events: none;
+}
+
+.story-preseason-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(9, 15, 32, 0.98));
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+.story-preseason-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.story-preseason-top h2 {
+  margin: 6px 0 8px;
+  font-size: 1.24rem;
+  font-weight: 900;
+  color: #fff;
+}
+
+.story-preseason-attrs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.story-preseason-attrs span {
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #93c5fd;
+}
+
+.story-preseason-attrs strong {
+  color: #fde047;
+  margin-left: 3px;
+}
+
+.story-preseason-head-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.story-preseason-actions-grid,
+.story-friendly-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.story-pre-action-card,
+.story-friendly-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 12px;
+  text-align: left;
+  background: rgba(15, 27, 56, 0.88);
+  border: 1.5px solid rgba(96, 165, 250, 0.35);
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.story-pre-action-card:hover {
+  transform: translateY(-2px);
+  border-color: #facc15;
+  box-shadow: 0 8px 20px rgba(250, 204, 21, 0.18);
+}
+
+.story-pre-action-card.is-friendly {
+  border-color: rgba(74, 222, 128, 0.45);
+}
+
+.story-pre-action-card.is-rest {
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.spac-badge,
+.sfc-tier {
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  color: #fde047;
+}
+
+.story-pre-action-card h3,
+.story-friendly-card h4 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: #fff;
+}
+
+.story-pre-action-card p,
+.story-friendly-card p {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.story-friendly-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.story-friendly-picker-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: #fde047;
+  font-size: 0.86rem;
+}
+
+.sfc-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sfc-top img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.sfc-meta {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #93c5fd;
+}
+
+.story-preseason-log {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(7, 13, 28, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  font-size: 0.76rem;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.story-preseason-log strong {
+  color: #facc15;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+}
+
+/* Jornal InaNews (Estilo Tela de Celular / Portal) */
+.inanews-phone-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 62vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.inanews-issue-card {
+  padding: 14px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(17, 29, 58, 0.94), rgba(10, 18, 38, 0.98));
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.inanews-issue-card.is-latest {
+  border-color: rgba(250, 204, 21, 0.6);
+  box-shadow: 0 6px 18px rgba(2, 132, 199, 0.22);
+}
+
+.inanews-issue-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.inanews-masthead {
+  font-size: 0.66rem;
+  font-weight: 900;
+  color: #38bdf8;
+  letter-spacing: 0.06em;
+}
+
+.inanews-edition {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.inanews-headline {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 900;
+  color: #fff;
+  line-height: 1.25;
+}
+
+.inanews-subhead {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+.inanews-block-title {
+  font-size: 0.66rem;
+  font-weight: 900;
+  color: #93c5fd;
+  text-transform: uppercase;
+  margin-bottom: 5px;
+}
+
+.inanews-scores-strip,
+.inanews-bestxi-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inanews-score-chip {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.inanews-radar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inanews-radar-row {
+  font-size: 0.73rem;
+  color: #e2e8f0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(30, 58, 138, 0.28);
+  border-left: 3px solid #38bdf8;
+}
+
+.inanews-xi-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  font-size: 0.69rem;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.inanews-xi-chip.is-user {
+  border-color: rgba(74, 222, 128, 0.6);
+  background: rgba(20, 83, 45, 0.4);
+}
+
+.ixi-role {
+  color: #facc15;
+  font-size: 0.62rem;
+}
+
+/* Mundial de Clubes Modal & Qualificação */
+.story-cwc-qual-cta {
+  display: flex;
+  justify-content: center;
+  padding: 6px 0;
+}
+
+.cwc-groups-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.cwc-group-box {
+  background: rgba(10, 18, 38, 0.85);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.cwc-group-title {
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: #fde047;
+  margin-bottom: 5px;
+}
+
+.cwc-ko-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.cwc-ko-strip h5 {
+  margin: 0 0 6px;
+  font-size: 0.72rem;
+  color: #93c5fd;
+  text-transform: uppercase;
+}
+
+.cwc-tie-card {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  margin-bottom: 6px;
+  font-size: 0.7rem;
+}
+
+.cwc-tie-card.has-user {
+  border-color: rgba(250, 204, 21, 0.65);
+}
+
+.cwc-tie-row.is-win {
+  color: #4ade80;
+  font-weight: 900;
+}
+
+.cwc-tie-agg {
+  margin-top: 3px;
+  font-size: 0.64rem;
+  color: #fde047;
+  font-weight: 800;
+}
+
+/* Substituições em Campo & Lesões */
+.story-live-sub-box {
+  margin: 8px 0;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(10, 22, 48, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.story-live-sub-box.is-empty {
+  font-size: 0.74rem;
+  color: #94a3b8;
+}
+
+.story-live-sub-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.story-live-sub-head strong {
+  font-size: 0.78rem;
+  color: #fde047;
+}
+
+.story-live-sub-head small {
+  font-size: 0.68rem;
+  color: #93c5fd;
+}
+
+.story-live-bench-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.story-live-bench-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.story-live-bench-btn img {
+  width: 26px;
+  height: 26px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.story-live-bench-btn strong {
+  display: block;
+  font-size: 0.72rem;
+}
+
+.story-live-bench-btn small {
+  display: block;
+  font-size: 0.63rem;
+  color: #93c5fd;
+}
+
+.story-live-bench-btn.is-picked {
+  border-color: #4ade80;
+  background: rgba(20, 83, 45, 0.65);
+}
+
+.story-live-bench-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.story-live-sub-prompt {
+  font-size: 0.72rem;
+  color: #86efac;
+  margin-bottom: 5px;
+}
+
+.story-live-starter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.story-live-starter-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.story-live-starter-btn:hover {
+  border-color: #facc15;
+}
+
+.story-post-inj-log {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(127, 29, 29, 0.25);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  font-size: 0.74rem;
+  color: #fecaca;
+}
+
+/* Pênalti no Tempo Normal (Overlay 6 Quadrantes) */
+.in-match-penalty-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 12, 28, 0.84);
+  backdrop-filter: blur(4px);
+  padding: 12px;
+}
+
+.imp-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 16px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(15, 27, 56, 0.98), rgba(7, 13, 30, 0.98));
+  border: 2px solid #facc15;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+
+.imp-head strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.9rem;
+  color: #fff;
+  line-height: 1.3;
+}
+
+.imp-goal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 3px solid #f8fafc;
+  border-bottom-color: rgba(255, 255, 255, 0.25);
+  background: linear-gradient(180deg, rgba(22, 101, 52, 0.55), rgba(15, 23, 42, 0.75));
+}
+
+.imp-corner-btn {
+  padding: 14px 6px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
+  font-size: 0.74rem;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.14s ease;
+}
+
+.imp-corner-btn:hover {
+  transform: scale(1.04);
+  background: rgba(250, 204, 21, 0.28);
+  color: #fff;
+}
+
+@media (max-width: 720px) {
+  .story-preseason-actions-grid,
+  .story-friendly-grid,
+  .cwc-groups-grid,
+  .cwc-ko-strip,
+  .story-live-starter-grid {
+    grid-template-columns: 1fr;
+  }
+}

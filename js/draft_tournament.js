@@ -36,7 +36,7 @@ function recenterDraftWheel() {
 function spinNextTeam(isManualReroll = false) {
   if (state.isSpinning) return;
   if (isManualReroll) {
-    if (state.hideOvrBeforePick || state.rerollsLeft <= 0) return;
+    if (state.hideOvrBeforePick || state.rerollsLeft <= 0 || (typeof isStoryMode === "function" && isStoryMode())) return;
     state.rerollsLeft--;
   }
 
@@ -147,7 +147,7 @@ function renderDraftWheelAndRoster(animateWheel = false) {
               ${formationIconHTML()} <span>Campo (${pickedCount}/11)</span>
             </button>
             ${
-              !state.hideOvrBeforePick
+              !state.hideOvrBeforePick && !(typeof isStoryMode === "function" && isStoryMode())
                 ? `<button class="ie-cmd-btn ie-cmd-gold" id="btn-reroll-team" ${state.rerollsLeft <= 0 ? "disabled" : ""}>
                     <span>Girar Outro (${state.rerollsLeft})</span>
                   </button>`
@@ -172,6 +172,11 @@ function renderDraftWheelAndRoster(animateWheel = false) {
               const basePwr = calcIndividualPlayerPower(p, p.pos, 1);
               const stBase = calcPlayerAttributes(p, p.pos, 1);
               const statsTooltip = `Status Base (Nv.1): FOR ${stBase.for} • TEC ${stBase.tec} • DEF ${stBase.def} • VEL ${stBase.vel} • FIS ${stBase.fis}`;
+              const isStory = typeof isStoryMode === "function" && isStoryMode();
+              const storyKeyLbl = String(stBase.primaryKey || "tec").toUpperCase();
+              const storyPwrChip = isStory
+                ? `<span class="pwr-base-tag" title="${escapeHtmlAttr(statsTooltip)}">${storyKeyLbl} ${stBase[stBase.primaryKey]} · VEL ${stBase.vel}</span>`
+                : `<span class="pwr-base-tag" title="Poder Base do jogador no Nv. 1">${buildPowerBoltSVG("inline-svg-icon")} ${state.hideOvrBeforePick && !alreadyPicked ? "Poder ??" : `Poder ${basePwr}`}</span>`;
 
               return `
                 <div class="roster-player-card ${alreadyPicked ? "disabled-card" : ""} ${!hasNaturalSlot && !alreadyPicked ? "pos-full-card" : ""}"
@@ -184,7 +189,7 @@ function renderDraftWheelAndRoster(animateWheel = false) {
                     <div class="roster-badges">
                       ${posIconHTML(p.pos, true)}${altPosHTML}
                       <span class="ovr-tag">${state.hideOvrBeforePick && !alreadyPicked ? "OVR ??" : `OVR ${p.ovr}`}</span>
-                      <span class="pwr-base-tag" title="Poder Base do jogador no Nv. 1">${buildPowerBoltSVG("inline-svg-icon")} ${state.hideOvrBeforePick && !alreadyPicked ? "Poder ??" : `Poder ${basePwr}`}</span>
+                      ${storyPwrChip}
                       ${elemIconHTML(p.element)}
                       ${hasLink ? `<span class="affinity-badge">+Química</span>` : ""}
                       ${!hasNaturalSlot && !alreadyPicked ? `<span style="font-size:0.62rem; color:#facc15;">(Cheia)</span>` : ""}
@@ -580,7 +585,17 @@ function createTournamentStage({
   groupRoundIdx = -1,
   isStoryLeague = false,
   allowDraw = false,
-  storyRoundIdx = null
+  storyRoundIdx = null,
+  isStoryFriendly = false,
+  storyPreseasonDay = null,
+  isStoryCwc = false,
+  cwcPhase = null,
+  isCwcTwoLegSecond = false,
+  cwcLeg1User = 0,
+  cwcLeg1Opp = 0,
+  cwcTieId = null,
+  cwcGroupIdx = 0,
+  cwcGroupRoundIdx = 0
 }) {
   return {
     stageName,
@@ -594,6 +609,19 @@ function createTournamentStage({
     isStoryLeague: Boolean(isStoryLeague),
     allowDraw: Boolean(allowDraw),
     storyRoundIdx: typeof storyRoundIdx === "number" ? storyRoundIdx : null,
+    isStoryFriendly: Boolean(isStoryFriendly),
+    storyPreseasonDay: typeof storyPreseasonDay === "number" ? storyPreseasonDay : null,
+    isStoryCwc: Boolean(isStoryCwc),
+    cwcPhase: cwcPhase || null,
+    isCwcTwoLegSecond: Boolean(isCwcTwoLegSecond),
+    cwcLeg1User: Number(cwcLeg1User) || 0,
+    cwcLeg1Opp: Number(cwcLeg1Opp) || 0,
+    cwcTieId: cwcTieId || null,
+    cwcGroupIdx: Number(cwcGroupIdx) || 0,
+    cwcGroupRoundIdx: Number(cwcGroupRoundIdx) || 0,
+    storySubsUsed: 0,
+    storyMaxSubs: 5,
+    storyInjuryLog: [],
     storyPlayerRatings: null,
     minute: 0,
     maxMinute: 90,

@@ -2238,6 +2238,7 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
   let sumOvr = 0;
   let sumLevel = 0;
   let sumBasePwr = 0;
+  let sumAttr = 0;
   let count = 0;
   let atkSum = 0, atkCnt = 0;
   let midSum = 0, midCnt = 0;
@@ -2274,14 +2275,17 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
       improvisedPlayers.push(dispName);
     }
     const eff = getEffectiveOvr(p, s.role, isOpponent);
-    const pLvl = isOpponent ? Math.max(1, oppLevel) : getPlayerLevel(p);
+    const pLvl = isOpponent ? Math.max(1, p._storyLiving ? (Number(p.level) || 1) : oppLevel) : getPlayerLevel(p);
     const pPwr = isOpponent
       ? calcIndividualPlayerPower({ ...p, level: pLvl, _isOpponent: true }, s.role, pLvl)
       : calcIndividualPlayerPower(p, s.role, pLvl);
+    const pAttrs = calcPlayerAttributes(p, s.role, pLvl);
+    const pAttrAvg = ((pAttrs.for || 75) + (pAttrs.tec || 75) + (pAttrs.def || 75) + (pAttrs.vel || 75) + (pAttrs.fis || 75)) / 5;
 
     sumOvr += eff;
     sumLevel += pLvl;
     sumBasePwr += pPwr;
+    sumAttr += pAttrAvg;
 
     if (p.element) {
       elemTotalsInSquad[p.element] = (elemTotalsInSquad[p.element] || 0) + 1;
@@ -2679,10 +2683,13 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
   const basePower = Math.round(sumBasePwr);
   const power = count > 0 ? basePower + chemPower + bondsPower : 0;
 
+  const avgAttr = count > 0 ? Math.round(sumAttr / count) : 80;
+
   return {
     count,
     correctPosCount,
     ovr,
+    avgAttr,
     avgLevel,
     power,
     basePower,
@@ -2917,23 +2924,30 @@ function getPrimaryMoveForRole(player, role) {
 function getEvolvedOpponentRoster(oppTeam, stageIdx) {
   const { formSlots, assignments } = getOpponentSlotAssignments(oppTeam);
   const buff = getStageOpponentBuff(stageIdx);
-  const oppLevel = buff.oppLevel || 1;
+  const isStoryLiving = Boolean(oppTeam && oppTeam._storyLivingRoster);
+  let oppLevel = buff.oppLevel || 1;
   const sIdx = Math.max(0, stageIdx || 0);
 
   const cloned = {};
   const ranked = [];
+  let sumLivingLvl = 0;
 
   formSlots.forEach((slot) => {
     const raw = assignments[slot.id];
+    const pLvl = isStoryLiving ? Math.max(1, Number(raw?.level) || 1) : oppLevel;
+    sumLivingLvl += pLvl;
     const copy = {
       ...raw,
       _isOpponent: true,
-      level: oppLevel,
+      _storyLiving: isStoryLiving,
+      level: pLvl,
       moves: JSON.parse(JSON.stringify(raw.moves || { SH: [], OF: [], DF: [], GK: [] })),
       bonusStats: { ...(raw.bonusStats || { for: 0, tec: 0, def: 0, vel: 0, fis: 0 }) },
-      bonusPower: raw.bonusPower || 0,
+      bonusPower: isStoryLiving ? 0 : (raw.bonusPower || 0),
       moveEvoCount: raw.moveEvoCount || 0,
-      learnedLvlMilestones: []
+      keshin: raw.keshin ? { ...raw.keshin } : null,
+      learnedSecretManual: Boolean(raw.learnedSecretManual),
+      learnedLvlMilestones: isStoryLiving && Array.isArray(raw.learnedLvlMilestones) ? [...raw.learnedLvlMilestones] : []
     };
     // Rivals também aprendem técnicas conforme sobem de nível!
     checkAndLearnLevelMoves(copy, slot.role);
@@ -2944,74 +2958,85 @@ function getEvolvedOpponentRoster(oppTeam, stageIdx) {
     ranked.push({ slot, player: copy, starScore });
   });
 
+  if (isStoryLiving && formSlots.length > 0) {
+    oppLevel = Math.max(1, Math.round((sumLivingLvl / formSlots.length) * 10) / 10);
+  }
+
   ranked.sort((a, b) => b.starScore - a.starScore);
 
-  // Quantos craques rivais têm Keshin, Manual Secreto, técnicas evoluídas e bônus de item
-  const keshinCount = sIdx <= 1 ? 1 : sIdx <= 5 ? 2 : sIdx <= 8 ? 3 : 4;
-  const evoCount = sIdx === 0 ? 1 : sIdx <= 2 ? 2 : sIdx <= 5 ? 3 : sIdx <= 7 ? 5 : sIdx <= 9 ? 7 : 8;
-  const equipCount = sIdx === 0 ? 1 : sIdx <= 2 ? 3 : sIdx <= 5 ? 4 : sIdx <= 8 ? 6 : 8;
-  const manualCount = sIdx >= 9 ? 3 : sIdx >= 7 ? 2 : sIdx >= 4 ? 1 : 0;
+  if (!isStoryLiving) {
+    // Quantos craques rivais têm Keshin, Manual Secreto, técnicas evoluídas e bônus de item (FF / Mundial clássico)
+    const keshinCount = sIdx <= 1 ? 1 : sIdx <= 5 ? 2 : sIdx <= 8 ? 3 : 4;
+    const evoCount = sIdx === 0 ? 1 : sIdx <= 2 ? 2 : sIdx <= 5 ? 3 : sIdx <= 7 ? 5 : sIdx <= 9 ? 7 : 8;
+    const equipCount = sIdx === 0 ? 1 : sIdx <= 2 ? 3 : sIdx <= 5 ? 4 : sIdx <= 8 ? 6 : 8;
+    const manualCount = sIdx >= 9 ? 3 : sIdx >= 7 ? 2 : sIdx >= 4 ? 1 : 0;
 
-  const idSeed = String(oppTeam?.id || oppTeam?.name || "opp")
-    .split("")
-    .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    const idSeed = String(oppTeam?.id || oppTeam?.name || "opp")
+      .split("")
+      .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
 
-  const usedKeshinNames = new Set();
-  ranked.forEach((entry, idx) => {
-    const p = entry.player;
-    const role = entry.slot.role;
-    if (idx < keshinCount) {
-      const k = pickCanonicalKeshinForPlayer(p, role, usedKeshinNames, idSeed + idx + sIdx);
-      usedKeshinNames.add(k.name);
-      p.keshin = k;
-    }
-    if (idx < manualCount) {
-      applySecretManualMastery(p, role);
-    } else if (idx < evoCount) {
-      evolvePlayerPrimaryMove(p, role);
-    }
-    if (sIdx >= 5 && idx < (sIdx >= 8 ? 4 : 2)) {
-      evolvePlayerPrimaryMove(p, role);
-    }
-    if (idx < equipCount) {
-      p.bonusPower = (p.bonusPower || 0) + 12 + sIdx * 5;
-      const statBoost = 2 + Math.floor(sIdx * 0.85);
-      if (role === "FW") { p.bonusStats.for += statBoost; p.bonusStats.vel += statBoost; }
-      else if (role === "MF") { p.bonusStats.tec += statBoost; p.bonusStats.vel += statBoost; }
-      else { p.bonusStats.def += statBoost; p.bonusStats.fis += statBoost; }
-    }
-  });
+    const usedKeshinNames = new Set();
+    ranked.forEach((entry, idx) => {
+      const p = entry.player;
+      const role = entry.slot.role;
+      if (idx < keshinCount) {
+        const k = pickCanonicalKeshinForPlayer(p, role, usedKeshinNames, idSeed + idx + sIdx);
+        usedKeshinNames.add(k.name);
+        p.keshin = k;
+      }
+      if (idx < manualCount) {
+        applySecretManualMastery(p, role);
+      } else if (idx < evoCount) {
+        evolvePlayerPrimaryMove(p, role);
+      }
+      if (sIdx >= 5 && idx < (sIdx >= 8 ? 4 : 2)) {
+        evolvePlayerPrimaryMove(p, role);
+      }
+      if (idx < equipCount) {
+        p.bonusPower = (p.bonusPower || 0) + 12 + sIdx * 5;
+        const statBoost = 2 + Math.floor(sIdx * 0.85);
+        if (role === "FW") { p.bonusStats.for += statBoost; p.bonusStats.vel += statBoost; }
+        else if (role === "MF") { p.bonusStats.tec += statBoost; p.bonusStats.vel += statBoost; }
+        else { p.bonusStats.def += statBoost; p.bonusStats.fis += statBoost; }
+      }
+    });
+  }
 
   const highlights = formSlots
     .map((slot) => {
       const p = cloned[slot.id];
+      const pLvl = isStoryLiving ? Math.max(1, Number(p.level) || 1) : oppLevel;
       const effOvr = getEffectiveOvr(p, slot.role);
-      const indivPower = calcIndividualPlayerPower(p, slot.role, oppLevel);
+      const indivPower = calcIndividualPlayerPower(p, slot.role, pLvl);
+      const st = calcPlayerAttributes(p, slot.role, pLvl);
+      const attrAvg = Math.round(((st.for || 75) + (st.tec || 75) + (st.def || 75) + (st.vel || 75) + (st.fis || 75)) / 5);
       return {
         slot,
         role: slot.role,
         player: p,
         effOvr,
         indivPower,
+        attrAvg,
         primaryMove: getPrimaryMoveForRole(p, slot.role),
         keshin: p.keshin || null
       };
     })
-    .sort((a, b) => b.indivPower - a.indivPower)
+    .sort((a, b) => (isStoryLiving ? (b.attrAvg - a.attrAvg || b.effOvr - a.effOvr) : (b.indivPower - a.indivPower)))
     .slice(0, 4);
 
   return { formSlots, assignments: cloned, oppLevel, buff, highlights };
 }
 
 function calcOpponentStats(oppTeam, stageIdx) {
-  const { formSlots, assignments, buff, highlights } = getEvolvedOpponentRoster(oppTeam, stageIdx);
+  const { formSlots, assignments, oppLevel, buff, highlights } = getEvolvedOpponentRoster(oppTeam, stageIdx);
   const res = evaluateTeamStats(formSlots, (s) => assignments[s.id], {
     isOpponent: true,
     clubIdHint: oppTeam.name || oppTeam.id,
     oppStageIdx: stageIdx,
     oppBuffPct: buff.pct,
-    oppLevel: buff.oppLevel
+    oppLevel: oppTeam._storyLivingRoster ? oppLevel : buff.oppLevel
   });
+  res.oppLevel = oppTeam._storyLivingRoster ? Math.max(1, Math.round(oppLevel * 10) / 10) : buff.oppLevel;
   res.highlights = highlights;
   return res;
 }

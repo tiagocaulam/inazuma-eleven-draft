@@ -1903,6 +1903,12 @@ function handleChoosePrepOption(choiceEvent, choiceIdx = -1) {
     }
 
     const nextE = Math.round(adjustTeamEnergy(gain));
+    if (typeof isStoryMode === "function" && isStoryMode() && typeof healStoryInjuriesBy === "function") {
+      const healedNames = healStoryInjuriesBy(1);
+      if (healedNames.length > 0) {
+        extraTxt += ` • <span class="b-chem">DM (-1 jogo)</span>: ${healedNames.join(", ")}`;
+      }
+    }
     prep.restUsedThisRound = true;
     prep.lastActionWasFreeRest = true;
     prep.eventsRemaining = 0;
@@ -1955,12 +1961,19 @@ function handleChoosePrepOption(choiceEvent, choiceIdx = -1) {
     const gain = choiceEvent.energyGain || 40;
     const nextE = Math.round(adjustTeamEnergy(gain));
     const pwr = choiceEvent.teamPower || 12;
-    t.prepBonuses.power += pwr;
+    const isStory = typeof isStoryMode === "function" && isStoryMode();
+    if (isStory && typeof applyStorySquadAttrGain === "function") {
+      applyStorySquadAttrGain(1);
+    } else {
+      t.prepBonuses.power += pwr;
+    }
     t.prepBonuses.log.push(`${choiceEvent.title} (+${gain}% Energia)`);
     prep.phase = "DONE";
     prep.affectedPlayers = [];
     const plotNoteDrink = typeof resolveCityPlotsForLocation === "function" ? resolveCityPlotsForLocation(t, prep.locId, choiceEvent.title) : "";
-    prep.appliedMsg = `<span class="b-chem">+${gain}% de Energia do Time</span> (${prevE}% ➔ ${nextE}%) e <span class="b-pwr">+${pwr} Poder</span>!${plotNoteDrink}`;
+    prep.appliedMsg = isStory
+      ? `<span class="b-chem">+${gain}% de Energia do Time</span> (${prevE}% ➔ ${nextE}%) e <span class="b-pwr">+1 Status coletivo</span>!${plotNoteDrink}`
+      : `<span class="b-chem">+${gain}% de Energia do Time</span> (${prevE}% ➔ ${nextE}%) e <span class="b-pwr">+${pwr} Poder</span>!${plotNoteDrink}`;
     renderAll();
     return;
   }
@@ -1996,9 +2009,14 @@ function handleChoosePrepOption(choiceEvent, choiceIdx = -1) {
         learnedMoves: xpRes.learnedMoves || []
       });
     });
+    const isStory = typeof isStoryMode === "function" && isStoryMode();
     t.prepBonuses.xp += xpGain;
     t.prepBonuses.chem = (t.prepBonuses.chem || 0) + chemGain;
-    t.prepBonuses.power += pwr;
+    if (isStory && typeof applyStorySquadAttrGain === "function") {
+      applyStorySquadAttrGain(1);
+    } else {
+      t.prepBonuses.power += pwr;
+    }
     let ramenBetaNote = "";
     if (typeof isBetaMode === "function" && isBetaMode()) {
       const pairList = [];
@@ -2055,7 +2073,12 @@ function handleChoosePrepOption(choiceEvent, choiceIdx = -1) {
     });
     t.prepBonuses[key] = nextL;
     const pwr = choiceEvent.teamPower || 10;
-    t.prepBonuses.power += pwr;
+    const isStoryScale = typeof isStoryMode === "function" && isStoryMode();
+    if (isStoryScale && typeof applyStorySquadAttrGain === "function") {
+      applyStorySquadAttrGain(1);
+    } else {
+      t.prepBonuses.power += pwr;
+    }
     if (key === "enduranceLvl") {
       t.prepBonuses.staminaMul = [1, 0.92, 0.85, 0.78][nextL] || 0.78;
     }
@@ -2188,16 +2211,21 @@ function handleChoosePrepOption(choiceEvent, choiceIdx = -1) {
     const shuffledSlots = slots.slice().sort(() => Math.random() - 0.5).slice(0, 3);
     const affected = [];
     let totalPwr = 0;
+    const isStoryScout = typeof isStoryMode === "function" && isStoryMode();
     shuffledSlots.forEach((sl) => {
       const p = state.squad[sl.id];
       const prevLvl = getPlayerLevel(p);
       const beforePwr = calcIndividualPlayerPower(p, sl.role, prevLvl);
       const xpRes = gainPlayerXp(p, 65, sl.role);
-      p.bonusPower = (p.bonusPower || 0) + 16;
+      if (isStoryScout && typeof applyStoryAttrGain === "function") {
+        applyStoryAttrGain(p, sl.role, 3);
+      } else {
+        p.bonusPower = (p.bonusPower || 0) + 16;
+      }
       const newLvl = getPlayerLevel(p);
       const afterPwr = calcIndividualPlayerPower(p, sl.role, newLvl);
       const pwrGain = Math.max(16, afterPwr - beforePwr);
-      totalPwr += pwrGain;
+      totalPwr += isStoryScout ? 3 : pwrGain;
       affected.push({
         name: p.name,
         role: sl.role,
@@ -2214,17 +2242,21 @@ function handleChoosePrepOption(choiceEvent, choiceIdx = -1) {
 
     t.prepBonuses.xp += 65;
     t.prepBonuses.chem = (t.prepBonuses.chem || 0) + 2;
-    t.prepBonuses.power += totalPwr;
-    t.prepBonuses.log.push(`Olheiro na Cidade (+${affected.length} titulares, +${totalPwr} Poder)`);
+    if (!isStoryScout) t.prepBonuses.power += totalPwr;
+    t.prepBonuses.log.push(`Olheiro na Cidade (+${affected.length} titulares, ${isStoryScout ? "+3 Status" : `+${totalPwr} Poder`})`);
     prep.affectedPlayers = affected;
 
     if (picked?.player) {
       prep.recruitCandidate = picked;
       prep.phase = "RECRUIT_OFFER";
-      prep.appliedMsg = `Olheiro encontrou o agente livre ${picked.player.name} (OVR ${picked.player.ovr}) e treinou ${affected.length} titulares (+${totalPwr} Poder, +2% Química)!`;
+      prep.appliedMsg = isStoryScout
+        ? `Olheiro encontrou o agente livre ${picked.player.name} (OVR ${picked.player.ovr}) e treinou ${affected.length} titulares (+3 Status em atributos-chave, +65 XP, +2% Química)!`
+        : `Olheiro encontrou o agente livre ${picked.player.name} (OVR ${picked.player.ovr}) e treinou ${affected.length} titulares (+${totalPwr} Poder, +2% Química)!`;
     } else {
       prep.phase = "DONE";
-      prep.appliedMsg = `Olheiro da Cidade treinou ${affected.length} titulares (+${totalPwr} Poder, +65 XP, +2% Química)!`;
+      prep.appliedMsg = isStoryScout
+        ? `Olheiro da Cidade treinou ${affected.length} titulares (+3 Status em atributos-chave, +65 XP, +2% Química)!`
+        : `Olheiro da Cidade treinou ${affected.length} titulares (+${totalPwr} Poder, +65 XP, +2% Química)!`;
     }
     if (typeof playSfx === "function") playSfx("prep_reward");
     if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
@@ -2299,10 +2331,16 @@ function applyPrepCollectiveEvent(event) {
         const xpRes = gainPlayerXp(p, xpAmount, slot.role);
         learnedMoves = xpRes.learnedMoves || [];
       }
-      if (indivPwrGain > 0) {
-        p.bonusPower = (p.bonusPower || 0) + indivPwrGain;
-      } else if (lvlGain > 0 && isTeamWide) {
-        p.bonusPower = (p.bonusPower || 0) + 10;
+      const isStoryColl = typeof isStoryMode === "function" && isStoryMode();
+      if (isStoryColl && typeof applyStoryAttrGain === "function") {
+        const attrStep = indivPwrGain > 0 ? Math.max(2, Math.round(indivPwrGain / 8)) : (lvlGain > 0 ? 1 : 0);
+        if (attrStep > 0) applyStoryAttrGain(p, slot.role, attrStep);
+      } else {
+        if (indivPwrGain > 0) {
+          p.bonusPower = (p.bonusPower || 0) + indivPwrGain;
+        } else if (lvlGain > 0 && isTeamWide) {
+          p.bonusPower = (p.bonusPower || 0) + 10;
+        }
       }
       const newLvl = getPlayerLevel(p);
       const afterPwr = calcIndividualPlayerPower(p, slot.role, newLvl);
@@ -2323,7 +2361,12 @@ function applyPrepCollectiveEvent(event) {
   });
   t.prepBonuses.xp += event.xpGain || 0;
   t.prepBonuses.chem += event.teamChem || 0;
-  t.prepBonuses.power += event.teamPower || 0;
+  const isStoryCollEvt = typeof isStoryMode === "function" && isStoryMode();
+  if (isStoryCollEvt && (event.teamPower || 0) > 0 && typeof applyStorySquadAttrGain === "function") {
+    applyStorySquadAttrGain(1);
+  } else {
+    t.prepBonuses.power += event.teamPower || 0;
+  }
   if (event.staminaMul) {
     t.prepBonuses.staminaMul = Math.min(t.prepBonuses.staminaMul || 1, event.staminaMul);
   }
@@ -2404,7 +2447,11 @@ function applyPrepPlayerReward(slotId) {
         const mPrevLvl = getPlayerLevel(mate);
         const bPwr = calcIndividualPlayerPower(mate, s.role, mPrevLvl);
         const xpRes = gainPlayerXp(mate, 125, s.role);
-        mate.bonusPower = (mate.bonusPower || 0) + indivPwrGain;
+        if (typeof isStoryMode === "function" && isStoryMode() && typeof applyStoryAttrGain === "function") {
+          applyStoryAttrGain(mate, s.role, Math.max(2, Math.round(indivPwrGain / 8)));
+        } else {
+          mate.bonusPower = (mate.bonusPower || 0) + indivPwrGain;
+        }
         const mNewLvl = getPlayerLevel(mate);
         const learnedMoves = xpRes.learnedMoves || [];
         const aPwr = calcIndividualPlayerPower(mate, s.role, mNewLvl);
@@ -2434,7 +2481,10 @@ function applyPrepPlayerReward(slotId) {
     const alreadyHas = player.equippedItems.some((it) => it.id === event.id || it.title === event.title);
     if (!alreadyHas) {
       player.level = prevLvl + lvlGain;
-      player.bonusPower = (player.bonusPower || 0) + indivPwrGain;
+      const isStoryInd = typeof isStoryMode === "function" && isStoryMode();
+      if (!isStoryInd) {
+        player.bonusPower = (player.bonusPower || 0) + indivPwrGain;
+      }
       if (event.spdBoost) {
         player.bonusSpd = (player.bonusSpd || 0) + event.spdBoost;
       }
@@ -2504,7 +2554,11 @@ function applyPrepPlayerReward(slotId) {
       const chosenK = pickCanonicalKeshinForPlayer(player, slot.role, usedKeshins, null);
       player.keshin = chosenK;
       player.level = prevLvl + lvlGain;
-      player.bonusPower = (player.bonusPower || 0) + indivPwrGain;
+      if (typeof isStoryMode === "function" && isStoryMode() && typeof applyStoryAttrGain === "function") {
+        applyStoryAttrGain(player, slot.role, 3);
+      } else {
+        player.bonusPower = (player.bonusPower || 0) + indivPwrGain;
+      }
       const newLvl = getPlayerLevel(player);
       const learnedMoves = checkAndLearnLevelMoves(player, slot.role);
       const afterPwr = calcIndividualPlayerPower(player, slot.role, newLvl);
@@ -2536,7 +2590,11 @@ function applyPrepPlayerReward(slotId) {
       techBadge = evo ? `Evolução: ${evo.nextName}` : "Técnica Aperfeiçoada";
     }
     player.level = prevLvl + lvlGain;
-    player.bonusPower = (player.bonusPower || 0) + indivPwrGain;
+    if (typeof isStoryMode === "function" && isStoryMode() && typeof applyStoryAttrGain === "function") {
+      applyStoryAttrGain(player, slot.role, 3);
+    } else {
+      player.bonusPower = (player.bonusPower || 0) + indivPwrGain;
+    }
     const newLvl = getPlayerLevel(player);
     const learnedMoves = checkAndLearnLevelMoves(player, slot.role);
     const afterPwr = calcIndividualPlayerPower(player, slot.role, newLvl);
@@ -2587,7 +2645,11 @@ function applyPrepPlayerReward(slotId) {
 
   t.prepBonuses.xp += event.xpGain || 80;
   t.prepBonuses.chem += event.teamChem || 0;
-  t.prepBonuses.power += event.teamPower || 0;
+  if (!(typeof isStoryMode === "function" && isStoryMode())) {
+    t.prepBonuses.power += event.teamPower || 0;
+  } else if ((event.teamPower || 0) > 0 && typeof applyStorySquadAttrGain === "function") {
+    applyStorySquadAttrGain(1);
+  }
   t.prepBonuses.log.push(`${event.title} (${player.name})`);
   prep.phase = "DONE";
   prep.affectedPlayers = affectedPlayers;
@@ -11073,6 +11135,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
             ${prepHeadline}
           </h3>
           ${buildTeamEnergyBarHTML(false)}
+          ${typeof getStoryInjuryBannerHTML === "function" ? getStoryInjuryBannerHTML(curTeamEnergy) : ""}
           ${prep.autoRestMsg ? `<div class="prep-banner-notice is-rest">${prep.autoRestMsg}</div>` : ""}
           ${snackActive ? `<div class="prep-banner-notice is-snack">${prepAssetIconHTML(UI.onigiriIcon || UI.tpPendant, "")} Lanche Ativo (-20% gasto de energia no próximo jogo)</div>` : ""}
           ${activeChatBuffsHTML}
@@ -11912,7 +11975,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
               <div style="font-size:0.92rem; font-weight:800; color:#fff; margin-top:2px;">${prep.appliedMsg || "Bônus aplicado."}</div>
               <div class="prep-summary-pills-row">
                 <span class="prep-summary-stat-pill">Nível Médio <span class="b-lvl">${stats.avgLevel || 1}</span></span>
-                <span class="prep-summary-stat-pill">Poder <span class="b-pwr">${stats.power.toLocaleString("pt-BR")}</span></span>
+                <span class="prep-summary-stat-pill">${typeof isStoryMode === "function" && isStoryMode() ? `Status <span class="b-pwr">${stats.avgAttr || stats.ovr}</span>` : `Poder <span class="b-pwr">${stats.power.toLocaleString("pt-BR")}</span>`}</span>
                 <span class="prep-summary-stat-pill">OVR ${stats.ovr}</span>
                 <span class="prep-summary-stat-pill">Química <span class="b-chem">${stats.chem}%</span></span>
                 <span class="prep-summary-stat-pill">Energia <span class="b-chem">${Math.round(getTeamEnergy())}%</span></span>

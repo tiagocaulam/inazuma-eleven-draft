@@ -503,6 +503,17 @@ function renderTournamentScreen() {
   const t = state.tournament;
   document.body.classList.toggle("phase-prep", Boolean(t?.prep));
   const st = t.stages[t.stageIndex];
+  if (
+    typeof isStoryMode === "function" &&
+    isStoryMode() &&
+    state.storyRun?.phase === "PRESEASON" &&
+    !t.prep &&
+    (!st || !st.isStoryFriendly) &&
+    typeof renderStoryPreseasonScreen === "function"
+  ) {
+    renderStoryPreseasonScreen();
+    return;
+  }
   const stats = calcSquadStats();
   const focusIdx = t.prep ? t.prep.nextStageIdx : t.stageIndex;
   const showGroupTable = Boolean(t.worldUnlocked && t.worldGroup && focusIdx <= 6);
@@ -515,8 +526,12 @@ function renderTournamentScreen() {
   const isFFFinalWin = Boolean(st.finished && st.won && st.competition === "FF" && t.stageIndex === 3 && !t.worldUnlocked);
   const isWorldFinalWin = Boolean(st.finished && st.won && t.worldUnlocked && t.stageIndex === t.stages.length - 1);
   const isGroupElim = Boolean(st.finished && st.isGroupStage && st.groupRoundIdx === 2 && getUserGroupRank(t.worldGroup) > 2);
-  const isStorySeasonEnded = Boolean(st.isStoryLeague && st.finished && t.stageIndex >= t.stages.length - 1);
-  const isKnockoutLoss = Boolean(st.finished && !st.isGroupStage && !st.isStoryLeague && !st.won);
+  const isStorySeasonEnded = Boolean(
+    (st.isStoryLeague || st.isStoryCwc || state.storyRun?.phase === "SERIE_A_DONE" || state.storyRun?.phase === "CWC_CHAMPION" || state.storyRun?.phase === "CWC_ENDED") &&
+    st.finished &&
+    t.stageIndex >= t.stages.length - 1
+  );
+  const isKnockoutLoss = Boolean(st.finished && !st.isGroupStage && !st.isStoryLeague && !st.isStoryFriendly && !st.isStoryCwc && !st.won);
   const isRunEnded = isWorldFinalWin || isGroupElim || isKnockoutLoss || isStorySeasonEnded || (isFFFinalWin && t.showRunSummary);
 
   if (t.prep) {
@@ -922,6 +937,20 @@ function renderTournamentScreen() {
     if (isStorySeasonEnded && typeof buildStorySeasonEndHTML === "function") {
       container.innerHTML = buildStorySeasonEndHTML(t, stats);
       if (typeof bindStoryModalEvents === "function") bindStoryModalEvents(t);
+      const cwcDirectBtn = document.getElementById("btn-start-cwc-direct");
+      if (cwcDirectBtn && typeof startStoryClubWorldCup === "function") {
+        cwcDirectBtn.addEventListener("click", () => {
+          startStoryClubWorldCup(false);
+          renderTournamentScreen();
+        });
+      }
+      const cwcPlayInBtn = document.getElementById("btn-start-cwc-playin");
+      if (cwcPlayInBtn && typeof startStoryClubWorldCup === "function") {
+        cwcPlayInBtn.addEventListener("click", () => {
+          startStoryClubWorldCup(true);
+          renderTournamentScreen();
+        });
+      }
       const backBtn = document.getElementById("btn-story-back-menu");
       if (backBtn) backBtn.addEventListener("click", () => goToMenu());
       return;
@@ -1012,7 +1041,52 @@ function renderTournamentScreen() {
 
   let postMatchBarHTML = "";
   if (st.finished) {
-    if (st.isStoryLeague) {
+    if (st.isStoryFriendly) {
+      const pre = state.storyRun?.preseason;
+      const donePre = Boolean(pre && pre.dayIndex >= pre.maxDays);
+      const fResTxt = st.won ? "Vitória no Amistoso!" : st.isDraw ? "Empate no Amistoso!" : `Teste concluído vs ${st.oppTeam.name}`;
+      postMatchBarHTML = `
+        <div class="match-finish-bar ${st.won ? "is-win" : st.isDraw ? "" : "is-loss"}">
+          <div>
+            <strong>${fResTxt}</strong>
+            <span>XP, entrosamento e notas 0–10 aplicados! ${donePre ? "Pré-temporada concluída — hora da Série A!" : `Progresso: Dia ${pre?.dayIndex || 1}/${pre?.maxDays || 3}.`}</span>
+          </div>
+          <button class="ie-cmd-btn ie-cmd-green" id="btn-continue-preseason">
+            <span>${donePre ? "Iniciar Série A (Rodada 1) →" : "Continuar Pré-Temporada →"}</span>
+          </button>
+        </div>
+      `;
+    } else if (st.isStoryCwc) {
+      const nextStage = t.stages[t.stageIndex + 1];
+      const srCwc = state.storyRun?.cwc;
+      if (nextStage && state.storyRun?.phase !== "CWC_ENDED" && state.storyRun?.phase !== "CWC_CHAMPION") {
+        const resTxt = st.won ? "Classificação / Vitória no Mundial!" : st.isDraw ? "Empate no Mundial!" : `Fim de jogo vs ${st.oppTeam.name}`;
+        postMatchBarHTML = `
+          <div class="match-finish-bar ${st.won ? "is-win" : st.isDraw ? "" : "is-loss"}">
+            <div>
+              <strong>${resTxt}</strong>
+              <span>Notas 0–10 e chaves atualizadas. Avance para preparar a próxima fase!</span>
+            </div>
+            <button class="ie-cmd-btn ie-cmd-green" id="btn-next-round">
+              <span>Preparar para ${nextStage.stageName} →</span>
+            </button>
+          </div>
+        `;
+      } else {
+        const isChamp = state.storyRun?.phase === "CWC_CHAMPION";
+        postMatchBarHTML = `
+          <div class="match-finish-bar ${isChamp ? "is-win" : "is-loss"}">
+            <div>
+              <strong>${isChamp ? "🏆 CAMPEÃO DO MUNDIAL DE CLUBES!" : escapeHtml(srCwc?.endedReason || "Fim do Mundial de Clubes")}</strong>
+              <span>Confira premiação, artilharia e chaveamento completo da temporada.</span>
+            </div>
+            <button class="ie-cmd-btn ie-cmd-gold" id="btn-view-run-results">
+              <span>Ver Premiação &amp; Campanha →</span>
+            </button>
+          </div>
+        `;
+      }
+    } else if (st.isStoryLeague) {
       const league = state.storyRun?.league;
       const rank = typeof getUserStoryRank === "function" ? getUserStoryRank(league) : 1;
       const userRow = (league?.teams || []).find((tm) => tm.isUser) || { pts: 0 };
@@ -1080,7 +1154,7 @@ function renderTournamentScreen() {
       `;
     } else {
       const nextStage = t.stages[t.stageIndex + 1];
-      let barTitle = `Classificado para a ${nextStage.stageName}!`;
+      let barTitle = `Classificado para ${nextStage?.stageName || "a Próxima Fase"}!`;
       let barSub = "Visite a cidade, vá ao campo ou treine no Inabikari antes do próximo jogo.";
       if (st.isGroupStage) {
         const rank = getUserGroupRank(t.worldGroup);
@@ -1091,7 +1165,7 @@ function renderTournamentScreen() {
           barTitle = `${resTxt} na ${st.stageName}! ${escapeHtml(activeTeamDisp)} em ${rank}º no Grupo A (${pts} pts)`;
           barSub = `Restam ${2 - st.groupRoundIdx} rodada(s) no grupo. Prepare o elenco para o próximo duelo!`;
         } else {
-          barTitle = `Classificado em ${rank}º no Grupo A (${pts} pts)! Rumo às ${nextStage.stageName}!`;
+          barTitle = `Classificado em ${rank}º no Grupo A (${pts} pts)! Rumo às ${nextStage?.stageName || "Oitavas"}!`;
           barSub = "Você garantiu vaga no Mata-Mata do Mundial! Escolha um local de preparação.";
         }
       }
@@ -1102,7 +1176,7 @@ function renderTournamentScreen() {
             <span>${barSub}</span>
           </div>
           <button class="ie-cmd-btn ie-cmd-green" id="btn-next-round">
-            <span>Preparar para ${nextStage.stageName} →</span>
+            <span>Preparar para ${nextStage?.stageName || "Próxima Fase"} →</span>
           </button>
         </div>
       `;
@@ -1111,7 +1185,15 @@ function renderTournamentScreen() {
 
   if (!st.pitch) st.pitch = initMatchPitchState(st, t.stageIndex);
   const oppStats = calcOpponentStats(st.oppTeam, t.stageIndex);
-  const compHeaderLabel = st.competition === "SERIE_A" ? "SÉRIE A INAZUMA" : st.competition === "WORLD" ? "MUNDIAL (FFI)" : "FUTEBOL FRONTEIRA";
+  const compHeaderLabel = st.competition === "FRIENDLY"
+    ? "PRÉ-TEMPORADA · AMISTOSO"
+    : st.isStoryCwc
+    ? "MUNDIAL DE CLUBES"
+    : st.competition === "SERIE_A"
+    ? "SÉRIE A INAZUMA"
+    : st.competition === "WORLD"
+    ? "MUNDIAL (FFI)"
+    : "FUTEBOL FRONTEIRA";
 
   // Na tela de partida ao vivo / transmissão, o banner de topo (bracketHTML) é omitido
   // para evitar redundâncias (adversário, status e competição já aparecem no cabeçalho e placar da partida).
@@ -1247,15 +1329,16 @@ function renderTournamentScreen() {
           <div class="live-tac-matchup-strip">
             <div class="live-tac-team-box is-user">
               <div class="live-tac-team-name">${escapeHtml(typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team")}</div>
-              <div class="live-tac-team-meta" id="live-tac-user-meta">Nv. ${stats.avgLevel || 1} • Poder <strong>${stats.power.toLocaleString("pt-BR")}</strong> • Quím ${stats.chem}%</div>
+              <div class="live-tac-team-meta" id="live-tac-user-meta">${typeof isStoryMode === "function" && isStoryMode() ? `Nv. ${stats.avgLevel || 1} • Status <strong>${stats.avgAttr || stats.ovr}</strong> • Quím ${stats.chem}%` : `Nv. ${stats.avgLevel || 1} • Poder <strong>${stats.power.toLocaleString("pt-BR")}</strong> • Quím ${stats.chem}%`}</div>
             </div>
             <div class="live-tac-vs-sep">VS</div>
             <div class="live-tac-team-box is-opp">
               <div class="live-tac-team-name">${st.oppTeam.name}</div>
-              <div class="live-tac-team-meta">Nv. ${oppStats.oppLevel || 1} • Poder <strong>${oppStats.power.toLocaleString("pt-BR")}</strong> • Quím ${oppStats.chem}%</div>
+              <div class="live-tac-team-meta">${typeof isStoryMode === "function" && isStoryMode() ? `Nv. ${oppStats.oppLevel || 1} • Status <strong>${oppStats.avgAttr || oppStats.ovr}</strong> • Quím ${oppStats.chem}%` : `Nv. ${oppStats.oppLevel || 1} • Poder <strong>${oppStats.power.toLocaleString("pt-BR")}</strong> • Quím ${oppStats.chem}%`}</div>
             </div>
           </div>
           ${buildTeamEnergyBarHTML(true, st.minute, "live-modal")}
+          <div id="live-tac-story-sub-slot">${typeof isStoryMode === "function" && isStoryMode() && typeof buildStoryInMatchSubPanelHTML === "function" ? buildStoryInMatchSubPanelHTML(st, "live") : ""}</div>
           <div class="modal-tactics-section">
             <div class="modal-section-subhead">${typeof buildClipboardIconSVG === "function" ? buildClipboardIconSVG("tactics-clip-svg inline-ui-icon") : ""} Comandos Táticos ao Vivo</div>
             ${buildTacticsControlBarHTML(false, true)}
@@ -1472,7 +1555,29 @@ function renderTournamentScreen() {
       const curSt = calcSquadStats();
       const uMeta = document.getElementById("live-tac-user-meta");
       if (uMeta) {
-        uMeta.innerHTML = `Nv. ${curSt.avgLevel || 1} • Poder <strong>${curSt.power.toLocaleString("pt-BR")}</strong> • Quím ${curSt.chem}%`;
+        uMeta.innerHTML = typeof isStoryMode === "function" && isStoryMode()
+          ? `Nv. ${curSt.avgLevel || 1} • Status <strong>${curSt.avgAttr || curSt.ovr}</strong> • Quím ${curSt.chem}%`
+          : `Nv. ${curSt.avgLevel || 1} • Poder <strong>${curSt.power.toLocaleString("pt-BR")}</strong> • Quím ${curSt.chem}%`;
+      }
+      const subSlot = document.getElementById("live-tac-story-sub-slot");
+      if (subSlot && typeof isStoryMode === "function" && isStoryMode() && typeof buildStoryInMatchSubPanelHTML === "function" && typeof bindStoryInMatchSubPanel === "function") {
+        const refreshLiveSub = (didSwap) => {
+          subSlot.innerHTML = buildStoryInMatchSubPanelHTML(st, "live");
+          bindStoryInMatchSubPanel(subSlot, st, refreshLiveSub);
+          if (didSwap) {
+            const pBody = document.getElementById("live-tac-pitch-body");
+            if (pBody) {
+              pBody.innerHTML = buildPitchHTML(true, getLiveStaminaMapForStage(st));
+              bindLiveTacPitch();
+            }
+            const refreshedSt = calcSquadStats();
+            if (uMeta) {
+              uMeta.innerHTML = `Nv. ${refreshedSt.avgLevel || 1} • Status <strong>${refreshedSt.avgAttr || refreshedSt.ovr}</strong> • Quím ${refreshedSt.chem}%`;
+            }
+            renderHeaderAndBonds();
+          }
+        };
+        refreshLiveSub(false);
       }
       const liveFormEl = document.getElementById("live-squad-form-val");
       if (liveFormEl) liveFormEl.textContent = state.formation;
@@ -1551,10 +1656,26 @@ function renderTournamentScreen() {
     });
   }
 
+  const contPreBtn = document.getElementById("btn-continue-preseason");
+  if (contPreBtn) {
+    contPreBtn.addEventListener("click", () => {
+      t.stages = (t.stages || []).filter((s) => !s.isStoryFriendly);
+      t.stageIndex = 0;
+      const pre = state.storyRun?.preseason;
+      if (pre && pre.dayIndex >= pre.maxDays && typeof beginStorySerieAFromPreseason === "function") {
+        beginStorySerieAFromPreseason();
+      } else {
+        renderMainScreen();
+      }
+    });
+  }
+
   const nextRoundBtn = document.getElementById("btn-next-round");
   if (nextRoundBtn) {
     nextRoundBtn.addEventListener("click", () => {
-      openBetweenMatchPrep(t.stageIndex + 1);
+      const nextSt = t.stages?.[t.stageIndex + 1];
+      const worldRestOpt = Boolean(st?.cwcPhase === "PLAY_IN" && nextSt?.cwcPhase === "GROUPS");
+      openBetweenMatchPrep(t.stageIndex + 1, worldRestOpt ? { worldFullRest: true } : {});
     });
   }
 

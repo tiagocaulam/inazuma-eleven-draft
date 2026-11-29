@@ -449,6 +449,7 @@ function showRefereeWhistleModal(st, type, onProceed) {
       }
 
       ${halftimeLockerHTML}
+      ${isHalftime && typeof isStoryMode === "function" && isStoryMode() && typeof buildStoryInMatchSubPanelHTML === "function" ? `<div id="halftime-story-sub-slot">${buildStoryInMatchSubPanelHTML(st, "ht")}</div>` : ""}
 
       <button class="ie-cmd-btn ie-cmd-gold referee-proceed-btn" id="btn-referee-proceed">
         <span class="btn-inline-flex">${buttonHTML}</span>
@@ -584,6 +585,15 @@ function showRefereeWhistleModal(st, type, onProceed) {
       closeAndProceed(isFulltime ? "DIRECT_ACTION" : null);
     }, autoAdvanceMs);
   }
+
+  const htSubSlot = document.getElementById("halftime-story-sub-slot");
+  if (htSubSlot && typeof bindStoryInMatchSubPanel === "function") {
+    const bindHtSub = () => {
+      htSubSlot.innerHTML = buildStoryInMatchSubPanelHTML(st, "ht");
+      bindStoryInMatchSubPanel(htSubSlot, st, () => bindHtSub());
+    };
+    bindHtSub();
+  }
 }
 
 function applyIntervalStaminaRecharge(st, fieldGain, gkGain) {
@@ -675,7 +685,8 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
     return true;
   }
 
-  if (st.minute === 90 && st.userScore === st.oppScore && st.maxMinute === 90 && !st.isGroupStage && !st.allowDraw) {
+  const isCwcAggTieAt90 = Boolean(st.isCwcTwoLegSecond && (st.cwcLeg1User + st.userScore) === (st.cwcLeg1Opp + st.oppScore));
+  if (st.minute === 90 && ((st.userScore === st.oppScore && !st.isGroupStage && !st.allowDraw) || isCwcAggTieAt90) && st.maxMinute === 90) {
     st.maxMinute = 120;
     st.running = false;
     clearTournamentTimers(false);
@@ -757,18 +768,19 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
     clearTournamentTimers(false);
     st.running = false;
 
-    if (!st.isGroupStage && !st.allowDraw && st.userScore === st.oppScore && !st.penalties) {
+    const isCwcAggTieEnd = Boolean(st.isCwcTwoLegSecond && (st.cwcLeg1User + st.userScore) === (st.cwcLeg1Opp + st.oppScore));
+    if (((!st.isGroupStage && !st.allowDraw && st.userScore === st.oppScore) || isCwcAggTieEnd) && !st.penalties) {
       st.finished = false;
       st.penalties = createPenaltyShootoutState(st);
       if (st.pitch) {
         st.pitch.stoppageTicks = 0;
         st.pitch.stoppageBoundaryMin = null;
-        st.pitch.ticker = `120' Empate em ${st.userScore} x ${st.oppScore}! Decisão por Pênaltis — defina os batedores!`;
+        st.pitch.ticker = `120' Empate ${isCwcAggTieEnd ? "no agregado " : ""}em ${st.userScore} x ${st.oppScore}! Decisão por Pênaltis — defina os batedores!`;
       }
       prependNarrationLine(
         st,
         "nar-save",
-        `120' FIM DA PRORROGAÇÃO! Empate em ${st.userScore} x ${st.oppScore} — Decisão por Pênaltis!`,
+        `120' FIM DA PRORROGAÇÃO! Empate ${isCwcAggTieEnd ? "no agregado " : ""}— Decisão por Pênaltis!`,
         null,
         null,
         null
@@ -780,8 +792,15 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
     }
 
     st.finished = true;
-    st.isDraw = st.userScore === st.oppScore;
-    st.won = st.userScore > st.oppScore;
+    if (st.isCwcTwoLegSecond) {
+      const aggU = (st.cwcLeg1User || 0) + (st.userScore || 0);
+      const aggO = (st.cwcLeg1Opp || 0) + (st.oppScore || 0);
+      st.isDraw = aggU === aggO;
+      st.won = aggU > aggO;
+    } else {
+      st.isDraw = st.userScore === st.oppScore;
+      st.won = st.userScore > st.oppScore;
+    }
     if (typeof recordBetaPostMatchMemory === "function") {
       recordBetaPostMatchMemory(st);
     }
@@ -797,12 +816,16 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
     prependNarrationLine(
       st,
       st.won ? "nar-goal-user" : st.isDraw ? "nar-save" : "nar-goal-opp",
-      `${st.minute}' APITO FINAL! ${teamDisp} ${st.userScore} x ${st.oppScore} ${st.oppTeam.name}${st.isDraw ? " (Empate)" : ""}!`,
+      `${st.minute}' APITO FINAL! ${teamDisp} ${st.userScore} x ${st.oppScore} ${st.oppTeam.name}${st.isCwcTwoLegSecond ? ` (Agg ${st.cwcLeg1User + st.userScore}×${st.cwcLeg1Opp + st.oppScore})` : st.isDraw ? " (Empate)" : ""}!`,
       null,
       null,
       "FF"
     );
-    if (st.isStoryLeague) {
+    if (st.isStoryFriendly) {
+      if (typeof finalizeStoryFriendlyMatch === "function") finalizeStoryFriendlyMatch(st);
+    } else if (st.isStoryCwc) {
+      if (typeof finalizeStoryCwcMatch === "function") finalizeStoryCwcMatch(st);
+    } else if (st.isStoryLeague) {
       if (typeof finalizeStoryLeagueRound === "function") finalizeStoryLeagueRound(st);
     } else if (st.isGroupStage) {
       finalizeWorldGroupRound(st);
@@ -810,7 +833,7 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
       advanceTournamentBracketAfterStage(st);
     }
     awardPostMatchExperience(st);
-    if (!st.isStoryLeague && isTournamentRunTerminal(state.tournament)) {
+    if (!st.isStoryLeague && !st.isStoryFriendly && !st.isStoryCwc && isTournamentRunTerminal(state.tournament)) {
       maybeAutoSaveRunToRanking(state.tournament);
     }
 
@@ -867,19 +890,36 @@ function calcNodeDuelScore(node, teamSupportBonus, opponentElem = null, actionKi
 
   // Bônus específico dos Status Base do jogador conforme a ação em campo
   const roleOrAction = actionKind || node.role || "MF";
-  let statSpecBonus = 0;
-  if (roleOrAction === "SH" || roleOrAction === "FW") {
-    statSpecBonus = (attrs.for - 82) * 0.036 + (attrs.tec - 82) * 0.016;
-  } else if (roleOrAction === "OF" || roleOrAction === "MF") {
-    statSpecBonus = (attrs.tec - 82) * 0.036 + (attrs.vel - 82) * 0.020;
-  } else if (roleOrAction === "DF") {
-    statSpecBonus = (attrs.def - 82) * 0.036 + (attrs.fis - 82) * 0.016;
-  } else if (roleOrAction === "GK") {
-    statSpecBonus = (attrs.def - 82) * 0.042 + (attrs.fis - 82) * 0.018;
-  }
+  let powerScore;
+  if (typeof isStoryMode === "function" && isStoryMode()) {
+    let actAttr = 80;
+    if (roleOrAction === "SH" || roleOrAction === "FW") {
+      actAttr = (attrs.for || 75) * 0.62 + (attrs.tec || 75) * 0.28 + (attrs.vel || 75) * 0.10;
+    } else if (roleOrAction === "OF" || roleOrAction === "MF") {
+      actAttr = (attrs.tec || 75) * 0.55 + (attrs.vel || 75) * 0.35 + (attrs.fis || 75) * 0.10;
+    } else if (roleOrAction === "DF") {
+      actAttr = (attrs.def || 75) * 0.62 + (attrs.fis || 75) * 0.28 + (attrs.vel || 75) * 0.10;
+    } else if (roleOrAction === "GK") {
+      actAttr = (attrs.def || 75) * 0.68 + (attrs.fis || 75) * 0.22 + (attrs.tec || 75) * 0.10;
+    } else {
+      actAttr = ((attrs.for || 75) + (attrs.tec || 75) + (attrs.def || 75) + (attrs.vel || 75) + (attrs.fis || 75)) / 5;
+    }
+    powerScore = 54 + (actAttr - 82) * 0.62;
+  } else {
+    let statSpecBonus = 0;
+    if (roleOrAction === "SH" || roleOrAction === "FW") {
+      statSpecBonus = (attrs.for - 82) * 0.036 + (attrs.tec - 82) * 0.016;
+    } else if (roleOrAction === "OF" || roleOrAction === "MF") {
+      statSpecBonus = (attrs.tec - 82) * 0.036 + (attrs.vel - 82) * 0.020;
+    } else if (roleOrAction === "DF") {
+      statSpecBonus = (attrs.def - 82) * 0.036 + (attrs.fis - 82) * 0.016;
+    } else if (roleOrAction === "GK") {
+      statSpecBonus = (attrs.def - 82) * 0.042 + (attrs.fis - 82) * 0.018;
+    }
 
-  const logPwrScore = Math.log(Math.max(40, indivPwr) / 100) * 16.5;
-  const powerScore = 54 + logPwrScore + (node.effOvr - 80) * 0.15 + statSpecBonus;
+    const logPwrScore = Math.log(Math.max(40, indivPwr) / 100) * 16.5;
+    powerScore = 54 + logPwrScore + (node.effOvr - 80) * 0.15 + statSpecBonus;
+  }
 
   const activeStage = state.tournament?.stages?.[state.tournament.stageIndex];
   const livePitch = activeStage?.pitch || null;
@@ -1121,9 +1161,10 @@ function buildOpponentLineup(oppTeam, stageIdx) {
   const { formSlots, assignments, oppLevel } = getEvolvedOpponentRoster(oppTeam, stageIdx);
   return formSlots.map((slot, idx) => {
     const player = assignments[slot.id];
+    const pLvl = player?._storyLiving ? Math.max(1, Number(player.level) || 1) : oppLevel;
     const effOvr = getEffectiveOvr(player, slot.role, true);
-    const indivPower = calcIndividualPlayerPower(player, slot.role, oppLevel);
-    const attrs = calcPlayerAttributes(player, slot.role, oppLevel);
+    const indivPower = calcIndividualPlayerPower(player, slot.role, pLvl);
+    const attrs = calcPlayerAttributes(player, slot.role, pLvl);
     const baseX = Math.max(7, Math.min(93, 100 - ((96 - slot.y) * 0.78 + 4)));
     const baseY = Math.max(12, Math.min(88, 100 - slot.x + (slot.role === "DF" ? 3 : -3)));
     const tacticalRole = getTacticalRole(slot.label);
@@ -1137,7 +1178,7 @@ function buildOpponentLineup(oppTeam, stageIdx) {
       label: slot.label,
       player,
       effOvr,
-      level: oppLevel,
+      level: pLvl,
       indivPower,
       attrs,
       spd,
@@ -1267,6 +1308,7 @@ function initMatchPitchState(st, stageIdx) {
     matchSupport: { userTeamSupport: 0, oppTeamSupport: 0, ovrDiff: 0 },
     ticker: `0' Bola rolando — ${startNode?.player?.name || "Meio-campo"} inicia a jogada!`,
     lastClashMinute: -10,
+    foulCooldown: 0,
     stats: {
       userTicks: 1,
       oppTicks: 1,
@@ -1280,6 +1322,10 @@ function initMatchPitchState(st, stageIdx) {
       userSaves: 0,
       userShots: 0,
       oppShots: 0,
+      fouls: 0,
+      yellowCards: 0,
+      redCards: 0,
+      penaltiesAwarded: 0,
       playerStats: (() => {
         const map = {};
         userNodes.forEach((n) => {
@@ -1321,7 +1367,8 @@ function initMatchPitchState(st, stageIdx) {
 
 function recordUserPlayerStat(pitch, node, field, amount = 1) {
   if (!pitch?.stats?.playerStats || !node || node.side !== "user") return;
-  const entry = pitch.stats.playerStats[node.uid];
+  const key = node.statKey || node.uid;
+  const entry = pitch.stats.playerStats[key];
   if (!entry) return;
   entry[field] = (entry[field] || 0) + amount;
 }
