@@ -731,7 +731,7 @@ function pickTieredUniquePlayersForClub(buckets, formKey, usedKeys, tier = "CONT
   return roster.filter(Boolean);
 }
 
-const STORY_FRIENDLY_INVENTED_CLUB_NAMES = [
+const STORY_INVENTED_CLUB_NAMES = [
   "Big Eleven",
   "Storm Giraffes",
   "Thunder Foxes",
@@ -745,10 +745,67 @@ const STORY_FRIENDLY_INVENTED_CLUB_NAMES = [
   "Hyper Penguins",
   "Frost Lions",
   "Shadow Stags",
-  "Volt Tigers"
+  "Volt Tigers",
+  "Comet Hawks",
+  "Azure Dragons",
+  "Phantom Lynxes",
+  "Titan Mammoths",
+  "Spark Jaguars",
+  "Meteor Condors",
+  "Apex Panthers",
+  "Tempest Vipers",
+  "Granite Bisons",
+  "Astral Phoenix",
+  "Gale Cheetahs",
+  "Obsidian Ravens",
+  "Prism Griffins",
+  "Nova Stallions",
+  "Pulse Mantas",
+  "Cyclone Hornets",
+  "Zenith Eagles",
+  "Vanguard Boars",
+  "Sonic Swallows",
+  "Cobalt Wyverns",
+  "Ember Scorpions",
+  "Glacier Orcas",
+  "Horizon Jackals",
+  "Dynasty Lions",
+  "Blitz Dolphins",
+  "Mirage Gazelles",
+  "Summit Leopards",
+  "Flash Wolves"
 ];
+const STORY_FRIENDLY_INVENTED_CLUB_NAMES = STORY_INVENTED_CLUB_NAMES;
 
-function buildStoryFriendlyClubs(buckets, baseUsedKeys, freeAgentKeys, usedClubIds = new Set()) {
+function pickUniqueInventedClubNames(count, usedSet = new Set()) {
+  const usedNorm = new Set();
+  usedSet.forEach((n) => {
+    const k = String(n || "").trim().toLowerCase();
+    if (k) usedNorm.add(k);
+  });
+  const picked = [];
+  const shuffled = shuffleStoryCopy(STORY_INVENTED_CLUB_NAMES);
+  for (const cand of shuffled) {
+    if (picked.length >= count) break;
+    const norm = String(cand || "").trim().toLowerCase();
+    if (!norm || usedNorm.has(norm)) continue;
+    usedNorm.add(norm);
+    usedSet.add(cand);
+    picked.push(cand);
+  }
+  let fallbackIdx = 1;
+  while (picked.length < count) {
+    const fb = `Inazuma United ${fallbackIdx++}`;
+    const norm = fb.toLowerCase();
+    if (usedNorm.has(norm)) continue;
+    usedNorm.add(norm);
+    usedSet.add(fb);
+    picked.push(fb);
+  }
+  return picked;
+}
+
+function buildStoryFriendlyClubs(buckets, baseUsedKeys, freeAgentKeys, usedClubIds = new Set(), usedClubNames = new Set()) {
   const friendlyUsed = new Set([...baseUsedKeys, ...freeAgentKeys]);
   const defs = [
     {
@@ -792,7 +849,7 @@ function buildStoryFriendlyClubs(buckets, baseUsedKeys, freeAgentKeys, usedClubI
     }
   ];
 
-  const pickedNames = shuffleStoryCopy(STORY_FRIENDLY_INVENTED_CLUB_NAMES).slice(0, defs.length);
+  const pickedNames = pickUniqueInventedClubNames(defs.length, usedClubNames);
   const nonLeagueCrestTeams = shuffleStoryCopy(
     (DB.teams || []).filter((tm) => tm && tm.id && tm.emblem && !usedClubIds.has(tm.id))
   );
@@ -873,10 +930,13 @@ function startStorySerieACampaign() {
 
   const userAvgOvr = Math.max(80, Math.min(92, calcSquadStats().ovr || 85));
 
-  // Seleciona 9 identidades distintas de clubes rivais (3 Título, 3 G-4, 3 Surpresa) com variedade interna real de OVR
+  // Seleciona 9 identidades distintas de clubes rivais (3 Título, 3 G-4, 3 Surpresa) com nomes inventados + emblemas reais
   const clubIdentities = shuffleStoryCopy(
     (DB.teams || []).filter((tm) => tm && tm.id && tm.name)
   ).slice(0, 9);
+
+  const usedClubNames = new Set();
+  const rivalClubNames = pickUniqueInventedClubNames(clubIdentities.length, usedClubNames);
 
   const formKeys = ["4-3-3", "4-4-2", "3-4-3", "3-5-2"];
   const tierPlan = ["TITLE", "TITLE", "TITLE", "CONTENDER", "CONTENDER", "CONTENDER", "UNDERDOG", "UNDERDOG", "UNDERDOG"];
@@ -890,7 +950,7 @@ function startStorySerieACampaign() {
     return {
       id: `story_${club.id}`,
       sourceTeamId: club.id,
-      name: club.name,
+      name: rivalClubNames[idx] || club.name,
       emblem: club.emblem || UI.ffLogo || "",
       formation: formKey,
       tier,
@@ -940,7 +1000,7 @@ function startStorySerieACampaign() {
 
   // 3 clubes convidados para Amistosos de Pré-Temporada (nomes inventados + emblemas reais + jogadores OVR < 80 fora da Série A)
   const usedLeagueClubIds = new Set(clubIdentities.map((c) => c.id));
-  const friendlyClubs = buildStoryFriendlyClubs(buckets, usedKeys, freeAgentKeys, usedLeagueClubIds);
+  const friendlyClubs = buildStoryFriendlyClubs(buckets, usedKeys, freeAgentKeys, usedLeagueClubIds, usedClubNames);
 
   const userClubEntry = {
     id: "story_user",
@@ -999,11 +1059,15 @@ function startStorySerieACampaign() {
     lastDialogueReaction: null,
     completedDays: 0,
     pickingFriendly: false,
+    teamChats: [],
+    inazapOpen: false,
+    activeChatId: null,
     log: [],
     friendlyClubs
   };
   state.storyRun.newsIssues = [];
   state.storyRun.unreadNews = 0;
+  state.storyRun.activeNewsIdx = 0;
   state.storyRun.cwc = null;
   state.storyRun.league = {
     roundIndex: 0,
@@ -1022,6 +1086,9 @@ function startStorySerieACampaign() {
     stages
   };
 
+  if (typeof ensureStoryPreseasonDayChat === "function") {
+    ensureStoryPreseasonDayChat(1, state.storyRun, state.tournament);
+  }
   if (typeof generateStoryIntroInaNews === "function") {
     generateStoryIntroInaNews(state.storyRun);
   }
@@ -1052,7 +1119,8 @@ function computePlayerMatchRating({
 
   score += (goals || 0) * 1.15;
   score += (assists || 0) * 0.85;
-  score += ((steals || 0) + (blocks || 0)) * 0.34;
+  // match_physics.js already increments steals on shot blocks, so avoid double-counting blocks + steals
+  score += Math.max(steals || 0, blocks || 0) * 0.34;
   score += (dribblesOk || 0) * 0.24;
 
   const pTry = Math.max(0, passesTry || 0);
@@ -1111,7 +1179,7 @@ function recordPlayerLeagueStats(league, entry) {
   prev.matches += 1;
   prev.goals += entry.goals || 0;
   prev.assists += entry.assists || 0;
-  prev.steals += (entry.steals || 0) + (entry.blocks || 0);
+  prev.steals += Math.max(entry.steals || 0, entry.blocks || 0);
   prev.saves += entry.saves || 0;
   if (entry.role === "GK") {
     if ((entry.teamGA || 0) === 0) prev.cleanSheets += 1;
@@ -1248,12 +1316,13 @@ function simulateClubPlayerStatsForAiTeam(league, teamRow, gf, ga) {
     league._lastAiRatingsForRound.push({
       id: String(p.id),
       name: p.name,
-      sprite: p.sprite || "",
       role,
       teamId: teamRow.id,
       teamName: teamRow.name,
-      teamEmblem: teamRow.emblem,
       isUser: false,
+      goals: g,
+      assists: a,
+      saves: sv,
       rating
     });
   });
@@ -1306,7 +1375,7 @@ function finalizeStoryLeagueRound(st) {
       isUser: true,
       goals: ps.goals || 0,
       assists: ps.assists || 0,
-      steals: (ps.steals || 0) + (ps.blocks || 0),
+      steals: ps.steals || 0,
       saves,
       dribblesOk: ps.dribblesOk || 0,
       teamGF: uGF,
@@ -1340,8 +1409,10 @@ function finalizeStoryLeagueRound(st) {
       const hTeam = teamsById[m.homeId];
       const aTeam = teamsById[m.awayId];
       roundResults.push({
+        homeId: m.homeId,
         homeName: hTeam?.name || userTeamDisp,
         homeEmblem: hTeam?.emblem || "",
+        awayId: m.awayId,
         awayName: aTeam?.name || st.oppTeam?.name || "Rival",
         awayEmblem: aTeam?.emblem || "",
         scoreH: m.scoreH,
@@ -1366,8 +1437,10 @@ function finalizeStoryLeagueRound(st) {
       simulateClubPlayerStatsForAiTeam(league, hTeam, scoreH, scoreA);
       simulateClubPlayerStatsForAiTeam(league, aTeam, scoreA, scoreH);
       roundResults.push({
+        homeId: m.homeId,
         homeName: hTeam?.name || "Clube",
         homeEmblem: hTeam?.emblem || "",
+        awayId: m.awayId,
         awayName: aTeam?.name || "Clube",
         awayEmblem: aTeam?.emblem || "",
         scoreH,
@@ -1735,9 +1808,14 @@ function evolveStoryLivingLeagueRivals(league, rIdx) {
       const evo = evolvePlayerPrimaryMove(evoCandidate, evoCandidate.pos || "MF");
       if (evo && highlights.length < 6) {
         highlights.push({
+          kind: "EVO",
+          clubId: tm.id,
           clubName: tm.name,
+          playerId: String(evoCandidate.id || ""),
           playerName: evoCandidate.name,
-          detail: `evoluiu técnica para ${evo.nextName}`
+          role: evoCandidate.pos || "MF",
+          detail: `evoluiu técnica para ${evo.nextName}`,
+          keshinIconKey: null
         });
       }
     }
@@ -1752,9 +1830,14 @@ function evolveStoryLivingLeagueRivals(league, rIdx) {
         const k = pickCanonicalKeshinForPlayer(kCand, kCand.pos || "MF", usedK, (rIdx + 1) * 19 + curKeshins);
         kCand.keshin = k;
         highlights.push({
+          kind: "KESHIN",
+          clubId: tm.id,
           clubName: tm.name,
+          playerId: String(kCand.id || ""),
           playerName: kCand.name,
-          detail: `despertou a Incorporação 【${k.name}】`
+          role: kCand.pos || "MF",
+          detail: `despertou a Incorporação 【${k.name}】`,
+          keshinIconKey: k.iconKey || null
         });
       }
     }
@@ -1770,9 +1853,17 @@ function pickBestXIFromRatings(ratingsList) {
     const out = [];
     for (const item of list) {
       if (out.length >= count) break;
-      if (!item || used.has(item.id) || item.role !== role) continue;
-      used.add(item.id);
-      out.push(item);
+      if (!item || used.has(String(item.id)) || item.role !== role) continue;
+      used.add(String(item.id));
+      out.push({
+        id: String(item.id),
+        name: item.name,
+        role: item.role || "MF",
+        teamId: item.teamId || "",
+        teamName: item.teamName || "",
+        isUser: Boolean(item.isUser),
+        rating: Number((Number(item.rating) || 6.0).toFixed(1))
+      });
     }
     return out;
   };
@@ -1786,56 +1877,163 @@ function pickBestXIFromRatings(ratingsList) {
 function generateStoryIntroInaNews(sr) {
   if (!sr) return;
   const teamName = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
-  const topRivals = (sr.league?.teams || []).filter((tm) => !tm.isUser && tm.tier === "TITLE").map((tm) => tm.name).slice(0, 3);
+  const topRivalTeams = (sr.league?.teams || []).filter((tm) => !tm.isUser && tm.tier === "TITLE").slice(0, 3);
+  const topRivals = topRivalTeams.map((tm) => tm.name);
+
+  const slots = typeof getSlots === "function" ? getSlots() : [];
+  const capObj = typeof getActiveTeamCaptain === "function" ? getActiveTeamCaptain() : null;
+  const firstEntry = capObj?.player
+    ? { player: capObj.player, role: slots.find((s) => state.squad?.[s.id]?.id === capObj.player.id)?.role || capObj.player.pos || "MF" }
+    : slots.map((s) => (state.squad?.[s.id] ? { player: state.squad[s.id], role: s.role } : null)).find(Boolean) || null;
+  const spotlight = firstEntry
+    ? {
+        label: "Craque da Estreia",
+        playerId: String(firstEntry.player.id || ""),
+        name: firstEntry.player.name || "Capitão",
+        role: firstEntry.role || "MF",
+        teamId: "story_user",
+        teamName,
+        statText: `Status ${getPlayerAttrAvg(firstEntry.player, firstEntry.role)} · Pronto p/ Série A`,
+        rating: null
+      }
+    : null;
+
   const issue = {
     id: `news_pre_${Date.now()}`,
     edition: "Edição Especial · Pré-Temporada",
     headline: `${teamName} abre pré-temporada visando a Série A Inazuma!`,
     subhead: `Favoritos ao título apontam ${topRivals.join(", ") || "rivais tradicionais"}, mas olheiros veem o novo clube com ótimo potencial em Status Puros.`,
+    featuredMatch: null,
     scores: [],
-    radar: topRivals.map((n) => ({ clubName: n, playerName: "Elenco Principal", detail: "chega forte na briga pelo título e Mundial de Clubes" })),
+    spotlight,
+    radar: topRivalTeams.map((tm) => {
+      const star = (tm.players || []).slice().sort((a, b) => (b.ovr || 80) - (a.ovr || 80))[0];
+      return {
+        kind: "CONTENDER",
+        clubId: tm.id,
+        clubName: tm.name,
+        playerId: star ? String(star.id) : "",
+        playerName: star ? star.name : "Elenco Principal",
+        role: star?.pos || "FW",
+        detail: "chega forte na briga pelo título e Mundial de Clubes",
+        keshinIconKey: null
+      };
+    }),
     bestXI: []
   };
   sr.newsIssues = [issue];
   sr.unreadNews = 1;
+  sr.activeNewsIdx = 0;
 }
 
 function generateStoryInaNewsIssue(sr, { editionLabel = "Série A", roundResults = [], rivalHighlights = [], roundRatings = [], league = null }) {
   if (!sr) return;
-  const userRes = (roundResults || []).find((r) => r.involvesUser);
+  const structuredScores = (roundResults || []).slice(0, 6).map((r) => ({
+    homeId: r.homeId || "",
+    homeName: r.homeName || "Clube",
+    awayId: r.awayId || "",
+    awayName: r.awayName || "Clube",
+    scoreH: Number(r.scoreH) || 0,
+    scoreA: Number(r.scoreA) || 0,
+    involvesUser: Boolean(r.involvesUser)
+  }));
+  const featuredMatch = structuredScores.find((r) => r.involvesUser) || structuredScores[0] || null;
+
+  const userRes = structuredScores.find((r) => r.involvesUser);
   const userName = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
-  let headline = `${editionLabel}: Liga pega fogo na disputa pelo Mundial!`;
+  let headline = `${editionLabel}: Disputa acirrada na temporada!`;
   if (userRes) {
-    const uScore = userRes.homeName === userName ? userRes.scoreH : userRes.scoreA;
-    const oScore = userRes.homeName === userName ? userRes.scoreA : userRes.scoreH;
-    const opp = userRes.homeName === userName ? userRes.awayName : userRes.homeName;
+    const userIsHome = userRes.homeId === "story_user" || userRes.homeName === userName;
+    const uScore = userIsHome ? userRes.scoreH : userRes.scoreA;
+    const oScore = userIsHome ? userRes.scoreA : userRes.scoreH;
+    const opp = userIsHome ? userRes.awayName : userRes.homeName;
     if (uScore > oScore) headline = `${userName} supera ${opp} por ${uScore}×${oScore} em duelo eletrizante!`;
     else if (uScore === oScore) headline = `${userName} e ${opp} empatam em ${uScore}×${oScore} na ${editionLabel}!`;
-    else headline = `${opp} vence ${userName} (${oScore}×${uScore}) e acirra a tabela!`;
+    else headline = `${opp} vence ${userName} (${oScore}×${uScore}) e acirra a disputa!`;
   }
+
   const allStats = Object.values(league?.playerStats || {});
   const leaderGoal = allStats.slice().sort((a, b) => b.goals - a.goals || b.avgRating - a.avgRating)[0];
+  const roundSorted = Array.isArray(roundRatings)
+    ? roundRatings
+        .slice()
+        .sort(
+          (a, b) =>
+            (b.rating || 6) - (a.rating || 6) ||
+            (b.goals || 0) - (a.goals || 0) ||
+            (b.assists || 0) - (a.assists || 0) ||
+            (b.isUser ? 1 : 0) - (a.isUser ? 1 : 0)
+        )
+    : [];
+  const roundMvp = roundSorted[0] || null;
+  const roundTopScorer = roundSorted.slice().sort((a, b) => (b.goals || 0) - (a.goals || 0) || (b.rating || 6) - (a.rating || 6))[0] || null;
+  const spotSrc = roundTopScorer && (roundTopScorer.goals || 0) >= 2 ? roundTopScorer : roundMvp;
+
+  let spotlight = null;
+  if (spotSrc) {
+    const bits = [];
+    if ((spotSrc.goals || 0) > 0) bits.push(`${spotSrc.goals} ${spotSrc.goals === 1 ? "gol" : "gols"}`);
+    if ((spotSrc.assists || 0) > 0) bits.push(`${spotSrc.assists} assist.`);
+    if ((spotSrc.saves || 0) > 0 && spotSrc.role === "GK") bits.push(`${spotSrc.saves} defesas`);
+    if (bits.length === 0) bits.push("Craque da Rodada");
+    spotlight = {
+      label: (spotSrc.goals || 0) >= 2 ? "Artilheiro da Rodada" : "MVP da Rodada",
+      playerId: String(spotSrc.id || ""),
+      name: spotSrc.name,
+      role: spotSrc.role || "MF",
+      teamId: spotSrc.teamId || "",
+      teamName: spotSrc.teamName || "",
+      statText: bits.join(" · "),
+      rating: Number((Number(spotSrc.rating) || 6.5).toFixed(1))
+    };
+  } else if (leaderGoal && leaderGoal.goals > 0) {
+    spotlight = {
+      label: "Artilheiro da Liga",
+      playerId: String(leaderGoal.id || ""),
+      name: leaderGoal.name,
+      role: leaderGoal.role || "FW",
+      teamId: leaderGoal.teamId || "",
+      teamName: leaderGoal.teamName || "",
+      statText: `${leaderGoal.goals} gols na competição`,
+      rating: Number((Number(leaderGoal.avgRating) || 7.0).toFixed(1))
+    };
+  }
+
   const subhead = leaderGoal && leaderGoal.goals > 0
     ? `Artilheiro do momento: ${leaderGoal.name} (${leaderGoal.teamName}) com ${leaderGoal.goals} gols.`
     : "Confira os destaques da Seleção da Rodada e a evolução dos clubes rivais!";
+
+  const lightRadar = (rivalHighlights || []).slice(0, 5).map((r) => ({
+    kind: r.kind || (String(r.detail || "").includes("Incorpora") ? "KESHIN" : String(r.detail || "").includes("evoluiu") ? "EVO" : "CONTENDER"),
+    clubId: r.clubId || "",
+    clubName: r.clubName || "",
+    playerId: r.playerId ? String(r.playerId) : "",
+    playerName: r.playerName || "",
+    role: r.role || "MF",
+    detail: r.detail || "",
+    keshinIconKey: r.keshinIconKey || null
+  }));
 
   const issue = {
     id: `news_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
     edition: editionLabel,
     headline,
     subhead,
-    scores: (roundResults || []).map((r) => `${r.homeName} ${r.scoreH}×${r.scoreA} ${r.awayName}`).slice(0, 5),
-    radar: (rivalHighlights || []).slice(0, 5),
+    featuredMatch,
+    scores: structuredScores.slice(0, 5),
+    spotlight,
+    radar: lightRadar,
     bestXI: pickBestXIFromRatings(roundRatings)
   };
   if (!Array.isArray(sr.newsIssues)) sr.newsIssues = [];
   sr.newsIssues.unshift(issue);
   if (sr.newsIssues.length > 16) sr.newsIssues = sr.newsIssues.slice(0, 16);
   sr.unreadNews = (sr.unreadNews || 0) + 1;
+  sr.activeNewsIdx = 0;
 }
 
 // ============================================================================
-// PRÉ-TEMPORADA DE 3 DIAS (TREINO vs AMISTOSO vs DESCANSO)
+// PRÉ-TEMPORADA DE 3 DIAS (TREINO vs AMISTOSO vs DESCANSO) + INAZAP
 // ============================================================================
 function beginStorySerieAFromPreseason() {
   const sr = state.storyRun;
@@ -1854,6 +2052,9 @@ function ensurePreseasonDayFields(pre) {
   if (!Number.isFinite(pre.actionsLeft)) pre.actionsLeft = pre.maxActionsPerDay;
   if (typeof pre.friendlyPlayedToday !== "boolean") pre.friendlyPlayedToday = false;
   if (!pre.dayDialogueSeen || typeof pre.dayDialogueSeen !== "object") pre.dayDialogueSeen = {};
+  if (!Array.isArray(pre.teamChats)) pre.teamChats = [];
+  if (typeof pre.inazapOpen !== "boolean") pre.inazapOpen = false;
+  if (pre.activeChatId === undefined) pre.activeChatId = null;
   if (!Array.isArray(pre.log)) pre.log = [];
 }
 
@@ -1970,10 +2171,12 @@ function runStoryPreseasonRest() {
   pre.friendlyPlayedToday = false;
   pre.lastDialogueReaction = null;
   pre.pickingFriendly = false;
+  pre.inazapOpen = false;
   if (typeof playSfx === "function") playSfx("prep_reward");
   if (pre.dayIndex >= pre.maxDays) {
     beginStorySerieAFromPreseason();
   } else {
+    ensureStoryPreseasonDayChat(pre.dayIndex + 1, sr, state.tournament);
     if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
     renderMainScreen();
   }
@@ -2080,6 +2283,14 @@ function pickPreseasonDialogueTrio() {
   return [cap, fw, mf];
 }
 
+function formatPreseasonChatTime(baseMin, idx = 0) {
+  if (typeof formatChatTimestamp === "function") return formatChatTimestamp(baseMin, idx);
+  const tot = (Number(baseMin) || 545) + idx;
+  const hh = String(Math.floor(tot / 60) % 24).padStart(2, "0");
+  const mm = String(tot % 60).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
 function buildStoryPreseasonDayDialogue(day, sr, t) {
   const trio = pickPreseasonDialogueTrio();
   if (trio.length === 0) return null;
@@ -2095,59 +2306,376 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
   const lastFr = sr?.preseason?.lastFriendlySummary;
 
   const mkSpeaker = (entry) => ({
+    slotId: entry.slot.id,
+    id: String(entry.player.id || entry.player.name),
     name: entry.player.name,
     role: entry.slot.role,
     sprite: getPlayerFormSprite(entry.player, entry.slot.role)
   });
+  const s0 = mkSpeaker(cap);
+  const s1 = mkSpeaker(fw);
+  const s2 = mkSpeaker(mf);
 
   if (day === 1) {
     return {
+      topicTag: "Entrosamento",
+      topicTitle: "Dia 1 • Primeiro Encontro no CT",
       title: "Dia 1 • Primeiro Encontro no CT",
       subtitle: "Jogadores de times diferentes se reunindo pela 1ª vez",
+      categoryIcon: "⚡",
+      badgeClass: "is-hype",
+      oppName: nextRival,
+      baseTimeMin: 545,
+      speakers: [s0, s1, s2],
       lines: [
-        { ...mkSpeaker(cap), text: `Pessoal, acabamos de montar o elenco de ${teamName}! Cada um veio de um canto — precisamos nos conhecer dentro de campo.` },
-        { ...mkSpeaker(fw), text: `Se o passe entrar limpo perto da área pra encaixar ${fwMove}, eu garanto o perigo lá na frente!` },
-        { ...mkSpeaker(mf), text: `Ainda não pegamos ritmo juntos com ${mfMove}. Um Amistoso hoje ou treino no mapa vai dizer onde precisamos ajustar!` }
+        { senderIdx: 0, ...s0, tone: "hype", text: `Pessoal, acabamos de montar o elenco de ${teamName}! Cada um veio de um canto — precisamos nos entrosar rápido.` },
+        { senderIdx: 1, ...s1, tone: "idea", text: `Se o passe entrar limpo perto da área pra encaixar ${fwMove}, eu garanto o perigo lá na frente!` },
+        { senderIdx: 2, ...s2, tone: "calm", text: `Ainda não pegamos ritmo juntos com ${mfMove}. Um Amistoso hoje ou treino no mapa vai dizer onde precisamos ajustar!` }
       ],
       choices: [
-        { label: "Vamos entrosar rápido e testar num Amistoso!", effect: { type: "chem", val: 3 }, reaction: "+3% Entrosamento — Elenco animado para o 1º teste em campo!" },
-        { label: "Hoje é dia de puxar treino físico forte.", effect: { type: "xp", val: 25 }, reaction: "+25 XP em campo — Titulares ligados no ritmo de treino!" },
-        { label: "Calma: primeiro vamos alinhar tática e funções.", effect: { type: "attr", val: 1 }, reaction: "+1 Status em campo — Posicionamento alinhado antes da ação!" }
+        {
+          label: "Vamos entrosar rápido e testar num Amistoso!",
+          coachLine: "Bora fechar a linha de passe desde hoje e testar a química num Amistoso!",
+          approachTag: "Química +4%",
+          configTag: "+4% Quím · +Sintonia · +20 XP",
+          quality: "GREAT",
+          effect: { type: "chem", val: 4, chemBonus: 4, aff: 18, bonusType: "xp", bonusVal: 20 },
+          reactions: [
+            { senderIdx: 0, ...s0, tone: "hype", text: `Fechado, professor! Vamos conversar em campo e acertar o tempo das jogadas!` },
+            { senderIdx: 1, ...s1, tone: "hype", text: `É isso! Já tô aquecendo pra soltar ${fwMove} na primeira oportunidade!` }
+          ],
+          reaction: "+4% Entrosamento, +Sintonia e +20 XP — Elenco animado para o 1º teste!"
+        },
+        {
+          label: "Hoje é dia de puxar treino e ritmo forte.",
+          coachLine: "Quero intensidade nos fundamentos hoje: ritmo de jogo alto desde o início!",
+          approachTag: "Ritmo +35 XP",
+          configTag: "+3% Quím · +Sintonia · +35 XP",
+          quality: "GREAT",
+          effect: { type: "xp", val: 35, chemBonus: 3, aff: 14, bonusType: "xp", bonusVal: 35 },
+          reactions: [
+            { senderIdx: 2, ...s2, tone: "idea", text: `Entendido, técnico! Vou ditar o ritmo com ${mfMove} no meio.` },
+            { senderIdx: 0, ...s0, tone: "calm", text: `Grupo focado! Ninguém vai tirar o pé hoje.` }
+          ],
+          reaction: "+3% Entrosamento, +Sintonia e +35 XP em campo!"
+        },
+        {
+          label: "Primeiro vamos alinhar tática e funções em campo.",
+          coachLine: "Organização primeiro: cada um entendendo seu espaço para ganhar os duelos.",
+          approachTag: "Tática +1 Status",
+          configTag: "+3% Quím · +Sintonia · +1 Status",
+          quality: "GOOD",
+          effect: { type: "attr", val: 1, chemBonus: 3, aff: 15, bonusType: "attr", bonusVal: 1 },
+          reactions: [
+            { senderIdx: 2, ...s2, tone: "calm", text: `Boa, professor! Fica muito mais fácil distribuir a bola sabendo onde cada um corre.` },
+            { senderIdx: 1, ...s1, tone: "idea", text: `Alinhado aqui na frente!` }
+          ],
+          reaction: "+3% Entrosamento, +Sintonia e +1 Status em campo!"
+        }
       ]
     };
   }
   if (day === 2) {
     return {
+      topicTag: lastFr ? "Pós-Amistoso" : "Engrenagem",
+      topicTitle: "Dia 2 • Ajustando a Engrenagem",
       title: "Dia 2 • Ajustando a Engrenagem",
       subtitle: lastFr ? `Pós-Amistoso vs ${lastFr.oppName}` : "Segundo dia de entrosamento",
+      categoryIcon: "⚽",
+      badgeClass: "is-idea",
+      oppName: nextRival,
+      baseTimeMin: 630,
+      speakers: [s2, s1, s0],
       lines: [
-        { ...mkSpeaker(mf), text: lastFr
+        { senderIdx: 0, ...s2, tone: "idea", text: lastFr
           ? `Depois daquele ${lastFr.userScore}×${lastFr.oppScore} contra ${lastFr.oppName}, já deu pra ler onde a bola corre melhor no meio!`
-          : `Dia 1 passou e a conversa no vestiário tá solta — só falta testar essa linha de passe contra alguém de fora!` },
-        { ...mkSpeaker(fw), text: `Começando a entender o tempo da sua bola. Mais um ajuste no mapa e vamos incomodar muito ${nextRival}!` },
-        { ...mkSpeaker(cap), text: `Temos 3 ações hoje antes de descansar. Qual a prioridade do Dia 2, técnico?` }
+          : `Dia 1 passou e a conversa no vestiário tá solta — só falta afiar essa tabela contra alguém de fora!` },
+        { senderIdx: 1, ...s1, tone: "hype", text: `Começando a entender o tempo da sua bola. Mais um ajuste hoje e vamos incomodar muito ${nextRival}!` },
+        { senderIdx: 2, ...s0, tone: "calm", text: `Temos 3 ações hoje antes de descansar. Qual a prioridade do Dia 2, técnico?` }
       ],
       choices: [
-        { label: "Focar na tabela rápida entre meio e ataque!", effect: { type: "chem", val: 4 }, reaction: "+4% Entrosamento — Conexão meio-ataque mais afiada!" },
-        { label: "Lapidar fundamentos e finalizações.", effect: { type: "xp", val: 30 }, reaction: "+30 XP em campo — Mais precisão nos passes e chutes!" },
-        { label: "Dosar o ritmo para não estourar o elenco.", effect: { type: "energy", val: 6 }, reaction: "+6% Energia — Grupo dosando fôlego com inteligência." }
+        {
+          label: "Focar na tabela rápida entre meio e ataque!",
+          coachLine: "Quero vocês dois treinando tabela curta e infiltração o dia inteiro!",
+          approachTag: "Tabela +4% Quím",
+          configTag: "+4% Quím · +Sintonia · +25 XP",
+          quality: "GREAT",
+          effect: { type: "chem", val: 4, chemBonus: 4, aff: 20, bonusType: "xp", bonusVal: 25 },
+          reactions: [
+            { senderIdx: 0, ...s2, tone: "hype", text: `Demorou! Vou enfiar cada bola redonda pro ataque.` },
+            { senderIdx: 1, ...s1, tone: "hype", text: `Essa dupla vai dar muito trabalho na Série A!` }
+          ],
+          reaction: "+4% Entrosamento, +Sintonia e +25 XP — Conexão meio-ataque afiada!"
+        },
+        {
+          label: "Lapidar fundamentos e finalizações sob pressão.",
+          coachLine: "Caprichem na finalização e no domínio orientado para não desperdiçar chances.",
+          approachTag: "+1 Status",
+          configTag: "+3% Quím · +Sintonia · +1 Status",
+          quality: "GREAT",
+          effect: { type: "attr", val: 1, chemBonus: 3, aff: 15, bonusType: "attr", bonusVal: 1 },
+          reactions: [
+            { senderIdx: 1, ...s1, tone: "idea", text: `Pode deixar, vou treinar precisão até cansar.` },
+            { senderIdx: 2, ...s0, tone: "calm", text: `Elenco respondendo bem ao ritmo de Série A!` }
+          ],
+          reaction: "+3% Entrosamento, +Sintonia e +1 Status em campo!"
+        },
+        {
+          label: "Dosar o ritmo para preservar o fôlego do elenco.",
+          coachLine: "Treino inteligente e recuperação ativa hoje para chegarmos inteiros na estreia.",
+          approachTag: "+8% Energia",
+          configTag: "+3% Quím · +Sintonia · +8% Energia",
+          quality: "GOOD",
+          effect: { type: "energy", val: 8, chemBonus: 3, aff: 14, bonusType: "energy", bonusVal: 8 },
+          reactions: [
+            { senderIdx: 2, ...s0, tone: "calm", text: `Valeu, professor! O grupo sentiu a carga e isso vai ajudar demais.` },
+            { senderIdx: 0, ...s2, tone: "calm", text: `Cabeça fresca e pernas leves pro próximo teste!` }
+          ],
+          reaction: "+3% Entrosamento, +Sintonia e +8% Energia!"
+        }
       ]
     };
   }
   return {
+    topicTag: "Véspera da Liga",
+    topicTitle: `Dia 3 • Véspera da Série A vs ${nextRival}`,
     title: `Dia 3 • Véspera da Série A vs ${nextRival}`,
     subtitle: "Últimos acertos antes da estreia oficial",
+    categoryIcon: "🏆",
+    badgeClass: "is-hype",
+    oppName: nextRival,
+    baseTimeMin: 940,
+    speakers: [s0, s1, s2],
     lines: [
-      { ...mkSpeaker(cap), text: `Último dia da pré-temporada! Aquele grupo estranho do Dia 1 já virou um time de verdade pra enfrentar ${nextRival}.` },
-      { ...mkSpeaker(fw), text: `Se fecharmos o dia inteiros, entro amanhã pronto pra soltar ${fwMove} no primeiro espaço que abrir!` },
-      { ...mkSpeaker(mf), text: `Formação, capitão e última olhada na tabela — comando é seu antes da rodada 1, professor!` }
+      { senderIdx: 0, ...s0, tone: "hype", text: `Último dia da pré-temporada! Aquele grupo estranho do Dia 1 já virou um time de verdade pra enfrentar ${nextRival}.` },
+      { senderIdx: 1, ...s1, tone: "hype", text: `Se fecharmos o dia inteiros, entro amanhã pronto pra soltar ${fwMove} no primeiro espaço que abrir!` },
+      { senderIdx: 2, ...s2, tone: "calm", text: `Formação, capitão e última olhada na tabela — comando é seu antes da rodada 1, professor!` }
     ],
     choices: [
-      { label: "Mentalidade agressiva: ganhar duelos desde o 1º minuto!", effect: { type: "attr", val: 1 }, reaction: "+1 Status em campo — Time pronto para pressionar!" },
-      { label: "Fechar o vestiário unido como uma família!", effect: { type: "chem", val: 4 }, reaction: "+4% Entrosamento — Espírito de grupo no auge!" },
-      { label: "Pés leves e cabeça fria para a estreia.", effect: { type: "energy", val: 8 }, reaction: "+8% Energia — Elenco descansado e focado na Rodada 1!" }
+      {
+        label: "Fechar o vestiário unido como uma família!",
+        coachLine: "Confio em cada um de vocês. Entrem ligados um no outro que a estreia é nossa!",
+        approachTag: "União +4% Quím",
+        configTag: "+4% Quím · +Sintonia · +30 XP",
+        quality: "GREAT",
+        effect: { type: "chem", val: 4, chemBonus: 4, aff: 22, bonusType: "xp", bonusVal: 30 },
+        reactions: [
+          { senderIdx: 0, ...s0, tone: "hype", text: `É isso, capitão na área! Vamos representar esse escudo na Rodada 1!` },
+          { senderIdx: 1, ...s1, tone: "hype", text: `Time fechado! Que venha ${nextRival}!` }
+        ],
+        reaction: "+4% Entrosamento, +Sintonia e +30 XP — Espírito de grupo no auge!"
+      },
+      {
+        label: "Mentalidade agressiva: ganhar duelos desde o 1º minuto!",
+        coachLine: "Amanhã a gente pressiona a saída deles e vence cada dividida!",
+        approachTag: "Pressão +1 Status",
+        configTag: "+3% Quím · +Sintonia · +1 Status",
+        quality: "GREAT",
+        effect: { type: "attr", val: 1, chemBonus: 3, aff: 16, bonusType: "attr", bonusVal: 1 },
+        reactions: [
+          { senderIdx: 2, ...s2, tone: "idea", text: `Pressão alta combinada! Já ajustei a cobertura do meio.` },
+          { senderIdx: 1, ...s1, tone: "hype", text: `Adversário não vai nem respirar!` }
+        ],
+        reaction: "+3% Entrosamento, +Sintonia e +1 Status em campo!"
+      },
+      {
+        label: "Pés leves e cabeça fria para a estreia oficial.",
+        coachLine: "Descanso tático e foco mental agora: quero todo mundo 100% na hora do apito.",
+        approachTag: "Foco +10% Energia",
+        configTag: "+3% Quím · +Sintonia · +10% Energia",
+        quality: "GOOD",
+        effect: { type: "energy", val: 10, chemBonus: 3, aff: 15, bonusType: "energy", bonusVal: 10 },
+        reactions: [
+          { senderIdx: 0, ...s0, tone: "calm", text: `Sabedoria pura, técnico. Todo mundo descansado pra estrear voando!` },
+          { senderIdx: 2, ...s2, tone: "calm", text: `Até amanhã no estádio, professor!` }
+        ],
+        reaction: "+3% Entrosamento, +Sintonia e +10% Energia!"
+      }
     ]
   };
+}
+
+function ensureStoryPreseasonDayChat(day, sr = state.storyRun, t = state.tournament) {
+  const pre = sr?.preseason;
+  if (!pre) return null;
+  ensurePreseasonDayFields(pre);
+  const safeDay = Math.max(1, Math.min(pre.maxDays || 3, Number(day) || 1));
+  const threadId = `pre_day_${safeDay}`;
+  const existing = pre.teamChats.find((c) => c && c.id === threadId);
+  if (existing) return existing;
+
+  const dlg = buildStoryPreseasonDayDialogue(safeDay, sr, t);
+  if (!dlg) return null;
+  const baseMin = Number(dlg.baseTimeMin) || (545 + (safeDay - 1) * 90);
+  const messages = (dlg.lines || []).map((ln, idx) => {
+    const speakerObj = { name: ln.name, pos: ln.role };
+    const txt = typeof humanizeInaZapText === "function" ? humanizeInaZapText(ln.text, speakerObj) : ln.text;
+    return {
+      senderIdx: ln.senderIdx,
+      speakerRole: "PLAYER",
+      speakerName: ln.name,
+      speakerSprite: ln.sprite,
+      roleTag: ln.role,
+      tone: ln.tone || "calm",
+      time: formatPreseasonChatTime(baseMin, idx),
+      text: txt
+    };
+  });
+  const selectedIds = [];
+  const participants = [];
+  (dlg.speakers || []).forEach((sp) => {
+    if (!sp) return;
+    if (sp.slotId && !selectedIds.includes(sp.slotId)) selectedIds.push(sp.slotId);
+    if (!participants.some((x) => x.id === sp.id && x.name === sp.name)) {
+      participants.push({
+        slotId: sp.slotId,
+        id: sp.id,
+        name: sp.name,
+        roleLabel: sp.role,
+        sprite: sp.sprite
+      });
+    }
+  });
+
+  const alreadySeenLegacy = Boolean(pre.dayDialogueSeen?.[safeDay]);
+  const chatObj = {
+    id: threadId,
+    day: safeDay,
+    topicTag: dlg.topicTag,
+    topicTitle: dlg.topicTitle,
+    title: dlg.title,
+    categoryIcon: dlg.categoryIcon || "⚡",
+    categoryLabel: dlg.topicTag,
+    badgeClass: dlg.badgeClass || "is-neutral",
+    oppName: dlg.oppName || "Série A",
+    baseTimeMin: baseMin,
+    participants,
+    selectedIds,
+    messages,
+    choices: dlg.choices || [],
+    resolved: alreadySeenLegacy,
+    effectAppliedText: alreadySeenLegacy ? "Conversa concluída na pré-temporada ✓" : null,
+    outcomeSummary: alreadySeenLegacy ? "Conversa concluída na pré-temporada ✓" : null,
+    outcomeQuality: "GREAT",
+    _openedOnce: alreadySeenLegacy,
+    _animFromIdx: alreadySeenLegacy ? -1 : 0,
+    _animMode: alreadySeenLegacy ? "" : "OPEN"
+  };
+  pre.teamChats.unshift(chatObj);
+  if (!pre.inazapOpen || !pre.activeChatId) {
+    pre.activeChatId = chatObj.id;
+  }
+  return chatObj;
+}
+
+function resolveStoryPreseasonChat(chatId, choiceIdx = 0) {
+  const sr = state.storyRun;
+  const pre = sr?.preseason;
+  const t = state.tournament;
+  if (!sr || !pre || !Array.isArray(pre.teamChats)) return;
+  ensurePreseasonDayFields(pre);
+  const chat = pre.teamChats.find((c) => c && c.id === (chatId || pre.activeChatId));
+  if (!chat || chat.resolved) return;
+
+  const choice = chat.choices?.[choiceIdx] || chat.choices?.[0];
+  if (!choice) return;
+
+  const baseT = chat.baseTimeMin || 545;
+  const curLen = chat.messages.length;
+  chat._openedOnce = true;
+  chat._animFromIdx = curLen;
+  chat._animMode = "REPLY";
+
+  const coachText = typeof humanizeInaZapText === "function"
+    ? humanizeInaZapText(choice.coachLine || choice.label, null)
+    : (choice.coachLine || choice.label);
+  chat.messages.push({
+    senderIdx: -1,
+    speakerRole: "COACH",
+    speakerName: "Você (Técnico)",
+    speakerSprite: UI.coachIcon || UI.ffLogo || "",
+    roleTag: "Técnico",
+    tone: "coach",
+    time: formatPreseasonChatTime(baseT, curLen),
+    text: coachText
+  });
+
+  (choice.reactions || []).forEach((rm) => {
+    const actor = chat.participants?.[rm.senderIdx] || null;
+    const rTxt = typeof humanizeInaZapText === "function" ? humanizeInaZapText(rm.text, actor) : rm.text;
+    chat.messages.push({
+      senderIdx: rm.senderIdx,
+      speakerRole: "PLAYER",
+      speakerName: rm.name || actor?.name || "Jogador",
+      speakerSprite: rm.sprite || actor?.sprite || "",
+      roleTag: rm.role || actor?.roleLabel || "MF",
+      tone: rm.tone || "hype",
+      time: formatPreseasonChatTime(baseT, chat.messages.length),
+      text: rTxt
+    });
+  });
+
+  const eff = choice.effect || {};
+  const chemGain = Number(eff.chemBonus ?? (eff.type === "chem" ? eff.val : 3)) || 3;
+  if (t?.prepBonuses) {
+    t.prepBonuses.chem = (t.prepBonuses.chem || 0) + chemGain;
+  }
+
+  const affGain = Number(eff.aff) || 15;
+  let affPairsApplied = 0;
+  const squadPlayers = (chat.selectedIds || []).map((sid) => state.squad?.[sid]).filter(Boolean);
+  if (typeof addPairAffinityPoints === "function" && squadPlayers.length >= 2) {
+    for (let i = 0; i < squadPlayers.length; i++) {
+      for (let j = i + 1; j < squadPlayers.length; j++) {
+        if (squadPlayers[i].id !== squadPlayers[j].id) {
+          addPairAffinityPoints(squadPlayers[i], squadPlayers[j], affGain, null, t);
+          affPairsApplied++;
+        }
+      }
+    }
+  }
+
+  const bType = eff.bonusType || (eff.type === "chem" ? "xp" : eff.type) || "xp";
+  const bVal = Number(eff.bonusVal ?? (bType === "xp" ? 20 : bType === "attr" ? 1 : 8)) || 20;
+  let bonusLabel = "";
+  if (bType === "attr") {
+    applyStorySquadAttrGain(bVal);
+    bonusLabel = `+${bVal} Status em campo`;
+  } else if (bType === "energy") {
+    if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(bVal);
+    bonusLabel = `+${bVal}% Energia`;
+  } else {
+    (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
+      const p = state.squad?.[s.id];
+      if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, bVal, s.role);
+    });
+    bonusLabel = `+${bVal} XP no elenco`;
+  }
+
+  const affTxt = affPairsApplied > 0 ? ` · +${affGain} Sintonia` : "";
+  const summaryTxt = `+${chemGain}% Entrosamento${affTxt} · ${bonusLabel}`;
+  chat.messages.push({
+    senderIdx: -2,
+    speakerRole: "SYSTEM",
+    speakerName: "Entrosamento",
+    speakerSprite: "",
+    roleTag: "CT",
+    tone: "system",
+    time: formatPreseasonChatTime(baseT, chat.messages.length),
+    text: `⚡ ${summaryTxt}`
+  });
+
+  chat.resolved = true;
+  chat.effectAppliedText = summaryTxt;
+  chat.outcomeSummary = summaryTxt;
+  chat.outcomeQuality = choice.quality || "GREAT";
+  pre.dayDialogueSeen[chat.day || Math.min(pre.maxDays, pre.dayIndex + 1)] = true;
+  pre.log.unshift(`Dia ${chat.day || (pre.dayIndex + 1)}: InaZap (${summaryTxt}).`);
+  if (pre.log.length > 12) pre.log = pre.log.slice(0, 12);
+
+  if (typeof playSfx === "function") playSfx("prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderStoryPreseasonScreen();
 }
 
 function applyStoryPreseasonDialogueChoice(choiceIdx) {
@@ -2156,30 +2684,18 @@ function applyStoryPreseasonDialogueChoice(choiceIdx) {
   if (!sr || !pre) return;
   ensurePreseasonDayFields(pre);
   const day = Math.min(pre.maxDays, pre.dayIndex + 1);
-  const dlg = buildStoryPreseasonDayDialogue(day, sr, state.tournament);
-  pre.dayDialogueSeen[day] = true;
-  const picked = dlg?.choices?.[choiceIdx] || null;
-  if (picked?.effect) {
-    if (picked.effect.type === "chem" && state.tournament?.prepBonuses) {
-      state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + picked.effect.val;
-    } else if (picked.effect.type === "attr") {
-      applyStorySquadAttrGain(picked.effect.val || 1);
-    } else if (picked.effect.type === "xp") {
-      (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
-        const p = state.squad?.[s.id];
-        if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, picked.effect.val || 25, s.role);
-      });
-    } else if (picked.effect.type === "energy" && typeof adjustTeamEnergy === "function") {
-      adjustTeamEnergy(picked.effect.val || 6);
-    }
-    pre.lastDialogueReaction = picked.reaction || "Elenco respondeu bem ao papo no vestiário!";
+  const chat = ensureStoryPreseasonDayChat(day, sr, state.tournament);
+  if (chat && !chat.resolved) {
+    resolveStoryPreseasonChat(chat.id, choiceIdx);
+    return;
   }
-  if (typeof playSfx === "function") playSfx("prep_reward");
+  pre.dayDialogueSeen[day] = true;
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
   renderMainScreen();
 }
 
 function renderStoryPreseasonScreen() {
+  if (typeof clearWppRevealTimers === "function") clearWppRevealTimers();
   const container = document.getElementById("main-screen-container");
   const sr = state.storyRun;
   const pre = sr?.preseason;
@@ -2188,12 +2704,14 @@ function renderStoryPreseasonScreen() {
 
   ensurePreseasonDayFields(pre);
   const day = Math.min(pre.maxDays, pre.dayIndex + 1);
+  ensureStoryPreseasonDayChat(day, sr, t);
   const actionsLeft = pre.actionsLeft;
   const maxActions = pre.maxActionsPerDay || 3;
   const isNight = actionsLeft <= 0;
   const stats = calcSquadStats();
   const curE = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
   const unread = sr.unreadNews || 0;
+  const unreadChats = (pre.teamChats || []).filter((c) => c && !c.resolved).length;
   const friendlyClubs = Array.isArray(pre.friendlyClubs) ? pre.friendlyClubs : [];
 
   const avgStatsSum = (typeof getSlots === "function" ? getSlots() : []).reduce(
@@ -2255,7 +2773,7 @@ function renderStoryPreseasonScreen() {
   const preLocations = [
     {
       id: "friendly",
-      locLabel: pre.friendlyPlayedToday ? "Amistoso (Feito)" : "Amistoso (-28%)",
+      locLabel: pre.friendlyPlayedToday ? "Amistoso (Feito)" : "Amistoso (-28% · 1/dia)",
       title: isNight
         ? "Anoiteceu — descanse no Dormitório para virar o dia"
         : pre.friendlyPlayedToday
@@ -2272,13 +2790,13 @@ function renderStoryPreseasonScreen() {
     },
     {
       id: "train",
-      locLabel: "Treino (+2 St)",
+      locLabel: "Treino Forte (+2 St · -16%)",
       title: isNight
         ? "Anoiteceu — descanse no Dormitório"
         : "Treino Forte • +2 Status em campo, +75 XP (-16% Energia)",
       badgeIcon: UI.iconSecretTrain || UI.keshinPegasus || "",
       subIcon: UI.iconSpecialTrainVR || UI.steelTowerIcon || "",
-      mapX: 82,
+      mapX: 80,
       mapY: 66,
       tagTxt: isNight ? "Noite" : "-16%",
       tagCls: "is-cost",
@@ -2286,30 +2804,15 @@ function renderStoryPreseasonScreen() {
       disabled: isNight
     },
     {
-      id: "city",
-      locLabel: "Tático (+1 St/+4%Q)",
-      title: isNight
-        ? "Anoiteceu — descanse no Dormitório"
-        : "Centro Tático • +1 Status, +4% Entrosamento, +45 XP (-10% Energia)",
-      badgeIcon: UI.iconShopBag || UI.itemShoesLegend || "",
-      subIcon: UI.iconShopBoots || UI.itemShoesLegend || "",
-      mapX: 50,
-      mapY: 46,
-      tagTxt: isNight ? "Noite" : "-10%",
-      tagCls: "is-cost",
-      extraCls: "",
-      disabled: isNight
-    },
-    {
       id: "scrimmage",
-      locLabel: "Campinho (+100 XP)",
+      locLabel: "Campinho (+100 XP · -12%)",
       title: isNight
         ? "Anoiteceu — descanse no Dormitório"
         : "Campinho • Jogo-Treino (+100 XP no elenco, +3% Entrosamento, -12% Energia)",
       badgeIcon: UI.iconCampinho || UI.ffLogo || "",
       subIcon: UI.iconBattleVR || UI.ffLogo || "",
-      mapX: 31,
-      mapY: 71,
+      mapX: 39,
+      mapY: 70,
       tagTxt: isNight ? "Noite" : "-12%",
       tagCls: "is-cost",
       extraCls: "",
@@ -2317,7 +2820,7 @@ function renderStoryPreseasonScreen() {
     },
     {
       id: "rest",
-      locLabel: isNight ? "Dormitório (Virar Dia)" : "Dormitório",
+      locLabel: isNight ? "Dormitório (Virar Dia +28%)" : "Dormitório",
       title: isNight
         ? `Dormitório • Encerra o Dia ${day} (+28% Energia, +3% Quím, -1J DM)`
         : canUseRest
@@ -2325,8 +2828,8 @@ function renderStoryPreseasonScreen() {
         : `Energia cheia (${curE}%) — use suas ações do dia antes de descansar`,
       badgeIcon: UI.raimonEmblem || UI.iconDestVR || UI.ffLogo || "",
       subIcon: UI.onigiriIcon || UI.sportsDrink || UI.tpPendant || "",
-      mapX: 19,
-      mapY: 46,
+      mapX: 21,
+      mapY: 42,
       tagTxt: isNight ? "Virar Dia +28%" : canUseRest ? "+28%" : `Cheia (${curE}%)`,
       tagCls: canUseRest ? "is-gain" : "is-cost",
       extraCls: `is-rest-pin ${isNight ? "is-night-highlight" : canUseRest ? "is-rest-open" : ""}`,
@@ -2342,7 +2845,7 @@ function renderStoryPreseasonScreen() {
     : `Dia ${day}/${pre.maxDays} • ${actionsLeft}/${maxActions} ações hoje • Toque em um local no mapa`;
 
   const preMapHTML = preMapImgSrc ? `
-    <div class="prep-inazuma-map-stage is-preseason-map ${isNight ? "is-night-mode" : ""}">
+    <div class="prep-inazuma-map-stage is-preseason-map has-beta-chat-fab ${isNight ? "is-night-mode" : ""}">
       <img class="prep-inazuma-map-img" src="${preMapImgSrc}" alt="Mapa da Cidade na Pré-Temporada" />
       <div class="prep-inazuma-map-shade"></div>
       <div class="prep-map-header-tag">
@@ -2366,48 +2869,12 @@ function renderStoryPreseasonScreen() {
       `
         )
         .join("")}
-    </div>
-  ` : "";
-
-  const activeDialogue = !pre.dayDialogueSeen[day] && !pre.pickingFriendly
-    ? buildStoryPreseasonDayDialogue(day, sr, t)
-    : null;
-  const dialogueCardHTML = activeDialogue ? `
-    <div class="story-pre-dialogue-card">
-      <div class="spd-head">
-        <div>
-          <span class="spd-badge">${boltSvg} RESENHA DO ELENCO</span>
-          <h4>${escapeHtml(activeDialogue.title)}</h4>
-          <small>${escapeHtml(activeDialogue.subtitle)}</small>
-        </div>
-        <button type="button" class="spd-skip-btn" id="btn-skip-pre-dialogue">✕ Fechar</button>
-      </div>
-      <div class="spd-lines">
-        ${activeDialogue.lines
-          .map(
-            (ln) => `
-          <div class="spd-line">
-            <img class="spd-avatar" src="${ln.sprite}" alt="${escapeHtmlAttr(ln.name)}" />
-            <div class="spd-bubble">
-              <div class="spd-speaker">${posIconHTML(ln.role, true)} <strong>${escapeHtml(ln.name)}</strong></div>
-              <p>${escapeHtml(ln.text)}</p>
-            </div>
-          </div>
-        `
-          )
-          .join("")}
-      </div>
-      <div class="spd-choices">
-        ${activeDialogue.choices
-          .map(
-            (ch, idx) => `
-          <button type="button" class="spd-choice-btn" data-pre-dialogue-choice="${idx}">
-            <span>${escapeHtml(ch.label)}</span>
-          </button>
-        `
-          )
-          .join("")}
-      </div>
+      <button type="button" class="prep-map-chat-fab ${unreadChats > 0 ? "has-unread" : ""}" id="btn-open-map-chats" aria-label="InaZap (${unreadChats} pendentes)" title="Abrir InaZap do elenco (+Entrosamento e Sintonia, 0 ações)">
+        <svg class="prep-map-chat-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-3 9H7V9h10v2zm-4 4H7v-2h6v2zm4-8H7V5h10v2z"/>
+        </svg>
+        ${unreadChats > 0 ? `<span class="prep-map-chat-badge is-alert">${unreadChats}</span>` : ""}
+      </button>
     </div>
   ` : "";
 
@@ -2449,35 +2916,46 @@ function renderStoryPreseasonScreen() {
 
   let tabBodyHTML = "";
   if (activeTab === "preseason") {
-    const descLine = isNight
-      ? `Suas <strong>${maxActions} ações</strong> do Dia ${day} acabaram! Vá ao <strong>Dormitório</strong> no mapa para descansar (+28% Energia) e ${day < pre.maxDays ? `avançar ao Dia ${day + 1}` : "abrir a Série A"}.`
-      : `Antes de estrear contra <strong>${escapeHtml(nextRivalName)}</strong>, você tem <strong>${maxActions} ações por dia</strong> durante 3 dias no mapa (máx. <strong>1 Amistoso/dia</strong>). Ajuste formação e titulares na aba <strong>Time</strong> ou vá direto pela barra superior.`;
-    tabBodyHTML = `
-      <div class="story-pre-briefing">
-        <div class="story-pre-brief-head">
-          <div>
-            <span class="story-wip-pill">FASE 2 · PRÉ-TEMPORADA · DIA ${day} DE ${pre.maxDays}</span>
-            <h2>Inazuma • Preparação de ${escapeHtml(getActiveTeamName())}</h2>
+    if (pre.inazapOpen) {
+      const actChatObj = (pre.teamChats || []).find((c) => c && c.id === pre.activeChatId) || pre.teamChats?.[0] || null;
+      tabBodyHTML = typeof buildInaZapShellHTML === "function"
+        ? buildInaZapShellHTML(pre.teamChats, pre.activeChatId, t, {
+            closeLabel: "Voltar ao Mapa da Cidade",
+            sidebarBrandText: "InaZap • Pré-Temporada",
+            showFormationBtn: false,
+            hideRespectPill: true,
+            dateBanner: `PRÉ-TEMPORADA · DIA ${actChatObj?.day || day} • ESTREIA VS ${String(actChatObj?.oppName || nextRivalName || "SÉRIE A").toUpperCase()}`
+          })
+        : "";
+    } else {
+      const descLine = isNight
+        ? `Suas <strong>${maxActions} ações</strong> do Dia ${day} acabaram! Vá ao <strong>Dormitório</strong> no mapa para descansar (+28% Energia) e ${day < pre.maxDays ? `avançar ao Dia ${day + 1}` : "abrir a Série A"}.`
+        : `Antes de estrear contra <strong>${escapeHtml(nextRivalName)}</strong>, você tem <strong>${maxActions} ações por dia</strong> durante 3 dias no mapa (máx. <strong>1 Amistoso/dia</strong>). Use o botão verde do <strong>InaZap</strong> no mapa para entrosar o elenco sem gastar ações!`;
+      tabBodyHTML = `
+        <div class="story-pre-briefing">
+          <div class="story-pre-brief-head">
+            <div>
+              <span class="story-wip-pill">FASE 2 · PRÉ-TEMPORADA · DIA ${day} DE ${pre.maxDays}</span>
+              <h2>Inazuma • Preparação de ${escapeHtml(getActiveTeamName())}</h2>
+            </div>
+            ${preStepsHTML}
           </div>
-          ${preStepsHTML}
+          <p class="story-pre-brief-desc">${descLine}</p>
+          ${teamAttrsHTML}
         </div>
-        <p class="story-pre-brief-desc">${descLine}</p>
-        ${teamAttrsHTML}
-      </div>
 
-      ${buildTeamEnergyBarHTML(false)}
-      ${getStoryInjuryBannerHTML(curE)}
-      ${pre.lastDialogueReaction ? `<div class="story-pre-reaction-toast">${boltSvg} <span>${escapeHtml(pre.lastDialogueReaction)}</span></div>` : ""}
-      ${dialogueCardHTML}
-      ${friendlyPickerHTML || preMapHTML}
+        ${buildTeamEnergyBarHTML(false)}
+        ${getStoryInjuryBannerHTML(curE)}
+        ${friendlyPickerHTML || preMapHTML}
 
-      ${pre.log?.length > 0 ? `
-        <div class="story-preseason-log">
-          <strong>Diário da Pré-Temporada</strong>
-          ${pre.log.map((item) => `<div class="spl-row">• ${escapeHtml(item)}</div>`).join("")}
-        </div>
-      ` : ""}
-    `;
+        ${pre.log?.length > 0 ? `
+          <div class="story-preseason-log">
+            <strong>Diário da Pré-Temporada</strong>
+            ${pre.log.map((item) => `<div class="spl-row">• ${escapeHtml(item)}</div>`).join("")}
+          </div>
+        ` : ""}
+      `;
+    }
   } else if (activeTab === "team") {
     const formIco = typeof formationIconHTML === "function" ? formationIconHTML("inline-ui-icon") : "";
     tabBodyHTML = `
@@ -2517,11 +2995,14 @@ function renderStoryPreseasonScreen() {
   `;
 
   bindStoryModalEvents(t);
+  if (typeof syncGameTopTabsBars === "function") syncGameTopTabsBars(container);
+
   container.querySelectorAll("[data-game-tab]").forEach((tabBtn) => {
     tabBtn.addEventListener("click", () => {
       const nextTab = tabBtn.getAttribute("data-game-tab");
       if (!nextTab) return;
       pre.activeTab = nextTab;
+      if (nextTab !== "preseason") pre.inazapOpen = false;
       state.swapSlotId = null;
       state.swapBenchIdx = null;
       if (nextTab === "news") sr.unreadNews = 0;
@@ -2595,19 +3076,95 @@ function renderStoryPreseasonScreen() {
     });
   }
 
-  container.querySelectorAll("[data-pre-dialogue-choice]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const idx = Number(btn.getAttribute("data-pre-dialogue-choice"));
-      applyStoryPreseasonDialogueChoice(Number.isFinite(idx) ? idx : 0);
-    });
-  });
-  const skipDlgBtn = document.getElementById("btn-skip-pre-dialogue");
-  if (skipDlgBtn) {
-    skipDlgBtn.addEventListener("click", () => {
-      pre.dayDialogueSeen[day] = true;
+  const openChatsBtn = document.getElementById("btn-open-map-chats");
+  if (openChatsBtn) {
+    openChatsBtn.addEventListener("click", () => {
+      pre.inazapOpen = true;
+      const unreadChat = (pre.teamChats || []).find((c) => c && !c.resolved);
+      const targetChat = unreadChat || (pre.teamChats || []).find((c) => c && c.id === pre.activeChatId) || pre.teamChats?.[0] || null;
+      if (targetChat) {
+        pre.activeChatId = targetChat.id;
+        if (!targetChat._openedOnce) {
+          targetChat._openedOnce = true;
+          targetChat._animFromIdx = 0;
+          targetChat._animMode = "OPEN";
+        }
+      }
+      if (typeof playSfx === "function") playSfx("click");
       if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
       renderStoryPreseasonScreen();
     });
+  }
+
+  ["btn-close-map-chats", "btn-close-map-chats-top", "btn-close-map-chats-footer"].forEach((closeId) => {
+    const closeBtn = document.getElementById(closeId);
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => {
+        pre.inazapOpen = false;
+        if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+        renderStoryPreseasonScreen();
+      });
+    }
+  });
+
+  const selectPreChatThread = (tid) => {
+    if (!tid) return;
+    const ch = (pre.teamChats || []).find((c) => c && c.id === tid);
+    if (!ch) return;
+    pre.activeChatId = ch.id;
+    if (!ch._openedOnce) {
+      ch._openedOnce = true;
+      ch._animFromIdx = 0;
+      ch._animMode = "OPEN";
+    }
+    if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+    renderStoryPreseasonScreen();
+  };
+
+  container.querySelectorAll("[data-chat-thread-id]").forEach((rowBtn) => {
+    rowBtn.addEventListener("click", () => {
+      selectPreChatThread(rowBtn.getAttribute("data-chat-thread-id"));
+    });
+  });
+
+  const nextUnreadBtn = document.getElementById("btn-next-unread-chat");
+  if (nextUnreadBtn) {
+    nextUnreadBtn.addEventListener("click", () => {
+      selectPreChatThread(nextUnreadBtn.getAttribute("data-next-chat-id"));
+    });
+  }
+
+  const fakePreviewEl = document.getElementById("wpp-fake-input-preview");
+  const fakePlaceholder = fakePreviewEl?.getAttribute("data-placeholder") || "Toque em uma resposta acima para enviar...";
+  container.querySelectorAll("[data-chat-choice]").forEach((btn) => {
+    const showPreview = () => {
+      if (!fakePreviewEl) return;
+      const txt = btn.getAttribute("data-preview-line");
+      if (txt) {
+        fakePreviewEl.textContent = txt;
+        fakePreviewEl.classList.add("is-typing");
+      }
+    };
+    const clearPreview = () => {
+      if (!fakePreviewEl) return;
+      fakePreviewEl.textContent = fakePlaceholder;
+      fakePreviewEl.classList.remove("is-typing");
+    };
+    btn.addEventListener("mouseenter", showPreview);
+    btn.addEventListener("focus", showPreview);
+    btn.addEventListener("mouseleave", clearPreview);
+    btn.addEventListener("blur", clearPreview);
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-chat-choice"));
+      resolveStoryPreseasonChat(pre.activeChatId, Number.isFinite(idx) ? idx : 0);
+    });
+  });
+
+  if (pre.inazapOpen && activeTab === "preseason") {
+    const wppFeedEl = document.getElementById("wpp-chat-feed");
+    if (wppFeedEl && typeof initWppChatSequence === "function") {
+      initWppChatSequence(wppFeedEl);
+    }
   }
 
   container.querySelectorAll("[data-preseason-loc]").forEach((locEl) => {
@@ -2620,8 +3177,6 @@ function renderStoryPreseasonScreen() {
         renderStoryPreseasonScreen();
       } else if (locId === "train") {
         runStoryPreseasonTraining();
-      } else if (locId === "city") {
-        runStoryPreseasonCityPrep();
       } else if (locId === "scrimmage") {
         runStoryPreseasonScrimmage();
       } else if (locId === "rest") {
@@ -2671,14 +3226,24 @@ function buildStoryCwcPoolTeams(sr) {
     buckets[pos].push(e);
   });
 
-  const foreignPriorityIds = ["ogre", "little_gigant", "orpheus", "unicorn", "the_kingdom", "knights_of_queen", "the_empire", "fire_dragon", "desert_lion", "big_waves", "red_matador", "brockhaus", "zero", "protocol_omega", "el_dorado_03"];
+  const foreignPriorityIds = ["ogre", "little_gigant", "orpheus", "unicorn", "the_kingdom", "knights_of_queen", "the_empire", "fire_dragon", "desert_lion", "big_waves", "red_matador", "brockhaus", "zero", "protocol_omega", "el_dorado_03", "zeus"];
   const allDb = [...(DB.teams || [])];
   allDb.sort((a, b) => {
     const ia = foreignPriorityIds.some((fx) => String(a.id).toLowerCase().includes(fx)) ? 0 : 1;
     const ib = foreignPriorityIds.some((fx) => String(b.id).toLowerCase().includes(fx)) ? 0 : 1;
     return ia - ib || (b.baseOvr || 80) - (a.baseOvr || 80);
   });
-  const selectedClubs = allDb.slice(0, 15);
+  const selectedClubs = allDb.slice(0, 16);
+
+  const usedClubNames = new Set();
+  (sr?.league?.teams || []).forEach((tm) => {
+    if (tm && !tm.isUser && tm.name) usedClubNames.add(tm.name);
+  });
+  (sr?.preseason?.friendlyClubs || []).forEach((fc) => {
+    if (fc && fc.name) usedClubNames.add(fc.name);
+  });
+  const cwcClubNames = pickUniqueInventedClubNames(selectedClubs.length, usedClubNames);
+
   const formKeys = ["4-3-3", "4-4-2", "3-4-3", "3-5-2"];
   const userBaseOvr = Math.max(83, Math.min(93, calcSquadStats().ovr || 86));
 
@@ -2686,7 +3251,7 @@ function buildStoryCwcPoolTeams(sr) {
     const tier = idx < 5 ? "CWC_ELITE" : "CWC_CONTENDER";
     const formKey = formKeys[idx % formKeys.length];
     const roster = pickTieredUniquePlayersForClub(buckets, formKey, cwcUsed, tier, userBaseOvr + 1);
-    const startLvl = idx < 5 ? 6 : 5;
+    const startLvl = idx < 5 ? 9 : 8;
     roster.forEach((p, rIdx) => {
       p.level = startLvl;
       applyStoryAttrGain(p, p.pos || "MF", idx < 5 ? 4 : 3);
@@ -2702,7 +3267,7 @@ function buildStoryCwcPoolTeams(sr) {
     return {
       id: `cwc_${club.id}`,
       sourceTeamId: club.id,
-      name: club.name,
+      name: cwcClubNames[idx] || club.name,
       emblem: club.emblem || UI.ffLogo || "",
       formation: formKey,
       tier,
@@ -2725,7 +3290,7 @@ function buildStoryCwcGroupStages(cwc, openPrep = true) {
     oppTeam: opp,
     competition: "WORLD",
     oppBuffPct: 0,
-    oppLevel: 5,
+    oppLevel: Math.round(opp?.players?.[0]?.level || (opp?.tier === "CWC_ELITE" ? 9 : 8)),
     isStoryCwc: true,
     cwcPhase: "GROUPS",
     cwcGroupIdx: 0,
@@ -2756,9 +3321,14 @@ function startStoryClubWorldCup(withPlayIn = false) {
     pts: 0, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, gd: 0, form: []
   };
 
-  const groupsTeams = [userRow, ...foreignTeams];
+  const groupBuckets = [
+    [userRow, foreignTeams[0], foreignTeams[5], foreignTeams[6]],
+    [foreignTeams[1], foreignTeams[4], foreignTeams[7], foreignTeams[8]],
+    [foreignTeams[2], foreignTeams[9], foreignTeams[10], foreignTeams[11]],
+    [foreignTeams[3], foreignTeams[12], foreignTeams[13], foreignTeams[14]]
+  ];
   const groups = ["Grupo A", "Grupo B", "Grupo C", "Grupo D"].map((gName, gIdx) => {
-    const slice = groupsTeams.slice(gIdx * 4, gIdx * 4 + 4);
+    const slice = groupBuckets[gIdx].filter(Boolean);
     const sched = buildStoryRoundRobinSchedule(slice.map((tm) => tm.id));
     return {
       name: gName,
@@ -2767,7 +3337,7 @@ function startStoryClubWorldCup(withPlayIn = false) {
     };
   });
 
-  const playInOpp = foreignTeams[0];
+  const playInOpp = foreignTeams[15] || foreignTeams[foreignTeams.length - 1];
   sr.cwc = {
     active: true,
     stage: withPlayIn ? "PLAY_IN" : "GROUPS",
@@ -2788,7 +3358,7 @@ function startStoryClubWorldCup(withPlayIn = false) {
       stageName: `Play-In do Mundial (Jogo Único)`,
       oppTeam: playInOpp,
       competition: "WORLD",
-      oppLevel: 5,
+      oppLevel: Math.round(playInOpp?.players?.[0]?.level || 8),
       isStoryCwc: true,
       cwcPhase: "PLAY_IN",
       allowDraw: false
@@ -2801,6 +3371,100 @@ function startStoryClubWorldCup(withPlayIn = false) {
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
 }
 
+function simulateCwcTeamRoundRatings(teamRow, gf, ga) {
+  const roster = Array.isArray(teamRow?.players) ? teamRow.players : [];
+  if (!teamRow || teamRow.isUser || roster.length === 0) return [];
+  const fwPool = roster.filter((p) => p.pos === "FW");
+  const mfPool = roster.filter((p) => p.pos === "MF");
+  const dfPool = roster.filter((p) => p.pos === "DF");
+  const gkPlayer = roster.find((p) => p.pos === "GK") || roster[0];
+  const goalsBy = {};
+  const assistsBy = {};
+  const stealsBy = {};
+  const savesBy = {};
+  const pickRand = (arr) => (arr && arr.length ? arr[Math.floor(Math.random() * arr.length)] : roster[Math.floor(Math.random() * roster.length)]);
+
+  for (let g = 0; g < (gf || 0); g++) {
+    const sc = pickRand(fwPool.length && Math.random() < 0.72 ? fwPool : mfPool.length ? mfPool : roster);
+    if (sc) goalsBy[sc.id] = (goalsBy[sc.id] || 0) + 1;
+    if (Math.random() < 0.75) {
+      const as = pickRand([...mfPool, ...fwPool].filter((x) => x.id !== sc?.id));
+      if (as) assistsBy[as.id] = (assistsBy[as.id] || 0) + 1;
+    }
+  }
+  const teamSteals = 4 + Math.floor(Math.random() * 5);
+  for (let s = 0; s < teamSteals; s++) {
+    const stP = pickRand(dfPool.length && Math.random() < 0.65 ? dfPool : mfPool);
+    if (stP) stealsBy[stP.id] = (stealsBy[stP.id] || 0) + 1;
+  }
+  if (gkPlayer) {
+    savesBy[gkPlayer.id] = Math.max(1, 2 + Math.floor(Math.random() * 5) - Math.floor((ga || 0) * 0.4));
+  }
+
+  return roster.map((p) => {
+    const role = p.pos || "MF";
+    const g = goalsBy[p.id] || 0;
+    const a = assistsBy[p.id] || 0;
+    const st = stealsBy[p.id] || 0;
+    const sv = savesBy[p.id] || 0;
+    const passesTry = role === "GK" ? 3 : 5 + Math.floor(Math.random() * 6);
+    const passesOk = Math.round(passesTry * (0.68 + Math.random() * 0.25));
+    const dribblesOk = role === "FW" || role === "MF" ? Math.floor(Math.random() * 3) : 0;
+    const rating = computePlayerMatchRating({
+      role, goals: g, assists: a, passesOk, passesTry, dribblesOk, steals: st, blocks: 0, saves: sv, teamGF: gf || 0, teamGA: ga || 0
+    });
+    return {
+      id: String(p.id),
+      name: p.name,
+      role,
+      teamId: teamRow.id,
+      teamName: teamRow.name,
+      isUser: false,
+      goals: g,
+      assists: a,
+      saves: sv,
+      rating
+    };
+  });
+}
+
+function buildCwcRoundHighlights(teamsList) {
+  const out = [];
+  const seenClubs = new Set();
+  (teamsList || []).forEach((tm) => {
+    if (!tm || tm.isUser || seenClubs.has(tm.id) || !Array.isArray(tm.players) || tm.players.length === 0) return;
+    seenClubs.add(tm.id);
+    const kStar = tm.players.find((p) => p && p.keshin);
+    if (kStar && out.length < 4) {
+      out.push({
+        kind: "KESHIN",
+        clubId: tm.id,
+        clubName: tm.name,
+        playerId: String(kStar.id),
+        playerName: kStar.name,
+        role: kStar.pos || "MF",
+        detail: `lidera o ataque mundial com 【${kStar.keshin.name}】`,
+        keshinIconKey: kStar.keshin.iconKey || null
+      });
+      return;
+    }
+    const ace = tm.players.slice().sort((a, b) => (b.ovr || 80) - (a.ovr || 80))[0];
+    if (ace && out.length < 4) {
+      out.push({
+        kind: "CONTENDER",
+        clubId: tm.id,
+        clubName: tm.name,
+        playerId: String(ace.id),
+        playerName: ace.name,
+        role: ace.pos || "FW",
+        detail: `em grande fase internacional (Nv.${ace.level || 8})`,
+        keshinIconKey: null
+      });
+    }
+  });
+  return out;
+}
+
 function finalizeStoryCwcMatch(st) {
   if (!st || !st.isStoryCwc || st._cwcRecorded) return;
   st._cwcRecorded = true;
@@ -2809,10 +3473,10 @@ function finalizeStoryCwcMatch(st) {
   const cwc = sr?.cwc;
   if (!sr || !t || !cwc) return;
 
-  // Calcula notas pós-jogo 0–10 para todos os jogos do Mundial de Clubes
+  const userTeamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
   const rawPlayerStats = Object.values(st.pitch?.stats?.playerStats || {});
   const gkSavesFallback = Number(st.pitch?.stats?.userSaves) || 0;
-  st.storyPlayerRatings = rawPlayerStats.map((ps) => {
+  const userCwcRatings = rawPlayerStats.map((ps) => {
     const role = ps.role || "MF";
     const saves = role === "GK" ? Math.max(ps.saves || 0, gkSavesFallback) : (ps.saves || 0);
     const rating = computePlayerMatchRating({
@@ -2822,16 +3486,47 @@ function finalizeStoryCwcMatch(st) {
       saves, teamGF: st.userScore || 0, teamGA: st.oppScore || 0
     });
     return {
-      id: ps.id, name: ps.name,
+      id: ps.id,
+      name: ps.name,
       sprite: ps.sprite || getPlayerFormSprite(ps, role),
-      role, rating
+      role,
+      teamId: "story_user",
+      teamName: userTeamDisp,
+      isUser: true,
+      goals: ps.goals || 0,
+      assists: ps.assists || 0,
+      saves,
+      rating
     };
   }).sort((a, b) => b.rating - a.rating);
+  st.storyPlayerRatings = userCwcRatings;
 
   tickStoryInjuriesAfterMatch(st);
   const phase = st.cwcPhase;
 
   if (phase === "PLAY_IN") {
+    const oppRow = cwc.playInOpp || st.oppTeam;
+    const roundResults = [{
+      homeId: "story_user",
+      homeName: userTeamDisp,
+      awayId: oppRow?.id || "",
+      awayName: oppRow?.name || "Rival",
+      scoreH: st.userScore || 0,
+      scoreA: st.oppScore || 0,
+      involvesUser: true
+    }];
+    const roundRatings = [
+      ...userCwcRatings,
+      ...simulateCwcTeamRoundRatings(oppRow, st.oppScore || 0, st.userScore || 0)
+    ];
+    generateStoryInaNewsIssue(sr, {
+      editionLabel: "Mundial · Play-In",
+      roundResults,
+      rivalHighlights: buildCwcRoundHighlights([oppRow]),
+      roundRatings,
+      league: sr.league
+    });
+
     if (st.won) {
       cwc.stage = "GROUPS";
       buildStoryCwcGroupStages(cwc, false);
@@ -2846,6 +3541,8 @@ function finalizeStoryCwcMatch(st) {
   if (phase === "GROUPS") {
     const gRound = st.cwcGroupRoundIdx || 0;
     const roundResults = [];
+    const roundRatings = [...userCwcRatings];
+    const featuredTeams = [];
     (cwc.groups || []).forEach((grp, gIdx) => {
       const byId = Object.fromEntries(grp.teams.map((tm) => [tm.id, tm]));
       const roundMatches = grp.schedule?.[gRound] || [];
@@ -2861,7 +3558,20 @@ function finalizeStoryCwcMatch(st) {
           m.played = true;
           applyMatchScoreToTableRow(hT, m.scoreH, m.scoreA);
           applyMatchScoreToTableRow(aT, m.scoreA, m.scoreH);
-          if (gIdx === 0) roundResults.push({ homeName: hT.name, awayName: aT.name, scoreH: m.scoreH, scoreA: m.scoreA, involvesUser: true });
+          const oppT = isH ? aT : hT;
+          roundRatings.push(...simulateCwcTeamRoundRatings(oppT, st.oppScore || 0, st.userScore || 0));
+          featuredTeams.push(oppT);
+          if (gIdx === 0) {
+            roundResults.push({
+              homeId: hT.id,
+              homeName: hT.name,
+              awayId: aT.id,
+              awayName: aT.name,
+              scoreH: m.scoreH,
+              scoreA: m.scoreA,
+              involvesUser: true
+            });
+          }
         } else {
           const diff = ((hT.baseOvr || 84) - (aT.baseOvr || 84)) * 0.08 + 0.1;
           m.scoreH = Math.min(5, Math.max(0, Math.round(1.3 + diff + (Math.random() - 0.5) * 1.4)));
@@ -2869,13 +3579,32 @@ function finalizeStoryCwcMatch(st) {
           m.played = true;
           applyMatchScoreToTableRow(hT, m.scoreH, m.scoreA);
           applyMatchScoreToTableRow(aT, m.scoreA, m.scoreH);
-          if (gIdx === 0) roundResults.push({ homeName: hT.name, awayName: aT.name, scoreH: m.scoreH, scoreA: m.scoreA, involvesUser: false });
+          roundRatings.push(...simulateCwcTeamRoundRatings(hT, m.scoreH, m.scoreA));
+          roundRatings.push(...simulateCwcTeamRoundRatings(aT, m.scoreA, m.scoreH));
+          featuredTeams.push(hT, aT);
+          if (gIdx === 0) {
+            roundResults.push({
+              homeId: hT.id,
+              homeName: hT.name,
+              awayId: aT.id,
+              awayName: aT.name,
+              scoreH: m.scoreH,
+              scoreA: m.scoreA,
+              involvesUser: false
+            });
+          }
         }
       });
       sortStoryLeagueStandings(grp.teams);
     });
 
-    generateStoryInaNewsIssue(sr, { editionLabel: `Mundial · Grupos (${gRound + 1}/3)`, roundResults, rivalHighlights: [], roundRatings: [] });
+    generateStoryInaNewsIssue(sr, {
+      editionLabel: `Mundial · Grupos (${gRound + 1}/3)`,
+      roundResults,
+      rivalHighlights: buildCwcRoundHighlights(featuredTeams),
+      roundRatings,
+      league: sr.league
+    });
 
     if (gRound >= 2) {
       const grpA = cwc.groups[0];
@@ -2885,7 +3614,6 @@ function finalizeStoryCwcMatch(st) {
         cwc.endedReason = `Terminou em ${userRankA}º no Grupo A do Mundial (Top 2 avançavam às Quartas).`;
         return;
       }
-      // Monta Quartas (Ida e Volta)
       const qA = cwc.groups[0].teams;
       const qB = cwc.groups[1].teams;
       const qC = cwc.groups[2].teams;
@@ -2903,6 +3631,10 @@ function finalizeStoryCwcMatch(st) {
         leg1A: null, leg1B: null, leg2A: null, leg2B: null,
         winner: null
       }));
+      const qfTeams = cwc.bracket.qf.flatMap((x) => [x.a, x.b]).filter((tm) => tm && !tm.isUser);
+      if (typeof evolveStoryLivingLeagueRivals === "function") {
+        evolveStoryLivingLeagueRivals({ teams: qfTeams }, 9);
+      }
       const userTie = cwc.bracket.qf.find((x) => x.a?.isUser || x.b?.isUser) || cwc.bracket.qf[0];
       const qfOpp = userTie.a?.isUser ? userTie.b : userTie.a;
       cwc.stage = "QF";
@@ -2910,7 +3642,7 @@ function finalizeStoryCwcMatch(st) {
         stageName: `Mundial · Quartas (Jogo de Ida)`,
         oppTeam: qfOpp,
         competition: "WORLD",
-        oppLevel: 6,
+        oppLevel: Math.round(qfOpp?.players?.[0]?.level || 9),
         isStoryCwc: true,
         cwcPhase: "QF_LEG1",
         cwcTieId: userTie.id,
@@ -2924,16 +3656,44 @@ function finalizeStoryCwcMatch(st) {
   if (phase === "QF_LEG1" || phase === "SF_LEG1") {
     const arr = phase === "QF_LEG1" ? cwc.bracket.qf : cwc.bracket.sf;
     const roundLabel = phase === "QF_LEG1" ? "Quartas" : "Semifinal";
+    const roundResults = [];
+    const roundRatings = [...userCwcRatings];
+    const roundTeams = [];
+
     arr.forEach((tie) => {
       if (tie.a?.isUser || tie.b?.isUser) {
         const uIsA = Boolean(tie.a?.isUser);
         tie.leg1A = uIsA ? st.userScore : st.oppScore;
         tie.leg1B = uIsA ? st.oppScore : st.userScore;
+        const oppT = uIsA ? tie.b : tie.a;
+        roundRatings.push(...simulateCwcTeamRoundRatings(oppT, st.oppScore || 0, st.userScore || 0));
+        roundTeams.push(oppT);
       } else {
         tie.leg1A = Math.min(4, Math.floor(Math.random() * 4));
         tie.leg1B = Math.min(4, Math.floor(Math.random() * 4));
+        roundRatings.push(...simulateCwcTeamRoundRatings(tie.a, tie.leg1A, tie.leg1B));
+        roundRatings.push(...simulateCwcTeamRoundRatings(tie.b, tie.leg1B, tie.leg1A));
+        roundTeams.push(tie.a, tie.b);
       }
+      roundResults.push({
+        homeId: tie.a?.id || "",
+        homeName: tie.a?.name || "Clube",
+        awayId: tie.b?.id || "",
+        awayName: tie.b?.name || "Clube",
+        scoreH: tie.leg1A || 0,
+        scoreA: tie.leg1B || 0,
+        involvesUser: Boolean(tie.a?.isUser || tie.b?.isUser)
+      });
     });
+
+    generateStoryInaNewsIssue(sr, {
+      editionLabel: `Mundial · ${roundLabel} (Ida)`,
+      roundResults,
+      rivalHighlights: buildCwcRoundHighlights(roundTeams),
+      roundRatings,
+      league: sr.league
+    });
+
     const userTie = arr.find((tie) => tie.a?.isUser || tie.b?.isUser) || arr[0];
     const opp = userTie.a?.isUser ? userTie.b : userTie.a;
     const uLeg1 = userTie.a?.isUser ? userTie.leg1A : userTie.leg1B;
@@ -2942,7 +3702,7 @@ function finalizeStoryCwcMatch(st) {
       stageName: `Mundial · ${roundLabel} (Volta · Ida ${uLeg1}×${oLeg1})`,
       oppTeam: opp,
       competition: "WORLD",
-      oppLevel: phase === "QF_LEG1" ? 7 : 8,
+      oppLevel: phase === "QF_LEG1" ? 9 : 10,
       isStoryCwc: true,
       cwcPhase: phase === "QF_LEG1" ? "QF_LEG2" : "SF_LEG2",
       isCwcTwoLegSecond: true,
@@ -2958,6 +3718,11 @@ function finalizeStoryCwcMatch(st) {
   if (phase === "QF_LEG2" || phase === "SF_LEG2") {
     const isQf = phase === "QF_LEG2";
     const arr = isQf ? cwc.bracket.qf : cwc.bracket.sf;
+    const roundLabel = isQf ? "Quartas" : "Semifinal";
+    const roundResults = [];
+    const roundRatings = [...userCwcRatings];
+    const roundTeams = [];
+
     arr.forEach((tie) => {
       if (tie.a?.isUser || tie.b?.isUser) {
         const uIsA = Boolean(tie.a?.isUser);
@@ -2967,6 +3732,9 @@ function finalizeStoryCwcMatch(st) {
         tie.aggB = (tie.leg1B || 0) + tie.leg2B;
         if (st.penalties) tie.penText = `${st.penalties.userGoals}×${st.penalties.oppGoals}`;
         tie.winner = st.won ? (uIsA ? tie.a : tie.b) : (uIsA ? tie.b : tie.a);
+        const oppT = uIsA ? tie.b : tie.a;
+        roundRatings.push(...simulateCwcTeamRoundRatings(oppT, st.oppScore || 0, st.userScore || 0));
+        roundTeams.push(oppT);
       } else {
         tie.leg2A = Math.min(4, Math.floor(Math.random() * 4));
         tie.leg2B = Math.min(4, Math.floor(Math.random() * 4));
@@ -2978,10 +3746,38 @@ function finalizeStoryCwcMatch(st) {
         } else {
           tie.winner = tie.aggA > tie.aggB ? tie.a : tie.b;
         }
+        roundRatings.push(...simulateCwcTeamRoundRatings(tie.a, tie.leg2A, tie.leg2B));
+        roundRatings.push(...simulateCwcTeamRoundRatings(tie.b, tie.leg2B, tie.leg2A));
+        roundTeams.push(tie.a, tie.b);
       }
+      roundResults.push({
+        homeId: tie.a?.id || "",
+        homeName: tie.a?.name || "Clube",
+        awayId: tie.b?.id || "",
+        awayName: tie.b?.name || "Clube",
+        scoreH: tie.leg2A || 0,
+        scoreA: tie.leg2B || 0,
+        involvesUser: Boolean(tie.a?.isUser || tie.b?.isUser)
+      });
     });
 
-    const userTie = arr.find((tie) => tie.a?.isUser || tie.b?.isUser);
+    let koHighlights = buildCwcRoundHighlights(roundTeams);
+    if (st.won) {
+      const nextTeams = arr.map((x) => x?.winner).filter((tm) => tm && !tm.isUser);
+      if (typeof evolveStoryLivingLeagueRivals === "function" && nextTeams.length > 0) {
+        const evoH = evolveStoryLivingLeagueRivals({ teams: nextTeams }, isQf ? 10 : 11);
+        if (evoH.length > 0) koHighlights = evoH;
+      }
+    }
+
+    generateStoryInaNewsIssue(sr, {
+      editionLabel: `Mundial · ${roundLabel} (Volta)`,
+      roundResults,
+      rivalHighlights: koHighlights,
+      roundRatings,
+      league: sr.league
+    });
+
     if (!st.won) {
       sr.phase = "CWC_ENDED";
       cwc.endedReason = `Eliminado na ${isQf ? "Quartas de Final" : "Semifinal"} do Mundial no agregado (${st.cwcLeg1User + st.userScore}×${st.cwcLeg1Opp + st.oppScore}).`;
@@ -3000,7 +3796,7 @@ function finalizeStoryCwcMatch(st) {
         stageName: `Mundial · Semifinal (Jogo de Ida)`,
         oppTeam: sfOpp,
         competition: "WORLD",
-        oppLevel: 7,
+        oppLevel: Math.round(sfOpp?.players?.[0]?.level || 10),
         isStoryCwc: true,
         cwcPhase: "SF_LEG1",
         cwcTieId: sfUserTie.id,
@@ -3014,7 +3810,7 @@ function finalizeStoryCwcMatch(st) {
         stageName: `Grande Final · Mundial de Clubes (Jogo Único)`,
         oppTeam: fOpp,
         competition: "WORLD",
-        oppLevel: 9,
+        oppLevel: Math.round(fOpp?.players?.[0]?.level || 11),
         isStoryCwc: true,
         cwcPhase: "FINAL",
         allowDraw: false
@@ -3024,14 +3820,36 @@ function finalizeStoryCwcMatch(st) {
   }
 
   if (phase === "FINAL") {
-    if (cwc.bracket?.final) {
-      const f = cwc.bracket.final;
+    const f = cwc.bracket?.final;
+    const oppRow = (f ? (f.a?.isUser ? f.b : f.a) : null) || st.oppTeam;
+    if (f) {
       const uIsA = Boolean(f.a?.isUser);
       f.scoreA = uIsA ? st.userScore : st.oppScore;
       f.scoreB = uIsA ? st.oppScore : st.userScore;
       f.winner = st.won ? (uIsA ? f.a : f.b) : (uIsA ? f.b : f.a);
       cwc.bracket.champion = f.winner;
     }
+    const roundResults = [{
+      homeId: f?.a?.id || "story_user",
+      homeName: f?.a?.name || userTeamDisp,
+      awayId: f?.b?.id || oppRow?.id || "",
+      awayName: f?.b?.name || oppRow?.name || "Finalista",
+      scoreH: f ? (f.scoreA || 0) : (st.userScore || 0),
+      scoreA: f ? (f.scoreB || 0) : (st.oppScore || 0),
+      involvesUser: true
+    }];
+    const roundRatings = [
+      ...userCwcRatings,
+      ...simulateCwcTeamRoundRatings(oppRow, st.oppScore || 0, st.userScore || 0)
+    ];
+    generateStoryInaNewsIssue(sr, {
+      editionLabel: "Mundial · Grande Final",
+      roundResults,
+      rivalHighlights: buildCwcRoundHighlights([oppRow]),
+      roundRatings,
+      league: sr.league
+    });
+
     sr.phase = st.won ? "CWC_CHAMPION" : "CWC_ENDED";
     cwc.endedReason = st.won
       ? `Campeão do Mundial de Clubes! (${st.userScore}×${st.oppScore} na Final Única)`
@@ -3272,53 +4090,470 @@ function buildStoryLeagueHubBarHTML(t) {
   `;
 }
 
+function ensureStoryInaNewsStyles() {
+  if (typeof document === "undefined" || !document.head) return;
+  if (document.getElementById("story-inanews-v2-styles")) return;
+  const styleEl = document.createElement("style");
+  styleEl.id = "story-inanews-v2-styles";
+  styleEl.textContent = `
+    .inanews-v2-shell { display:flex; flex-direction:column; gap:12px; }
+    .inanews-v2-masthead {
+      display:flex; flex-direction:column; gap:8px; padding:12px 14px; border-radius:12px;
+      background:linear-gradient(135deg, #0b1b44 0%, #163376 55%, #0a1432 100%);
+      border:1.5px solid rgba(56,189,248,0.45); border-top:3px solid #facc15;
+      box-shadow:0 8px 20px rgba(2,6,23,0.45);
+    }
+    .inanews-v2-brand-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    .inanews-v2-brand-left { display:flex; align-items:center; gap:9px; min-width:0; }
+    .inanews-v2-brand-ico { width:26px; height:26px; object-fit:contain; flex-shrink:0; filter:drop-shadow(0 2px 4px rgba(0,0,0,0.55)); }
+    .inanews-v2-brand-title { font-size:0.92rem; font-weight:900; font-style:italic; letter-spacing:0.06em; color:#fde047; line-height:1.1; }
+    .inanews-v2-brand-sub { font-size:0.65rem; font-weight:800; color:#bae6fd; text-transform:uppercase; letter-spacing:0.05em; }
+    .inanews-v2-counter {
+      font-size:0.66rem; font-weight:900; color:#e0f2fe; padding:3px 9px; border-radius:999px;
+      background:rgba(15,23,42,0.75); border:1px solid rgba(125,211,252,0.4); white-space:nowrap;
+    }
+    .inanews-v2-pills { display:flex; align-items:center; gap:6px; overflow-x:auto; padding-bottom:2px; scrollbar-width:thin; }
+    .inanews-ed-pill {
+      flex:0 0 auto; padding:5px 10px; border-radius:999px; cursor:pointer;
+      border:1px solid rgba(148,163,184,0.35); background:rgba(15,23,42,0.82); color:#cbd5e1;
+      font-size:0.68rem; font-weight:800; transition:all 0.14s ease; white-space:nowrap;
+    }
+    .inanews-ed-pill:hover { border-color:#38bdf8; color:#fff; }
+    .inanews-ed-pill.is-active {
+      background:linear-gradient(180deg, #fef08a 0%, #facc15 100%); color:#0b1b44;
+      border-color:#fef9c3; font-weight:900; box-shadow:0 2px 8px rgba(250,204,21,0.35);
+    }
+    .inanews-v2-card {
+      display:flex; flex-direction:column; gap:12px; padding:14px; border-radius:12px;
+      background:linear-gradient(180deg, rgba(13,25,54,0.95), rgba(7,14,34,0.98));
+      border:1.5px solid rgba(56,189,248,0.34);
+    }
+    .inanews-v2-head-badge { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+    .inanews-v2-ed-tag {
+      font-size:0.68rem; font-weight:900; text-transform:uppercase; letter-spacing:0.05em;
+      color:#38bdf8; display:inline-flex; align-items:center; gap:5px;
+    }
+    .inanews-v2-headline { margin:0; font-size:1.05rem; font-weight:900; color:#fff; line-height:1.28; }
+    .inanews-v2-subhead { margin:0; font-size:0.78rem; color:#cbd5e1; line-height:1.42; }
+    .inanews-v2-section-title {
+      display:flex; align-items:center; gap:6px; font-size:0.7rem; font-weight:900;
+      text-transform:uppercase; letter-spacing:0.05em; color:#fde047; margin-bottom:7px;
+    }
+    .inanews-v2-section-title img { width:15px; height:15px; object-fit:contain; }
+    .inanews-v2-hero-match {
+      display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:10px;
+      padding:12px; border-radius:11px;
+      background:linear-gradient(135deg, rgba(30,58,138,0.55), rgba(15,23,42,0.88));
+      border:1.5px solid rgba(250,204,21,0.42);
+    }
+    .inanews-v2-hero-match.is-user { border-color:rgba(74,222,128,0.62); box-shadow:0 0 14px rgba(34,197,94,0.16); }
+    .inanews-v2-hm-side { display:flex; align-items:center; gap:8px; min-width:0; }
+    .inanews-v2-hm-side.is-away { justify-content:flex-end; text-align:right; }
+    .inanews-v2-hm-crest { width:34px; height:34px; object-fit:contain; flex-shrink:0; filter:drop-shadow(0 2px 4px rgba(0,0,0,0.6)); }
+    .inanews-v2-hm-name { font-size:0.8rem; font-weight:900; color:#f8fafc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .inanews-v2-hm-center { display:flex; flex-direction:column; align-items:center; gap:3px; flex-shrink:0; }
+    .inanews-v2-hm-tag { font-size:0.58rem; font-weight:900; text-transform:uppercase; color:#fde047; letter-spacing:0.05em; }
+    .inanews-v2-hm-score {
+      padding:4px 12px; border-radius:8px; background:#09132c; border:1.5px solid rgba(125,211,252,0.5);
+      font-size:1.1rem; font-weight:900; color:#fff; letter-spacing:0.06em;
+    }
+    .inanews-v2-scores-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:7px; }
+    .inanews-v2-score-row {
+      display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:6px;
+      padding:7px 9px; border-radius:8px; background:rgba(15,23,42,0.85);
+      border:1px solid rgba(148,163,184,0.24); font-size:0.72rem; font-weight:800; color:#e2e8f0;
+    }
+    .inanews-v2-score-row.is-user { border-color:rgba(74,222,128,0.55); background:rgba(20,83,45,0.28); }
+    .inanews-v2-sr-team { display:flex; align-items:center; gap:5px; min-width:0; }
+    .inanews-v2-sr-team.is-away { justify-content:flex-end; text-align:right; }
+    .inanews-v2-sr-team span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .inanews-v2-sr-crest { width:18px; height:18px; object-fit:contain; flex-shrink:0; }
+    .inanews-v2-sr-val {
+      padding:2px 7px; border-radius:6px; background:rgba(30,58,138,0.55); color:#fde047;
+      font-weight:900; font-size:0.74rem; white-space:nowrap;
+    }
+    .inanews-v2-spotlight {
+      display:flex; align-items:center; gap:11px; padding:10px 12px; border-radius:10px;
+      background:linear-gradient(135deg, rgba(23,37,84,0.88), rgba(15,23,42,0.92));
+      border:1.5px solid rgba(250,204,21,0.45);
+    }
+    .inanews-v2-spot-avatar {
+      width:52px; height:52px; object-fit:contain; border-radius:10px; flex-shrink:0;
+      background:rgba(30,64,175,0.42); border:1.5px solid rgba(250,204,21,0.55);
+    }
+    .inanews-v2-spot-body { min-width:0; flex:1; display:flex; flex-direction:column; gap:3px; }
+    .inanews-v2-spot-kicker { font-size:0.62rem; font-weight:900; text-transform:uppercase; color:#fde047; letter-spacing:0.05em; }
+    .inanews-v2-spot-name { display:flex; align-items:center; gap:6px; font-size:0.9rem; font-weight:900; color:#fff; flex-wrap:wrap; }
+    .inanews-v2-spot-club { display:flex; align-items:center; gap:6px; font-size:0.72rem; color:#bae6fd; font-weight:700; flex-wrap:wrap; }
+    .inanews-v2-spot-club img { width:16px; height:16px; object-fit:contain; }
+    .inanews-v2-spot-pill {
+      display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px;
+      background:rgba(56,189,248,0.18); border:1px solid rgba(56,189,248,0.4); color:#e0f2fe; font-size:0.66rem; font-weight:800;
+    }
+    .inanews-v2-radar-list { display:flex; flex-direction:column; gap:6px; }
+    .inanews-v2-radar-row {
+      display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:8px;
+      background:rgba(15,23,42,0.82); border:1px solid rgba(56,189,248,0.24);
+      font-size:0.74rem; color:#e2e8f0;
+    }
+    .inanews-v2-radar-tag {
+      display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:999px;
+      font-size:0.6rem; font-weight:900; text-transform:uppercase; flex-shrink:0;
+      background:rgba(30,64,175,0.55); border:1px solid rgba(96,165,250,0.5); color:#bae6fd;
+    }
+    .inanews-v2-radar-tag.is-keshin { background:rgba(120,53,15,0.55); border-color:rgba(250,204,21,0.65); color:#fef08a; }
+    .inanews-v2-radar-tag.is-evo { background:rgba(20,83,45,0.55); border-color:rgba(74,222,128,0.6); color:#bbf7d0; }
+    .inanews-v2-radar-tag img { width:13px; height:13px; object-fit:contain; }
+    .inanews-v2-radar-crest { width:18px; height:18px; object-fit:contain; flex-shrink:0; }
+    .inanews-v2-bestxi-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(145px, 1fr)); gap:7px; }
+    .inanews-v2-xi-card {
+      display:flex; align-items:center; gap:7px; padding:7px 8px; border-radius:9px;
+      background:rgba(15,23,42,0.88); border:1px solid rgba(148,163,184,0.28); min-width:0;
+    }
+    .inanews-v2-xi-card.is-user { border-color:rgba(74,222,128,0.65); background:rgba(20,83,45,0.32); }
+    .inanews-v2-xi-avatar {
+      width:36px; height:36px; object-fit:contain; border-radius:7px; flex-shrink:0;
+      background:rgba(30,58,138,0.45); border:1px solid rgba(96,165,250,0.35);
+    }
+    .inanews-v2-xi-info { min-width:0; flex:1; display:flex; flex-direction:column; gap:2px; }
+    .inanews-v2-xi-top { display:flex; align-items:center; gap:4px; min-width:0; }
+    .inanews-v2-xi-name { font-size:0.72rem; font-weight:900; color:#f8fafc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .inanews-v2-xi-sub { display:flex; align-items:center; gap:4px; font-size:0.62rem; color:#93c5fd; font-weight:700; min-width:0; }
+    .inanews-v2-xi-sub img { width:13px; height:13px; object-fit:contain; flex-shrink:0; }
+    .inanews-v2-xi-sub span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    @media (max-width:640px) {
+      .inanews-v2-scores-grid { grid-template-columns:1fr; }
+      .inanews-v2-hero-match { padding:10px 8px; gap:6px; }
+      .inanews-v2-hm-crest { width:26px; height:26px; }
+      .inanews-v2-hm-name { font-size:0.72rem; }
+      .inanews-v2-bestxi-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    }
+  `;
+  document.head.appendChild(styleEl);
+}
+
+function getAllStoryClubsList(sr) {
+  const list = [];
+  if (Array.isArray(sr?.league?.teams)) list.push(...sr.league.teams);
+  if (Array.isArray(sr?.preseason?.friendlyClubs)) list.push(...sr.preseason.friendlyClubs);
+  if (sr?.cwc?.playInOpp) list.push(sr.cwc.playInOpp);
+  (sr?.cwc?.groups || []).forEach((g) => {
+    if (Array.isArray(g?.teams)) list.push(...g.teams);
+  });
+  const br = sr?.cwc?.bracket;
+  if (br) {
+    (br.qf || []).forEach((x) => { if (x?.a) list.push(x.a); if (x?.b) list.push(x.b); });
+    (br.sf || []).forEach((x) => { if (x?.a) list.push(x.a); if (x?.b) list.push(x.b); });
+    if (br.final?.a) list.push(br.final.a);
+    if (br.final?.b) list.push(br.final.b);
+  }
+  return list.filter(Boolean);
+}
+
+function resolveStoryClubCrest(teamId, teamName, sr) {
+  const userName = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
+  if (teamId === "story_user" || (teamName && teamName === userName)) {
+    return UI.raimonEmblem || UI.ffLogo || "";
+  }
+  const clubs = getAllStoryClubsList(sr);
+  const byId = teamId ? clubs.find((tm) => String(tm.id) === String(teamId)) : null;
+  const byName = !byId && teamName ? clubs.find((tm) => String(tm.name || "").trim().toLowerCase() === String(teamName).trim().toLowerCase()) : null;
+  const hit = byId || byName;
+  if (hit) {
+    if (hit.emblem) return hit.emblem;
+    if (hit.sourceTeamId && typeof findTeamById === "function") {
+      const src = findTeamById(hit.sourceTeamId);
+      if (src?.emblem) return src.emblem;
+    }
+  }
+  if (teamId && typeof findTeamById === "function") {
+    const stripped = String(teamId).replace(/^(story_|cwc_)/, "");
+    const src = findTeamById(stripped) || findTeamById(teamId);
+    if (src?.emblem) return src.emblem;
+  }
+  if (teamName && Array.isArray(DB?.teams)) {
+    const dbHit = DB.teams.find((tm) => tm && tm.name === teamName);
+    if (dbHit?.emblem) return dbHit.emblem;
+  }
+  return UI.ffLogo || UI.raimonEmblem || "";
+}
+
+function resolveStoryPlayerPortrait(playerId, playerName, role, sr, playerIdx) {
+  const pid = playerId ? String(playerId) : "";
+  const pNorm = String(playerName || "").trim().toLowerCase();
+  const squadAndBench = [
+    ...Object.values(state.squad || {}),
+    ...(Array.isArray(sr?.bench) ? sr.bench : [])
+  ].filter(Boolean);
+  let found = squadAndBench.find((p) => (pid && String(p.id) === pid) || (pNorm && String(p.name || "").trim().toLowerCase() === pNorm));
+  if (!found) {
+    const clubs = getAllStoryClubsList(sr);
+    for (const tm of clubs) {
+      if (!Array.isArray(tm?.players)) continue;
+      found = tm.players.find((p) => p && ((pid && String(p.id) === pid) || (pNorm && String(p.name || "").trim().toLowerCase() === pNorm)));
+      if (found) break;
+    }
+  }
+  if (!found && playerIdx?.byId && pid) {
+    found = playerIdx.byId.get(pid) || null;
+  }
+  if (!found && playerIdx?.byName && pNorm) {
+    found = playerIdx.byName.get(pNorm) || null;
+  }
+  if (found) {
+    return typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(found, role || found.pos || "MF") : (found.sprite || "");
+  }
+  return UI.captain || UI.ffLogo || "";
+}
+
+function parseStoryScoreEntry(entry, sr) {
+  const userName = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
+  if (entry && typeof entry === "object") {
+    const invUser = Boolean(entry.involvesUser || entry.homeId === "story_user" || entry.awayId === "story_user" || entry.homeName === userName || entry.awayName === userName);
+    return {
+      homeId: entry.homeId || "",
+      homeName: entry.homeName || "Clube",
+      awayId: entry.awayId || "",
+      awayName: entry.awayName || "Clube",
+      scoreH: Number(entry.scoreH) || 0,
+      scoreA: Number(entry.scoreA) || 0,
+      involvesUser: invUser
+    };
+  }
+  const str = String(entry || "").trim();
+  const m = str.match(/^(.+?)\s+(\d+)\s*[×xX-]\s*(\d+)\s+(.+?)$/);
+  if (m) {
+    const hN = m[1].trim();
+    const aN = m[4].trim();
+    return {
+      homeId: "",
+      homeName: hN,
+      awayId: "",
+      awayName: aN,
+      scoreH: Number(m[2]) || 0,
+      scoreA: Number(m[3]) || 0,
+      involvesUser: hN === userName || aN === userName
+    };
+  }
+  return { rawText: str };
+}
+
 function buildStoryNewsModalBodyHTML(sr) {
+  ensureStoryInaNewsStyles();
   const issues = Array.isArray(sr?.newsIssues) ? sr.newsIssues : [];
   if (issues.length === 0) {
     return `<div class="story-empty-stats">Nenhuma edição publicada ainda. Jogue ou avance um dia para receber as notícias da Liga!</div>`;
   }
-  return `
-    <div class="inanews-phone-shell">
-      ${issues.slice(0, 8).map((iss, idx) => `
-        <article class="inanews-issue-card ${idx === 0 ? "is-latest" : ""}">
-          <div class="inanews-issue-meta">
-            <span class="inanews-masthead">INANEWS · PORTAL DA LIGA</span>
-            <span class="inanews-edition">${escapeHtml(iss.edition)}</span>
+  const activeIdx = Math.max(0, Math.min(issues.length - 1, Number(sr?.activeNewsIdx) || 0));
+  sr.activeNewsIdx = activeIdx;
+  const iss = issues[activeIdx] || issues[0];
+  const playerIdx = typeof buildPlayerLookupIndex === "function" ? buildPlayerLookupIndex() : null;
+
+  const mastIco = UI.manualInazuma || UI.ieLogo || UI.ffLogo || "";
+  const pillsHTML = issues.slice(0, 12).map((ed, idx) => {
+    const rawEd = String(ed?.edition || `Edição ${idx + 1}`);
+    const shortLbl = rawEd
+      .replace("Edição Especial · ", "")
+      .replace("Rodada ", "R")
+      .replace(" · Série A", "")
+      .replace("Mundial · ", "Mun · ");
+    return `<button type="button" class="inanews-ed-pill ${idx === activeIdx ? "is-active" : ""}" data-news-issue-idx="${idx}">${escapeHtml(shortLbl)}</button>`;
+  }).join("");
+
+  const parsedScores = (Array.isArray(iss.scores) ? iss.scores : []).map((s) => parseStoryScoreEntry(s, sr));
+  const featRaw = iss.featuredMatch ? parseStoryScoreEntry(iss.featuredMatch, sr) : (parsedScores.find((s) => !s.rawText && s.involvesUser) || parsedScores.find((s) => !s.rawText) || null);
+  const featuredHTML = featRaw && !featRaw.rawText ? (() => {
+    const hCrest = resolveStoryClubCrest(featRaw.homeId, featRaw.homeName, sr);
+    const aCrest = resolveStoryClubCrest(featRaw.awayId, featRaw.awayName, sr);
+    return `
+      <div class="inanews-v2-hero-match ${featRaw.involvesUser ? "is-user" : ""}">
+        <div class="inanews-v2-hm-side">
+          ${hCrest ? `<img class="inanews-v2-hm-crest" src="${hCrest}" alt="" />` : ""}
+          <span class="inanews-v2-hm-name">${escapeHtml(featRaw.homeName)}</span>
+        </div>
+        <div class="inanews-v2-hm-center">
+          <span class="inanews-v2-hm-tag">${featRaw.involvesUser ? "SEU CONFRONTO" : "PLACAR EM DESTAQUE"}</span>
+          <div class="inanews-v2-hm-score">${featRaw.scoreH} × ${featRaw.scoreA}</div>
+        </div>
+        <div class="inanews-v2-hm-side is-away">
+          <span class="inanews-v2-hm-name">${escapeHtml(featRaw.awayName)}</span>
+          ${aCrest ? `<img class="inanews-v2-hm-crest" src="${aCrest}" alt="" />` : ""}
+        </div>
+      </div>
+    `;
+  })() : "";
+
+  const scoresHTML = parsedScores.length > 0 ? `
+    <div>
+      <div class="inanews-v2-section-title">
+        ${UI.ffLogo ? `<img src="${UI.ffLogo}" alt="" />` : ""}
+        <span>Resultados da Rodada</span>
+      </div>
+      <div class="inanews-v2-scores-grid">
+        ${parsedScores.map((s) => {
+          if (s.rawText) {
+            return `<div class="inanews-v2-score-row"><span>${escapeHtml(s.rawText)}</span></div>`;
+          }
+          const hC = resolveStoryClubCrest(s.homeId, s.homeName, sr);
+          const aC = resolveStoryClubCrest(s.awayId, s.awayName, sr);
+          return `
+            <div class="inanews-v2-score-row ${s.involvesUser ? "is-user" : ""}">
+              <div class="inanews-v2-sr-team">
+                ${hC ? `<img class="inanews-v2-sr-crest" src="${hC}" alt="" />` : ""}
+                <span>${escapeHtml(s.homeName)}</span>
+              </div>
+              <span class="inanews-v2-sr-val">${s.scoreH} × ${s.scoreA}</span>
+              <div class="inanews-v2-sr-team is-away">
+                <span>${escapeHtml(s.awayName)}</span>
+                ${aC ? `<img class="inanews-v2-sr-crest" src="${aC}" alt="" />` : ""}
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    </div>
+  ` : "";
+
+  const spotObj = iss.spotlight || (Array.isArray(iss.bestXI) && iss.bestXI.length > 0
+    ? (() => {
+        const topBx = iss.bestXI.slice().sort((a, b) => (b.rating || 6) - (a.rating || 6))[0];
+        return topBx ? {
+          label: "Craque da Rodada",
+          playerId: topBx.id || "",
+          name: topBx.name,
+          role: topBx.role || "MF",
+          teamId: topBx.teamId || (topBx.isUser ? "story_user" : ""),
+          teamName: topBx.teamName || (topBx.isUser ? (typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team") : "Clube"),
+          statText: "Maior Nota da Edição",
+          rating: topBx.rating
+        } : null;
+      })()
+    : null);
+
+  const spotlightHTML = spotObj ? (() => {
+    const spr = resolveStoryPlayerPortrait(spotObj.playerId, spotObj.name, spotObj.role, sr, playerIdx);
+    const crest = resolveStoryClubCrest(spotObj.teamId, spotObj.teamName, sr);
+    const ico = UI.iconSpecialTrainVR || UI.captain || "";
+    return `
+      <div>
+        <div class="inanews-v2-section-title">
+          ${UI.captain ? `<img src="${UI.captain}" alt="" />` : ""}
+          <span>Destaque &amp; Artilheiro</span>
+        </div>
+        <div class="inanews-v2-spotlight">
+          ${spr ? `<img class="inanews-v2-spot-avatar" src="${spr}" alt="${escapeHtmlAttr(spotObj.name)}" />` : ""}
+          <div class="inanews-v2-spot-body">
+            <span class="inanews-v2-spot-kicker">${escapeHtml(spotObj.label || "Destaque")}</span>
+            <div class="inanews-v2-spot-name">
+              ${posIconHTML(spotObj.role || "MF", true)}
+              <span>${escapeHtml(spotObj.name)}</span>
+              ${spotObj.rating !== null && spotObj.rating !== undefined ? `<span class="recap-rating-chip ${getRatingBadgeClass(spotObj.rating)}">${Number(spotObj.rating).toFixed(1)}</span>` : ""}
+            </div>
+            <div class="inanews-v2-spot-club">
+              ${crest ? `<img src="${crest}" alt="" />` : ""}
+              <span>${escapeHtml(spotObj.teamName || "Clube")}</span>
+              ${spotObj.statText ? `<span class="inanews-v2-spot-pill">${ico ? `<img src="${ico}" alt="" style="width:12px;height:12px;object-fit:contain;" />` : ""}${escapeHtml(spotObj.statText)}</span>` : ""}
+            </div>
           </div>
-          <h4 class="inanews-headline">${escapeHtml(iss.headline)}</h4>
-          <p class="inanews-subhead">${escapeHtml(iss.subhead || "")}</p>
-          ${iss.scores?.length > 0 ? `
-            <div class="inanews-block">
-              <div class="inanews-block-title">Placar da Rodada</div>
-              <div class="inanews-scores-strip">
-                ${iss.scores.map((s) => `<span class="inanews-score-chip">${escapeHtml(s)}</span>`).join("")}
+        </div>
+      </div>
+    `;
+  })() : "";
+
+  const radarHTML = Array.isArray(iss.radar) && iss.radar.length > 0 ? `
+    <div>
+      <div class="inanews-v2-section-title">
+        ${UI.manualSkill ? `<img src="${UI.manualSkill}" alt="" />` : ""}
+        <span>Radar da Liga Viva</span>
+      </div>
+      <div class="inanews-v2-radar-list">
+        ${iss.radar.map((r) => {
+          const kind = r.kind || (String(r.detail || "").includes("Incorpora") ? "KESHIN" : String(r.detail || "").includes("evoluiu") ? "EVO" : "CONTENDER");
+          const badgeCls = kind === "KESHIN" ? "is-keshin" : kind === "EVO" ? "is-evo" : "";
+          const badgeIco = kind === "KESHIN"
+            ? ((r.keshinIconKey && UI[r.keshinIconKey]) || UI.keshinIcon || "")
+            : kind === "EVO"
+            ? (UI.manualSkill || UI.iconSpecialTrainVR || "")
+            : (UI.captain || UI.ffLogo || "");
+          const badgeLbl = kind === "KESHIN" ? "KESHIN" : kind === "EVO" ? "EVO" : "DESTAQUE";
+          const cCrest = resolveStoryClubCrest(r.clubId, r.clubName, sr);
+          return `
+            <div class="inanews-v2-radar-row">
+              <span class="inanews-v2-radar-tag ${badgeCls}">
+                ${badgeIco ? `<img src="${badgeIco}" alt="" />` : ""}
+                <span>${badgeLbl}</span>
+              </span>
+              ${cCrest ? `<img class="inanews-v2-radar-crest" src="${cCrest}" alt="" />` : ""}
+              <div style="min-width:0; flex:1; line-height:1.35;">
+                <strong>${escapeHtml(r.clubName || "Clube")}</strong> · <strong>${escapeHtml(r.playerName || "Elenco")}</strong> ${escapeHtml(r.detail || "")}
               </div>
             </div>
-          ` : ""}
-          ${iss.radar?.length > 0 ? `
-            <div class="inanews-block">
-              <div class="inanews-block-title">Radar da Liga Viva (Evolução dos Rivais)</div>
-              <div class="inanews-radar-list">
-                ${iss.radar.map((r) => `<div class="inanews-radar-row"><strong>${escapeHtml(r.clubName)}</strong> · ${escapeHtml(r.playerName)} ${escapeHtml(r.detail)}</div>`).join("")}
+          `;
+        }).join("")}
+      </div>
+    </div>
+  ` : "";
+
+  const bestXIHTML = Array.isArray(iss.bestXI) && iss.bestXI.length > 0 ? `
+    <div>
+      <div class="inanews-v2-section-title">
+        ${UI.iconSpecialTrainVR ? `<img src="${UI.iconSpecialTrainVR}" alt="" />` : ""}
+        <span>Seleção da Rodada (Best XI · 0–10)</span>
+      </div>
+      <div class="inanews-v2-bestxi-grid">
+        ${iss.bestXI.map((bx) => {
+          const spr = resolveStoryPlayerPortrait(bx.id, bx.name, bx.role, sr, playerIdx);
+          const cCrest = resolveStoryClubCrest(bx.teamId || (bx.isUser ? "story_user" : ""), bx.teamName, sr);
+          return `
+            <div class="inanews-v2-xi-card ${bx.isUser ? "is-user" : ""}">
+              ${spr ? `<img class="inanews-v2-xi-avatar" src="${spr}" alt="${escapeHtmlAttr(bx.name)}" />` : ""}
+              <div class="inanews-v2-xi-info">
+                <div class="inanews-v2-xi-top">
+                  ${posIconHTML(bx.role || "MF", true)}
+                  <span class="inanews-v2-xi-name">${escapeHtml(bx.name)}</span>
+                </div>
+                <div class="inanews-v2-xi-sub">
+                  ${cCrest ? `<img src="${cCrest}" alt="" />` : ""}
+                  <span>${escapeHtml(bx.teamName || "Clube")}</span>
+                </div>
               </div>
+              <span class="recap-rating-chip ${getRatingBadgeClass(bx.rating)}">${Number(bx.rating).toFixed(1)}</span>
             </div>
-          ` : ""}
-          ${iss.bestXI?.length > 0 ? `
-            <div class="inanews-block">
-              <div class="inanews-block-title">Seleção da Rodada (Notas 0–10)</div>
-              <div class="inanews-bestxi-grid">
-                ${iss.bestXI.map((bx) => `
-                  <div class="inanews-xi-chip ${bx.isUser ? "is-user" : ""}">
-                    <span class="ixi-role">${escapeHtml(bx.role)}</span>
-                    <span class="ixi-name">${escapeHtml(bx.name)}</span>
-                    <span class="recap-rating-chip ${getRatingBadgeClass(bx.rating)}">${Number(bx.rating).toFixed(1)}</span>
-                  </div>
-                `).join("")}
-              </div>
+          `;
+        }).join("")}
+      </div>
+    </div>
+  ` : "";
+
+  return `
+    <div class="inanews-phone-shell inanews-v2-shell">
+      <div class="inanews-v2-masthead">
+        <div class="inanews-v2-brand-row">
+          <div class="inanews-v2-brand-left">
+            ${mastIco ? `<img class="inanews-v2-brand-ico" src="${mastIco}" alt="" />` : ""}
+            <div>
+              <div class="inanews-v2-brand-title">INANEWS • PORTAL DA LIGA</div>
+              <div class="inanews-v2-brand-sub">Cobertura Oficial Série A &amp; Mundial de Clubes</div>
             </div>
-          ` : ""}
-        </article>
-      `).join("")}
+          </div>
+          <span class="inanews-v2-counter">Edição ${activeIdx + 1} de ${issues.length}</span>
+        </div>
+        ${issues.length > 1 ? `<div class="inanews-v2-pills">${pillsHTML}</div>` : ""}
+      </div>
+
+      <article class="inanews-v2-card">
+        <div class="inanews-v2-head-badge">
+          <span class="inanews-v2-ed-tag">${escapeHtml(iss.edition || "Edição")}</span>
+          ${activeIdx === 0 ? `<span class="story-wip-pill">MAIS RECENTE</span>` : ""}
+        </div>
+        <h4 class="inanews-v2-headline">${escapeHtml(iss.headline)}</h4>
+        ${iss.subhead ? `<p class="inanews-v2-subhead">${escapeHtml(iss.subhead)}</p>` : ""}
+        ${featuredHTML}
+        ${scoresHTML}
+        ${spotlightHTML}
+        ${radarHTML}
+        ${bestXIHTML}
+      </article>
     </div>
   `;
 }
@@ -3579,7 +4814,7 @@ function buildStoryFullScoutBodyHTML(t) {
       <div class="story-scout-head-info">
         <div class="story-scout-head-meta">${escapeHtml(nextStage.stageName)} • Nv.${oppStats.oppLevel || 1} • Formação ${escapeHtml(oppTeam.formation || "4-3-3")}</div>
         <strong class="story-scout-head-name">${escapeHtml(oppTeam.name)}</strong>
-        <div class="story-scout-head-stats">ATQ ${oppStats.atk} · MEI ${oppStats.mid} · DEF ${oppStats.def} · OVR ${oppStats.ovr} · Status Média ${oppStats.avgAttr || oppStats.ovr}</div>
+        <div class="story-scout-head-stats">ATQ ${oppStats.atk} · MEI ${oppStats.mid} · DEF ${oppStats.def} · Status ${oppStats.avgAttr || oppStats.ovr}</div>
       </div>
     </div>
     <div class="soccer-pitch is-scout-pitch">
@@ -3686,6 +4921,26 @@ function buildStoryModalsHTML(t) {
   `;
 }
 
+function bindStoryNewsEvents() {
+  const sr = state.storyRun;
+  if (!sr || typeof document === "undefined") return;
+  document.querySelectorAll("[data-news-issue-idx]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-news-issue-idx"));
+      if (!Number.isFinite(idx)) return;
+      sr.activeNewsIdx = idx;
+      sr.unreadNews = 0;
+      const modalBody = document.getElementById("story-news-modal-body");
+      if (modalBody) modalBody.innerHTML = buildStoryNewsModalBodyHTML(sr);
+      document.querySelectorAll(".is-news-panel").forEach((panel) => {
+        panel.innerHTML = buildStoryNewsModalBodyHTML(sr);
+      });
+      bindStoryNewsEvents();
+      if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+    });
+  });
+}
+
 function bindStoryModalEvents(t) {
   const bindBackdrop = (openId, closeId, modalId, onOpen = null) => {
     const modal = document.getElementById(modalId);
@@ -3711,11 +4966,19 @@ function bindStoryModalEvents(t) {
   bindBackdrop("btn-open-story-news", "btn-close-story-news", "story-news-modal", (btn) => {
     if (state.storyRun) {
       state.storyRun.unreadNews = 0;
+      state.storyRun.activeNewsIdx = 0;
+      const modalBody = document.getElementById("story-news-modal-body");
+      if (modalBody) {
+        modalBody.innerHTML = buildStoryNewsModalBodyHTML(state.storyRun);
+        bindStoryNewsEvents();
+      }
       const sp = btn.querySelector("span");
       if (sp) sp.textContent = "📰 InaNews";
     }
   });
   bindBackdrop("btn-open-story-cwc", "btn-close-story-cwc", "story-cwc-modal");
+
+  bindStoryNewsEvents();
 
   const statsModal = document.getElementById("story-stats-modal");
   if (statsModal && state.storyRun?.league) {
@@ -3981,6 +5244,37 @@ function deserializeLivingTeamFromSave(tm, idxMap) {
   };
 }
 
+function serializePreseasonForSave(pre) {
+  if (!pre || typeof pre !== "object") return null;
+  const slimChats = Array.isArray(pre.teamChats)
+    ? pre.teamChats.map((ch) => {
+        if (!ch || typeof ch !== "object") return ch;
+        return {
+          ...ch,
+          participants: Array.isArray(ch.participants)
+            ? ch.participants.map((pt) => (pt ? { ...pt, sprite: pt.sprite && !String(pt.sprite).startsWith("data:") ? pt.sprite : "" } : pt))
+            : [],
+          messages: Array.isArray(ch.messages)
+            ? ch.messages.map((m) => (m ? { ...m, speakerSprite: m.speakerSprite && !String(m.speakerSprite).startsWith("data:") ? m.speakerSprite : "" } : m))
+            : [],
+          choices: Array.isArray(ch.choices)
+            ? ch.choices.map((c) => (c ? {
+                ...c,
+                reactions: Array.isArray(c.reactions)
+                  ? c.reactions.map((rm) => (rm ? { ...rm, sprite: rm.sprite && !String(rm.sprite).startsWith("data:") ? rm.sprite : "" } : rm))
+                  : []
+              } : c))
+            : []
+        };
+      })
+    : [];
+  return {
+    ...pre,
+    teamChats: slimChats,
+    friendlyClubs: (pre.friendlyClubs || []).map(serializeLivingTeamForSave)
+  };
+}
+
 function serializeStoryRunForSave(sr) {
   if (!sr || typeof sr !== "object") return null;
   const benchRaw = {};
@@ -3988,6 +5282,13 @@ function serializeStoryRunForSave(sr) {
     if (p) benchRaw[idx] = p;
   });
   const serializedBench = typeof serializeSquadForSave === "function" ? serializeSquadForSave(benchRaw) : {};
+  const slimLastUserRatings = Array.isArray(sr.league?.lastUserMatchRatings)
+    ? sr.league.lastUserMatchRatings.map((r) => (r ? {
+        ...r,
+        sprite: r.sprite && !String(r.sprite).startsWith("data:") ? r.sprite : "",
+        teamEmblem: r.teamEmblem && !String(r.teamEmblem).startsWith("data:") ? r.teamEmblem : ""
+      } : r))
+    : [];
   return {
     active: Boolean(sr.active),
     wip: true,
@@ -3998,12 +5299,8 @@ function serializeStoryRunForSave(sr) {
     bench: serializedBench,
     newsIssues: Array.isArray(sr.newsIssues) ? sr.newsIssues.slice(0, 12) : [],
     unreadNews: Number(sr.unreadNews) || 0,
-    preseason: sr.preseason
-      ? {
-          ...sr.preseason,
-          friendlyClubs: (sr.preseason.friendlyClubs || []).map(serializeLivingTeamForSave)
-        }
-      : null,
+    activeNewsIdx: Number(sr.activeNewsIdx) || 0,
+    preseason: serializePreseasonForSave(sr.preseason),
     cwc: sr.cwc
       ? {
           ...sr.cwc,
@@ -4045,13 +5342,227 @@ function serializeStoryRunForSave(sr) {
           roundIndex: sr.league.roundIndex || 0,
           activeStatsTab: sr.league.activeStatsTab || "ratings",
           lastRoundResults: Array.isArray(sr.league.lastRoundResults) ? [...sr.league.lastRoundResults] : [],
-          lastUserMatchRatings: Array.isArray(sr.league.lastUserMatchRatings) ? [...sr.league.lastUserMatchRatings] : [],
+          lastUserMatchRatings: slimLastUserRatings,
           playerStats: sr.league.playerStats ? JSON.parse(JSON.stringify(sr.league.playerStats)) : {},
           schedule: sr.league.schedule ? JSON.parse(JSON.stringify(sr.league.schedule)) : [],
           teams: (sr.league.teams || []).map(serializeLivingTeamForSave)
         }
       : null
   };
+}
+
+function hashStoryStringDeterministic(str) {
+  let h = 2166136261;
+  const s = String(str || "story_club");
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function migrateSavedStoryClubNames(league, preseason, cwc, newsIssues) {
+  const realDbNamesByLower = new Map();
+  (DB.teams || []).forEach((tm) => {
+    const nm = String(tm?.name || "").trim();
+    if (nm) realDbNamesByLower.set(nm.toLowerCase(), nm);
+  });
+
+  const collectClubObjects = () => {
+    const out = [];
+    if (Array.isArray(league?.teams)) out.push(...league.teams);
+    if (Array.isArray(preseason?.friendlyClubs)) out.push(...preseason.friendlyClubs);
+    if (cwc?.playInOpp) out.push(cwc.playInOpp);
+    (cwc?.groups || []).forEach((g) => {
+      if (Array.isArray(g?.teams)) out.push(...g.teams);
+    });
+    const br = cwc?.bracket;
+    if (br) {
+      (br.qf || []).forEach((tie) => { if (tie?.a) out.push(tie.a); if (tie?.b) out.push(tie.b); });
+      (br.sf || []).forEach((tie) => { if (tie?.a) out.push(tie.a); if (tie?.b) out.push(tie.b); });
+      if (br.final?.a) out.push(br.final.a);
+      if (br.final?.b) out.push(br.final.b);
+    }
+    return out.filter(Boolean);
+  };
+
+  const allClubs = collectClubObjects();
+  const usedNorm = new Set();
+  allClubs.forEach((tm) => {
+    if (tm.isUser) return;
+    const nm = String(tm.name || "").trim();
+    const low = nm.toLowerCase();
+    if (nm && !realDbNamesByLower.has(low)) {
+      usedNorm.add(low);
+    }
+  });
+
+  let fallbackSeq = 1;
+  const pickDeterministicName = (seedStr) => {
+    const pool = STORY_INVENTED_CLUB_NAMES;
+    const h = hashStoryStringDeterministic(seedStr);
+    for (let i = 0; i < pool.length; i++) {
+      const cand = pool[(h + i) % pool.length];
+      const low = cand.toLowerCase();
+      if (!usedNorm.has(low)) {
+        usedNorm.add(low);
+        return cand;
+      }
+    }
+    while (true) {
+      const fb = `Inazuma United ${fallbackSeq++}`;
+      const low = fb.toLowerCase();
+      if (!usedNorm.has(low)) {
+        usedNorm.add(low);
+        return fb;
+      }
+    }
+  };
+
+  const migratedById = new Map();
+  const renamedExactByLower = new Map(); // lower(oldRealName) -> { oldName, newName }
+  const teamById = new Map();
+
+  allClubs.forEach((tm) => {
+    if (tm.isUser) {
+      if (tm.id) teamById.set(String(tm.id), tm);
+      return;
+    }
+    const oldName = String(tm.name || "").trim();
+    const oldLower = oldName.toLowerCase();
+    const needsMigration = !oldName || realDbNamesByLower.has(oldLower);
+    if (needsMigration) {
+      let newName = tm.id ? migratedById.get(String(tm.id)) : null;
+      if (!newName) {
+        newName = pickDeterministicName(String(tm.id || tm.sourceTeamId || oldName || "club"));
+        if (tm.id) migratedById.set(String(tm.id), newName);
+      }
+      if (oldName) {
+        renamedExactByLower.set(oldLower, {
+          oldName: realDbNamesByLower.get(oldLower) || oldName,
+          newName
+        });
+      }
+      tm.name = newName;
+    }
+    if (tm.id) teamById.set(String(tm.id), tm);
+  });
+
+  const syncTeamRef = (refObj) => {
+    if (!refObj || refObj.isUser) return;
+    if (refObj.id && teamById.has(String(refObj.id))) {
+      refObj.name = teamById.get(String(refObj.id)).name;
+      return;
+    }
+    const low = String(refObj.name || "").trim().toLowerCase();
+    if (low && renamedExactByLower.has(low)) {
+      refObj.name = renamedExactByLower.get(low).newName;
+    }
+  };
+
+  if (cwc?.bracket) {
+    (cwc.bracket.qf || []).forEach((tie) => syncTeamRef(tie?.winner));
+    (cwc.bracket.sf || []).forEach((tie) => syncTeamRef(tie?.winner));
+    syncTeamRef(cwc.bracket.final?.winner);
+    syncTeamRef(cwc.bracket.champion);
+  }
+
+  const resolveMigratedName = (teamId, curName) => {
+    if (teamId && teamById.has(String(teamId))) {
+      return teamById.get(String(teamId)).name;
+    }
+    const low = String(curName || "").trim().toLowerCase();
+    if (low && renamedExactByLower.has(low)) {
+      return renamedExactByLower.get(low).newName;
+    }
+    return curName;
+  };
+
+  if (league?.playerStats && typeof league.playerStats === "object") {
+    Object.values(league.playerStats).forEach((ps) => {
+      if (!ps || ps.isUser) return;
+      ps.teamName = resolveMigratedName(ps.teamId, ps.teamName);
+      if (!ps.teamEmblem && ps.teamId && teamById.has(String(ps.teamId))) {
+        ps.teamEmblem = teamById.get(String(ps.teamId)).emblem || "";
+      }
+    });
+  }
+
+  if (Array.isArray(league?.lastRoundResults)) {
+    league.lastRoundResults.forEach((r) => {
+      if (!r || typeof r !== "object") return;
+      r.homeName = resolveMigratedName(r.homeId, r.homeName);
+      r.awayName = resolveMigratedName(r.awayId, r.awayName);
+      if (!r.homeEmblem && r.homeId && teamById.has(String(r.homeId))) {
+        r.homeEmblem = teamById.get(String(r.homeId)).emblem || "";
+      }
+      if (!r.awayEmblem && r.awayId && teamById.has(String(r.awayId))) {
+        r.awayEmblem = teamById.get(String(r.awayId)).emblem || "";
+      }
+    });
+  }
+
+  if (Array.isArray(league?.lastUserMatchRatings)) {
+    league.lastUserMatchRatings.forEach((r) => {
+      if (!r || r.isUser) return;
+      r.teamName = resolveMigratedName(r.teamId, r.teamName);
+    });
+  }
+
+  const replacementsSorted = [...renamedExactByLower.values()]
+    .filter((p) => p.oldName && p.newName && p.oldName !== p.newName)
+    .sort((a, b) => b.oldName.length - a.oldName.length);
+
+  const replaceClubNamesInText = (text) => {
+    if (!text || replacementsSorted.length === 0) return text;
+    let out = String(text);
+    replacementsSorted.forEach(({ oldName, newName }) => {
+      const escaped = oldName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      out = out.replace(new RegExp(escaped, "gi"), newName);
+    });
+    return out;
+  };
+
+  if (Array.isArray(newsIssues)) {
+    newsIssues.forEach((iss) => {
+      if (!iss || typeof iss !== "object") return;
+      iss.headline = replaceClubNamesInText(iss.headline);
+      iss.subhead = replaceClubNamesInText(iss.subhead);
+      if (iss.featuredMatch && typeof iss.featuredMatch === "object") {
+        iss.featuredMatch.homeName = resolveMigratedName(iss.featuredMatch.homeId, iss.featuredMatch.homeName);
+        iss.featuredMatch.awayName = resolveMigratedName(iss.featuredMatch.awayId, iss.featuredMatch.awayName);
+      }
+      if (Array.isArray(iss.scores)) {
+        iss.scores = iss.scores.map((sc) => {
+          if (typeof sc === "string") return replaceClubNamesInText(sc);
+          if (sc && typeof sc === "object") {
+            return {
+              ...sc,
+              homeName: resolveMigratedName(sc.homeId, sc.homeName),
+              awayName: resolveMigratedName(sc.awayId, sc.awayName)
+            };
+          }
+          return sc;
+        });
+      }
+      if (iss.spotlight && typeof iss.spotlight === "object") {
+        iss.spotlight.teamName = resolveMigratedName(iss.spotlight.teamId, iss.spotlight.teamName);
+      }
+      if (Array.isArray(iss.radar)) {
+        iss.radar.forEach((r) => {
+          if (!r || typeof r !== "object") return;
+          r.clubName = resolveMigratedName(r.clubId, r.clubName);
+          r.detail = replaceClubNamesInText(r.detail);
+        });
+      }
+      if (Array.isArray(iss.bestXI)) {
+        iss.bestXI.forEach((bx) => {
+          if (!bx || bx.isUser) return;
+          bx.teamName = resolveMigratedName(bx.teamId, bx.teamName);
+        });
+      }
+    });
+  }
 }
 
 function deserializeStoryRunFromSave(raw) {
@@ -4076,6 +5587,9 @@ function deserializeStoryRunFromSave(raw) {
         friendlyClubs: (raw.preseason.friendlyClubs || []).map((fc) => deserializeLivingTeamFromSave(fc, idxMap))
       }
     : null;
+  if (preseason) {
+    ensurePreseasonDayFields(preseason);
+  }
   const cwc = raw.cwc
     ? {
         ...raw.cwc,
@@ -4109,6 +5623,9 @@ function deserializeStoryRunFromSave(raw) {
       }
     : null;
 
+  const newsIssues = Array.isArray(raw.newsIssues) ? JSON.parse(JSON.stringify(raw.newsIssues)) : [];
+  migrateSavedStoryClubNames(league, preseason, cwc, newsIssues);
+
   return {
     active: Boolean(raw.active),
     wip: true,
@@ -4117,8 +5634,9 @@ function deserializeStoryRunFromSave(raw) {
     leagueFullNames: Array.isArray(raw.leagueFullNames) ? [...raw.leagueFullNames] : [],
     freeAgentPool: Array.isArray(raw.freeAgentPool) ? [...raw.freeAgentPool] : [],
     bench,
-    newsIssues: Array.isArray(raw.newsIssues) ? [...raw.newsIssues] : [],
+    newsIssues,
     unreadNews: Number(raw.unreadNews) || 0,
+    activeNewsIdx: Number(raw.activeNewsIdx) || 0,
     preseason,
     cwc,
     league

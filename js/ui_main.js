@@ -683,10 +683,6 @@ function renderTournamentScreen() {
       tabBtn.addEventListener("click", () => {
         const nextTab = tabBtn.getAttribute("data-game-tab");
         if (!nextTab || !t.prep) return;
-        if (nextTab === "chat" && typeof openPrepTeamChats === "function") {
-          openPrepTeamChats("CHOOSE_LOC");
-          return;
-        }
         t.prep.activeTab = nextTab;
         state.swapSlotId = null;
         state.swapBenchIdx = null;
@@ -697,6 +693,7 @@ function renderTournamentScreen() {
         renderTournamentScreen();
       });
     });
+    if (typeof syncGameTopTabsBars === "function") syncGameTopTabsBars(container);
 
     const closeSquadModal = () => {
       state.swapSlotId = null;
@@ -831,6 +828,31 @@ function renderTournamentScreen() {
         }
       });
     });
+
+    container.querySelectorAll("[data-recruit-cut-bench]").forEach((cutCard) => {
+      cutCard.addEventListener("click", () => {
+        const bIdx = Number(cutCard.getAttribute("data-recruit-cut-bench"));
+        if (Number.isFinite(bIdx) && typeof completeStoryStarterRecruitWithBenchCut === "function") {
+          completeStoryStarterRecruitWithBenchCut(bIdx);
+        }
+      });
+    });
+
+    const releaseStarterBtn = document.getElementById("btn-recruit-release-starter");
+    if (releaseStarterBtn && typeof completeStoryStarterRecruitWithBenchCut === "function") {
+      releaseStarterBtn.addEventListener("click", () => {
+        completeStoryStarterRecruitWithBenchCut(-1);
+      });
+    }
+
+    const cancelStarterSwapBtn = document.getElementById("btn-cancel-starter-swap");
+    if (cancelStarterSwapBtn) {
+      cancelStarterSwapBtn.addEventListener("click", () => {
+        t.prep.pendingStarterSwap = null;
+        saveActiveRunProgress();
+        renderTournamentScreen();
+      });
+    }
 
     const skipRecruitBtn = document.getElementById("btn-skip-recruit");
     if (skipRecruitBtn) {
@@ -1021,6 +1043,7 @@ function renderTournamentScreen() {
           renderTournamentScreen();
         });
       });
+      if (typeof syncGameTopTabsBars === "function") syncGameTopTabsBars(container);
       const endStatsPanel = document.getElementById("story-end-stats-panel");
       if (endStatsPanel && state.storyRun?.league && typeof buildStoryStatsRowsHTML === "function") {
         endStatsPanel.querySelectorAll("[data-story-stats-tab]").forEach((btn) => {
@@ -1523,8 +1546,11 @@ function renderTournamentScreen() {
       if (paneSubs) paneSubs.style.display = target === "subs" ? "block" : "none";
       if (tacModal) {
         tacModal.querySelectorAll("#live-tac-tabs-bar [data-game-tab]").forEach((btn) => {
-          btn.classList.toggle("is-active", btn.getAttribute("data-game-tab") === target);
+          const isAct = btn.getAttribute("data-game-tab") === target;
+          btn.classList.toggle("is-active", isAct);
+          btn.setAttribute("aria-selected", isAct ? "true" : "false");
         });
+        if (typeof syncGameTopTabsBars === "function") syncGameTopTabsBars(tacModal);
       }
     };
 
@@ -1612,14 +1638,15 @@ function renderTournamentScreen() {
           n.keshinTimer = prevKeshin.keshinTimer;
         }
         if (st.pitch.stats?.playerStats) {
+          const statKey = n.statKey || n.uid;
           const prevStat = oldStatsByPlayerId[p.id];
-          st.pitch.stats.playerStats[n.uid] = {
+          st.pitch.stats.playerStats[statKey] = {
             ...(prevStat || {
               goals: 0, assists: 0, passesOk: 0, passesTry: 0,
               gkReleases: 0, dribblesOk: 0, dribblesTry: 0,
               steals: 0, blocks: 0, shots: 0, saves: 0
             }),
-            uid: n.uid,
+            uid: statKey,
             slotId: n.slotId,
             role: n.role,
             id: p.id,
@@ -1726,7 +1753,10 @@ function renderTournamentScreen() {
         bindLiveTacPitch();
       }
       setLiveTacTab("tactics");
-      if (tacModal) tacModal.classList.add("is-open");
+      if (tacModal) {
+        tacModal.classList.add("is-open");
+        if (typeof syncGameTopTabsBars === "function") syncGameTopTabsBars(tacModal);
+      }
     };
     const resumeFromTactics = () => {
       state.swapSlotId = null;

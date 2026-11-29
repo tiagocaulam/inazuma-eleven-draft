@@ -1796,57 +1796,854 @@
       });
     }
 
-    // 3. Pós-jogo: Goleada / Vitória larga (evitar salto alto antes de enfrentar o próximo rival)
+    // 3. Pós-jogo: Goleada / Vitória larga (8 cenários distintos sem repetição consecutiva)
     if (kind === "POST_MATCH_BLOWOUT") {
       const lm = ctx.lastMatch || { userScore: 4, oppScore: 0, oppName: opp };
-      const ace = (lm.topScorerId && actors.find((a) => a.id === lm.topScorerId))
-        || pickFairActor((a) => a.role === "FW");
-      const tact = pickOther([ace.id], (a) => resolveInazumaPersona(a).voice === "TACTICIAN" || a.isCaptain);
-      const joker = pickOther([ace.id, tact.id]);
-      const core = [ace, tact, joker].filter((v, i, arr) => v && arr.findIndex((x) => x.id === v.id) === i);
-      if (core.length < 2) return null;
-      const placar = `${lm.userScore || 4} x ${lm.oppScore || 0}`;
+      const placar = `${lm.userScore ?? 4} x ${lm.oppScore ?? 0}`;
       const prevOpp = lm.oppName || opp;
-      const msgs = [
-        makeProcMsg(core, 0, `${placar} em cima de ${prevOpp}... ataque encaixou quase tudo que tentou hoje!`, "hype"),
-        makeProcMsg(core, 1, `Vitória pesada, mas cuidado com salto alto, ${shortFirstName(ace)}. ${opp} vem estudando nosso último jogo com certeza.`, "idea"),
-        ...(core[2] ? [makeProcMsg(core, 2, `A galera já tava querendo folga dupla depois desse placar, né técnico?`, "banter")] : [])
-      ];
-      const choices = shuffleChoices([
+      const ace = (lm.topScorerId && actors.find((a) => a.id === lm.topScorerId))
+        || (lm.topScorerName && actors.find((a) => a.name === lm.topScorerName))
+        || pickFairActor((a) => a.role === "FW");
+      const cap = pickOther([ace.id], (a) => a.isCaptain || resolveInazumaPersona(a).voice === "CAPTAIN_FIRE");
+      const tact = pickOther([ace.id, cap.id], (a) => resolveInazumaPersona(a).voice === "TACTICIAN" || a.role === "MF");
+      const gk = pickOther([ace.id], (a) => a.role === "GK" || resolveInazumaPersona(a).voice === "STOIC_WALL");
+      const df = pickOther([ace.id, gk.id], (a) => a.role === "DF");
+      const fw2 = pickOther([ace.id], (a) => a.role === "FW" || a.role === "MF");
+      const joker = pickOther([ace.id, cap.id], (a) => {
+        const v = resolveInazumaPersona(a).voice;
+        return v === "CHILL_JOKER" || v === "REBEL_TROLL" || v === "SPEED_SPARK";
+      });
+      const mkCore = (...list) => list.filter((v, i, arr) => v && arr.findIndex((x) => x.id === v.id) === i);
+      const reactByVoice = (actor, byVoice, fallbackText) => {
+        const v = resolveInazumaPersona(actor).voice;
+        return byVoice[v] || fallbackText;
+      };
+
+      const scenarios = [
         {
-          label: "Manter os pés no chão: proibir relaxamento e já estudar pontos fracos de " + opp,
-          approachTag: "Foco Máximo",
-          quality: "GREAT",
-          coachLine: `Goleada de ${placar} já virou passado! Contra ${opp} o placar começa 0 x 0 e respeito se ganha correndo mais!`,
-          customEffects: { chemDelta: 3, affPts: 14, respectDelta: 2, buffType: "RIVAL_READ" },
-          reactions: [
-            makeProcMsg(core, 1, `Falou tudo! É exatamente essa postura que sustenta sequência de vitórias.`, "calm"),
-            makeProcMsg(core, 0, `Certo. Zerar a cabeça e ir pro próximo jogo.`, "calm")
-          ]
+          id: "proc_blowout_showtime",
+          category: "ELOGIO",
+          categoryLabel: "Futebol Arte",
+          categoryIcon: "⚽",
+          badgeClass: "cat-chem",
+          title: `Espetáculo (${placar})`,
+          core: mkCore(ace, joker, cap),
+          build: (c) => {
+            const i2 = c[2] ? 2 : 1;
+            const n0 = shortFirstName(c[0]);
+            const n1 = shortFirstName(c[1]);
+            const msgs = [
+              makeProcMsg(c, 0, `${placar} pra cima de ${prevOpp} jogando leve daquele jeito... hoje a bola pediu passagem no nosso pé!`, "hype"),
+              makeProcMsg(c, 1, `Rapaz, até eu olhando do outro lado fiquei de boca aberta com o ritmo desse ataque kkk a torcida quase derrubou o estádio!`, "hype", { quote: { speakerName: c[0].name, text: prevOpp } }),
+              ...(c[2] ? [makeProcMsg(c, 2, `Lindo demais ver o time solto assim, ${n0}! Só não esqueçam que ${opp} assistiu tudo de camarote.`, "calm")] : [])
+            ];
+            const choices = shuffleChoices([
+              {
+                label: `Incentivar a criatividade ofensiva contra ${opp} mantendo marcação atenta`,
+                approachTag: "Futebol Ousado",
+                quality: "GREAT",
+                tacticsPatch: { posture: "offensive" },
+                coachLine: `O ${placar} em cima de ${prevOpp} veio porque vocês jogaram com coragem! Contra ${opp} quero essa mesma ousadia com responsabilidade!`,
+                customEffects: { affPts: 18, chemDelta: 2, pwrDelta: 8, respectDelta: 2, buffType: "MORALE_BOOST" },
+                reactions: [
+                  makeProcMsg(c, 0, reactByVoice(c[0], {
+                    COLD_ACE: `Coragem e eficiência. Contra ${opp} vai ser igual.`,
+                    DIVINE_PRIDE: `Quando nos deixam criar em campo, o espetáculo acontece naturalmente.`,
+                    HOTHEAD: `É disso que eu tô falando!! Vamos amassar a defesa de ${opp} também!`
+                  }, `Pode deixar, professor!! Contra ${opp} a gente joga ainda mais bonito!`), "hype"),
+                  makeProcMsg(c, i2, reactByVoice(c[i2], {
+                    COLD_ACE: `Só manter a cobertura no lugar.`,
+                    CAPTAIN_FIRE: `Time feliz e corajoso ninguém segura!! Bora pra cima de ${opp}!`
+                  }, `Baita astral no grupo, ${n1}! Todo mundo fechado pro próximo desafio.`), "praise")
+                ]
+              },
+              {
+                label: `Transformar a boa fase em controle de posse e passes seguros`,
+                approachTag: "Controle Técnico",
+                quality: "GOOD",
+                tacticsPatch: { style: "possession" },
+                coachLine: `Lindo espetáculo no ${placar}, mas contra ${opp} quem manda no jogo é quem controla a bola com calma.`,
+                customEffects: { affPts: 14, chemDelta: 3, respectDelta: 1, xpAmt: 24 },
+                reactions: [
+                  makeProcMsg(c, 1, reactByVoice(c[1], {
+                    COLD_ACE: `Posse limpa evita corrida desnecessária.`,
+                    REBEL_TROLL: `Fazer ${opp} correr atrás da bola cansa mais eles que qualquer coisa kkk`
+                  }, `Boa! Vamos rodar a bola até achar o espaço perfeito contra ${opp}.`), "calm"),
+                  makeProcMsg(c, 0, `Justo, chefe. Passe certo abre qualquer defesa.`, "calm")
+                ]
+              },
+              {
+                label: `Cobrar intensidade máxima nos treinos para tentar repetir a dose`,
+                approachTag: "Pressão Total",
+                quality: "TRADEOFF",
+                tacticsPatch: { intensity: "high" },
+                coachLine: `Quem quer manter padrão de goleada não tira o pé! Quero intensidade alta contra ${opp} do início ao fim.`,
+                customEffects: { pwrDelta: 12, energyDelta: -5, affPts: 10, buffType: "BLOOD_FOCUS", note: "Ritmo altíssimo com desgaste extra" },
+                reactions: [
+                  makeProcMsg(c, 0, reactByVoice(c[0], {
+                    COLD_ACE: `Por mim tudo bem. Ritmo forte mantém o foco.`,
+                    HOTHEAD: `Aí sim!! Nada de corpo mole, quero atropelar ${opp}!`
+                  }, `Pesado, mas se é pra manter o nível alto a gente aguenta!`), "hype"),
+                  makeProcMsg(c, 1, `Eita, preparem o fôlego galera kkk o técnico não quer ninguém relaxado!`, "normal")
+                ]
+              }
+            ]);
+            return { msgs, choices };
+          }
         },
         {
-          label: "Dar um alívio leve na carga pra turma curtir a boa fase e soltar o futebol",
-          approachTag: "Moral Solta",
-          quality: "GOOD",
-          coachLine: `Podem comemorar o ${placar} hoje sim! Time confiante joga leve contra ${opp}, só não desligam na hora H.`,
-          customEffects: { energyDelta: 5, affPts: 16, buffType: "LIGHT_LOCKER" },
-          reactions: [
-            makeProcMsg(core, 0, `Bom equilíbrio. Time solto rende melhor.`, "hype"),
-            makeProcMsg(core, 2, `Aeee!! Moral no máximo pro próximo duelo!`, "hype")
-          ]
+          id: "proc_blowout_humble",
+          category: "TATICA_RIVAL",
+          categoryLabel: "Pés no Chão",
+          categoryIcon: "🧠",
+          badgeClass: "cat-tactic",
+          title: `Zero Ilusão (${placar})`,
+          core: mkCore(tact, ace, cap),
+          build: (c) => {
+            const i2 = c[2] ? 2 : 1;
+            const n1 = shortFirstName(c[1]);
+            const msgs = [
+              makeProcMsg(c, 0, `Todo mundo comemorando o ${placar} contra ${prevOpp}, mas olhando o vídeo de novo vi três brechas que ${opp} não perdoaria.`, "idea"),
+              makeProcMsg(c, 1, `Sério que você já tá catando defeito depois de meter ${placar}?! Deixa o pessoal respirar um pouco também.`, "tense", { quote: { speakerName: c[0].name, text: placar } }),
+              ...(c[2] ? [makeProcMsg(c, 2, `Calma ${n1}, o aviso tem sentido. Goleada esconde erro fácil se a gente entrar distraído contra ${opp}.`, "calm")] : [])
+            ];
+            const choices = shuffleChoices([
+              {
+                label: `Zerar o placar na cabeça: começar ${opp} do 0 x 0 e corrigir as brechas`,
+                approachTag: "Foco Cirúrgico",
+                quality: "GREAT",
+                coachLine: `O ${placar} contra ${prevOpp} já entrou pra estatística. Contra ${opp} começa 0 x 0 e respeito se mostra corrigindo detalhe!`,
+                customEffects: { affPts: 14, chemDelta: 3, respectDelta: 2, xpAmt: 26, buffType: "RIVAL_READ" },
+                reactions: [
+                  makeProcMsg(c, 0, reactByVoice(c[0], {
+                    TACTICIAN: `Leitura exata, professor. É esse cuidado que sustenta campanha invicta.`,
+                    COLD_ACE: `Certo. Passado não ganha o próximo jogo.`
+                  }, `Exatamente! Já separei os ajustes pra gente fechar esses espaços contra ${opp}.`), "calm"),
+                  makeProcMsg(c, 1, reactByVoice(c[1], {
+                    HOTHEAD: `Tá bom vai... melhor corrigir agora que passar aperto contra ${opp}.`,
+                    COLD_ACE: `Justo. Foco em ${opp}.`
+                  }, `Faz sentido. Vamos entrar ligados desde o primeiro lance.`), "calm")
+                ]
+              },
+              {
+                label: `Elogiar a goleada e revisar só os pontos-chave sem pesar o clima`,
+                approachTag: "Equilíbrio Leve",
+                quality: "GOOD",
+                coachLine: `Vocês merecem curtir o ${placar} sim, ${n1}. Só vamos alinhar aqueles detalhes rápidos no quadro antes de pegar ${opp}.`,
+                customEffects: { affPts: 16, chemDelta: 2, respectDelta: 1 },
+                reactions: [
+                  makeProcMsg(c, i2, `Medida certa, técnico! Nem clima pesado nem salto alto.`, "calm"),
+                  makeProcMsg(c, 0, `Fechado, dois ajustes rápidos já resolvem o principal.`, "calm")
+                ]
+              },
+              {
+                label: `Fechar a casinha atrás contra ${opp} para evitar qualquer surpresa`,
+                approachTag: "Cautela Tática",
+                quality: "TRADEOFF",
+                tacticsPatch: { posture: "defensive" },
+                coachLine: `Não vamos cair na armadilha de achar que todo jogo vai ser ${placar}. Contra ${opp} quero linha mais protegida atrás.`,
+                customEffects: { chemDelta: 2, affPts: 8, respectDelta: 1, buffType: "RIVAL_READ", note: "Postura mais segura na marcação" },
+                reactions: [
+                  makeProcMsg(c, 0, `Prudente. Melhor garantir a segurança defensiva primeiro.`, "calm"),
+                  makeProcMsg(c, 1, reactByVoice(c[1], {
+                    HOTHEAD: `Ah, recuar justo quando o ataque tava voando?`,
+                    COLD_ACE: `Se abrir espaço no contra-ataque, funciona.`
+                  }, `Um pouco conservador, mas vamos cumprir o plano.`), "normal")
+                ]
+              }
+            ]);
+            return { msgs, choices };
+          }
+        },
+        {
+          id: "proc_blowout_topscorer",
+          category: "ELOGIO",
+          categoryLabel: "Artilharia",
+          categoryIcon: "🌟",
+          badgeClass: "cat-chem",
+          title: `Faro de ${shortFirstName(ace)} (${placar})`,
+          core: mkCore(ace, tact, fw2),
+          build: (c) => {
+            const i2 = c[2] ? 2 : 1;
+            const nAce = shortFirstName(c[0]);
+            const goalsTxt = lm.topScorerGoals >= 2 ? `com ${lm.topScorerGoals} gols na conta` : `chamando o jogo`;
+            const msgs = [
+              makeProcMsg(c, 1, `${nAce} saiu do ${placar} contra ${prevOpp} ${goalsTxt}! Quando a bola caía perto da área já dava pra comemorar antes do chute!`, "hype"),
+              makeProcMsg(c, 0, `Quando o meio entrega a bola na passada certa fica bem mais fácil finalizar. ${opp} vai ter trabalho se marcar frouxo igual.`, "praise"),
+              ...(c[2] ? [makeProcMsg(c, 2, `E se ${opp} colar dois marcadores em você, ${nAce}, o espaço abre pra quem chegar junto na área!`, "idea")] : [])
+            ];
+            const choices = shuffleChoices([
+              {
+                label: `Centralizar a referência em ${nAce} aproveitando a fase iluminada!`,
+                approachTag: "Camisa 10 Quente",
+                quality: "GREAT",
+                tacticsPatch: { aceActorIdx: 0 },
+                coachLine: `Fase de artilheiro se alimenta! Contra ${opp} vamos procurar o ${nAce} nos últimos metros que a bola tá entrando!`,
+                customEffects: { affPts: 18, pwrDelta: 8, respectDelta: 2, buffType: "MORALE_BOOST" },
+                reactions: [
+                  makeProcMsg(c, 0, reactByVoice(c[0], {
+                    COLD_ACE: `Só mandarem a bola limpa na área.`,
+                    DIVINE_PRIDE: `Escolha sábia. Prometo transformar cada passe em gol contra ${opp}.`
+                  }, `Pode mandar pro meu setor que eu empurro pra rede contra ${opp}!!`), "hype"),
+                  makeProcMsg(c, 1, `Já sei exatamente qual corredor usar pra achar o ${nAce}!`, "praise")
+                ]
+              },
+              {
+                label: `Dividir as chegadas no ataque para confundir a marcação de ${opp}`,
+                approachTag: "Ataque Plural",
+                quality: "GOOD",
+                tacticsPatch: { aceActorIdx: "CLEAR" },
+                coachLine: `Como ${opp} vai marcar o ${nAce} dobrado depois do ${placar}, quero todo mundo chegando livre pra finalizar!`,
+                customEffects: { affPts: 16, chemDelta: 3, respectDelta: 2 },
+                reactions: [
+                  makeProcMsg(c, i2, reactByVoice(c[i2], {
+                    SPEED_SPARK: `Boa!! Se puxarem a marcação pro ${nAce} eu entro rasgando pelo lado!`,
+                    HEART_TEAM: `Assim o ataque todo participa e ninguém fica previsível!`
+                  }, `Perfeito! Quando ${opp} fechar nele a gente aparece do outro lado!`), "hype"),
+                  makeProcMsg(c, 0, `Bem pensado. Se dividirem a atenção deles, todo mundo ganha espaço.`, "calm")
+                ]
+              },
+              {
+                label: `Acelerar lançamentos verticais diretos pro ataque desde o início`,
+                approachTag: "Bola Direta",
+                quality: "TRADEOFF",
+                tacticsPatch: { style: "vertical", aceActorIdx: 0 },
+                coachLine: `Sem rodeio contra ${opp}: recuperou a bola, estica rápido pra cima do ${nAce} resolver na velocidade!`,
+                customEffects: { pwrDelta: 12, affPts: -2, respectDelta: 1, buffType: "BLOOD_FOCUS", note: "Jogo direto focado no artilheiro" },
+                reactions: [
+                  makeProcMsg(c, 0, reactByVoice(c[0], {
+                    COLD_ACE: `Direto ao ponto. Gosto assim.`,
+                    HOTHEAD: `Bola na frente que eu parto pra dentro da zaga!!`
+                  }, `Pode esticar sem medo, vou brigar por cada bola!`), "hype"),
+                  makeProcMsg(c, 1, `Só cuidado pra gente não rifar posse à toa se o passe apertar.`, "normal")
+                ]
+              }
+            ]);
+            return { msgs, choices };
+          }
+        },
+        {
+          id: "proc_blowout_defense",
+          category: "ELOGIO",
+          categoryLabel: "Muralha & Ataque",
+          categoryIcon: "🛡️",
+          badgeClass: "cat-chem",
+          title: `Base Intacta (${placar})`,
+          core: mkCore(gk, df, ace),
+          build: (c) => {
+            const i2 = c[2] ? 2 : 1;
+            const nGk = shortFirstName(c[0]);
+            const nDf = shortFirstName(c[1]);
+            const defNote = lm.cleanSheet
+              ? `zerando o placar contra ${prevOpp}`
+              : `travando a reação de ${prevOpp}`;
+            const msgs = [
+              makeProcMsg(c, i2, `Todo mundo falando do ${placar}, mas quem permitiu a gente atacar sem medo foi o ${nGk} e o ${nDf} ${defNote}!`, "praise"),
+              makeProcMsg(c, 1, `Quando o ataque pressiona lá na frente, metade do ataque de ${prevOpp} já chega mastigada aqui atrás!`, "calm"),
+              makeProcMsg(c, 0, `Cada bola dividida que vocês ganham antes da área tira um peso enorme da meta. Contra ${opp} quero a mesma concentração!`, "calm")
+            ];
+            const choices = shuffleChoices([
+              {
+                label: `Valorizar o trabalho defensivo e premiar a entrega coletiva do grupo!`,
+                approachTag: "Elenco Valorizado",
+                quality: "GREAT",
+                coachLine: `Goleada de ${placar} nasce lá atrás no grito do ${nGk} e na cobertura do ${nDf}! Orgulho dessa equipe inteira!`,
+                customEffects: { affPts: 20, chemDelta: 3, respectDelta: 3, buffType: "MORALE_BOOST" },
+                reactions: [
+                  makeProcMsg(c, 0, reactByVoice(c[0], {
+                    STOIC_WALL: `Reconhecimento justo pro setor todo. Seguimos firmes contra ${opp}.`,
+                    CAPTAIN_FIRE: `Aeee!! Time unido da defesa ao ataque é outro patamar!`
+                  }, `Valeu, professor! Saber que o grupo inteiro vê o esforço lá atrás dá gás dobrado!`), "hype"),
+                  makeProcMsg(c, 1, `Fechados pro jogo contra ${opp}! Ninguém passa fácil por aqui.`, "praise")
+                ]
+              },
+              {
+                label: `Ajustar a altura da linha defensiva para encaixar no estilo de ${opp}`,
+                approachTag: "Ajuste Fino",
+                quality: "GOOD",
+                tacticsPatch: { posture: "balanced" },
+                coachLine: `Defesa sólida dá liberdade pro ataque criar. Vamos equilibrar a linha contra ${opp} pra não deixar corredor nas costas.`,
+                customEffects: { affPts: 14, chemDelta: 2, xpAmt: 24 },
+                reactions: [
+                  makeProcMsg(c, 1, `Combinado! Linha compacta e comunicação ligada o tempo todo.`, "calm"),
+                  makeProcMsg(c, i2, `Com essa segurança atrás a gente joga leve lá na frente.`, "calm")
+                ]
+              },
+              {
+                label: `Exigir treino extra de saída de bola e cobertura antes de ${opp}`,
+                approachTag: "Rigor Defensivo",
+                quality: "TRADEOFF",
+                coachLine: `Mesmo no ${placar} contra ${prevOpp}, quero saída limpa lá de trás. Vamos repetir marcação e cobertura no campo!`,
+                customEffects: { xpAmt: 36, pwrDelta: 8, energyDelta: -5, affPts: 8, buffType: "RIVAL_READ", note: "Treino firme de recomposição" },
+                reactions: [
+                  makeProcMsg(c, 0, `Disciplina nunca sobra. Vamos afinar a saída de bola.`, "calm"),
+                  makeProcMsg(c, 1, `Perna vai pesar um pouco hoje, mas contra ${opp} não entra nada!`, "normal")
+                ]
+              }
+            ]);
+            return { msgs, choices };
+          }
+        },
+        {
+          id: "proc_blowout_bond",
+          category: "CRIAR_TECNICA",
+          categoryLabel: "Sintonia Total",
+          categoryIcon: "🤝",
+          badgeClass: "cat-chem",
+          title: `Engrenagem (${placar})`,
+          core: mkCore(cap, tact, ace),
+          build: (c) => {
+            const i2 = c[2] ? 2 : 1;
+            const n0 = shortFirstName(c[0]);
+            const n2 = shortFirstName(c[i2]);
+            const msgs = [
+              makeProcMsg(c, 0, `Teve lance naquele ${placar} contra ${prevOpp} que parecia que a gente se comunicava sem nem olhar pro lado!`, "hype"),
+              makeProcMsg(c, 1, `O tempo de corrida e passe encaixou redondo. Quando um puxava a zaga, outro já entrava no vazio.`, "idea", { quote: { speakerName: c[0].name, text: prevOpp } }),
+              ...(c[2] ? [makeProcMsg(c, 2, `Se a gente lapidar mais uma combinação desse nível antes de ${opp}, ninguém segura!`, "hype")] : [])
+            ];
+            const choices = shuffleChoices([
+              {
+                label: `Aproveitar a sintonia para tentar lapidar uma jogada combinada para ${opp}!`,
+                approachTag: "Combo & Técnica",
+                quality: "GREAT",
+                coachLine: `Quando o entrosamento bate nesse nível, nasce jogada especial! Tentem afinar uma combinação nova pra estrear contra ${opp}!`,
+                customEffects: { affPts: 22, chemDelta: 3, respectDelta: 2, grantCoopAttempt: true, buffType: "COOP_SYNC" },
+                reactions: [
+                  makeProcMsg(c, 0, reactByVoice(c[0], {
+                    CAPTAIN_FIRE: `Boraaa ${n2}!! Vamos fechar essa combinação até sair perfeita!`,
+                    COLD_ACE: `Boa hora pra sincronizar uma jogada decisiva.`
+                  }, `Fechado!! Já tô imaginando o rosto do goleiro de ${opp}!`), "hype"),
+                  makeProcMsg(c, i2, `Tamo na mesma página, ${n0}! Vamos ensaiar agora mesmo.`, "hype")
+                ]
+              },
+              {
+                label: `Consolidar esse toque de bola no estilo Posse para controlar ${opp}`,
+                approachTag: "Posse & Triângulo",
+                quality: "GOOD",
+                tacticsPatch: { style: "possession" },
+                coachLine: `Não precisa inventar nada mirabolante: só repitam essa troca rápida contra ${opp} que os espaços abrem sozinhos.`,
+                customEffects: { affPts: 16, chemDelta: 3, xpAmt: 24 },
+                reactions: [
+                  makeProcMsg(c, 1, `Cirúrgico. Posse curta aproveita 100% da nossa química atual.`, "calm"),
+                  makeProcMsg(c, 0, `Bora manter a bola rodando limpa!`, "calm")
+                ]
+              },
+              {
+                label: `Dar liberdade criativa total pra improvisarem dentro de campo`,
+                approachTag: "Instinto Solto",
+                quality: "TRADEOFF",
+                tacticsPatch: { style: "free" },
+                coachLine: `Com a sintonia alta assim, confio no instinto de vocês! Contra ${opp}, sintam o jogo e criem na hora.`,
+                customEffects: { pwrDelta: 8, affPts: 12, energyDelta: 3, buffType: "LIGHT_LOCKER", note: "Liberdade criativa em campo" },
+                reactions: [
+                  makeProcMsg(c, i2, reactByVoice(c[i2], {
+                    REBEL_TROLL: `Aeee, zero coleira tática kkk agora vai sair arte contra ${opp}!`,
+                    DIVINE_PRIDE: `Liberdade criativa é tudo que um ataque inspirado precisa.`
+                  }, `Gostei! Com liberdade sai até jogada que o rival nem estudou!`), "hype"),
+                  makeProcMsg(c, 1, `Só lembrem de recompor juntos se a jogada quebrar.`, "calm")
+                ]
+              }
+            ]);
+            return { msgs, choices };
+          }
+        },
+        {
+          id: "proc_blowout_rivalry_goal",
+          category: "RAIVA",
+          categoryLabel: "Disputa Interna",
+          categoryIcon: "🔥",
+          badgeClass: "cat-tension",
+          title: `Fome de Gol (${placar})`,
+          core: mkCore(ace, fw2, cap),
+          build: (c) => {
+            const i2 = c[2] ? 2 : 1;
+            const n0 = shortFirstName(c[0]);
+            const n1 = shortFirstName(c[1]);
+            const msgs = [
+              makeProcMsg(c, 1, `Belo ${placar} em cima de ${prevOpp}, ${n0}, mas no último ataque eu tava livre na esquerda e você bateu pro gol mesmo marcado!`, "tense"),
+              makeProcMsg(c, 0, reactByVoice(c[0], {
+                COLD_ACE: `Eu estava de frente pro gol. Na próxima aparece melhor na linha.`,
+                HOTHEAD: `Na cara da área com a perna quente eu bato mesmo!! Quer gol, chega junto!`
+              }, `No calor do ${placar} eu achei que entrava, ué! Próxima vez eu olho mais pro lado.`), "tense", { quote: { speakerName: c[1].name, text: prevOpp } }),
+              ...(c[2] ? [makeProcMsg(c, 2, `Ótimo que todo mundo quer marcar, mas contra ${opp} essa disputa tem que somar gols e não travar o passe!`, "calm")] : [])
+            ];
+            const choices = shuffleChoices([
+              {
+                label: `Transformar a disputa em metas combinadas: quem der assistência ganha moral igual`,
+                approachTag: "Rivalidade Saudável",
+                quality: "GREAT",
+                coachLine: `Quero os dois com fome de gol contra ${opp}, mas quem serve o colega livre vale tanto quanto quem empurra pra rede!`,
+                customEffects: { affPts: 16, chemDelta: 2, pwrDelta: 8, respectDelta: 3, setArc: "RIVALIDADE_FRIA", buffType: "BLOOD_FOCUS" },
+                reactions: [
+                  makeProcMsg(c, 1, `Fechado então, ${n0}: quero ver quem termina o jogo contra ${opp} participando de mais gols!`, "hype"),
+                  makeProcMsg(c, 0, reactByVoice(c[0], {
+                    COLD_ACE: `Desafio aceito. Só esteja bem posicionado.`,
+                    HOTHEAD: `Tô dentro!! Vai sair faísca lá na frente contra ${opp}!`
+                  }, `Aceito na hora! Bora dobrar os gols em cima de ${opp}!`), "hype")
+                ]
+              },
+              {
+                label: `Cortar o clima agora e priorizar passe pro jogador mais livre`,
+                approachTag: "União no Ataque",
+                quality: "GOOD",
+                coachLine: `Não é hora de vaidade individual, ${n0} e ${n1}. Contra ${opp} o gol é do time todo!`,
+                customEffects: { affPts: 18, chemDelta: 3, respectDelta: 2, setArc: "PARCERIA_EM_ALTA" },
+                reactions: [
+                  makeProcMsg(c, 0, `Certo, professor. Vou levantar a cabeça na entrada da área.`, "calm"),
+                  makeProcMsg(c, i2, `É isso! Ataque falando a mesma língua vale ouro.`, "calm")
+                ]
+              },
+              {
+                label: `Alimentar a disputa dos atacantes para subir a agressividade contra ${opp}`,
+                approachTag: "Fogo Máximo",
+                quality: "TRADEOFF",
+                tacticsPatch: { posture: "offensive" },
+                coachLine: `Resolvam essa fome lá na área de ${opp}! Quero os dois atacando o gol o tempo inteiro!`,
+                customEffects: { pwrDelta: 14, affPts: -6, indivRespectDelta: -3, setArc: "TRETA_ABERTA", buffType: "BLOOD_FOCUS", note: "Ataque agressivo, clima quente no grupo" },
+                reactions: [
+                  makeProcMsg(c, 0, `Pode deixar que contra ${opp} eu não desperdiço uma.`, "hype"),
+                  makeProcMsg(c, 1, `Beleza então... cada um garante o seu lá na frente.`, "toxic")
+                ]
+              }
+            ]);
+            return { msgs, choices };
+          }
+        },
+        {
+          id: "proc_blowout_warning",
+          category: "TATICA_RIVAL",
+          categoryLabel: "Alerta no Grupo",
+          categoryIcon: "⚠️",
+          badgeClass: "cat-tactic",
+          title: `Cuidado Pós-${placar}`,
+          core: mkCore(joker, tact, cap),
+          build: (c) => {
+            const i2 = c[2] ? 2 : 1;
+            const n0 = shortFirstName(c[0]);
+            const msgs = [
+              makeProcMsg(c, 0, `Depois de meter ${placar} em ${prevOpp}, já tem gente no vestiário achando que amanhã contra ${opp} é treino de luxo kkk`, "banter"),
+              makeProcMsg(c, 1, `Esse é exatamente o perigo, ${n0}. ${opp} vem mordido vendo esse placar e vai fechar todos os espaços no começo.`, "tense"),
+              ...(c[2] ? [makeProcMsg(c, 2, `Concordo! Se entrarmos no ritmo lento contra ${opp}, a gente toma susto antes de acordar.`, "calm")] : [])
+            ];
+            const choices = shuffleChoices([
+              {
+                label: `Manter a rotina séria e fazer estudo curto e direto do plano de ${opp}`,
+                approachTag: "Disciplina Leve",
+                quality: "GREAT",
+                coachLine: `Goleada de ${placar} não dá vantagem no apito inicial contra ${opp}! Vamos manter o foco sério e entrar mordendo desde o 1º minuto!`,
+                customEffects: { affPts: 14, chemDelta: 2, respectDelta: 3, xpAmt: 28, buffType: "RIVAL_READ" },
+                reactions: [
+                  makeProcMsg(c, 1, `Postura de campeão, professor. Já deixei tudo mapeado sobre ${opp}.`, "calm"),
+                  makeProcMsg(c, 0, reactByVoice(c[0], {
+                    REBEL_TROLL: `Vish, já vi que hoje ninguém vai dormir tarde kkk tamo ligado!`,
+                    CHILL_JOKER: `Recado entendido chefia, foco total até depois do jogo!`
+                  }, `Beleza! Hora de virar a chavinha pro duelo com ${opp}.`), "calm")
+                ]
+              },
+              {
+                label: `Dosar o treino: meia carga pra descansar e meia carga pra focar em ${opp}`,
+                approachTag: "Ritmo Dosado",
+                quality: "GOOD",
+                coachLine: `Sem pânico nem relaxamento: descanso rápido pra perna ficar fresca e foco total na bola contra ${opp}.`,
+                customEffects: { energyDelta: 4, affPts: 14, chemDelta: 2, respectDelta: 1 },
+                reactions: [
+                  makeProcMsg(c, i2, `Equilíbrio perfeito pro grupo chegar inteiro e alerta.`, "calm"),
+                  makeProcMsg(c, 0, `Aí sim, deu pra respirar e não perder a concentração!`, "normal")
+                ]
+              },
+              {
+                label: `Cortar qualquer brincadeira no grupo e dobrar a cobrança hoje`,
+                approachTag: "Pulso Rígido",
+                quality: "TRADEOFF",
+                coachLine: `Acabou a festa do ${placar}! Quem achar que ${opp} vai entregar o jogo vai correr dobrado no treino agora!`,
+                customEffects: { xpAmt: 38, pwrDelta: 8, energyDelta: -6, respectDelta: -2, affPts: -4, buffType: "BLOOD_FOCUS", note: "Cobrança rígida pesou no astral" },
+                reactions: [
+                  makeProcMsg(c, 1, `Recado duro, mas todo mundo acordou na hora.`, "tense"),
+                  makeProcMsg(c, 0, `Nossa... fechou o tempo mesmo hein. Partiu correr.`, "tense")
+                ]
+              }
+            ]);
+            return { msgs, choices };
+          }
+        },
+        {
+          id: "proc_blowout_celebration",
+          category: "RESENHA",
+          categoryLabel: "Vestiário",
+          categoryIcon: "🍜",
+          badgeClass: "cat-banter",
+          title: `Festa do ${placar}!`,
+          core: mkCore(joker, cap, ace),
+          build: (c) => {
+            const i2 = c[2] ? 2 : 1;
+            const n1 = shortFirstName(c[1]);
+            const msgs = [
+              makeProcMsg(c, 0, `Pessoal tá cantando no ônibus até agora depois do ${placar} em cima de ${prevOpp} kkk fazia tempo que não via o vestiário tão leve!`, "hype"),
+              makeProcMsg(c, 1, `Grupo unido assim corre o dobro pelo companheiro, mas amanhã a chave vira pro jogo contra ${opp}!`, "praise"),
+              ...(c[2] ? [makeProcMsg(c, 2, reactByVoice(c[2], {
+                COLD_ACE: `Bom clima ajuda, desde que todos cheguem inteiros contra ${opp}.`,
+                DIVINE_PRIDE: `Vitórias desse porte merecem celebração à altura antes do próximo triunfo.`
+              }, `Até quem é quieto tá rindo hoje! Só manter essa união quando a bola rolar contra ${opp}.`), "calm")] : [])
+            ];
+            const choices = shuffleChoices([
+              {
+                label: `Liberar a comemoração hoje no jantar do grupo para unir ainda mais o elenco!`,
+                approachTag: "Moral & Energia",
+                quality: "GREAT",
+                coachLine: `Podem comemorar o ${placar} juntos hoje no jantar! Time unido e feliz joga muito mais leve contra ${opp}!`,
+                customEffects: { energyDelta: 6, affPts: 20, chemDelta: 3, respectDelta: 2, buffType: "LIGHT_LOCKER" },
+                reactions: [
+                  makeProcMsg(c, 0, reactByVoice(c[0], {
+                    REBEL_TROLL: `Aeeeee!! Melhor técnico do torneio disparado kkk`,
+                    CHILL_JOKER: `Partiu Rairaiken comemorar esse ${placar}!!`
+                  }, `Aeee!! Moral no teto pro duelo contra ${opp}!`), "hype"),
+                  makeProcMsg(c, 1, `Boa, professor! Amanhã a gente retribui correndo tudo em campo.`, "hype")
+                ]
+              },
+              {
+                label: `Comemorar rápido no vestiário e já puxar descanso cedo pra ${opp}`,
+                approachTag: "Descanso Esperto",
+                quality: "GOOD",
+                coachLine: `Parabéns pelo ${placar}, rapaziada! Curtam a noite tranquilos e durmam cedo pra voar contra ${opp}.`,
+                customEffects: { energyDelta: 4, affPts: 14, chemDelta: 2, respectDelta: 1 },
+                reactions: [
+                  makeProcMsg(c, i2, `Justo. Descanso em dia garante o mesmo ritmo contra ${opp}.`, "calm"),
+                  makeProcMsg(c, 1, `Fechado, ${n1} garantindo que todo mundo descanse bem hoje!`, "calm")
+                ]
+              },
+              {
+                label: `Transformar a empolgação em desafio divertido de chutes no campinho`,
+                approachTag: "Desafio Leve",
+                quality: "TRADEOFF",
+                coachLine: `Se tá todo mundo com tanta energia pós-${placar}, vamos fazer um desafio rápido de finalização antes de fechar o dia!`,
+                customEffects: { xpAmt: 32, pwrDelta: 6, energyDelta: -4, affPts: 12, buffType: "COOP_SYNC", note: "Resenha virou treino leve de pontaria" },
+                reactions: [
+                  makeProcMsg(c, 0, `Opa! Aposto que eu acerto o ângulo antes de todo mundo kkk`, "hype"),
+                  makeProcMsg(c, i2, `Gostei da ideia, afia o pé sem perder o bom humor.`, "hype")
+                ]
+              }
+            ]);
+            return { msgs, choices };
+          }
         }
-      ]);
+      ];
+
+      const usedIds = t && Array.isArray(t._usedBlowoutIds) ? t._usedBlowoutIds : [];
+      let availScenarios = scenarios.filter((s) => !usedIds.includes(s.id));
+      if (availScenarios.length === 0) {
+        const lastUsed = usedIds[usedIds.length - 1] || null;
+        if (t) t._usedBlowoutIds = [];
+        availScenarios = scenarios.filter((s) => s.id !== lastUsed);
+        if (availScenarios.length === 0) availScenarios = scenarios;
+      }
+      const chosen = availScenarios[Math.floor(Math.random() * availScenarios.length)];
+      if (t) {
+        if (!Array.isArray(t._usedBlowoutIds)) t._usedBlowoutIds = [];
+        t._usedBlowoutIds.push(chosen.id);
+      }
+      if (!chosen || chosen.core.length < 2) return null;
+      const built = chosen.build(chosen.core);
       return baseResult({
-        id: "proc_post_blowout",
+        id: chosen.id,
         contextTrigger: "POST_MATCH_BLOWOUT",
-        category: "ELOGIO",
-        categoryLabel: "Pós-Goleada",
-        categoryIcon: "⚽",
-        badgeClass: "cat-chem",
-        title: `Show de ${placar}!`,
-        coreActors: core,
-        messages: msgs,
-        choices
+        category: chosen.category,
+        categoryLabel: chosen.categoryLabel,
+        categoryIcon: chosen.categoryIcon,
+        badgeClass: chosen.badgeClass,
+        title: chosen.title,
+        coreActors: chosen.core,
+        messages: built.msgs,
+        choices: built.choices
+      });
+    }
+
+    // 3b. Pós-jogo: Derrota por Goleada (goalDiff <= -3, 4 cenários distintos sem repetição consecutiva)
+    if (kind === "POST_MATCH_BLOWOUT_LOSS") {
+      const lm = ctx.lastMatch || { userScore: 0, oppScore: 3, oppName: opp };
+      const placar = `${lm.userScore ?? 0} x ${lm.oppScore ?? 3}`;
+      const prevOpp = lm.oppName || opp;
+      const cap = pickFairActor((a) => a.isCaptain || resolveInazumaPersona(a).voice === "CAPTAIN_FIRE");
+      const gk = pickOther([cap.id], (a) => a.role === "GK" || resolveInazumaPersona(a).voice === "STOIC_WALL");
+      const df = pickOther([cap.id, gk.id], (a) => a.role === "DF");
+      const tact = pickOther([cap.id, gk.id], (a) => resolveInazumaPersona(a).voice === "TACTICIAN" || a.role === "MF");
+      const fw = pickOther([cap.id, gk.id], (a) => a.role === "FW");
+      const joker = pickOther([cap.id, gk.id], (a) => {
+        const v = resolveInazumaPersona(a).voice;
+        return v === "CHILL_JOKER" || v === "HEART_TEAM" || v === "REBEL_TROLL";
+      });
+      const mkCore = (...list) => list.filter((v, i, arr) => v && arr.findIndex((x) => x.id === v.id) === i);
+      const reactByVoice = (actor, byVoice, fallbackText) => {
+        const v = resolveInazumaPersona(actor).voice;
+        return byVoice[v] || fallbackText;
+      };
+
+      const lossScenarios = [
+        {
+          id: "proc_blowout_loss_captain",
+          category: "TATICA_RIVAL",
+          categoryLabel: "Reconstrução",
+          categoryIcon: "🫡",
+          badgeClass: "cat-tactic",
+          title: `Voz do Capitão (${placar})`,
+          core: mkCore(cap, tact, gk),
+          build: (c) => {
+            const i2 = c[2] ? 2 : 1;
+            const n0 = shortFirstName(c[0]);
+            const msgs = [
+              makeProcMsg(c, 0, `Levar ${placar} de ${prevOpp} machuca demais, gente... mas quem tem que erguer a cabeça primeiro aqui sou eu. Ninguém aponta dedo pro colega.`, "tense"),
+              makeProcMsg(c, 1, `Valeu por puxar a fila, ${n0}. A gente quebrou no meio quando tomou o segundo gol e deu espaço livre pra ${prevOpp}.`, "calm", { quote: { speakerName: c[0].name, text: prevOpp } }),
+              ...(c[2] ? [makeProcMsg(c, 2, `Se a gente corrigir a distância entre os setores antes de ${opp}, esse tipo de placar não se repete nunca mais.`, "calm")] : [])
+            ];
+            const choices = shuffleChoices([
+              {
+                label: `Assumir junto com o elenco e unir todo mundo para dar a volta por cima contra ${opp}`,
+                approachTag: "União & Respeito",
+                quality: "GREAT",
+                coachLine: `A derrota por ${placar} também passa por mim! Agora fechamos juntos: contra ${opp} a gente mostra o caráter desse grupo!`,
+                customEffects: { affPts: 18, chemDelta: 3, respectDelta: 5, buffType: "MORALE_BOOST" },
+                reactions: [
+                  makeProcMsg(c, 0, reactByVoice(c[0], {
+                    CAPTAIN_FIRE: `É isso, professor!! Quando a comissão fecha com a gente na derrota, ninguém larga a mão de ninguém!`,
+                    COLD_ACE: `Postura de líder. Agora é responder contra ${opp}.`
+                  }, `Valeu por segurar a barra junto com o time! Vamos lutar dobrado contra ${opp}.`), "hype"),
+                  makeProcMsg(c, i2, `Vestiário fechado outra vez. Ninguém abaixa a cabeça!`, "calm")
+                ]
+              },
+              {
+                label: `Fechar o esquema no Catenaccio para estancar os espaços contra ${opp}`,
+                approachTag: "Defesa Compacta",
+                quality: "GOOD",
+                tacticsPatch: { posture: "defensive", hissatsuTactic: "catenaccio" },
+                coachLine: `Depois de um ${placar}, primeiro a gente fecha a casa. Contra ${opp} vamos jogar compactos e sólidos!`,
+                customEffects: { chemDelta: 2, respectDelta: 3, affPts: 12, buffType: "RIVAL_READ" },
+                reactions: [
+                  makeProcMsg(c, 1, `Decisão inteligente. Estancar atrás devolve a confiança pro time inteiro.`, "calm"),
+                  makeProcMsg(c, i2, `Pode deixar que na nossa área ninguém entra fácil agora.`, "calm")
+                ]
+              },
+              {
+                label: `Cobrar reação imediata em treino tático pesado antes de ${opp}`,
+                approachTag: "Cobrança Dura",
+                quality: "TRADEOFF",
+                coachLine: `Um ${placar} exige resposta no campo de treino! Quero todo mundo corrigindo marcação e passe hoje mesmo.`,
+                customEffects: { xpAmt: 40, pwrDelta: 8, energyDelta: -6, respectDelta: -1, buffType: "BLOOD_FOCUS", note: "Treino intenso de correção" },
+                reactions: [
+                  makeProcMsg(c, 0, `Justo, professor. Vamos suar dobrado pra apagar esse jogo.`, "tense"),
+                  makeProcMsg(c, 1, `Vai cansar a perna, mas não podemos repetir os mesmos erros contra ${opp}.`, "normal")
+                ]
+              }
+            ]);
+            return { msgs, choices };
+          }
+        },
+        {
+          id: "proc_blowout_loss_shield",
+          category: "RAIVA",
+          categoryLabel: "Alerta Defensivo",
+          categoryIcon: "🛡️",
+          badgeClass: "cat-tension",
+          title: `Ferida Aberta (${placar})`,
+          core: mkCore(gk, df, tact),
+          build: (c) => {
+            const i2 = c[2] ? 2 : 1;
+            const n0 = shortFirstName(c[0]);
+            const n1 = shortFirstName(c[1]);
+            const msgs = [
+              makeProcMsg(c, 0, `Tomar ${placar} contra ${prevOpp} foi revoltante! Toda vez que eles aceleravam parecia que eu ficava no mano a mano sem cobertura!`, "toxic"),
+              makeProcMsg(c, 1, `A gente também não recebeu ajuda do meio quando ${prevOpp} veio em bloco, ${n0}! Sobrou bola nas costas o jogo todo!`, "tense", { quote: { speakerName: c[0].name, text: placar } }),
+              ...(c[2] ? [makeProcMsg(c, 2, `Sem briga entre nós agora: precisamos ajustar essa linha juntos antes que ${opp} explore o mesmo buraco.`, "calm")] : [])
+            ];
+            const choices = shuffleChoices([
+              {
+                label: `Blindar a entrada da área com linha compacta e devolver paz entre GK e zaga`,
+                approachTag: "Pacto Defensivo",
+                quality: "GREAT",
+                tacticsPatch: { posture: "defensive" },
+                coachLine: `Ninguém joga sozinho lá atrás! Contra ${opp} o bloco inteiro volta junto pra proteger o ${n0} e o ${n1}.`,
+                customEffects: { affPts: 18, chemDelta: 3, respectDelta: 4, buffType: "RIVAL_READ" },
+                reactions: [
+                  makeProcMsg(c, 0, reactByVoice(c[0], {
+                    STOIC_WALL: `É só isso que eu peço: linha fechada e comunicação limpa. O resto eu seguro.`,
+                    HOTHEAD: `Beleza! Com o time voltando junto quero ver passar por nós contra ${opp}!`
+                  }, `Desculpa o desabafo, ${n1}. Com o bloco fechado vamos nos recuperar!`), "calm"),
+                  makeProcMsg(c, 1, `Fechado, ${n0}! Ninguém fura nossa linha contra ${opp}.`, "calm")
+                ]
+              },
+              {
+                label: `Segurar a posse no meio-campo para diminuir os ataques de ${opp}`,
+                approachTag: "Posse Segura",
+                quality: "GOOD",
+                tacticsPatch: { posture: "balanced", style: "possession" },
+                coachLine: `O melhor jeito de proteger nossa defesa contra ${opp} é parar de entregar a bola rápido. Posse e troca curta!`,
+                customEffects: { affPts: 14, chemDelta: 2, respectDelta: 2 },
+                reactions: [
+                  makeProcMsg(c, i2, `Leitura perfeita! Menos perda de bola tira 70% dos sustos atrás.`, "calm"),
+                  makeProcMsg(c, 1, `Faz todo sentido. Ajudar na posse alivia a pressão na área.`, "calm")
+                ]
+              },
+              {
+                label: `Ativar pressão agressiva na saída de ${opp} para sufocar o jogo`,
+                approachTag: "Pressão Relâmpago",
+                quality: "TRADEOFF",
+                tacticsPatch: { intensity: "high", hissatsuTactic: "lightning_press" },
+                coachLine: `Se recuarmos com medo eles crescem! Quero marcação alta sufocando ${opp} longe do nosso gol!`,
+                customEffects: { pwrDelta: 10, energyDelta: -6, affPts: -4, respectDelta: 1, setArc: "RIVALIDADE_FRIA", buffType: "BLOOD_FOCUS", note: "Pressão alta pra impedir o rival de jogar" },
+                reactions: [
+                  makeProcMsg(c, 1, `Arriscado, mas se a frente morder forte eu garanto a sobra atrás.`, "tense"),
+                  makeProcMsg(c, 0, `Só não deixem buraco se a primeira linha perder a dividida.`, "tense")
+                ]
+              }
+            ]);
+            return { msgs, choices };
+          }
+        },
+        {
+          id: "proc_blowout_loss_reset",
+          category: "ELOGIO",
+          categoryLabel: "Reset Mental",
+          categoryIcon: "🔄",
+          badgeClass: "cat-chem",
+          title: `Virar a Chave (${placar})`,
+          core: mkCore(joker, cap, fw),
+          build: (c) => {
+            const i2 = c[2] ? 2 : 1;
+            const n0 = shortFirstName(c[0]);
+            const msgs = [
+              makeProcMsg(c, 0, `Ninguém nem olha pra tela no vestiário desde o ${placar} contra ${prevOpp}... parece que acabou o campeonato hoje.`, "normal"),
+              makeProcMsg(c, 1, `Valeu por tentar quebrar o silêncio, ${n0}. Uma derrota feia derruba qualquer um se a gente ficar remoendo até pegar ${opp}.`, "calm"),
+              ...(c[2] ? [makeProcMsg(c, 2, `A bola não entrou lá na frente e tudo deu errado atrás, mas o próximo jogo já começa zerado.`, "tense")] : [])
+            ];
+            const choices = shuffleChoices([
+              {
+                label: `Limpar a cabeça do elenco, recuperar fôlego e lembrar da força desse time!`,
+                approachTag: "Respiro & União",
+                quality: "GREAT",
+                coachLine: `Um placar duro como ${placar} não apaga quem vocês são! Respirem fundo, recuperem as pernas e vamos leves pra vencer ${opp}!`,
+                customEffects: { energyDelta: 6, affPts: 20, chemDelta: 3, respectDelta: 4, buffType: "LIGHT_LOCKER" },
+                reactions: [
+                  makeProcMsg(c, 0, reactByVoice(c[0], {
+                    CHILL_JOKER: `Ufa... era isso que o vestiário precisava ouvir! Já voltou até o ânimo kkk`,
+                    REBEL_TROLL: `Boa professor, remoer o ${placar} não muda o passado mesmo!`
+                  }, `Finalmente o clima destravou! Tamo inteiro de novo pra encarar ${opp}.`), "hype"),
+                  makeProcMsg(c, i2, `Cabeça limpa agora. Na próxima a rede balança pro nosso lado.`, "praise")
+                ]
+              },
+              {
+                label: `Focar em metas curtas: vencer os primeiros 15 minutos contra ${opp}`,
+                approachTag: "Passo a Passo",
+                quality: "GOOD",
+                coachLine: `Esqueçam o placar final agora. Contra ${opp} quero foco absoluto em ganhar cada dividida nos primeiros 15 minutos!`,
+                customEffects: { affPts: 14, chemDelta: 2, xpAmt: 28, respectDelta: 2 },
+                reactions: [
+                  makeProcMsg(c, 1, `Meta simples e clara. Começar forte devolve a confiança na hora.`, "calm"),
+                  makeProcMsg(c, i2, `Fechado, vamos construir o jogo bola por bola.`, "calm")
+                ]
+              },
+              {
+                label: `Cortar distrações e fechar o grupo em concentração total para ${opp}`,
+                approachTag: "Foco Fechado",
+                quality: "TRADEOFF",
+                coachLine: `Sem clima leve depois de ${placar}. Quero silêncio, descanso e revisão tática até bater ${opp}!`,
+                customEffects: { xpAmt: 34, pwrDelta: 8, energyDelta: -4, respectDelta: -2, affPts: -4, buffType: "BLOOD_FOCUS", note: "Concentração rígida pós-goleada" },
+                reactions: [
+                  makeProcMsg(c, 0, `Entendido... concentração total no quarto então.`, "tense"),
+                  makeProcMsg(c, 1, `Cada um engole o orgulho e foca em ${opp}.`, "tense")
+                ]
+              }
+            ]);
+            return { msgs, choices };
+          }
+        },
+        {
+          id: "proc_blowout_loss_pride",
+          category: "RAIVA",
+          categoryLabel: "Orgulho Ferido",
+          categoryIcon: "🔥",
+          badgeClass: "cat-tension",
+          title: `Resposta de Sangue (${placar})`,
+          core: mkCore(fw, cap, df),
+          build: (c) => {
+            const i2 = c[2] ? 2 : 1;
+            const n0 = shortFirstName(c[0]);
+            const msgs = [
+              makeProcMsg(c, 0, reactByVoice(c[0], {
+                COLD_ACE: `${placar} contra ${prevOpp} é inaceitável. Quero resposta imediata contra ${opp}.`,
+                HOTHEAD: `Que humilhação esse ${placar} contra ${prevOpp}!! Tô mordido até agora, quero descontar tudo em ${opp}!`
+              }, `Não dá pra engolir um ${placar} desses calado! Contra ${opp} a gente tem que entrar pra devolver em dobro!`), "tense"),
+              makeProcMsg(c, 1, `Gosto da fome de resposta, ${n0}, mas se a gente sair correndo feito louco contra ${opp} abre espaço igual contra ${prevOpp}.`, "calm", { quote: { speakerName: c[0].name, text: placar } }),
+              ...(c[2] ? [makeProcMsg(c, 2, `A raiva tem que virar força na dividida, não buraco na marcação!`, "tense")] : [])
+            ];
+            const choices = shuffleChoices([
+              {
+                label: `Transformar a raiva em energia disciplinada sem perder a organização!`,
+                approachTag: "Garra & Ordem",
+                quality: "GREAT",
+                coachLine: `Quero essa revolta inteira na hora da dividida contra ${opp}, mas com cabeça fria pra executar nosso esquema!`,
+                customEffects: { affPts: 16, chemDelta: 2, pwrDelta: 10, respectDelta: 4, buffType: "BLOOD_FOCUS" },
+                reactions: [
+                  makeProcMsg(c, 0, reactByVoice(c[0], {
+                    COLD_ACE: `Intensidade com precisão. Vai funcionar contra ${opp}.`,
+                    HOTHEAD: `Pode contar comigo!! Vou morder cada bola sem largar a marcação!`
+                  }, `É isso!! Raiva canalizada pro jogo, professor!`), "hype"),
+                  makeProcMsg(c, i2, `Assim sim! Garra forte sem deixar a defesa descoberta.`, "praise")
+                ]
+              },
+              {
+                label: `Segurar o ímpeto e reconstruir a confiança tocando a bola no meio`,
+                approachTag: "Cabeça Fria",
+                quality: "GOOD",
+                tacticsPatch: { style: "possession", posture: "balanced" },
+                coachLine: `Resposta grande se dá jogando bola, não na pressa. Contra ${opp} vamos retomar o controle pelo meio!`,
+                customEffects: { affPts: 16, chemDelta: 3, respectDelta: 2 },
+                reactions: [
+                  makeProcMsg(c, 1, `Maturidade pura. Retomar a posse acalma o jogo todo.`, "calm"),
+                  makeProcMsg(c, 0, `Certo... vou controlar a pressa e caprichar no último passe.`, "calm")
+                ]
+              },
+              {
+                label: `Soltar o time inteiro no ataque contra ${opp} para lavar a alma!`,
+                approachTag: "Tudo ou Nada",
+                quality: "TRADEOFF",
+                tacticsPatch: { posture: "offensive", style: "vertical" },
+                coachLine: `Quem apanhou de ${placar} levanta atacando! Contra ${opp} vamos empurrar eles pra própria área desde o minuto 1!`,
+                customEffects: { pwrDelta: 14, energyDelta: -5, affPts: -4, respectDelta: 1, setArc: "TRETA_ABERTA", buffType: "BLOOD_FOCUS", note: "Postura agressiva arriscando contra-ataques" },
+                reactions: [
+                  makeProcMsg(c, 0, `Bora pra cima deles sem freio!!`, "hype"),
+                  makeProcMsg(c, i2, `Tomara que o ataque resolva rápido porque atrás vai ficar esticado...`, "toxic")
+                ]
+              }
+            ]);
+            return { msgs, choices };
+          }
+        }
+      ];
+
+      const usedLossIds = t && Array.isArray(t._usedBlowoutLossIds) ? t._usedBlowoutLossIds : [];
+      let availLoss = lossScenarios.filter((s) => !usedLossIds.includes(s.id));
+      if (availLoss.length === 0) {
+        const lastUsed = usedLossIds[usedLossIds.length - 1] || null;
+        if (t) t._usedBlowoutLossIds = [];
+        availLoss = lossScenarios.filter((s) => s.id !== lastUsed);
+        if (availLoss.length === 0) availLoss = lossScenarios;
+      }
+      const chosenLoss = availLoss[Math.floor(Math.random() * availLoss.length)];
+      if (t) {
+        if (!Array.isArray(t._usedBlowoutLossIds)) t._usedBlowoutLossIds = [];
+        t._usedBlowoutLossIds.push(chosenLoss.id);
+      }
+      if (!chosenLoss || chosenLoss.core.length < 2) return null;
+      const builtLoss = chosenLoss.build(chosenLoss.core);
+      return baseResult({
+        id: chosenLoss.id,
+        contextTrigger: "POST_MATCH_BLOWOUT_LOSS",
+        category: chosenLoss.category,
+        categoryLabel: chosenLoss.categoryLabel,
+        categoryIcon: chosenLoss.categoryIcon,
+        badgeClass: chosenLoss.badgeClass,
+        title: chosenLoss.title,
+        coreActors: chosenLoss.core,
+        messages: builtLoss.msgs,
+        choices: builtLoss.choices
       });
     }
 
@@ -3165,8 +3962,9 @@
     if (!st) return null;
     const uScore = Number(st.userScore) || 0;
     const oScore = Number(st.oppScore) || 0;
-    const margin = Math.abs(uScore - oScore);
+    const diff = uScore - oScore;
     const oppName = st.oppTeam?.name || "o adversário";
+    const tourney = typeof state !== "undefined" && state?.tournament ? state.tournament : null;
     const squadObj = typeof state !== "undefined" && state?.squad ? state.squad : {};
     const slots = typeof getSlots === "function" ? getSlots() : [];
     const tac = typeof getTactics === "function" ? getTactics() : {};
@@ -3213,24 +4011,36 @@
     const lastGoalName = goalNames.length > 0 ? goalNames[goalNames.length - 1] : null;
     const scorerEntry = lastGoalName ? fieldPlayers.find((e) => e.p.name === lastGoalName) : null;
 
-    const pGk = resolveInazumaPersona(gk.p);
-    const isWinning = uScore > oScore;
-    const isLosing = uScore < oScore;
+    const isWinning = diff > 0;
+    const isLosing = diff < 0;
+    const branchKey = diff >= 2
+      ? "WIN_BIG"
+      : diff === 1
+      ? "WIN"
+      : diff === 0
+      ? "DRAW"
+      : diff === -1
+      ? "LOSS"
+      : "LOSS_BIG";
+
     const statusKind = isLosing ? "LOSE" : isWinning ? "WIN" : "DRAW";
-    const statusTag = isLosing
-      ? (margin >= 2 ? "VIRADA HISTÓRICA!" : "VIRADA NO 2º TEMPO!")
-      : isWinning
-      ? (margin >= 2 ? "VANTAGEM SÓLIDA!" : "SEGURE A VANTAGEM!")
+    const statusTag = branchKey === "LOSS_BIG"
+      ? "VIRADA HISTÓRICA!"
+      : branchKey === "LOSS"
+      ? "VIRADA NO 2º TEMPO!"
+      : branchKey === "WIN_BIG"
+      ? "VANTAGEM SÓLIDA!"
+      : branchKey === "WIN"
+      ? "SEGURE A VANTAGEM!"
       : "TUDO EM ABERTO!";
 
-    // Define os 2 protagonistas do vestiário com pedido / dúvida concreta ao treinador
     const lead1 = isLosing
       ? (fwStar.p.id !== gk.p.id ? fwStar : cap)
       : isWinning
       ? (scorerEntry && scorerEntry.p.id !== gk.p.id ? scorerEntry : (fwStar.p.id !== gk.p.id ? fwStar : cap))
       : (mfStar.p.id !== gk.p.id ? mfStar : cap);
 
-    let lead2Candidates = isWinning
+    const lead2Candidates = isWinning
       ? [lowestStamEntry, dfStar, gk, mfStar, cap]
       : isLosing && oShots > uShots + 2
       ? [dfStar, gk, mfStar, cap]
@@ -3243,154 +4053,131 @@
     const pLead2 = resolveInazumaPersona(lead2.p);
     const n1 = shortFirstName(lead1.p);
     const n2 = shortFirstName(lead2.p);
-    const dfOrGk = dfStar.p.id !== fwStar.p.id ? dfStar : gk;
     const gkFirst = shortFirstName(gk.p);
     const fwFirst = shortFirstName(fwStar.p);
     const mfFirst = shortFirstName(mfStar.p);
+    const placar = `${uScore} x ${oScore}`;
+    const scorerHint = scorerEntry ? `${shortFirstName(scorerEntry.p)} acertou o pé lá na frente` : `${fwFirst} tá achando espaço na zaga deles`;
+    const stamHint = avgOutfieldStam < 68
+      ? `o ritmo do 1º tempo cobrou fôlego das pernas`
+      : `o time ainda tá com tanque cheio pra correr`;
 
-    let askText1 = "";
-    let askText2 = "";
+    const htBanks = {
+      WIN_BIG: {
+        p1: [
+          { key: "ht_wb_1a", text: `Que 1º tempo absurdo nesse ${placar}, galera!! ${scorerHint} e a marcação de ${oppName} não achou a cor da bola!` },
+          { key: "ht_wb_1b", text: `Olha esse ${placar} em cima de ${oppName}! Quando a gente troca passe rápido pelo meio eles ficam completamente perdidos!` },
+          { key: "ht_wb_1c", text: `Boa demais, ${n2}! Senti a defesa de ${oppName} batendo cabeça nos últimos dez minutos. Dá pra ampliar ainda mais na volta!` },
+          { key: "ht_wb_1d", text: `Cada dividida ganha no ataque virou chance clara nesse ${placar}! Mantendo essa fome no 2º tempo a vitória sai gigante.` },
+          { key: "ht_wb_1e", text: `Show coletivo nesse primeiro tempo contra ${oppName}! Todo mundo se olhou na hora certa pra construir esse ${placar}.` }
+        ],
+        p2: [
+          { key: "ht_wb_2a", text: `Boa, ${n1}, mas olho aberto lá atrás! ${stamHint}, e um gol bobo de ${oppName} logo na volta acende o jogo de novo.` },
+          { key: "ht_wb_2b", text: `Concordo com você, ${n1}! Só não podemos baixar a guarda agora: manter a linha compacta protege o ${gkFirst} até o apito final.` },
+          { key: "ht_wb_2c", text: `Vantagem linda de ${placar}, pessoal! Se a gente girar a bola com calma no meio, ${oppName} vai cansar correndo atrás.` },
+          { key: "ht_wb_2d", text: `Ninguém tira o pé não, hein ${n1}! Falta 45 minutos pra fechar a tampa contra ${oppName} sem passar nenhum susto.` },
+          { key: "ht_wb_2e", text: `Lá atrás tá tudo ligado aqui com o ${gkFirst}, ${n1}. Continuem mordendo na frente que a cobertura tá garantida!` }
+        ]
+      },
+      WIN: {
+        p1: [
+          { key: "ht_w_1a", text: `${placar} suado até aqui contra ${oppName}! A vantagem é nossa, mas um gol de diferença deixa tudo aberto pro 2º tempo.` },
+          { key: "ht_w_1b", text: `O lado direito de ${oppName} tá dando brecha toda hora, ${n2}! Se encaixarmos mais uma tabela ali o segundo gol sai!` },
+          { key: "ht_w_1c", text: `Valeu pela entrega no 1º tempo, rapaziada! Segurar esse ${placar} agora é questão de cabeça fria e mais capricho na área.` },
+          { key: "ht_w_1d", text: `Senti os zagueiros de ${oppName} cansando no fim do 1º tempo, ${n2}. No próximo contra-ataque rápido a bola entra!` },
+          { key: "ht_w_1e", text: `Gol importante pra ir pro intervalo na frente com ${placar}! Agora é voltar ligados desde o primeiro segundo contra ${oppName}.` }
+        ],
+        p2: [
+          { key: "ht_w_2a", text: `Verdade, ${n1}! ${oppName} vai voltar apertando tudo atrás do empate, então ninguém pode soltar o marcador no meio.` },
+          { key: "ht_w_2b", text: `${stamHint}, ${n1}! Se a gente controlar o compasso com o ${mfFirst} no meio, tira o ímpeto de ${oppName} rapidinho.` },
+          { key: "ht_w_2c", text: `Tô de olho neles aqui atrás com o ${gkFirst}, ${n1}. Se fecharmos a entrada da área, eles não empatam esse ${placar} nunca!` },
+          { key: "ht_w_2d", text: `Boa leitura, ${n1}! Um gol de frente exige concentração dobrada na recomposição antes de pensar no segundo.` },
+          { key: "ht_w_2e", text: `Fechado, ${n1}! Vamos segurar os primeiros dez minutos da volta sem dar espaço e matar o jogo na boa.` }
+        ]
+      },
+      DRAW: {
+        p1: [
+          { key: "ht_d_1a", text: `${placar} travado contra ${oppName}! Falta só um passe mais limpo no último terço pra gente quebrar essa marcação.` },
+          { key: "ht_d_1b", text: `Jogo parelho demais nesse ${placar}, ${n2}! Quem errar menos na saída de bola agora leva os três pontos.` },
+          { key: "ht_d_1c", text: `A zaga de ${oppName} tá fechando o centro com tudo, galera. Se abrirmos o jogo pelos lados, o espaço aparece pro ${fwFirst}!` },
+          { key: "ht_d_1d", text: `${uShots <= 1 && oShots <= 1 ? `Poucas chances limpas nesse ${placar}, mas o jogo tá na mão de quem acelerar primeiro.` : `Esse ${placar} lá e cá contra ${oppName} tá pegando fogo! Só falta calibrar a mira na área.`}` },
+          { key: "ht_d_1e", text: `Respira fundo todo mundo! Primeiro tempo de ${placar} mostrou que dá pra ganhar de ${oppName} se a gente acreditar até o fim.` }
+        ],
+        p2: [
+          { key: "ht_d_2a", text: `Exato, ${n1}! Se não dermos contra-ataque bobo pro ${oppName}, uma hora a bola limpa sobra pra gente decidir.` },
+          { key: "ht_d_2b", text: `Olho na volta defensiva, ${n1}! Num ${placar} fechado assim, qualquer vacilo na frente do ${gkFirst} custa caro.` },
+          { key: "ht_d_2c", text: `${stamHint}, pessoal. Conversa rápida no meio com o ${mfFirst} e já entramos ligados pra destravar ${oppName}!` },
+          { key: "ht_d_2d", text: `Tamo muito vivos nesse jogo, ${n1}! Atrás a linha tá firme; na frente é só caprichar no último toque.` },
+          { key: "ht_d_2e", text: `Combinado, ${n1}! Comunicação alta entre os setores que o gol da vitória sai nesse segundo tempo!` }
+        ]
+      },
+      LOSS: {
+        p1: [
+          { key: "ht_l_1a", text: `Um gol atrás nesse ${placar} contra ${oppName} não é nada pra esse time!! É só ajustar a mira que a virada vem!` },
+          { key: "ht_l_1b", text: `Senti a defesa de ${oppName} dando espaço quando a gente acelera, ${n2}! Se chegarmos com mais gente na área a bola entra!` },
+          { key: "ht_l_1c", text: `Cabeça erguida, galera! Tomamos um golpe nesse ${placar}, mas ainda tem 45 minutos inteiros pra virar em cima de ${oppName}!` },
+          { key: "ht_l_1d", text: `A bola já passou raspando duas vezes, ${n2}. Na próxima chance limpa contra ${oppName} a rede vai balançar!` },
+          { key: "ht_l_1e", text: `Ninguém baixa a cabeça no vestiário não! Esse ${placar} contra ${oppName} tá totalmente ao nosso alcance no 2º tempo.` }
+        ],
+        p2: [
+          { key: "ht_l_2a", text: `Isso mesmo, ${n1}! Só não podemos sair desesperados deixando a zaga exposta pros contra-ataques de ${oppName}.` },
+          { key: "ht_l_2b", text: `${oShots > uShots + 2 ? `Eles finalizaram demais no 1º tempo, ${n1}! Vamos fechar o meio primeiro pra ajudar o ${gkFirst} e aí sim virar!` : `Concordo, ${n1}! Ajeitando o passe pelo meio com o ${mfFirst}, a virada vem naturalmente.`}` },
+          { key: "ht_l_2c", text: `Lá atrás a gente segura a barra com o ${gkFirst}, ${n1}! Podem ir pra cima buscar o empate sem se desligar da marcação.` },
+          { key: "ht_l_2d", text: `Respira, ${n1}, e joga simples nos primeiros minutos da volta! Empatando cedo o estádio vira todo a nosso favor!` },
+          { key: "ht_l_2e", text: `Tamo fechado com você, ${n1}! Garra lá na frente e cobertura firme atrás pra virar esse ${placar}!` }
+        ]
+      },
+      LOSS_BIG: {
+        p1: [
+          { key: "ht_lb_1a", text: `Esse ${placar} contra ${oppName} tá entalado na garganta, galera! Ainda tem um tempo inteiro pra mostrar orgulho e buscar uma virada histórica!` },
+          { key: "ht_lb_1b", text: `Não acabou nada ainda!! Já viramos jogos piores que esse ${placar}; se sair um gol logo no começo, ${oppName} sente a pressão!` },
+          { key: "ht_lb_1c", text: `Todo mundo olhando no olho aqui agora: ninguém desiste no intervalo! Vamos pra cima de ${oppName} morder cada bola!` },
+          { key: "ht_lb_1d", text: `Erramos muito na transição nesse 1º tempo de ${placar}, ${n2}. Se a gente acertar o primeiro passe, o ataque decola!` },
+          { key: "ht_lb_1e", text: `Esquece o tamanho desse ${placar} agora, rapaziada! Fazendo o primeiro gol nos primeiros dez minutos o jogo contra ${oppName} muda inteiro!` }
+        ],
+        p2: [
+          { key: "ht_lb_2a", text: `Bora pra cima com tudo, ${n1}, mas sem esquecer a cobertura! Se levarmos mais um de ${oppName} fica impossível.` },
+          { key: "ht_lb_2b", text: `É hora de fechar os dentes e lutar até o último segundo, ${n1}! Lá atrás ninguém passa fácil pelo ${gkFirst} no 2º tempo!` },
+          { key: "ht_lb_2c", text: `Calma na hora de construir, ${n1}! Se jogarmos juntos e pararmos de rifar bola, a reação contra ${oppName} começa agora.` },
+          { key: "ht_lb_2d", text: `Ninguém solta a mão de ninguém aqui dentro, ${n1}! O 2º tempo é nosso pra lavar a alma contra ${oppName}!` },
+          { key: "ht_lb_2e", text: `Foco total na primeira bola da volta, ${n1}! Recuperar no meio e servir o ${fwFirst} rápido é o caminho pra buscar esse ${placar}!` }
+        ]
+      }
+    };
 
-    if (isLosing) {
-      if (oShots > uShots + 2) {
-        askText1 = pickVariant([
-          `Professor, ${oppName} finalizou demais nesse ${uScore} x ${oScore}! Posso adiantar a linha pra apertar eles em cima na volta?`,
-          `Chefe, ficar olhando ${oppName} jogar não dá! Autoriza a gente a subir tudo e buscar a virada desde o primeiro minuto?`
-        ]);
-        askText2 = pickVariant([
-          `Calma, ${n1}, se a gente subir sem cobertura eles matam no contra-ataque! Professor, fechamos a entrada da área ou controlamos pelo meio primeiro?`,
-          `${n1} quer pressão, mas já levamos susto atrás. O plano é proteger o ${gkFirst} primeiro ou girar a bola com paciência no meio?`
-        ]);
-      } else {
-        askText1 = pickVariant([
-          `Só falta um detalhe pra bola entrar nesse ${uScore} x ${oScore}! Posso jogar mais espetado perto da área pra decidir contra ${oppName}?`,
-          `Estamos criando contra ${oppName}, professor! Libera força total no ataque agora pra gente virar logo esse placar?`
-        ]);
-        askText2 = pickVariant([
-          `A bola tá passando no último terço, chefe. É melhor forçar o chute direto igual ${n1} pediu ou trabalhar em triângulo no meio até abrir a zaga?`,
-          `Fica o aviso de trás: se não ajustarmos o espaço entre as linhas, ${oppName} escapa livre. Qual é a ordem do senhor pro 2º tempo?`
-        ]);
-      }
-    } else if (isWinning) {
-      if (avgOutfieldStam < 68) {
-        askText1 = pickVariant([
-          `Vencendo por ${uScore} x ${oScore}, mas ainda cabe mais um gol! Posso manter a pressão alta antes de ${oppName} respirar?`,
-          `Se a gente apertar mais dez minutos lá na frente contra ${oppName}, liquidamos o jogo! Vai liberar ataque total, chefe?`
-        ]);
-        askText2 = pickVariant([
-          `O fôlego das pernas já pesou no 1º tempo, professor! Não é mais inteligente girar o passe curto no meio ou trancar a casinha na defesa?`,
-          `Olho no cansaço, ${n1}! Se corrermos sem controle vamos abrir buraco. Professor, seguramos a bola no meio ou compactamos tudo atrás?`
-        ]);
-      } else if (margin === 1) {
-        askText1 = pickVariant([
-          `Um gol de vantagem em ${uScore} x ${oScore} ainda é pouco! Posso continuar em cima pra buscar o segundo contra ${oppName}?`,
-          `Senti a zaga de ${oppName} balançando! A gente vai pra cima ampliar logo ou prefere administrar?`
-        ]);
-        askText2 = pickVariant([
-          `Eles vão vir com tudo no 2º tempo atrás do empate, professor! Fechamos a cozinha lá atrás ou prendemos a bola no meio pra eles não jogarem?`,
-          `Concordo em não recuar morto, mas não dá pra dar brecha pro empate! Qual postura o senhor manda a gente adotar agora?`
-        ]);
-      } else {
-        askText1 = pickVariant([
-          `Excelente ${uScore} x ${oScore}, professor! Quer que a gente mantenha o pé no acelerador pra transformar em goleada?`,
-          `Estamos mandando no jogo contra ${oppName}! Partimos pra fazer mais ou o senhor prefere poupar pra reta final?`
-        ]);
-        askText2 = pickVariant([
-          `Vantagem ótima, mas um descuido reacende ${oppName}. O senhor manda cadenciar no meio-campo ou fechar a meta do ${gkFirst}?`,
-          `Pra sair sem susto nenhum no placar, é melhor rodar a bola sem pressa ou armar a linha de muro lá atrás, chefe?`
-        ]);
-      }
-    } else {
-      if (uShots <= 1 && oShots <= 1) {
-        askText1 = pickVariant([
-          `Jogo muito amarrado nesse ${uScore} x ${oScore}, professor! Quer que eu tente mais drible e infiltração pelo meio ou manda chutar de fora no abafa?`,
-          `A marcação de ${oppName} travou os espaços no ${uScore} x ${oScore}. A ordem é soltar o ataque sem medo ou rodar a bola até cansar eles?`
-        ]);
-        askText2 = pickVariant([
-          `Se errarmos bote no meio, ${oppName} sai na cara do ${gkFirst}. É hora de arriscar mais na frente ou blindar a defesa e jogar no erro deles?`,
-          `${n1} tá certo que tá fechado, mas não podemos abrir a zaga de graça. Qual caminho o técnico escolhe pra destravar?`
-        ]);
-      } else {
-        askText1 = pickVariant([
-          `Esse ${uScore} x ${oScore} tá lá e cá, professor! Libera o ataque todo pra gente ir buscar o gol da vitória sobre ${oppName}?`,
-          `No próximo espaço que pintar na área contra ${oppName} a bola entra! Posso pressionar alto no 2º tempo, chefe?`
-        ]);
-        askText2 = pickVariant([
-          `Jogo aberto assim é perigoso dos dois lados! Melhor dominar o ritmo no meio-campo ou fechar a defesa primeiro pra não levar o gol?`,
-          `Se atacarmos sem freio eles contra-atacam nas costas, ${n1}. Professor, o time acelera no ataque, gira o meio ou fecha o paredão?`
-        ]);
-      }
-    }
+    const bank = htBanks[branchKey] || htBanks.DRAW;
+    const threadUsed = new Set();
+    const picked1 = pickFreshWeighted(tourney, bank.p1, threadUsed);
+    if (picked1?.text) threadUsed.add(String(picked1.text).trim().toLowerCase());
+    const picked2 = pickFreshWeighted(tourney, bank.p2, threadUsed);
+
+    const text1 = humanizeInaZapText(picked1?.text || bank.p1[0].text, lead1.p);
+    const text2 = humanizeInaZapText(picked2?.text || bank.p2[0].text, lead2.p);
 
     const bubbles = [
       {
         name: lead1.p.name,
         roleLabel: lead1.p.id === cap.p.id ? "Capitão" : lead1.slot.role,
         role: lead1.slot.role,
-        voiceLabel: pLead1.label || "Líder",
+        voiceLabel: pLead1.meta?.label || pLead1.label || "Líder",
         element: lead1.p.element || "Vento",
         sprite: spriteFor(lead1),
         tone: isLosing ? "tense" : isWinning ? "hype" : "idea",
-        text: askText1
+        text: text1
       },
       {
         name: lead2.p.name,
         roleLabel: lead2.p.id === gk.p.id ? "Goleiro" : (lowestStamEntry && lead2.p.id === lowestStamEntry.p.id ? "Desgaste" : lead2.slot.role),
         role: lead2.slot.role,
-        voiceLabel: pLead2.label || "Titular",
+        voiceLabel: pLead2.meta?.label || pLead2.label || "Titular",
         element: lead2.p.element || "Vento",
         sprite: spriteFor(lead2),
         tone: isWinning ? "calm" : "tense",
-        text: askText2
+        text: text2
       }
     ];
 
-    const vFw = resolveInazumaPersona(fwStar.p).voice;
-    const vMf = resolveInazumaPersona(mfStar.p).voice;
-    const vGk = pGk.voice;
-
-    const choices = [
-      {
-        key: "FIRE",
-        title: "Espírito de Chama",
-        subtitle: `Atender ${fwFirst}: pressão total no ataque`,
-        buffTag: "+Ataque/Chute • -4% Fôlego",
-        reactName: fwStar.p.name,
-        reactSprite: spriteFor(fwStar),
-        coachText: isWinning
-          ? `Eu concordo com o ${n1}: não vamos só assistir ${oppName}! ${fwFirst}, linha alta e agressividade lá na frente pra liquidar o jogo!`
-          : `Ouvi os dois, e vou com a fome do ${n1}: sem medo de errar! ${fwFirst}, empurrem ${oppName} pra dentro da área e finalizem com alma!`,
-        playerReact: vFw === "COLD_ACE"
-          ? `Certo, professor. Quando a bola chegar limpa na frente de ${oppName}, ela vai entrar.`
-          : `Pode deixar comigo, professor!! Na primeira fresta da zaga deles a rede vai estufar!`
-      },
-      {
-        key: "CALM",
-        title: "Ritmo Relâmpago",
-        subtitle: `Meio-termo com ${mfFirst}: passe e drible`,
-        buffTag: "+Drible & Meio-Campo",
-        reactName: mfStar.p.name,
-        reactSprite: spriteFor(mfStar),
-        coachText: `${n1} e ${n2} têm razão: vamos resolver pelo meio! ${mfFirst}, toque rápido, drible curto e cabeça erguida até desmontar ${oppName}!`,
-        playerReact: vMf === "COLD_ACE"
-          ? `Entendido. Vou controlar o compasso e achar o espaço limpo no meio.`
-          : `Resposta perfeita, chefe! A gente gira a bola com calma, tira o fôlego de ${oppName} e abre a defesa deles no drible!`
-      },
-      {
-        key: "WALL",
-        title: "Paredão Inazuma",
-        subtitle: `Ouvir ${n2}: blindar defesa e gol`,
-        buffTag: "+Defesa & Goleiro",
-        reactName: gk.p.name,
-        reactSprite: spriteFor(gk),
-        coachText: `${n2} leu o perigo certo! Vamos compactar a zaga na frente do ${gkFirst}, fechar cada chute de ${oppName} e matar na boa!`,
-        playerReact: vGk === "COLD_ACE"
-          ? `Meta fechada. Ninguém passa por mim no 2º tempo.`
-          : `Fechado, professor! Pode confiar que na área do ${dfOrGk.p.name === gk.p.name ? "meu gol" : shortFirstName(dfOrGk.p) + " e na minha"} não entra mais nada!`
-      }
-    ];
-
-    return { statusKind, statusTag, oppEmblem: st.oppTeam?.emblem || "", bubbles, choices };
+    return { statusKind, statusTag, oppEmblem: st.oppTeam?.emblem || "", bubbles };
   }
 
   const g = typeof window !== "undefined" ? window : globalThis;

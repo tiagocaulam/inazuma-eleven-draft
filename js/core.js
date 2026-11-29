@@ -552,8 +552,15 @@ function isPermanentRunEnd(t = state.tournament) {
   if (!t || !Array.isArray(t.stages) || t.stages.length === 0) return false;
   const st = t.stages[t.stageIndex];
   if (!st || !st.finished) return false;
+  if (st.isStoryFriendly) return false;
   if (st.isStoryLeague) {
-    return Boolean(t.stageIndex >= t.stages.length - 1);
+    return Boolean(
+      t.stageIndex >= t.stages.length - 1 &&
+      (typeof getUserStoryRank === "function" ? getUserStoryRank(state.storyRun?.league) > 4 : true)
+    );
+  }
+  if (st.isStoryCwc) {
+    return Boolean(state.storyRun?.phase === "CWC_ENDED" || state.storyRun?.phase === "CWC_CHAMPION");
   }
   const isWorldFinalWin = Boolean(st.won && t.worldUnlocked && t.stageIndex === t.stages.length - 1);
   const isGroupElim = Boolean(st.isGroupStage && st.groupRoundIdx === 2 && getUserGroupRank(t.worldGroup) > 2);
@@ -908,7 +915,7 @@ function getActiveBetaArcsByState(arcState, t = state.tournament) {
 
 function recordBetaPostMatchMemory(st, t = state.tournament) {
   if (typeof isBetaMode === "function" && !isBetaMode()) return;
-  if (!st || st.isGoldenGoal5v5 || st._betaMemoryRecorded || !ensureBetaDynamicsState(t)) return;
+  if (!st || st.isStoryFriendly || st.isGoldenGoal5v5 || st._betaMemoryRecorded || !ensureBetaDynamicsState(t)) return;
   st._betaMemoryRecorded = true;
 
   const goalsByName = {};
@@ -1204,7 +1211,7 @@ function isStoryMode() {
 }
 
 function isBetaMode() {
-  return state.gameMode === "beta" || state.gameMode === "historia";
+  return true;
 }
 
 function getTeamEnergy() {
@@ -2234,7 +2241,7 @@ function calcPlayerSpeedStat(player, effOvr = null) {
 
 // Cálculo unificado de OVR Fixo, Nível, Poder Escalar por OVR, Combos de Itens e Sinergias (Dream Team & Adversário)
 function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
-  const { isOpponent = false, clubIdHint = null, oppStageIdx = 0, oppBuffPct = 0, oppLevel = 1 } = options;
+  const { isOpponent = false, clubIdHint = null, oppStageIdx = 0, oppBuffPct = 0, oppLevel = 1, isFriendly = false } = options;
   let sumOvr = 0;
   let sumLevel = 0;
   let sumBasePwr = 0;
@@ -2328,6 +2335,7 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
   const avgLevel = count > 0 ? Number((sumLevel / count).toFixed(1)) : 1;
   // OVR é 100% FIXO: reflete exatamente a média real dos OVRs escalados!
   const ovr = count > 0 ? Math.round(avgRawOvr) : 0;
+  const avgAttr = count > 0 ? Math.round(sumAttr / count) : 80;
   // Escala pelo talento do elenco (elencos de OVR alto aproveitam melhor os bônus táticos)
   const tierScale = Math.max(0.60, Math.min(1.25, Math.pow(avgRawOvr / 88, 1.55)));
 
@@ -2385,9 +2393,16 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
       });
     }
 
-    if (oppLevel > 1 || oppStageIdx > 0) {
-      bondsPower += Math.round(Math.max(0, oppLevel - 1) * 20 + Math.max(0, oppStageIdx) * 30);
-      chem += Math.min(34, Math.round(Math.max(0, oppStageIdx) * 3.2));
+    const skipStageFlatBoost = Boolean(
+      isFriendly ||
+      (oppStageIdx >= 9 && typeof isStoryMode === "function" && isStoryMode() && state.storyRun?.phase === "PRESEASON")
+    );
+    if (oppLevel > 1 || (!skipStageFlatBoost && oppStageIdx > 0)) {
+      const stagePwrBoost = skipStageFlatBoost ? 0 : Math.max(0, oppStageIdx) * 30;
+      bondsPower += Math.round(Math.max(0, oppLevel - 1) * 20 + stagePwrBoost);
+      if (!skipStageFlatBoost) {
+        chem += Math.min(34, Math.round(Math.max(0, oppStageIdx) * 3.2));
+      }
     }
 
     chem = Math.min(100, Math.max(0, chem));
@@ -2399,6 +2414,7 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
       count,
       correctPosCount,
       ovr,
+      avgAttr,
       avgLevel,
       oppLevel: Math.max(1, oppLevel),
       power,
@@ -2682,8 +2698,6 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
   const chemPower = Math.round(chem * 1.15 * tierScale);
   const basePower = Math.round(sumBasePwr);
   const power = count > 0 ? basePower + chemPower + bondsPower : 0;
-
-  const avgAttr = count > 0 ? Math.round(sumAttr / count) : 80;
 
   return {
     count,
@@ -3029,12 +3043,15 @@ function getEvolvedOpponentRoster(oppTeam, stageIdx) {
 
 function calcOpponentStats(oppTeam, stageIdx) {
   const { formSlots, assignments, oppLevel, buff, highlights } = getEvolvedOpponentRoster(oppTeam, stageIdx);
+  const stageObj = state.tournament?.stages?.[stageIdx];
+  const isFriendly = Boolean(stageObj?.isStoryFriendly || String(oppTeam?.id || "").startsWith("story_friendly_"));
   const res = evaluateTeamStats(formSlots, (s) => assignments[s.id], {
     isOpponent: true,
     clubIdHint: oppTeam.name || oppTeam.id,
     oppStageIdx: stageIdx,
     oppBuffPct: buff.pct,
-    oppLevel: oppTeam._storyLivingRoster ? oppLevel : buff.oppLevel
+    oppLevel: oppTeam._storyLivingRoster ? oppLevel : buff.oppLevel,
+    isFriendly
   });
   res.oppLevel = oppTeam._storyLivingRoster ? Math.max(1, Math.round(oppLevel * 10) / 10) : buff.oppLevel;
   res.highlights = highlights;
@@ -3079,15 +3096,124 @@ function buildGameTopTabsBarHTML(tabs, activeKey, opts = {}) {
       const cleanLabel = String(tb.label || "").replace(/^📰\s*/, "").trim();
       const badgeHTML = tb.badge ? `<span class="gtab-badge">${esc(String(tb.badge))}</span>` : "";
       const idAttr = tb.id ? ` id="${escAttr(tb.id)}"` : "";
-      return `<button type="button" class="game-top-tab ${isActive ? "is-active" : ""}" data-game-tab="${escAttr(tb.key)}"${idAttr}><span class="gtab-inner">${icoHTML}<span class="gtab-label">${esc(cleanLabel)}</span>${badgeHTML}</span></button>`;
+      return `<button type="button" role="tab" aria-selected="${isActive ? "true" : "false"}" class="game-top-tab ${isActive ? "is-active" : ""}" data-game-tab="${escAttr(tb.key)}"${idAttr}><span class="gtab-inner">${icoHTML}<span class="gtab-label">${esc(cleanLabel)}</span>${badgeHTML}</span></button>`;
     })
     .join("");
   return `
     <div class="game-top-tabs-bar ${wrapperClass}"${barId ? ` id="${escAttr(barId)}"` : ""}>
-      <div class="game-top-tabs-scroll" role="tablist">
-        ${tabsHTML}
+      <div class="game-top-tabs-viewport">
+        <button type="button" class="gtab-scroll-btn is-left" aria-label="Rolar abas à esquerda">‹</button>
+        <div class="game-top-tabs-scroll" role="tablist">
+          ${tabsHTML}
+        </div>
+        <button type="button" class="gtab-scroll-btn is-right" aria-label="Rolar abas à direita">›</button>
       </div>
       ${rightHTML ? `<div class="game-top-tabs-right">${rightHTML}</div>` : ""}
     </div>
   `;
+}
+
+let _gtabWindowResizeBound = false;
+
+function syncGameTopTabsBars(rootEl = typeof document !== "undefined" ? document : null, opts = {}) {
+  if (!rootEl || typeof rootEl.querySelectorAll !== "function") return;
+  const centerActive = opts?.centerActive !== false;
+  const viewports = rootEl.querySelectorAll(".game-top-tabs-viewport");
+  if (!viewports || !viewports.length) return;
+
+  for (let i = 0; i < viewports.length; i++) {
+    const viewport = viewports[i];
+    if (!viewport || typeof viewport.querySelector !== "function") continue;
+    const scrollEl = viewport.querySelector(".game-top-tabs-scroll");
+    if (!scrollEl) continue;
+    const leftBtn = viewport.querySelector(".gtab-scroll-btn.is-left");
+    const rightBtn = viewport.querySelector(".gtab-scroll-btn.is-right");
+
+    const updateControls = () => {
+      const sw = Number(scrollEl.scrollWidth) || 0;
+      const cw = Number(scrollEl.clientWidth) || 0;
+      const sl = Number(scrollEl.scrollLeft) || 0;
+      const canLeft = sl > 2;
+      const canRight = sl + cw < sw - 2;
+      if (viewport.classList && typeof viewport.classList.toggle === "function") {
+        viewport.classList.toggle("can-scroll-left", canLeft);
+        viewport.classList.toggle("can-scroll-right", canRight);
+      }
+      if (leftBtn) leftBtn.disabled = !canLeft;
+      if (rightBtn) rightBtn.disabled = !canRight;
+    };
+
+    const alignActiveAndControls = () => {
+      if (centerActive && typeof scrollEl.querySelector === "function") {
+        const activeBtn = scrollEl.querySelector(".game-top-tab.is-active");
+        const sw = Number(scrollEl.scrollWidth) || 0;
+        const cw = Number(scrollEl.clientWidth) || 0;
+        if (activeBtn && sw > cw + 2) {
+          const relLeft = activeBtn.offsetParent && scrollEl.offsetParent && activeBtn.offsetParent === scrollEl.offsetParent
+            ? (Number(activeBtn.offsetLeft) || 0) - (Number(scrollEl.offsetLeft) || 0)
+            : (Number(activeBtn.offsetLeft) || 0);
+          const target = relLeft - (cw - (Number(activeBtn.offsetWidth) || 0)) / 2;
+          scrollEl.scrollLeft = Math.max(0, Math.min(sw - cw, target));
+        }
+      }
+      updateControls();
+    };
+
+    alignActiveAndControls();
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => alignActiveAndControls());
+    }
+
+    const alreadyBound = scrollEl.dataset ? Boolean(scrollEl.dataset.gtabBound) : Boolean(scrollEl._gtabBound);
+    if (!alreadyBound) {
+      if (scrollEl.dataset) scrollEl.dataset.gtabBound = "1";
+      else scrollEl._gtabBound = true;
+
+      if (typeof scrollEl.addEventListener === "function") {
+        scrollEl.addEventListener("scroll", updateControls, { passive: true });
+        scrollEl.addEventListener(
+          "wheel",
+          (e) => {
+            const sw = Number(scrollEl.scrollWidth) || 0;
+            const cw = Number(scrollEl.clientWidth) || 0;
+            if (sw <= cw + 2) return;
+            const dy = Number(e.deltaY) || 0;
+            const dx = Number(e.deltaX) || 0;
+            if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 0) {
+              if (typeof e.preventDefault === "function") e.preventDefault();
+              scrollEl.scrollLeft = Math.max(0, Math.min(sw - cw, (Number(scrollEl.scrollLeft) || 0) + dy));
+              updateControls();
+            }
+          },
+          { passive: false }
+        );
+      }
+
+      const scrollByStep = (delta) => {
+        if (typeof scrollEl.scrollBy === "function") {
+          scrollEl.scrollBy({ left: delta, behavior: "smooth" });
+        } else {
+          const sw = Number(scrollEl.scrollWidth) || 0;
+          const cw = Number(scrollEl.clientWidth) || 0;
+          scrollEl.scrollLeft = Math.max(0, Math.min(Math.max(0, sw - cw), (Number(scrollEl.scrollLeft) || 0) + delta));
+        }
+        updateControls();
+      };
+      if (leftBtn && typeof leftBtn.addEventListener === "function") {
+        leftBtn.addEventListener("click", () => scrollByStep(-180));
+      }
+      if (rightBtn && typeof rightBtn.addEventListener === "function") {
+        rightBtn.addEventListener("click", () => scrollByStep(180));
+      }
+    }
+  }
+
+  if (!_gtabWindowResizeBound && typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    _gtabWindowResizeBound = true;
+    window.addEventListener("resize", () => {
+      if (typeof document !== "undefined") {
+        syncGameTopTabsBars(document, { centerActive: false });
+      }
+    });
+  }
 }

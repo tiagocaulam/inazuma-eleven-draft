@@ -128,13 +128,13 @@ function resetPitchForKickoff(pitch, kickoffSide, snapNodes = false, isGoalReset
   if (!pitch) return;
   const koNodes = kickoffSide === "user" ? pitch.userNodes : pitch.oppNodes;
   const koPool = (koNodes || [])
-    .filter((n) => n.role !== "GK")
+    .filter((n) => n.role !== "GK" && !n.sentOff)
     .slice()
     .sort((a, b) => {
       const rank = (r) => (r === "FW" ? 2 : r === "MF" ? 1 : 0);
       return rank(b.role) - rank(a.role) || Math.abs((a.baseY ?? 50) - 50) - Math.abs((b.baseY ?? 50) - 50);
     });
-  const koTaker = koPool[0] || (koNodes || [])[0] || null;
+  const koTaker = koPool[0] || (koNodes || []).find((n) => !n.sentOff) || (koNodes || [])[0] || null;
   const koPartner = koPool.find((n) => n.uid !== koTaker?.uid && (n.role === "MF" || n.role === "FW"))
     || koPool.find((n) => n.uid !== koTaker?.uid)
     || null;
@@ -158,6 +158,13 @@ function resetPitchForKickoff(pitch, kickoffSide, snapNodes = false, isGoalReset
     n.receiveDashUntil = 0;
     n.carryTime = 0;
     n.decisionTimer = 0.25;
+    if (n.sentOff) {
+      n.x = 50;
+      n.y = -12;
+      n.targetX = 50;
+      n.targetY = -12;
+      return;
+    }
     if (snapNodes) {
       const isUser = n.side === "user";
       let halfClampX = isUser ? Math.min(46, n.baseX) : Math.max(54, n.baseX);
@@ -277,19 +284,6 @@ function showRefereeWhistleModal(st, type, onProceed) {
   );
   const nextStageName = isAdvancingToNextStage ? t.stages[t.stageIndex + 1].stageName : "";
 
-  const headerBadge = isHalftime
-    ? "INTERVALO • FIM DO 1º TEMPO"
-    : isEtHalftime
-    ? "INTERVALO DA PRORROGAÇÃO • 105'"
-    : isExtraTime
-    ? "FIM DO TEMPO NORMAL • PRORROGAÇÃO"
-    : isPenalties
-    ? "FIM DA PRORROGAÇÃO • PÊNALTIS"
-    : "APITO FINAL • FIM DE JOGO";
-
-  const minuteText = isHalftime ? "45'" : isEtHalftime ? "105'" : isExtraTime ? "90'" : isPenalties ? "120'" : `${st.minute}'`;
-  const soundText = isFulltime || isPenalties ? "⚡ FIIII-FIII-FIIIIII! ⚡" : "⚡ FIIII-FIIII! ⚡";
-
   const mainTitle = isHalftime
     ? "FIM DO PRIMEIRO TEMPO!"
     : isEtHalftime
@@ -342,15 +336,6 @@ function showRefereeWhistleModal(st, type, onProceed) {
       st.betaMatchStats.trailedAtHalftime = true;
     }
   }
-  if (isHalftime && st?.pitch) {
-    st.pitch.halftimeBuff = null;
-  }
-  const htCmdIconHTML = (k) => {
-    if (typeof uiAssetIconHTML !== "function") return "";
-    if (k === "FIRE") return uiAssetIconHTML("elemFire", "", "ht-cmd-ico");
-    if (k === "WALL") return uiAssetIconHTML("itemSpikeBlock", "", "ht-cmd-ico");
-    return uiAssetIconHTML("itemShoesThunder", "", "ht-cmd-ico");
-  };
   const htStatusIconHTML = halftimeData
     ? halftimeData.statusKind === "LOSE"
       ? (typeof uiAssetIconHTML === "function" ? uiAssetIconHTML("elemFire", "", "inline-ui-icon") : "")
@@ -386,26 +371,11 @@ function showRefereeWhistleModal(st, type, onProceed) {
             )
             .join("")}
         </div>
-        <div class="ht-cmd-prompt">O vestiário pediu sua palavra — responda para definir o plano do 2º tempo (o jogo só continua ao clicar abaixo):</div>
-        <div class="ht-cmd-grid">
-          ${(halftimeData.choices || [])
-            .map(
-              (ch) => `
-            <button type="button" class="ht-cmd-card is-${String(ch.key || "").toLowerCase()}" data-halftime-pep="${ch.key}">
-              <span class="ht-cmd-title">${htCmdIconHTML(ch.key)}<span>${escapeHtml(ch.title)}</span></span>
-              <span class="ht-cmd-sub">${escapeHtml(ch.subtitle)}</span>
-              <span class="ht-cmd-buff">${escapeHtml(ch.buffTag || "")}</span>
-            </button>
-          `
-            )
-            .join("")}
-        </div>
-        <div id="halftime-react-slot"></div>
       </div>
     `
     : "";
 
-  // Modal do árbitro/apito limpo e direto (ou Vestiário Interativo no Intervalo do Teste Beta sem auto-pular!)
+  // Modal do árbitro/apito limpo e direto (e Vestiário no Intervalo sem auto-pular!)
   slotEl.classList.add("is-referee-overlay");
   slotEl.style.display = "flex";
   slotEl.innerHTML = `
@@ -534,52 +504,8 @@ function showRefereeWhistleModal(st, type, onProceed) {
     btn.addEventListener("click", () => closeAndProceed("DIRECT_ACTION"));
   }
 
-  const peekBtn = document.getElementById("btn-peek-stats");
-  if (peekBtn) {
-    peekBtn.addEventListener("click", () => closeAndProceed("PEEK"));
-  }
-
-  if (halftimeData) {
-    const lockerBox = document.getElementById("halftime-locker-box");
-    const reactSlot = document.getElementById("halftime-react-slot");
-    slotEl.querySelectorAll("[data-halftime-pep]").forEach((pepBtn) => {
-      pepBtn.addEventListener("click", () => {
-        if (!lockerBox || lockerBox.dataset.picked || closed) return;
-        const key = pepBtn.getAttribute("data-halftime-pep");
-        const picked = (halftimeData.choices || []).find((c) => c.key === key);
-        if (!picked) return;
-        lockerBox.dataset.picked = key;
-        if (st?.pitch) {
-          st.pitch.halftimeBuff = key;
-          if (key === "FIRE" && Array.isArray(st.pitch.userNodes)) {
-            st.pitch.userNodes.forEach((un) => {
-              if (un.role !== "GK") un.stamina = Math.max(18, Math.round((un.stamina - 4) * 10) / 10);
-            });
-          }
-        }
-        slotEl.querySelectorAll("[data-halftime-pep]").forEach((b) => {
-          b.disabled = true;
-          if (b === pepBtn) b.classList.add("is-chosen");
-          else b.classList.add("is-dimmed");
-        });
-        if (reactSlot) {
-          reactSlot.innerHTML = `
-            <div class="ht-react-card">
-              <div class="ht-react-coach"><strong>Você (Técnico):</strong> ${escapeHtml(picked.coachText)}</div>
-              <div class="ht-react-player">
-                ${picked.reactSprite ? `<img src="${picked.reactSprite}" alt="" />` : ""}
-                <div><strong>${escapeHtml(picked.reactName || "Equipe")}:</strong> ${escapeHtml(picked.playerReact)}</div>
-              </div>
-              <div class="ht-react-buff-row">${typeof buildInazumaBoltSVG === "function" ? buildInazumaBoltSVG("inline-svg-icon") : ""} <span>Bônus ativo no 2º tempo: <strong>${escapeHtml(picked.buffTag || picked.subtitle)}</strong></span></div>
-            </div>
-          `;
-        }
-        if (btn) btn.classList.add("is-ht-ready");
-        if (typeof playSfx === "function") playSfx("chat_send");
-      });
-    });
-  } else {
-    // Auto-avanço apenas fora do vestiário interativo do intervalo
+  if (!halftimeData) {
+    // Auto-avanço apenas fora do vestiário do intervalo
     const autoAdvanceMs = state.simSpeed === 4 ? 4500 : 7500;
     state.tournament.whistleTimerId = setTimeout(() => {
       closeAndProceed(isFulltime ? "DIRECT_ACTION" : null);
@@ -832,7 +758,9 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
     } else if (typeof advanceTournamentBracketAfterStage === "function") {
       advanceTournamentBracketAfterStage(st);
     }
-    awardPostMatchExperience(st);
+    if (!st.isGoldenGoal5v5 && !st.isStoryFriendly) {
+      awardPostMatchExperience(st);
+    }
     if (!st.isStoryLeague && !st.isStoryFriendly && !st.isStoryCwc && isTournamentRunTerminal(state.tournament)) {
       maybeAutoSaveRunToRanking(state.tournament);
     }
@@ -956,17 +884,6 @@ function calcNodeDuelScore(node, teamSupportBonus, opponentElem = null, actionKi
       if (tac.intensity === "high") tacticalAndEnergyAdj += 1.1;
       else if (tac.intensity === "low") tacticalAndEnergyAdj -= 2.1;
 
-      // Preleção do Intervalo (2º Tempo)
-      if (curMin >= 45 && livePitch?.halftimeBuff) {
-        if (livePitch.halftimeBuff === "FIRE" && (roleOrAction === "SH" || roleOrAction === "FW")) {
-          tacticalAndEnergyAdj += 1.8;
-        } else if (livePitch.halftimeBuff === "CALM" && (roleOrAction === "OF" || roleOrAction === "MF")) {
-          tacticalAndEnergyAdj += 1.8;
-        } else if (livePitch.halftimeBuff === "WALL" && (roleOrAction === "DF" || roleOrAction === "GK")) {
-          tacticalAndEnergyAdj += 1.8;
-        }
-      }
-
       // Referência Ofensiva ("Camisa 10")
       if (tac.acePlayerId && node.player?.id === tac.acePlayerId && (roleOrAction === "SH" || roleOrAction === "OF")) {
         tacticalAndEnergyAdj += 0.6;
@@ -1051,7 +968,7 @@ function calcNodeDuelScore(node, teamSupportBonus, opponentElem = null, actionKi
       }
     }
   } else if (node.side === "opp") {
-    const sIdx = !isIn5v5 ? (state.tournament?.stageIndex || 0) : 0;
+    const sIdx = !isIn5v5 && !activeStage?.isStoryFriendly ? (state.tournament?.stageIndex || 0) : 0;
     tacticalAndEnergyAdj += Math.min(1.5, Math.max(0, sIdx - 1) * 0.18);
 
     const oppPost = getOpponentDynamicPosture();
@@ -1260,12 +1177,14 @@ function initMatchPitchState(st, stageIdx) {
     startNode.targetY = 50;
   }
 
+  const userStats = typeof calcSquadStats === "function" ? calcSquadStats() : null;
   const pitch = {
     is5v5: false,
     userNodes,
     oppNodes,
     oppTeamName: st.oppTeam.name,
     oppTeamEmblem: st.oppTeam.emblem || "",
+    userTeamChem: userStats?.chem ?? 50,
     sidesSwapped: false,
     initialSide: startSide,
     ballSide: startSide,
@@ -3409,7 +3328,7 @@ function pickPassReceiver(nodes, defNodes, carrier, strictForward = false, pitch
   const inFinalThird = attIsUser ? carrier.x >= 58 : carrier.x <= 42;
 
   let candidates = nodes.filter((n) => {
-    if (n.uid === carrier.uid || n.role === "GK") return false;
+    if (n.uid === carrier.uid || n.role === "GK" || n.sentOff) return false;
     const dxForward = attIsUser ? n.targetX - carrier.x : carrier.x - n.targetX;
     if (strictForward) {
       return dxForward >= -2 && (order[n.role] ?? 1) >= Math.min(2, curRank);
@@ -3419,27 +3338,27 @@ function pickPassReceiver(nodes, defNodes, carrier, strictForward = false, pitch
 
   if (!strictForward && effRole === "FW") {
     candidates = nodes.filter((n) => {
-      if (n.uid === carrier.uid || n.role === "GK") return false;
+      if (n.uid === carrier.uid || n.role === "GK" || n.sentOff) return false;
       const dxForward = attIsUser ? n.targetX - carrier.x : carrier.x - n.targetX;
       return dxForward >= -5 && (n.role === "FW" || n.role === "MF");
     });
   }
   if (candidates.length === 0) {
     candidates = nodes.filter((n) => {
-      if (n.uid === carrier.uid || n.role === "GK") return false;
+      if (n.uid === carrier.uid || n.role === "GK" || n.sentOff) return false;
       const dxForward = attIsUser ? n.targetX - carrier.x : carrier.x - n.targetX;
       return strictForward ? dxForward >= -6 : true;
     });
   }
   if (candidates.length === 0) {
-    candidates = nodes.filter((n) => n.uid !== carrier.uid && n.role !== "GK");
+    candidates = nodes.filter((n) => n.uid !== carrier.uid && n.role !== "GK" && !n.sentOff);
   }
-  if (candidates.length === 0) return nodes[0];
+  if (candidates.length === 0) return nodes.find((n) => !n.sentOff) || nodes[0];
 
   const betaPickOn = typeof isBetaMode === "function" && isBetaMode();
   const teamChemNow =
     betaPickOn && attIsUser && !pitch?.is5v5
-      ? (pitch?.support?.user?.chem ?? (typeof calcSquadStats === "function" ? (calcSquadStats()?.chem ?? 50) : 50))
+      ? (pitch?.userTeamChem ?? pitch?.support?.user?.chem ?? (typeof calcSquadStats === "function" ? (calcSquadStats()?.chem ?? 50) : 50))
       : 50;
 
   const weights = candidates.map((n) => {
@@ -3477,6 +3396,7 @@ function pickPassReceiver(nodes, defNodes, carrier, strictForward = false, pitch
     let nearMarkers = 0;
     if (defNodes && defNodes.length) {
       defNodes.forEach((d) => {
+        if (d.sentOff) return;
         const dd = Math.hypot(d.x - n.targetX, d.y - n.targetY);
         const ld = Math.hypot(d.x - laneMidX, d.y - laneMidY);
         let sd = ld;
@@ -3553,7 +3473,7 @@ function pickPassReceiver(nodes, defNodes, carrier, strictForward = false, pitch
       }
     }
 
-    const oppOutfieldDefs = (defNodes || []).filter((d) => d.role !== "GK");
+    const oppOutfieldDefs = (defNodes || []).filter((d) => d.role !== "GK" && !d.sentOff);
     const oppDefLineX = oppOutfieldDefs.length > 0
       ? (attIsUser ? Math.max(...oppOutfieldDefs.map((d) => d.x)) : Math.min(...oppOutfieldDefs.map((d) => d.x)))
       : (attIsUser ? 84 : 16);

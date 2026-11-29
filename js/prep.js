@@ -1296,13 +1296,22 @@ function buildStreet5v5Matchup() {
     .filter(Boolean);
 
   const usedOppIds = getPickedPlayerIds();
+  const isStory5v5 = typeof isStoryMode === "function" && isStoryMode();
   const usedFullNames = new Set(
     Object.values(state.squad)
       .filter(Boolean)
       .map((p) => (p.fullName || p.name || "").toLowerCase())
   );
+  if (isStory5v5 && state.storyRun) {
+    (state.storyRun.bench || []).forEach((p) => {
+      if (p) usedFullNames.add((p.fullName || p.name || "").toLowerCase());
+    });
+    (state.storyRun.leagueFullNames || []).forEach((fn) => {
+      if (fn) usedFullNames.add(String(fn).toLowerCase());
+    });
+  }
   const freeAgentCands =
-    typeof isStoryMode === "function" && isStoryMode() && typeof getStoryFreeAgent5v5Candidates === "function"
+    isStory5v5 && typeof getStoryFreeAgent5v5Candidates === "function"
       ? getStoryFreeAgent5v5Candidates()
       : null;
 
@@ -1313,14 +1322,25 @@ function buildStreet5v5Matchup() {
     });
     if (starCandidates.length === 0) starCandidates.push(...freeAgentCands);
   } else {
-    DB.teams.forEach((t) => {
-      t.players.forEach((p) => {
-        const fn = (p.fullName || p.name || "").toLowerCase();
-        if (!usedOppIds.has(p.id) && !usedFullNames.has(fn) && p.ovr >= 87) {
-          starCandidates.push({ player: p, teamName: t.name, teamId: t.id, emblem: t.emblem, role: p.pos });
-        }
+    if (isStory5v5 && freeAgentCands && freeAgentCands.length > 0) {
+      starCandidates.push(...freeAgentCands);
+    }
+    if (starCandidates.length === 0) {
+      DB.teams.forEach((t) => {
+        t.players.forEach((p) => {
+          const fn = (p.fullName || p.name || "").toLowerCase();
+          if (!usedOppIds.has(p.id) && !usedFullNames.has(fn) && (isStory5v5 ? p.ovr >= 82 : p.ovr >= 87)) {
+            starCandidates.push({
+              player: p,
+              teamName: isStory5v5 ? "Agente Livre (Sem Clube)" : t.name,
+              teamId: isStory5v5 ? "free_agent" : t.id,
+              emblem: isStory5v5 ? (UI.ffLogo || "") : t.emblem,
+              role: p.pos
+            });
+          }
+        });
       });
-    });
+    }
   }
   const starRecruit = starCandidates.length > 0
     ? starCandidates[Math.floor(Math.random() * starCandidates.length)]
@@ -1374,16 +1394,38 @@ function buildStreet5v5Matchup() {
         });
       }
     } else {
-      DB.teams.forEach((t) => {
-        t.players.forEach((p) => {
-          const fn = (p.fullName || p.name || "").toLowerCase();
-          if (!usedOppIds.has(p.id) && !usedFullNames.has(fn) && p.pos === role && p.ovr >= 76 && p.ovr <= 89) {
-            cands.push({ player: p, teamName: t.name, teamId: t.id, emblem: t.emblem, role });
+      if (isStory5v5 && freeAgentCands && freeAgentCands.length > 0) {
+        freeAgentCands.forEach((c) => {
+          const fn = (c.player?.fullName || c.player?.name || "").toLowerCase();
+          if (!usedOppIds.has(c.player.id) && !usedFullNames.has(fn) && c.role === role) {
+            cands.push(c);
           }
         });
-      });
+      }
+      if (cands.length === 0) {
+        DB.teams.forEach((t) => {
+          t.players.forEach((p) => {
+            const fn = (p.fullName || p.name || "").toLowerCase();
+            if (!usedOppIds.has(p.id) && !usedFullNames.has(fn) && p.pos === role && p.ovr >= 76 && p.ovr <= 89) {
+              cands.push({
+                player: p,
+                teamName: isStory5v5 ? "Agente Livre (Sem Clube)" : t.name,
+                teamId: isStory5v5 ? "free_agent" : t.id,
+                emblem: isStory5v5 ? (UI.ffLogo || "") : t.emblem,
+                role
+              });
+            }
+          });
+        });
+      }
     }
-    const picked = cands[Math.floor(Math.random() * cands.length)] || { player: DB.teams[0].players[0], teamName: DB.teams[0].name, teamId: DB.teams[0].id, emblem: DB.teams[0].emblem, role };
+    const picked = cands[Math.floor(Math.random() * cands.length)] || {
+      player: DB.teams[0].players[0],
+      teamName: isStory5v5 ? "Agente Livre (Sem Clube)" : DB.teams[0].name,
+      teamId: isStory5v5 ? "free_agent" : DB.teams[0].id,
+      emblem: isStory5v5 ? (UI.ffLogo || "") : DB.teams[0].emblem,
+      role
+    };
     usedOppIds.add(picked.player.id);
     usedFullNames.add((picked.player.fullName || picked.player.name || "").toLowerCase());
     return picked;
@@ -1594,6 +1636,7 @@ function openBetweenMatchPrep(nextStageIdx, opts = {}) {
     appliedMsg: null,
     clash5v5: null,
     recruitCandidate: null,
+    pendingStarterSwap: null,
     riskTargetSlotId: null
   };
   if (typeof isBetaMode === "function" && isBetaMode() && typeof generateInitialRoundTeamChats === "function") {
@@ -2168,7 +2211,8 @@ function handleChoosePrepOption(choiceEvent, choiceIdx = -1) {
     prep.affectedPlayers = affected;
     const tierCls = nextL >= 3 ? "b-lvl" : nextL === 2 ? "b-tech" : "b-chem";
     const plotNoteScale = typeof resolveCityPlotsForLocation === "function" ? resolveCityPlotsForLocation(t, prep.locId, choiceEvent.title) : "";
-    prep.appliedMsg = `<span class="${tierCls}">${choiceEvent.title} (Nv. ${prevL} ➔ Nv. ${nextL}/${maxL})</span>: ${effectTxt} e <span class="b-pwr">+${pwr} Poder</span>.${plotNoteScale}`;
+    const scaleStatTxt = isStoryScale ? `<span class="b-pwr">+1 Status no elenco</span>` : `<span class="b-pwr">+${pwr} Poder</span>`;
+    prep.appliedMsg = `<span class="${tierCls}">${choiceEvent.title} (Nv. ${prevL} ➔ Nv. ${nextL}/${maxL})</span>: ${effectTxt} e ${scaleStatTxt}.${plotNoteScale}`;
     renderAll();
     return;
   }
@@ -2279,12 +2323,72 @@ function handleChoosePrepOption(choiceEvent, choiceIdx = -1) {
 
 function handleRecruitStarPlayer(starRecruit, replaceSlotId) {
   const t = state.tournament;
-  const prep = t.prep;
+  const prep = t?.prep;
   if (!prep || !starRecruit || !replaceSlotId) return;
 
   const oldPlayer = state.squad[replaceSlotId];
   const targetSlot = getSlots().find((s) => s.id === replaceSlotId);
   const targetRole = targetSlot?.role || starRecruit.player?.pos || starRecruit.role || "MF";
+  const isStory = typeof isStoryMode === "function" && isStoryMode() && state.storyRun;
+
+  if (isStory) {
+    const sr = state.storyRun;
+    if (!Array.isArray(sr.bench)) sr.bench = [];
+    if (sr.bench.length >= 5) {
+      prep.pendingStarterSwap = { slotId: replaceSlotId };
+      prep.phase = "RECRUIT_OFFER";
+      if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+      renderAll();
+      return;
+    }
+
+    const avgLvl = typeof getStorySquadAvgLevel === "function" ? getStorySquadAvgLevel() : 1;
+    const recruitLvl = Math.max(getPlayerLevel(oldPlayer), avgLvl, 1);
+    const newP = cloneFreshPlayerForSquad(
+      starRecruit.player,
+      {
+        id: starRecruit.teamId || "free_agent",
+        name: starRecruit.teamName || "Agente Livre (Sem Clube)",
+        emblem: starRecruit.emblem || UI.ffLogo || ""
+      },
+      recruitLvl
+    );
+    checkAndLearnLevelMoves(newP, targetRole);
+    if (starRecruit.previewKeshin) {
+      newP.keshin = { ...starRecruit.previewKeshin };
+    }
+    state.squad[replaceSlotId] = newP;
+    if (oldPlayer) {
+      sr.bench.push(oldPlayer);
+    }
+    const tac = getTactics();
+    if (oldPlayer?.id) {
+      if (tac.captainPlayerId === oldPlayer.id) tac.captainPlayerId = newP.id;
+      if (tac.acePlayerId === oldPlayer.id) tac.acePlayerId = null;
+    }
+    const rKey = typeof normalizeStoryPlayerKey === "function"
+      ? normalizeStoryPlayerKey(newP)
+      : String(newP.fullName || newP.name || "").trim().toLowerCase();
+    if (rKey) {
+      if (!Array.isArray(sr.usedFullNames)) sr.usedFullNames = [];
+      if (!sr.usedFullNames.includes(rKey)) sr.usedFullNames.push(rKey);
+    }
+    if (Array.isArray(sr.freeAgentPool)) {
+      sr.freeAgentPool = sr.freeAgentPool.filter((fa) => String(fa.id) !== String(starRecruit.player?.id));
+    }
+    const newStatus = typeof getPlayerAttrAvg === "function" ? getPlayerAttrAvg(newP, targetRole) : getEffectiveOvr(newP, targetRole);
+    prep.pendingStarterSwap = null;
+    prep.recruitCandidate = null;
+    prep.phase = "DONE";
+    prep.appliedMsg = oldPlayer
+      ? `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu o XI inicial e ${oldPlayer.name} foi para o Banco (${sr.bench.length}/5)!`
+      : `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu vaga no XI inicial!`;
+    t.prepBonuses.log.push(`Recrutou ${newP.name} (Nv.${recruitLvl})`);
+    if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+    renderAll();
+    return;
+  }
+
   const nextIdx = prep.nextStageIdx ?? t.stageIndex ?? 0;
   const stageTargetLvl = STAGE_OPPONENT_LEVELS[Math.min(nextIdx, STAGE_OPPONENT_LEVELS.length - 1)] || 1;
   const recruitLvl = Math.max(getPlayerLevel(oldPlayer), stageTargetLvl);
@@ -2302,11 +2406,88 @@ function handleRecruitStarPlayer(starRecruit, replaceSlotId) {
     getTactics().acePlayerId = null;
   }
   const newPwr = calcIndividualPlayerPower(newP, targetRole, recruitLvl);
+  prep.pendingStarterSwap = null;
   prep.phase = "DONE";
   prep.recruitCandidate = null;
   prep.appliedMsg = `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Poder ${newPwr}) entrou como titular no lugar de ${oldPlayer?.name || "titular"}!`;
   t.prepBonuses.log.push(`Recrutou ${newP.name} (Nv.${recruitLvl})`);
   renderAll();
+}
+
+function completeStoryStarterRecruitWithBenchCut(cutBenchIdx) {
+  const t = state.tournament;
+  const prep = t?.prep;
+  const sr = state.storyRun;
+  const starRecruit = prep?.recruitCandidate;
+  const replaceSlotId = prep?.pendingStarterSwap?.slotId;
+  if (!prep || !sr || !starRecruit || !replaceSlotId) return;
+  if (!Array.isArray(sr.bench)) sr.bench = [];
+
+  const oldPlayer = state.squad[replaceSlotId];
+  const targetSlot = getSlots().find((s) => s.id === replaceSlotId);
+  const targetRole = targetSlot?.role || starRecruit.player?.pos || starRecruit.role || "MF";
+  const avgLvl = typeof getStorySquadAvgLevel === "function" ? getStorySquadAvgLevel() : 1;
+  const recruitLvl = Math.max(getPlayerLevel(oldPlayer), avgLvl, 1);
+  const newP = cloneFreshPlayerForSquad(
+    starRecruit.player,
+    {
+      id: starRecruit.teamId || "free_agent",
+      name: starRecruit.teamName || "Agente Livre (Sem Clube)",
+      emblem: starRecruit.emblem || UI.ffLogo || ""
+    },
+    recruitLvl
+  );
+  checkAndLearnLevelMoves(newP, targetRole);
+  if (starRecruit.previewKeshin) {
+    newP.keshin = { ...starRecruit.previewKeshin };
+  }
+
+  let cutPlayerName = "";
+  if (typeof cutBenchIdx === "number" && cutBenchIdx >= 0 && cutBenchIdx < sr.bench.length) {
+    const cutPlayer = sr.bench[cutBenchIdx];
+    cutPlayerName = cutPlayer?.name || "reserva";
+    state.squad[replaceSlotId] = newP;
+    if (oldPlayer) {
+      sr.bench[cutBenchIdx] = oldPlayer;
+    } else {
+      sr.bench.splice(cutBenchIdx, 1);
+    }
+  } else if (cutBenchIdx === -1) {
+    state.squad[replaceSlotId] = newP;
+  } else {
+    return;
+  }
+
+  const tac = getTactics();
+  if (oldPlayer?.id) {
+    if (tac.captainPlayerId === oldPlayer.id) tac.captainPlayerId = newP.id;
+    if (tac.acePlayerId === oldPlayer.id) tac.acePlayerId = null;
+  }
+
+  const rKey = typeof normalizeStoryPlayerKey === "function"
+    ? normalizeStoryPlayerKey(newP)
+    : String(newP.fullName || newP.name || "").trim().toLowerCase();
+  if (rKey) {
+    if (!Array.isArray(sr.usedFullNames)) sr.usedFullNames = [];
+    if (!sr.usedFullNames.includes(rKey)) sr.usedFullNames.push(rKey);
+  }
+  if (Array.isArray(sr.freeAgentPool)) {
+    sr.freeAgentPool = sr.freeAgentPool.filter((fa) => String(fa.id) !== String(starRecruit.player?.id));
+  }
+
+  const newStatus = typeof getPlayerAttrAvg === "function" ? getPlayerAttrAvg(newP, targetRole) : getEffectiveOvr(newP, targetRole);
+  prep.pendingStarterSwap = null;
+  prep.recruitCandidate = null;
+  prep.phase = "DONE";
+  prep.appliedMsg = cutBenchIdx === -1
+    ? `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu a vaga titular e ${oldPlayer?.name || "o titular anterior"} foi dispensado (5 reservas mantidos)!`
+    : `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) entrou no XI inicial, ${oldPlayer?.name || "o titular anterior"} foi para o Banco (${sr.bench.length}/5) e ${cutPlayerName} foi dispensado!`;
+  t.prepBonuses.log.push(`Recrutou ${newP.name} (Nv.${recruitLvl})`);
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderAll();
+}
+if (typeof window !== "undefined") {
+  window.completeStoryStarterRecruitWithBenchCut = completeStoryStarterRecruitWithBenchCut;
 }
 
 function applyPrepCollectiveEvent(event) {
@@ -9320,6 +9501,14 @@ function spawnProceduralBetaChat(t = state.tournament, forcedKind = null, opts =
     appliedConfigChanges: []
   };
 
+  if (!Array.isArray(t.chatTemplateHistory)) t.chatTemplateHistory = [];
+  if (gen.id) {
+    t.chatTemplateHistory.push(gen.id);
+    if (t.chatTemplateHistory.length > 24) {
+      t.chatTemplateHistory = t.chatTemplateHistory.slice(-24);
+    }
+  }
+
   prep.teamChats.push(chatObj);
   return chatObj;
 }
@@ -9549,26 +9738,53 @@ function generateInitialRoundTeamChats(t = state.tournament) {
   if (created.length === 0 && t.lastMatchMemory && !t.lastMatchMemory.consumed) {
     const lm = t.lastMatchMemory;
     lm.consumed = true;
+    const goalDiff = Number(lm.goalDiff) || 0;
+    const lastWasBlowoutWin = t._lastPostMatchKind === "POST_MATCH_BLOWOUT";
+    const lastWasBlowoutLoss = t._lastPostMatchKind === "POST_MATCH_BLOWOUT_LOSS";
+    const heroEligible = (Number(lm.topScorerGoals) || 0) >= 2;
+    const gkWallEligible = Boolean(lm.cleanSheet && lm.won);
+    const shouldAltFromBlowout = lastWasBlowoutWin && (heroEligible || gkWallEligible);
+
     if (Array.isArray(lm.breakthroughs) && lm.breakthroughs.length > 0 && typeof spawnProceduralBetaChat === "function") {
       const ch = spawnProceduralBetaChat(t, "POST_MATCH_BREAKTHROUGH", {
         extraCtx: { lastMatch: lm, breakthrough: lm.breakthroughs[0] }
       });
-      if (ch) created.push(ch);
+      if (ch) {
+        created.push(ch);
+        t._lastPostMatchKind = "POST_MATCH_BREAKTHROUGH";
+      }
     } else if (lm.ballHogIncident && Math.random() < 0.85 && typeof spawnProceduralBetaChat === "function") {
       const ch = spawnProceduralBetaChat(t, "POST_MATCH_BALL_HOG", {
         extraCtx: { lastMatch: lm, ballHogIncident: lm.ballHogIncident }
       });
-      if (ch) created.push(ch);
+      if (ch) {
+        created.push(ch);
+        t._lastPostMatchKind = "POST_MATCH_BALL_HOG";
+      }
     } else if (lm.wasComeback && Math.random() < 0.85 && typeof spawnProceduralBetaChat === "function") {
       const ch = spawnProceduralBetaChat(t, "POST_MATCH_COMEBACK", {
         extraCtx: { lastMatch: lm }
       });
-      if (ch) created.push(ch);
-    } else if (lm.won && (lm.goalDiff || 0) >= 3 && Math.random() < 0.72 && typeof spawnProceduralBetaChat === "function") {
+      if (ch) {
+        created.push(ch);
+        t._lastPostMatchKind = "POST_MATCH_COMEBACK";
+      }
+    } else if (lm.won && goalDiff >= 3 && !shouldAltFromBlowout && Math.random() < 0.72 && typeof spawnProceduralBetaChat === "function") {
       const ch = spawnProceduralBetaChat(t, "POST_MATCH_BLOWOUT", {
         extraCtx: { lastMatch: lm }
       });
-      if (ch) created.push(ch);
+      if (ch) {
+        created.push(ch);
+        t._lastPostMatchKind = "POST_MATCH_BLOWOUT";
+      }
+    } else if (!lm.won && goalDiff <= -3 && !lastWasBlowoutLoss && Math.random() < 0.78 && typeof spawnProceduralBetaChat === "function") {
+      const ch = spawnProceduralBetaChat(t, "POST_MATCH_BLOWOUT_LOSS", {
+        extraCtx: { lastMatch: lm }
+      });
+      if (ch) {
+        created.push(ch);
+        t._lastPostMatchKind = "POST_MATCH_BLOWOUT_LOSS";
+      }
     }
     if (created.length === 0) {
       let matchTrigger = null;
@@ -9578,12 +9794,20 @@ function generateInitialRoundTeamChats(t = state.tournament) {
       } else if (lm.viaPenalties && lm.won && Math.random() < 0.72) {
         matchTrigger = "POST_MATCH_PENALTIES";
         if (lm.gkHeroId) prefIds.push(lm.gkHeroId);
-      } else if (!lm.won && !lm.isDraw && Math.random() < 0.65) {
+      } else if (!lm.won && !lm.isDraw && ((lastWasBlowoutLoss && goalDiff <= -3) || Math.random() < 0.65)) {
         matchTrigger = "POST_MATCH_LOSS";
-      } else if (lm.topScorerGoals >= 2 && Math.random() < 0.60) {
+      } else if (shouldAltFromBlowout) {
+        if (heroEligible && (!gkWallEligible || Math.random() < 0.62)) {
+          matchTrigger = "POST_MATCH_HERO";
+          if (lm.topScorerId) prefIds.push(lm.topScorerId);
+        } else if (gkWallEligible) {
+          matchTrigger = "POST_MATCH_GK_WALL";
+          if (lm.gkHeroId) prefIds.push(lm.gkHeroId);
+        }
+      } else if (heroEligible && Math.random() < 0.60) {
         matchTrigger = "POST_MATCH_HERO";
         if (lm.topScorerId) prefIds.push(lm.topScorerId);
-      } else if (lm.cleanSheet && lm.won && Math.random() < 0.45) {
+      } else if (gkWallEligible && Math.random() < 0.45) {
         matchTrigger = "POST_MATCH_GK_WALL";
         if (lm.gkHeroId) prefIds.push(lm.gkHeroId);
       }
@@ -9592,7 +9816,13 @@ function generateInitialRoundTeamChats(t = state.tournament) {
           preferredPlayerIds: prefIds,
           extraCtx: { lastMatch: lm }
         });
-        if (ch) created.push(ch);
+        if (ch) {
+          created.push(ch);
+          t._lastPostMatchKind = matchTrigger;
+        }
+      }
+      if (created.length === 0) {
+        t._lastPostMatchKind = null;
       }
     }
   }
@@ -10390,8 +10620,15 @@ function runStreet5v5Challenge() {
         };
       });
 
+      const isStory5v5Done = typeof isStoryMode === "function" && isStoryMode();
       t.prepBonuses.xp += totalXpGiven;
-      t.prepBonuses.power += pwr;
+      if (isStory5v5Done) {
+        if (won && typeof applyStorySquadAttrGain === "function") {
+          applyStorySquadAttrGain(1);
+        }
+      } else {
+        t.prepBonuses.power += pwr;
+      }
       t.prepBonuses.log.push(`5x5 Margem do Rio (${finishedSt.userScore}x${finishedSt.oppScore})`);
       let drinkMsg = "";
       if (won) {
@@ -10428,12 +10665,17 @@ function runStreet5v5Challenge() {
       if (won && c5.starRecruit) {
         prep.phase = "RECRUIT_OFFER";
         prep.recruitCandidate = c5.starRecruit;
+        prep.pendingStarterSwap = null;
         prep.appliedMsg = `Vitória épica por Gol de Ouro (1 x 0${scorerName ? ` · ${scorerName}` : ""})! Os 5 participantes ganharam +95 a +115 XP${drinkMsg} e o craque rival ${c5.starRecruit.player.name} (OVR ${c5.starRecruit.player.ovr}) quer se juntar ao ${typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team"}!${plotNote5v5}`;
       } else {
         prep.phase = "DONE";
         prep.appliedMsg = (won
-          ? `Vitória por Gol de Ouro (1 x 0${scorerName ? ` · ${scorerName}` : ""})! Todos os 5 participantes ganharam +95 a +115 XP${drinkMsg} e o time ganhou +${pwr} Poder!`
-          : `Os Desafiantes venceram o Gol de Ouro (0 x 1). O time sentiu a pressão (-20 Poder), mas ganhou +${totalXpGiven} XP de aprendizado.`) + plotNote5v5;
+          ? (isStory5v5Done
+            ? `Vitória por Gol de Ouro (1 x 0${scorerName ? ` · ${scorerName}` : ""})! Todos os 5 participantes ganharam +95 a +115 XP${drinkMsg} e o elenco ganhou +1 Status!`
+            : `Vitória por Gol de Ouro (1 x 0${scorerName ? ` · ${scorerName}` : ""})! Todos os 5 participantes ganharam +95 a +115 XP${drinkMsg} e o time ganhou +${pwr} Poder!`)
+          : (isStory5v5Done
+            ? `Os Desafiantes venceram o Gol de Ouro (0 x 1). O time sentiu o revés, mas ganhou +${totalXpGiven} XP de aprendizado.`
+            : `Os Desafiantes venceram o Gol de Ouro (0 x 1). O time sentiu a pressão (-20 Poder), mas ganhou +${totalXpGiven} XP de aprendizado.`)) + plotNote5v5;
       }
       renderAll();
     }
@@ -11100,6 +11342,311 @@ function buildOpponentScoutCardHTML(nextStage, stageIdx) {
   `;
 }
 
+function buildInaZapShellHTML(threads = [], activeChatId = null, t = state.tournament, opts = {}) {
+  const list = Array.isArray(threads) ? threads : [];
+  const activeChat = list.find((c) => c && c.id === activeChatId) || list[0] || null;
+  const unreadThreads = list.filter((c) => c && !c.resolved);
+  const nextUnread = unreadThreads.find((c) => c.id !== activeChat?.id) || null;
+  const closeRaw = opts.closeLabel || "";
+  const backShortLabel = opts.backShortLabel || (closeRaw ? (closeRaw.startsWith("←") ? closeRaw : `← ${closeRaw}`) : "← Mapa");
+  const backFullLabel = opts.backFullLabel || (closeRaw ? (closeRaw.startsWith("←") ? closeRaw : `← ${closeRaw}`) : "← Voltar ao Mapa");
+  const emptyTitle = opts.sidebarBrandText || opts.emptyTitle || "InaZap • Vestiário";
+  const emptyMsg = opts.emptyMsg || "Nenhuma conversa ativa nesta rodada no momento.";
+  const showFormationBtn = opts.showFormationBtn !== false;
+  const showRespectPill = opts.hideRespectPill !== true;
+
+  const resolveZapSprite = (obj) => {
+    if (obj?.speakerSprite) return obj.speakerSprite;
+    if (obj?.sprite) return obj.sprite;
+    if (obj?.slotId && state.squad?.[obj.slotId]) {
+      return getPlayerFormSprite(state.squad[obj.slotId], obj.roleLabel || obj.roleTag || "MF");
+    }
+    const nm = String(obj?.speakerName || obj?.name || "").trim();
+    if (nm) {
+      const sqHit = Object.values(state.squad || {}).find((p) => p && p.name === nm);
+      if (sqHit) return getPlayerFormSprite(sqHit, obj.roleLabel || obj.roleTag || sqHit.pos || "MF");
+    }
+    return "";
+  };
+
+  const sidebarThreadsHTML = list
+    .map((ch) => {
+      const isAct = activeChat && ch.id === activeChat.id;
+      const firstPt = (ch.participants || [])[0];
+      const firstSpr = resolveZapSprite(firstPt);
+      const lastMsg = Array.isArray(ch.messages) && ch.messages.length > 0 ? ch.messages[ch.messages.length - 1] : null;
+      const rawSnip = String(lastMsg?.text || "").replace(/<[^>]+>/g, "");
+      const snippet = rawSnip.length > 44 ? `${rawSnip.slice(0, 44)}...` : rawSnip;
+      const lastTime = lastMsg?.time || "15:20";
+      const rowTitle = ch.topicTitle || ch.title || ch.topicTag || ch.categoryLabel || "Vestiário";
+      return `
+        <button type="button" class="wpp-thread-row ${isAct ? "is-active" : ""} ${ch.resolved ? "is-resolved" : "is-unread"}" data-chat-thread-id="${escapeHtmlAttr(ch.id)}">
+          <div class="wpp-thread-avatar-wrap">
+            ${firstSpr ? `<img class="wpp-thread-avatar" src="${firstSpr}" alt="${escapeHtmlAttr(firstPt?.name || "")}" />` : `<span class="wpp-thread-avatar-fallback">${ch.categoryIcon || "💬"}</span>`}
+            <span class="wpp-thread-cat-mini">${ch.categoryIcon || "💬"}</span>
+          </div>
+          <div class="wpp-thread-info">
+            <div class="wpp-thread-top">
+              <span class="wpp-thread-title">${escapeHtml(rowTitle)}</span>
+              <span class="wpp-thread-time">${escapeHtml(lastTime)}</span>
+            </div>
+            <div class="wpp-thread-bottom">
+              <span class="wpp-thread-snippet">${escapeHtml(snippet)}</span>
+              ${ch.resolved ? `<span class="wpp-checks is-read">✓✓</span>` : `<span class="wpp-unread-count">1</span>`}
+            </div>
+          </div>
+        </button>
+      `;
+    })
+    .join("");
+
+  if (!activeChat) {
+    return `
+      <div class="wpp-shell">
+        <div class="wpp-main" style="width:100%;">
+          <div class="wpp-topbar">
+            <div class="wpp-topbar-title">${escapeHtml(emptyTitle)}</div>
+            <button type="button" class="wpp-back-btn" id="btn-close-map-chats">${escapeHtml(backFullLabel)}</button>
+          </div>
+          <div class="wpp-feed" id="wpp-chat-feed">
+            <div class="wpp-sys-row"><span class="wpp-sys-pill">${escapeHtml(emptyMsg)}</span></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  const namesSubtitle = (activeChat.participants || []).map((pt) => `${pt.name} (${pt.roleLabel})`).join(", ");
+  const ptList = activeChat.participants || [];
+  const headerAvatarsHTML =
+    ptList
+      .slice(0, 4)
+      .map((pt) => {
+        const spr = resolveZapSprite(pt);
+        return spr ? `<img src="${spr}" alt="${escapeHtmlAttr(pt.name)}" />` : "";
+      })
+      .join("") +
+    (ptList.length > 4 ? `<span class="wpp-topbar-more">+${ptList.length - 4}</span>` : "");
+  const senderPaletteClass = ["is-c0", "is-c1", "is-c2", "is-c3", "is-c4"];
+  const animFrom = Number.isInteger(activeChat._animFromIdx) ? activeChat._animFromIdx : -1;
+  const animMode = activeChat._animMode || "";
+  activeChat._animFromIdx = null;
+  activeChat._animMode = null;
+
+  const feedHTML = (activeChat.messages || [])
+    .map((m, mIdx) => {
+      const hideCls = animFrom >= 0 && mIdx >= animFrom ? " is-wpp-hidden" : "";
+      const mSprite = resolveZapSprite(m);
+      const msgAttrs = `data-msg-idx="${mIdx}" data-msg-role="${escapeHtmlAttr(m.speakerRole || "PLAYER")}" data-speaker-name="${escapeHtmlAttr(m.speakerName || "")}" data-speaker-sprite="${escapeHtmlAttr(mSprite)}"`;
+      if (m.speakerRole === "SYSTEM") {
+        return `<div class="wpp-sys-row${hideCls}" ${msgAttrs}><span class="wpp-sys-pill">${m.text}</span></div>`;
+      }
+      if (m.speakerRole === "COACH") {
+        return `
+          <div class="wpp-row is-out${hideCls}" ${msgAttrs}>
+            <div class="wpp-bubble is-out">
+              <div class="wpp-bubble-text">${m.text}</div>
+              <div class="wpp-bubble-meta">
+                <span>${m.time || "15:25"}</span>
+                <span class="wpp-checks is-read">✓✓</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      const cIdx = Math.max(0, Number(m.senderIdx) || 0) % 5;
+      const quoteHTML = m.quote?.text
+        ? `
+          <div class="wpp-quoted">
+            <div class="wpp-quoted-name">${m.quote.speakerName || ""}</div>
+            <div class="wpp-quoted-txt">${m.quote.text}</div>
+          </div>
+        `
+        : "";
+      const toneBadge = m.tone === "toxic" ? " is-toxic" : m.tone === "hype" ? " is-hype" : m.tone === "idea" ? " is-idea" : "";
+      const reactionsHTML = Array.isArray(m.reactions) && m.reactions.length > 0
+        ? `<div class="wpp-reactions-row">${m.reactions
+            .map((r) => `<span class="wpp-reaction-pill">${r.emoji}${Number(r.count) > 1 ? `<span class="wpp-reaction-count">${r.count}</span>` : ""}</span>`)
+            .join("")}</div>`
+        : "";
+      const hasReactCls = reactionsHTML ? " has-reactions" : "";
+      return `
+        <div class="wpp-row is-in ${toneBadge}${hasReactCls}${hideCls}" ${msgAttrs}>
+          ${mSprite ? `<img class="wpp-msg-avatar" src="${mSprite}" alt="${escapeHtmlAttr(m.speakerName || "")}" />` : ""}
+          <div class="wpp-bubble is-in ${senderPaletteClass[cIdx]}">
+            <div class="wpp-msg-head">
+              <span class="wpp-msg-author">${m.speakerName}</span>
+              ${m.roleTag ? `<span class="wpp-msg-role">${m.roleTag}</span>` : ""}
+            </div>
+            ${quoteHTML}
+            <div class="wpp-bubble-text">${m.text}</div>
+            <div class="wpp-bubble-meta">
+              <span>${m.time || "15:21"}</span>
+            </div>
+            ${reactionsHTML}
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  const coopBannerHTML = activeChat.learnedCoop?.learned
+    ? `
+      <div id="wpp-coop-banner" class="synergy-coop-learned-banner${animFrom >= 0 ? " is-wpp-hidden" : ""}">
+        <div style="font-size:0.7rem; font-weight:900; color:#fde047; text-transform:uppercase; letter-spacing:0.4px; display:flex; align-items:center; gap:5px;">
+          ${typeof buildInazumaBoltSVG === "function" ? buildInazumaBoltSVG("inline-svg-icon") : ""} Nova Técnica em ${activeChat.learnedCoop.tier === "TRIO" ? "Trio" : "Dupla"} Desbloqueada!
+        </div>
+        <div style="font-size:0.96rem; font-weight:900; color:#fff; margin-top:2px;">
+          ${activeChat.learnedCoop.move} <span style="font-size:0.74rem; color:#93c5fd;">(${activeChat.learnedCoop.cat})</span>
+        </div>
+        <div style="font-size:0.68rem; color:#cbd5e1; margin-top:2px;">
+          Aprendida por: <strong>${(activeChat.learnedCoop.recipientNames || []).join(" &amp; ")}</strong>
+        </div>
+      </div>
+    `
+    : "";
+
+  const qualCls =
+    activeChat.interactionMode === "AUTO_COMPLETE"
+      ? (activeChat.outcomeQuality === "POOR" ? "is-poor" : "is-auto")
+      : activeChat.outcomeQuality === "TRADEOFF"
+      ? "is-tradeoff"
+      : activeChat.outcomeQuality === "GREAT"
+      ? "is-great"
+      : activeChat.outcomeQuality === "POOR"
+      ? "is-poor"
+      : "is-good";
+  const modeBadgeHTML =
+    activeChat.interactionMode === "AUTO_COMPLETE"
+      ? `<span class="wpp-mode-pill">${typeof uiAssetIconHTML === "function" ? uiAssetIconHTML("itemMisangaFriend", "", "inline-ui-icon") : ""} Completa</span>`
+      : activeChat.interactionMode === "DILEMMA"
+      ? `<span class="wpp-mode-pill is-dilemma">${typeof uiAssetIconHTML === "function" ? uiAssetIconHTML("whistleIcon", "", "inline-ui-icon") : ""} Dilema</span>`
+      : "";
+
+  const sendIconSVG = `
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+      <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+    </svg>
+  `;
+  const emojiIconSVG = `
+    <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
+      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-3.5-9c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm7 0c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/>
+    </svg>
+  `;
+
+  const composerHTML = activeChat.resolved
+    ? `
+      <div class="wpp-composer-zone">
+        <div id="wpp-resolved-bar" class="wpp-resolved-bar${animFrom >= 0 ? " is-wpp-hidden" : ""}">
+          <div class="synergy-outcome-card ${qualCls}">${activeChat.outcomeSummary || ""}</div>
+          <div class="wpp-resolved-actions">
+            ${showFormationBtn && activeChat.needsFormationAdjust
+              ? `<button type="button" class="ie-cmd-btn ie-cmd-blue" id="btn-chat-open-formation"><span class="btn-inline-flex">${typeof formationIconHTML === "function" ? formationIconHTML("inline-ui-icon") : ""} Ajustar Formação e Escalação</span></button>`
+              : ""}
+            ${nextUnread
+              ? `<button type="button" class="ie-cmd-btn ie-cmd-gold" id="btn-next-unread-chat" data-next-chat-id="${nextUnread.id}"><span>Próxima Conversa (${unreadThreads.length}) →</span></button>`
+              : ""}
+            <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-close-map-chats-footer">
+              <span>${backFullLabel}</span>
+            </button>
+          </div>
+        </div>
+        <div class="wpp-fake-bar is-sent">
+          <span class="wpp-fake-emoji">${emojiIconSVG}</span>
+          <div class="wpp-fake-input" id="wpp-fake-input-preview">${activeChat.interactionMode === "AUTO_COMPLETE" ? "Conversa concluída pelo elenco ✓✓" : "Orientação enviada ao grupo ✓✓"}</div>
+          <span class="wpp-fake-send-circle">${sendIconSVG}</span>
+        </div>
+      </div>
+    `
+    : `
+      <div class="wpp-composer-zone">
+        <div id="wpp-reply-drawer" class="wpp-reply-drawer${animFrom >= 0 ? " is-wpp-hidden" : ""}">
+          ${(activeChat.choices || [])
+            .map(
+              (ch, idx) => `
+                <button type="button" class="wpp-reply-option" data-chat-choice="${idx}" data-preview-line="${escapeHtmlAttr(ch.coachLine || ch.label)}">
+                  <div class="wpp-reply-main">
+                    <span class="wpp-reply-text">${ch.label}</span>
+                    <span class="wpp-reply-tags">
+                      ${ch.configTag ? `<span class="wpp-config-tag">${ch.configTag}</span>` : ""}
+                      <span class="wpp-approach-tag">${ch.approachTag || "Orientar"}</span>
+                    </span>
+                  </div>
+                  <span class="wpp-reply-arrow">${sendIconSVG}</span>
+                </button>
+              `
+            )
+            .join("")}
+        </div>
+        <div class="wpp-fake-bar">
+          <span class="wpp-fake-emoji">${emojiIconSVG}</span>
+          <div class="wpp-fake-input" id="wpp-fake-input-preview" data-placeholder="Toque em uma resposta acima para enviar...">Toque em uma resposta acima para enviar...</div>
+          <span class="wpp-fake-send-circle">${sendIconSVG}</span>
+        </div>
+      </div>
+    `;
+
+  const dateBanner = opts.dateBanner || opts.datePillText || `HOJE • PRÉ-JOGO VS ${String(activeChat.oppName || "RIVAL").toUpperCase()}`;
+  const headerTitle = activeChat.topicTitle || activeChat.title || "Papo de Vestiário";
+  const headerSub = activeChat.oppName ? `${namesSubtitle} • vs ${activeChat.oppName}` : namesSubtitle;
+
+  return `
+    <div class="wpp-shell">
+      <aside class="wpp-sidebar">
+        <div class="wpp-sidebar-head">
+          <div class="wpp-sidebar-brand">
+            <span class="wpp-brand-dot"></span>
+            <span>${emptyTitle}</span>
+            ${unreadThreads.length > 0 ? `<span class="wpp-brand-unread">${unreadThreads.length}</span>` : ""}
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            ${showRespectPill && typeof getCoachRespectInfo === "function"
+              ? (() => {
+                  const ri = getCoachRespectInfo(t);
+                  return `<span class="wpp-respect-pill is-${ri.tier.toLowerCase()}" title="Respeito do elenco com o técnico (${ri.label}). Abaixo de 45% jogadores podem desobedecer ordens em campo!">${ri.icon} Respeito ${ri.value}% • ${ri.label}</span>`;
+                })()
+              : ""}
+            <button type="button" class="wpp-back-btn" id="btn-close-map-chats">${backShortLabel}</button>
+          </div>
+        </div>
+        <div class="wpp-thread-list">${sidebarThreadsHTML}</div>
+      </aside>
+      <section class="wpp-main">
+        <div class="wpp-topbar">
+          <div class="wpp-topbar-left">
+            <button type="button" class="wpp-back-btn is-mobile-back" id="btn-close-map-chats-top">←</button>
+            <div class="wpp-topbar-avatars">${headerAvatarsHTML}</div>
+            <div class="wpp-topbar-meta">
+              <div class="wpp-topbar-title">${escapeHtml(headerTitle)}</div>
+              <div class="wpp-topbar-sub">${escapeHtml(headerSub)}</div>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+            ${modeBadgeHTML}
+            <span class="synergy-climate-badge ${activeChat.badgeClass || "is-neutral"}">${activeChat.categoryIcon || "💬"} ${activeChat.topicTag || activeChat.categoryLabel || "Resenha"}</span>
+          </div>
+        </div>
+        <div class="wpp-feed" id="wpp-chat-feed" data-anim-from="${animFrom}" data-anim-mode="${animMode}">
+          <div class="wpp-sys-row"><span class="wpp-sys-pill is-date">${dateBanner}</span></div>
+          ${feedHTML}
+          <div class="wpp-typing-row" id="wpp-typing-indicator" style="display:none;">
+            <img class="wpp-msg-avatar wpp-typing-avatar" id="wpp-typing-avatar" src="" alt="" style="display:none;" />
+            <div class="wpp-typing-bubble">
+              <span class="wpp-typing-name" id="wpp-typing-name">Digitando</span>
+              <span class="wpp-typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+            </div>
+          </div>
+          ${coopBannerHTML}
+        </div>
+        ${composerHTML}
+      </section>
+    </div>
+  `;
+}
+if (typeof window !== "undefined") {
+  window.buildInaZapShellHTML = buildInaZapShellHTML;
+}
+
 function buildBetweenMatchPrepHTML(t, stats) {
   const prep = t.prep;
   const nextStage = t.stages[prep.nextStageIdx];
@@ -11177,9 +11724,6 @@ function buildBetweenMatchPrepHTML(t, stats) {
     } else {
       if (hasBracketOrGroup) {
         prepTabs.push({ key: "comp", label: t.worldUnlocked && t.worldGroup && prep.nextStageIdx <= 6 ? "Grupo & Chave" : "Chaveamento" });
-      }
-      if (isBeta && betaChatsList.length > 0) {
-        prepTabs.push({ key: "chat", label: "InaZap", badge: unreadBetaChats > 0 ? unreadBetaChats : null });
       }
     }
     const activeTab = prepTabs.some((tb) => tb.key === prep.activeTab) ? prep.activeTab : "city";
@@ -11493,112 +12037,190 @@ function buildBetweenMatchPrepHTML(t, stats) {
       : `<div class="prep-recruit-keshin-pill" style="opacity:0.78; border-color:rgba(148,163,184,0.35); background:rgba(15,23,42,0.55); color:#cbd5e1;"><span>Espírito Guerreiro: Nenhum (pode despertar depois)</span></div>`;
     const isStoryFreeAgent = typeof isStoryMode === "function" && isStoryMode() && state.storyRun;
     const curBench = isStoryFreeAgent && Array.isArray(state.storyRun.bench) ? state.storyRun.bench : [];
-    const benchRecruitBlockHTML = isStoryFreeAgent
-      ? curBench.length < 5
-        ? `
-          <div class="story-recruit-bench-box">
-            <div>
-              <strong>Vaga Aberta no Banco de Reservas (${curBench.length}/5)</strong>
-              <span>Contrate o agente livre ${escapeHtml(recPlayer.name)} direto para o banco sem precisar tirar ninguém dos 11 titulares!</span>
+    const pendingSwapSlotId = isStoryFreeAgent && prep.pendingStarterSwap?.slotId ? prep.pendingStarterSwap.slotId : null;
+    const pendingSwapOldPlayer = pendingSwapSlotId ? state.squad?.[pendingSwapSlotId] : null;
+    const pendingSwapSlot = pendingSwapSlotId ? getSlots().find((s) => s.id === pendingSwapSlotId) : null;
+    const isCityScoutOffer = isStoryFreeAgent && prep.event?.kind === "STORY_CITY_SCOUT";
+
+    if (pendingSwapSlotId && pendingSwapOldPlayer) {
+      const oldStatus = typeof getPlayerAttrAvg === "function"
+        ? getPlayerAttrAvg(pendingSwapOldPlayer, pendingSwapSlot?.role || pendingSwapOldPlayer.pos || "MF")
+        : getEffectiveOvr(pendingSwapOldPlayer, pendingSwapSlot?.role || pendingSwapOldPlayer.pos || "MF");
+      const oldLvl = getPlayerLevel(pendingSwapOldPlayer);
+      bodyHTML = `
+        <div class="prep-recruit-container">
+          <div class="prep-recruit-hero">
+            <div class="prep-recruit-badge">⭐ BANCO COMPLETO (5/5) • ESCOLHA DE ELENCO ⭐</div>
+            <div style="font-size:1.1rem; font-weight:900; color:#fff; margin-top:6px;">
+              ${escapeHtml(recPlayer.name)} assumirá a vaga de ${escapeHtml(pendingSwapOldPlayer.name)} no XI inicial!
             </div>
-            <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-recruit-to-bench">
-              <span>Contratar para o Banco (${curBench.length + 1}/5) ▶</span>
-            </button>
+            <div style="font-size:0.78rem; color:#cbd5e1; max-width:620px; margin:4px auto 0;">
+              ${escapeHtml(pendingSwapOldPlayer.name)} (Nv.${oldLvl} • Status ${oldStatus}) sairá dos 11 titulares e o Banco já está com 5/5 reservas. Escolha qual reserva dispensar para abrir vaga no Banco, ou dispense ${escapeHtml(pendingSwapOldPlayer.name)} diretamente:
+            </div>
           </div>
-        `
-        : `
+
+          <div class="prep-recruit-card-preview">
+            <img class="prep-recruit-img" src="${getPlayerFormSprite(pendingSwapOldPlayer, pendingSwapSlot?.role || pendingSwapOldPlayer.pos || "MF")}" alt="${escapeHtml(pendingSwapOldPlayer.name)}" />
+            <div>
+              <div style="font-size:0.7rem; font-weight:900; color:#facc15; text-transform:uppercase;">Titular indo para o Banco</div>
+              <div style="font-size:1.02rem; font-weight:900; color:#fff;">${escapeHtml(pendingSwapOldPlayer.name)}</div>
+              <div style="font-size:0.78rem; font-weight:800; color:#93c5fd;">${posIconHTML(pendingSwapSlot?.role || pendingSwapOldPlayer.pos || "MF", true)} OVR ${getEffectiveOvr(pendingSwapOldPlayer, pendingSwapSlot?.role || pendingSwapOldPlayer.pos || "MF")} • Nv.${oldLvl} • Status ${oldStatus}</div>
+            </div>
+          </div>
+
           <div class="story-recruit-bench-full">
             <div style="font-size:0.78rem; font-weight:800; color:#facc15; margin-bottom:6px;">
-              Banco Completo (5/5) — clique em um reserva para substituí-lo por ${escapeHtml(recPlayer.name)}:
+              Clique em 1 dos 5 reservas abaixo para dispensá-lo e mover ${escapeHtml(pendingSwapOldPlayer.name)} para o Banco:
             </div>
             <div class="story-bench-grid">
               ${curBench
-                .map(
-                  (bp, bIdx) => `
-                <button type="button" class="story-bench-card is-swap-target" data-recruit-replace-bench="${bIdx}">
+                .map((bp, bIdx) => {
+                  const bpLvl = getPlayerLevel(bp);
+                  const bpStatus = typeof getPlayerAttrAvg === "function" ? getPlayerAttrAvg(bp, bp.pos || "MF") : bp.ovr;
+                  return `
+                <button type="button" class="story-bench-card is-swap-target" data-recruit-cut-bench="${bIdx}">
                   <img class="story-bench-avatar" src="${getPlayerFormSprite(bp, bp.pos || "MF")}" alt="${escapeHtml(bp.name)}" />
                   <div class="story-bench-info">
                     <div class="story-bench-name">${posIconHTML(bp.pos || "MF", true)} <span>${escapeHtml(bp.name)}</span></div>
-                    <div class="story-bench-meta">OVR ${bp.ovr} • Substituir reserva</div>
+                    <div class="story-bench-meta">OVR ${bp.ovr} • Nv.${bpLvl} • Status ${bpStatus} • Dispensar</div>
                   </div>
                 </button>
-              `
-                )
+              `;
+                })
                 .join("")}
             </div>
           </div>
-        `
-      : "";
-    const isCityScoutOffer = isStoryFreeAgent && prep.event?.kind === "STORY_CITY_SCOUT";
-    bodyHTML = `
-      <div class="prep-recruit-container">
-        <div class="prep-recruit-hero">
-          <div class="prep-recruit-badge">⭐ ${isCityScoutOffer ? "OLHEIRO NA CIDADE • AGENTE LIVRE + TREINO" : isStoryFreeAgent ? "PENEIRA 5x5 • AGENTE LIVRE DISPONÍVEL" : "OPORTUNIDADE DE RECRUTAMENTO DE CRAQUE"} ⭐</div>
-          <div style="font-size:1.15rem; font-weight:900; color:#fff; margin-top:6px;">
-            ${recPlayer.name} (OVR ${recPlayer.ovr} · ${recPlayer.pos}) quer jogar no seu time!
-          </div>
-          <div style="font-size:0.78rem; color:#cbd5e1; max-width:620px; margin:4px auto 0;">
-            ${
-              isCityScoutOffer
-                ? `${prep.appliedMsg || "3 titulares ganharam Poder e XP na cidade!"} Além disso, este agente livre aceitou assinar para o banco (${curBench.length}/5) ou assumir vaga titular:`
-                : isStoryFreeAgent
-                ? `Após a vitória no 5x5, este agente livre sem clube se apresentou para assinar contrato com sua equipe. Contrate para o banco (${curBench.length}/5) ou assuma como titular!`
-                : `Após a vitória no 5x5, este craque do ${rec.teamName} reconheceu a força da sua equipe e quer uma vaga como titular. Selecione quem você deseja substituir no seu time principal:`
-            }
+
+          <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:16px;">
+            <button type="button" class="ie-cmd-btn ie-cmd-red" id="btn-recruit-release-starter">
+              <span>Dispensar ${escapeHtml(pendingSwapOldPlayer.name)} e manter os 5 reservas</span>
+            </button>
+            <button type="button" class="ie-cmd-btn" id="btn-cancel-starter-swap" style="background:#334155;">
+              <span>← Escolher outro titular</span>
+            </button>
           </div>
         </div>
-
-        <div class="prep-recruit-card-preview">
-          <img class="prep-recruit-img" src="${recPlayer.sprite}" alt="${recPlayer.name}" />
-          <div>
-            <div style="font-size:1.05rem; font-weight:900; color:#fde047;">${recPlayer.name}</div>
-            <div style="font-size:0.78rem; font-weight:800; color:#93c5fd;">${posIconHTML(recPlayer.pos, true)} OVR ${recPlayer.ovr} • ${rec.teamName}</div>
-            <div class="prep-recruit-moves">${recMovesHTML || `<span class="prep-recruit-move-chip">${escapeHtml(recPlayer.hissatsu || "Super Técnica")}</span>`}</div>
-            ${recKeshinHTML}
+      `;
+    } else {
+      const benchRecruitBlockHTML = isStoryFreeAgent
+        ? curBench.length < 5
+          ? `
+            <div class="story-recruit-bench-box">
+              <div>
+                <strong>Vaga Aberta no Banco de Reservas (${curBench.length}/5)</strong>
+                <span>Contrate o agente livre ${escapeHtml(recPlayer.name)} direto para o banco sem precisar tirar ninguém dos 11 titulares!</span>
+              </div>
+              <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-recruit-to-bench">
+                <span>Contratar para o Banco (${curBench.length + 1}/5) ▶</span>
+              </button>
+            </div>
+          `
+          : `
+            <div class="story-recruit-bench-full">
+              <div style="font-size:0.78rem; font-weight:800; color:#facc15; margin-bottom:6px;">
+                Banco Completo (5/5) — clique em um reserva para substituí-lo por ${escapeHtml(recPlayer.name)}:
+              </div>
+              <div class="story-bench-grid">
+                ${curBench
+                  .map((bp, bIdx) => {
+                    const bpStatus = typeof getPlayerAttrAvg === "function" ? getPlayerAttrAvg(bp, bp.pos || "MF") : bp.ovr;
+                    return `
+                  <button type="button" class="story-bench-card is-swap-target" data-recruit-replace-bench="${bIdx}">
+                    <img class="story-bench-avatar" src="${getPlayerFormSprite(bp, bp.pos || "MF")}" alt="${escapeHtml(bp.name)}" />
+                    <div class="story-bench-info">
+                      <div class="story-bench-name">${posIconHTML(bp.pos || "MF", true)} <span>${escapeHtml(bp.name)}</span></div>
+                      <div class="story-bench-meta">OVR ${bp.ovr} • Status ${bpStatus} • Substituir reserva</div>
+                    </div>
+                  </button>
+                `;
+                  })
+                  .join("")}
+              </div>
+            </div>
+          `
+        : "";
+      bodyHTML = `
+        <div class="prep-recruit-container">
+          <div class="prep-recruit-hero">
+            <div class="prep-recruit-badge">⭐ ${isCityScoutOffer ? "OLHEIRO NA CIDADE • AGENTE LIVRE + TREINO" : isStoryFreeAgent ? "PENEIRA 5x5 • AGENTE LIVRE DISPONÍVEL" : "OPORTUNIDADE DE RECRUTAMENTO DE CRAQUE"} ⭐</div>
+            <div style="font-size:1.15rem; font-weight:900; color:#fff; margin-top:6px;">
+              ${recPlayer.name} (OVR ${recPlayer.ovr} · ${recPlayer.pos}) quer jogar no seu time!
+            </div>
+            <div style="font-size:0.78rem; color:#cbd5e1; max-width:620px; margin:4px auto 0;">
+              ${
+                isCityScoutOffer
+                  ? `${prep.appliedMsg || "3 titulares ganharam Status e XP na cidade!"} Além disso, este agente livre aceitou assinar para o banco (${curBench.length}/5) ou assumir vaga titular:`
+                  : isStoryFreeAgent
+                  ? `Após a vitória no 5x5, este agente livre sem clube se apresentou para assinar contrato com sua equipe. Contrate para o banco (${curBench.length}/5) ou assuma como titular!`
+                  : `Após a vitória no 5x5, este craque do ${rec.teamName} reconheceu a força da sua equipe e quer uma vaga como titular. Selecione quem você deseja substituir no seu time principal:`
+              }
+            </div>
           </div>
-        </div>
 
-        ${benchRecruitBlockHTML}
+          <div class="prep-recruit-card-preview">
+            <img class="prep-recruit-img" src="${recPlayer.sprite}" alt="${recPlayer.name}" />
+            <div>
+              <div style="font-size:1.05rem; font-weight:900; color:#fde047;">${recPlayer.name}</div>
+              <div style="font-size:0.78rem; font-weight:800; color:#93c5fd;">${posIconHTML(recPlayer.pos, true)} OVR ${recPlayer.ovr} • ${rec.teamName}</div>
+              <div class="prep-recruit-moves">${recMovesHTML || `<span class="prep-recruit-move-chip">${escapeHtml(recPlayer.hissatsu || "Super Técnica")}</span>`}</div>
+              ${recKeshinHTML}
+            </div>
+          </div>
 
-        <div style="font-size:0.78rem; font-weight:800; color:#facc15; margin:14px 0 6px;">
-          ${isStoryFreeAgent ? `Ou clique em um titular para colocar ${recPlayer.name} direto no XI inicial:` : `Clique no titular que sairá para dar lugar a ${recPlayer.name}:`}
-        </div>
-        <div class="prep-pick-grid">
-          ${getSlots().map((slot) => {
-            const p = state.squad[slot.id];
-            if (!p) return "";
-            const curOvr = getEffectiveOvr(p, slot.role);
-            const curLvl = getPlayerLevel(p);
-            const curPwr = calcIndividualPlayerPower(p, slot.role, curLvl);
-            const nextIdx = prep.nextStageIdx ?? t.stageIndex ?? 0;
-            const recLvl = Math.max(curLvl, STAGE_OPPONENT_LEVELS[Math.min(nextIdx, STAGE_OPPONENT_LEVELS.length - 1)] || 1);
-            const recPwr = calcIndividualPlayerPower({ ...recPlayer, level: recLvl }, slot.role, recLvl);
-            return `
-              <div class="prep-pick-card is-recruit-target" data-recruit-replace-slot="${slot.id}">
-                <img class="prep-pick-sprite" src="${getPlayerFormSprite(p, slot.role)}" alt="${p.name}" />
-                <div style="min-width:0; flex:1;">
-                  <div style="font-size:0.78rem; font-weight:900; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                    ${posIconHTML(slot.role, true)} ${p.name} <span style="color:#86efac;">(Nv.${curLvl})</span>
-                  </div>
-                  <div style="font-size:0.68rem; font-weight:800; color:#94a3b8;">
-                    OVR ${curOvr} • Poder ${curPwr}
-                  </div>
-                  <div style="font-size:0.64rem; color:#fde047; font-weight:700;">
-                    Entra ${recPlayer.name} (OVR ${recPlayer.ovr} • Nv.${recLvl} • Poder ${recPwr})
+          ${benchRecruitBlockHTML}
+
+          <div style="font-size:0.78rem; font-weight:800; color:#facc15; margin:14px 0 6px;">
+            ${isStoryFreeAgent
+              ? (curBench.length < 5
+                ? `Ou clique em um titular para colocar ${escapeHtml(recPlayer.name)} direto no XI inicial (o titular substituído vai para o Banco ${curBench.length + 1}/5):`
+                : `Ou clique em um titular para colocar ${escapeHtml(recPlayer.name)} direto no XI inicial (Banco 5/5 — você escolherá qual reserva dispensar):`)
+              : `Clique no titular que sairá para dar lugar a ${escapeHtml(recPlayer.name)}:`}
+          </div>
+          <div class="prep-pick-grid">
+            ${getSlots().map((slot) => {
+              const p = state.squad[slot.id];
+              if (!p) return "";
+              const curOvr = getEffectiveOvr(p, slot.role);
+              const curLvl = getPlayerLevel(p);
+              const curPwr = calcIndividualPlayerPower(p, slot.role, curLvl);
+              const nextIdx = prep.nextStageIdx ?? t.stageIndex ?? 0;
+              const recLvl = isStoryFreeAgent
+                ? Math.max(curLvl, typeof getStorySquadAvgLevel === "function" ? getStorySquadAvgLevel() : 1)
+                : Math.max(curLvl, STAGE_OPPONENT_LEVELS[Math.min(nextIdx, STAGE_OPPONENT_LEVELS.length - 1)] || 1);
+              const recPwr = calcIndividualPlayerPower({ ...recPlayer, level: recLvl }, slot.role, recLvl);
+              const curStatTxt = isStoryFreeAgent && typeof getPlayerAttrAvg === "function"
+                ? `Status ${getPlayerAttrAvg(p, slot.role)}`
+                : `Poder ${curPwr}`;
+              const recStatTxt = isStoryFreeAgent && typeof getPlayerAttrAvg === "function"
+                ? `Status ${getPlayerAttrAvg({ ...recPlayer, level: recLvl }, slot.role)}`
+                : `Poder ${recPwr}`;
+              return `
+                <div class="prep-pick-card is-recruit-target" data-recruit-replace-slot="${slot.id}">
+                  <img class="prep-pick-sprite" src="${getPlayerFormSprite(p, slot.role)}" alt="${p.name}" />
+                  <div style="min-width:0; flex:1;">
+                    <div style="font-size:0.78rem; font-weight:900; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                      ${posIconHTML(slot.role, true)} ${p.name} <span style="color:#86efac;">(Nv.${curLvl})</span>
+                    </div>
+                    <div style="font-size:0.68rem; font-weight:800; color:#94a3b8;">
+                      OVR ${curOvr} • ${curStatTxt}
+                    </div>
+                    <div style="font-size:0.64rem; color:#fde047; font-weight:700;">
+                      Entra ${recPlayer.name} (OVR ${recPlayer.ovr} • Nv.${recLvl} • ${recStatTxt})
+                    </div>
                   </div>
                 </div>
-              </div>
-            `;
-          }).join("")}
-        </div>
+              `;
+            }).join("")}
+          </div>
 
-        <div style="text-align:center; margin-top:14px;">
-          <button class="ie-cmd-btn" id="btn-skip-recruit" style="background:#334155;">
-            <span>Não quero recrutar (Manter meu time original)</span>
-          </button>
+          <div style="text-align:center; margin-top:14px;">
+            <button class="ie-cmd-btn" id="btn-skip-recruit" style="background:#334155;">
+              <span>Não quero recrutar (Manter meu time original)</span>
+            </button>
+          </div>
         </div>
-      </div>
-    `;
+      `;
+    }
   } else {
     const is5v5Live = prep.phase === "RESULT" && prep.clash5v5?.status === "RUNNING" && prep.clash5v5?.miniSt;
 
@@ -11772,274 +12394,11 @@ function buildBetweenMatchPrepHTML(t, stats) {
         `;
       }
     } else if (prep.phase === "TEAM_CHAT") {
-      const threads = Array.isArray(prep.teamChats) ? prep.teamChats : [];
-      const activeChat = threads.find((c) => c.id === prep.activeChatId) || threads[0] || null;
-      const unreadThreads = threads.filter((c) => !c.resolved);
-      const nextUnread = unreadThreads.find((c) => c.id !== activeChat?.id) || null;
-
-      const sidebarThreadsHTML = threads
-        .map((ch) => {
-          const isAct = activeChat && ch.id === activeChat.id;
-          const firstPt = (ch.participants || [])[0];
-          const lastMsg = Array.isArray(ch.messages) && ch.messages.length > 0 ? ch.messages[ch.messages.length - 1] : null;
-          const rawSnip = String(lastMsg?.text || "").replace(/<[^>]+>/g, "");
-          const snippet = rawSnip.length > 44 ? `${rawSnip.slice(0, 44)}...` : rawSnip;
-          const lastTime = lastMsg?.time || "15:20";
-          return `
-            <button type="button" class="wpp-thread-row ${isAct ? "is-active" : ""} ${ch.resolved ? "is-resolved" : "is-unread"}" data-chat-thread-id="${ch.id}">
-              <div class="wpp-thread-avatar-wrap">
-                ${firstPt?.sprite ? `<img class="wpp-thread-avatar" src="${firstPt.sprite}" alt="${firstPt.name}" />` : `<span class="wpp-thread-avatar-fallback">${ch.categoryIcon || "💬"}</span>`}
-                <span class="wpp-thread-cat-mini">${ch.categoryIcon || "💬"}</span>
-              </div>
-              <div class="wpp-thread-info">
-                <div class="wpp-thread-top">
-                  <span class="wpp-thread-title">${ch.title || ch.categoryLabel}</span>
-                  <span class="wpp-thread-time">${lastTime}</span>
-                </div>
-                <div class="wpp-thread-bottom">
-                  <span class="wpp-thread-snippet">${snippet}</span>
-                  ${ch.resolved ? `<span class="wpp-checks is-read">✓✓</span>` : `<span class="wpp-unread-count">1</span>`}
-                </div>
-              </div>
-            </button>
-          `;
-        })
-        .join("");
-
-      if (!activeChat) {
-        outcomeHTML = `
-          <div class="wpp-shell">
-            <div class="wpp-main" style="width:100%;">
-              <div class="wpp-topbar">
-                <div class="wpp-topbar-title">InaZap • Vestiário</div>
-                <button type="button" class="wpp-back-btn" id="btn-close-map-chats">← Voltar ao Mapa</button>
-              </div>
-              <div class="wpp-feed" id="wpp-chat-feed">
-                <div class="wpp-sys-row"><span class="wpp-sys-pill">Nenhuma conversa ativa nesta rodada no momento.</span></div>
-              </div>
-            </div>
-          </div>
-        `;
-      } else {
-        const namesSubtitle = (activeChat.participants || []).map((pt) => `${pt.name} (${pt.roleLabel})`).join(", ");
-        const ptList = activeChat.participants || [];
-        const headerAvatarsHTML =
-          ptList
-            .slice(0, 4)
-            .map((pt) => `<img src="${pt.sprite}" alt="${pt.name}" />`)
-            .join("") +
-          (ptList.length > 4 ? `<span class="wpp-topbar-more">+${ptList.length - 4}</span>` : "");
-        const senderPaletteClass = ["is-c0", "is-c1", "is-c2", "is-c3", "is-c4"];
-        const animFrom = Number.isInteger(activeChat._animFromIdx) ? activeChat._animFromIdx : -1;
-        const animMode = activeChat._animMode || "";
-        activeChat._animFromIdx = null;
-        activeChat._animMode = null;
-
-        const feedHTML = (activeChat.messages || [])
-          .map((m, mIdx) => {
-            const hideCls = animFrom >= 0 && mIdx >= animFrom ? " is-wpp-hidden" : "";
-            const msgAttrs = `data-msg-idx="${mIdx}" data-msg-role="${escapeHtmlAttr(m.speakerRole || "PLAYER")}" data-speaker-name="${escapeHtmlAttr(m.speakerName || "")}" data-speaker-sprite="${escapeHtmlAttr(m.speakerSprite || "")}"`;
-            if (m.speakerRole === "SYSTEM") {
-              return `<div class="wpp-sys-row${hideCls}" ${msgAttrs}><span class="wpp-sys-pill">${m.text}</span></div>`;
-            }
-            if (m.speakerRole === "COACH") {
-              return `
-                <div class="wpp-row is-out${hideCls}" ${msgAttrs}>
-                  <div class="wpp-bubble is-out">
-                    <div class="wpp-bubble-text">${m.text}</div>
-                    <div class="wpp-bubble-meta">
-                      <span>${m.time || "15:25"}</span>
-                      <span class="wpp-checks is-read">✓✓</span>
-                    </div>
-                  </div>
-                </div>
-              `;
-            }
-            const cIdx = Math.max(0, Number(m.senderIdx) || 0) % 5;
-            const quoteHTML = m.quote?.text
-              ? `
-                <div class="wpp-quoted">
-                  <div class="wpp-quoted-name">${m.quote.speakerName || ""}</div>
-                  <div class="wpp-quoted-txt">${m.quote.text}</div>
-                </div>
-              `
-              : "";
-            const toneBadge = m.tone === "toxic" ? " is-toxic" : m.tone === "hype" ? " is-hype" : m.tone === "idea" ? " is-idea" : "";
-            const reactionsHTML = Array.isArray(m.reactions) && m.reactions.length > 0
-              ? `<div class="wpp-reactions-row">${m.reactions
-                  .map((r) => `<span class="wpp-reaction-pill">${r.emoji}${Number(r.count) > 1 ? `<span class="wpp-reaction-count">${r.count}</span>` : ""}</span>`)
-                  .join("")}</div>`
-              : "";
-            const hasReactCls = reactionsHTML ? " has-reactions" : "";
-            return `
-              <div class="wpp-row is-in ${toneBadge}${hasReactCls}${hideCls}" ${msgAttrs}>
-                ${m.speakerSprite ? `<img class="wpp-msg-avatar" src="${m.speakerSprite}" alt="${m.speakerName}" />` : ""}
-                <div class="wpp-bubble is-in ${senderPaletteClass[cIdx]}">
-                  <div class="wpp-msg-head">
-                    <span class="wpp-msg-author">${m.speakerName}</span>
-                    ${m.roleTag ? `<span class="wpp-msg-role">${m.roleTag}</span>` : ""}
-                  </div>
-                  ${quoteHTML}
-                  <div class="wpp-bubble-text">${m.text}</div>
-                  <div class="wpp-bubble-meta">
-                    <span>${m.time || "15:21"}</span>
-                  </div>
-                  ${reactionsHTML}
-                </div>
-              </div>
-            `;
-          })
-          .join("");
-
-        const coopBannerHTML = activeChat.learnedCoop?.learned
-          ? `
-            <div id="wpp-coop-banner" class="synergy-coop-learned-banner${animFrom >= 0 ? " is-wpp-hidden" : ""}">
-              <div style="font-size:0.7rem; font-weight:900; color:#fde047; text-transform:uppercase; letter-spacing:0.4px; display:flex; align-items:center; gap:5px;">
-                ${typeof buildInazumaBoltSVG === "function" ? buildInazumaBoltSVG("inline-svg-icon") : ""} Nova Técnica em ${activeChat.learnedCoop.tier === "TRIO" ? "Trio" : "Dupla"} Desbloqueada!
-              </div>
-              <div style="font-size:0.96rem; font-weight:900; color:#fff; margin-top:2px;">
-                ${activeChat.learnedCoop.move} <span style="font-size:0.74rem; color:#93c5fd;">(${activeChat.learnedCoop.cat})</span>
-              </div>
-              <div style="font-size:0.68rem; color:#cbd5e1; margin-top:2px;">
-                Aprendida por: <strong>${(activeChat.learnedCoop.recipientNames || []).join(" &amp; ")}</strong>
-              </div>
-            </div>
-          `
-          : "";
-
-        const qualCls =
-          activeChat.interactionMode === "AUTO_COMPLETE"
-            ? (activeChat.outcomeQuality === "POOR" ? "is-poor" : "is-auto")
-            : activeChat.outcomeQuality === "TRADEOFF"
-            ? "is-tradeoff"
-            : activeChat.outcomeQuality === "GREAT"
-            ? "is-great"
-            : activeChat.outcomeQuality === "POOR"
-            ? "is-poor"
-            : "is-good";
-        const modeBadgeHTML =
-          activeChat.interactionMode === "AUTO_COMPLETE"
-            ? `<span class="wpp-mode-pill">${typeof uiAssetIconHTML === "function" ? uiAssetIconHTML("itemMisangaFriend", "", "inline-ui-icon") : ""} Completa</span>`
-            : activeChat.interactionMode === "DILEMMA"
-            ? `<span class="wpp-mode-pill is-dilemma">${typeof uiAssetIconHTML === "function" ? uiAssetIconHTML("whistleIcon", "", "inline-ui-icon") : ""} Dilema</span>`
-            : "";
-
-        const sendIconSVG = `
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
-            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
-          </svg>
-        `;
-        const emojiIconSVG = `
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-3.5-9c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm7 0c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/>
-          </svg>
-        `;
-
-        const composerHTML = activeChat.resolved
-          ? `
-            <div class="wpp-composer-zone">
-              <div id="wpp-resolved-bar" class="wpp-resolved-bar${animFrom >= 0 ? " is-wpp-hidden" : ""}">
-                <div class="synergy-outcome-card ${qualCls}">${activeChat.outcomeSummary || ""}</div>
-                <div class="wpp-resolved-actions">
-                  ${activeChat.needsFormationAdjust
-                    ? `<button type="button" class="ie-cmd-btn ie-cmd-blue" id="btn-chat-open-formation"><span class="btn-inline-flex">${typeof formationIconHTML === "function" ? formationIconHTML("inline-ui-icon") : ""} Ajustar Formação e Escalação</span></button>`
-                    : ""}
-                  ${nextUnread
-                    ? `<button type="button" class="ie-cmd-btn ie-cmd-gold" id="btn-next-unread-chat" data-next-chat-id="${nextUnread.id}"><span>Próxima Conversa (${unreadThreads.length}) →</span></button>`
-                    : ""}
-                  <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-close-map-chats-footer">
-                    <span>← Voltar ao Mapa</span>
-                  </button>
-                </div>
-              </div>
-              <div class="wpp-fake-bar is-sent">
-                <span class="wpp-fake-emoji">${emojiIconSVG}</span>
-                <div class="wpp-fake-input" id="wpp-fake-input-preview">${activeChat.interactionMode === "AUTO_COMPLETE" ? "Conversa concluída pelo elenco ✓✓" : "Orientação enviada ao grupo ✓✓"}</div>
-                <span class="wpp-fake-send-circle">${sendIconSVG}</span>
-              </div>
-            </div>
-          `
-          : `
-            <div class="wpp-composer-zone">
-              <div id="wpp-reply-drawer" class="wpp-reply-drawer${animFrom >= 0 ? " is-wpp-hidden" : ""}">
-                ${(activeChat.choices || [])
-                  .map(
-                    (ch, idx) => `
-                      <button type="button" class="wpp-reply-option" data-chat-choice="${idx}" data-preview-line="${escapeHtmlAttr(ch.coachLine || ch.label)}">
-                        <div class="wpp-reply-main">
-                          <span class="wpp-reply-text">${ch.label}</span>
-                          <span class="wpp-reply-tags">
-                            ${ch.configTag ? `<span class="wpp-config-tag">${ch.configTag}</span>` : ""}
-                            <span class="wpp-approach-tag">${ch.approachTag || "Orientar"}</span>
-                          </span>
-                        </div>
-                        <span class="wpp-reply-arrow">${sendIconSVG}</span>
-                      </button>
-                    `
-                  )
-                  .join("")}
-              </div>
-              <div class="wpp-fake-bar">
-                <span class="wpp-fake-emoji">${emojiIconSVG}</span>
-                <div class="wpp-fake-input" id="wpp-fake-input-preview" data-placeholder="Toque em uma resposta acima para enviar...">Toque em uma resposta acima para enviar...</div>
-                <span class="wpp-fake-send-circle">${sendIconSVG}</span>
-              </div>
-            </div>
-          `;
-
-        outcomeHTML = `
-          <div class="wpp-shell">
-            <aside class="wpp-sidebar">
-              <div class="wpp-sidebar-head">
-                <div class="wpp-sidebar-brand">
-                  <span class="wpp-brand-dot"></span>
-                  <span>InaZap • Vestiário</span>
-                  ${unreadThreads.length > 0 ? `<span class="wpp-brand-unread">${unreadThreads.length}</span>` : ""}
-                </div>
-                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                  ${typeof getCoachRespectInfo === "function"
-                    ? (() => {
-                        const ri = getCoachRespectInfo(t);
-                        return `<span class="wpp-respect-pill is-${ri.tier.toLowerCase()}" title="Respeito do elenco com o técnico (${ri.label}). Abaixo de 45% jogadores podem desobedecer ordens em campo!">${ri.icon} Respeito ${ri.value}% • ${ri.label}</span>`;
-                      })()
-                    : ""}
-                  <button type="button" class="wpp-back-btn" id="btn-close-map-chats">← Mapa</button>
-                </div>
-              </div>
-              <div class="wpp-thread-list">${sidebarThreadsHTML}</div>
-            </aside>
-            <section class="wpp-main">
-              <div class="wpp-topbar">
-                <div class="wpp-topbar-left">
-                  <button type="button" class="wpp-back-btn is-mobile-back" id="btn-close-map-chats-top">←</button>
-                  <div class="wpp-topbar-avatars">${headerAvatarsHTML}</div>
-                  <div class="wpp-topbar-meta">
-                    <div class="wpp-topbar-title">${activeChat.title || "Papo de Vestiário"}</div>
-                    <div class="wpp-topbar-sub">${namesSubtitle} • vs ${activeChat.oppName || ""}</div>
-                  </div>
-                </div>
-                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
-                  ${modeBadgeHTML}
-                  <span class="synergy-climate-badge ${activeChat.badgeClass || "is-neutral"}">${activeChat.categoryIcon || "💬"} ${activeChat.categoryLabel || "Resenha"}</span>
-                </div>
-              </div>
-              <div class="wpp-feed" id="wpp-chat-feed" data-anim-from="${animFrom}" data-anim-mode="${animMode}">
-                <div class="wpp-sys-row"><span class="wpp-sys-pill is-date">HOJE • PRÉ-JOGO VS ${String(activeChat.oppName || "RIVAL").toUpperCase()}</span></div>
-                ${feedHTML}
-                <div class="wpp-typing-row" id="wpp-typing-indicator" style="display:none;">
-                  <img class="wpp-msg-avatar wpp-typing-avatar" id="wpp-typing-avatar" src="" alt="" style="display:none;" />
-                  <div class="wpp-typing-bubble">
-                    <span class="wpp-typing-name" id="wpp-typing-name">Digitando</span>
-                    <span class="wpp-typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-                  </div>
-                </div>
-                ${coopBannerHTML}
-              </div>
-              ${composerHTML}
-            </section>
-          </div>
-        `;
-      }
+      outcomeHTML = buildInaZapShellHTML(
+        Array.isArray(prep.teamChats) ? prep.teamChats : [],
+        prep.activeChatId,
+        t
+      );
     } else if (prep.phase === "DONE") {
       const rawAffected = prep.affectedPlayers && prep.affectedPlayers.length > 0
         ? prep.affectedPlayers

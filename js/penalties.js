@@ -819,13 +819,18 @@ function resolveInMatchPenaltyChoice(st, cornerId = 0) {
       st.userScore++;
       st.goalsUser.push(goalEntry);
       if (typeof recordUserPlayerStat === "function") recordUserPlayerStat(pitch, kicker, "goals", 1);
-      if (typeof appendGoalItemToDOM === "function") appendGoalItemToDOM("user", goalEntry);
+      if (typeof appendGoalItemDOM === "function") appendGoalItemDOM("user", goalEntry);
     } else {
       st.oppScore++;
       st.goalsOpp.push(goalEntry);
-      if (typeof appendGoalItemToDOM === "function") appendGoalItemToDOM("opp", goalEntry);
+      if (typeof appendGoalItemDOM === "function") appendGoalItemDOM("opp", goalEntry);
     }
-    if (typeof syncLiveScoreboardDOM === "function") syncLiveScoreboardDOM(st);
+    if (typeof document !== "undefined") {
+      const scoreUserEl = document.getElementById("live-score-user");
+      if (scoreUserEl) scoreUserEl.textContent = st.userScore;
+      const scoreOppEl = document.getElementById("live-score-opp");
+      if (scoreOppEl) scoreOppEl.textContent = st.oppScore;
+    }
     if (typeof playSfx === "function") playSfx("goal");
   } else if (outcome === "SAVED" && !isUserKicking) {
     pitch.stats.userSaves++;

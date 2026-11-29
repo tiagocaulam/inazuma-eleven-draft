@@ -17,10 +17,9 @@ function renderHeaderAndBonds() {
   const subEl = document.getElementById("topbar-brand-sub");
   const tagsEl = document.getElementById("topbar-status-tags");
   const isStory = typeof isStoryMode === "function" && isStoryMode();
-  const isBeta = typeof isBetaMode === "function" && isBetaMode();
-  const modeLabel = isStory ? "MODO HISTÓRIA (WIP)" : isBeta ? "TESTE BETA" : "MODO RELÂMPAGO";
-  const modeShort = isStory ? "História WIP" : isBeta ? "Teste Beta" : "Relâmpago";
-  const modePillHTML = `<span class="topbar-mode-tag ${isStory ? "is-story" : isBeta ? "is-beta" : "is-relampago"}">${modeShort}</span>`;
+  const modeLabel = isStory ? "MODO HISTÓRIA (WIP)" : "MODO RELÂMPAGO";
+  const modeShort = isStory ? "História WIP" : "Relâmpago";
+  const modePillHTML = `<span class="topbar-mode-tag ${isStory ? "is-story" : "is-relampago"}">${modeShort}</span>`;
   const activeTeamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
   const activeUpper = activeTeamDisp.toUpperCase();
 
@@ -29,11 +28,29 @@ function renderHeaderAndBonds() {
     if (tagsEl) tagsEl.innerHTML = modePillHTML;
   } else if (state.phase === "tournament") {
     const curSt = state.tournament?.stages?.[state.tournament.stageIndex];
+    const isFriendlyView = Boolean(!state.tournament?.prep && (curSt?.isStoryFriendly || curSt?.competition === "FRIENDLY"));
+    const isPreseasonHub = Boolean(isStory && state.storyRun?.phase === "PRESEASON" && !isFriendlyView);
     const comp = state.tournament?.prep
       ? state.tournament.stages?.[state.tournament.prep.nextStageIdx]?.competition
       : curSt?.competition;
-    const compTag = comp === "SERIE_A" ? "SÉRIE A INAZUMA" : comp === "WORLD" ? "MUNDIAL (FFI)" : "FUTEBOL FRONTEIRA";
-    const compPretty = comp === "SERIE_A" ? "Série A Inazuma" : comp === "WORLD" ? "Mundial FFI" : "Futebol Fronteira";
+    const compTag = isFriendlyView
+      ? "AMISTOSO"
+      : isPreseasonHub
+      ? "PRÉ-TEMPORADA"
+      : comp === "SERIE_A"
+      ? "SÉRIE A INAZUMA"
+      : comp === "WORLD"
+      ? "MUNDIAL (FFI)"
+      : "FUTEBOL FRONTEIRA";
+    const compPretty = isFriendlyView
+      ? "Amistoso"
+      : isPreseasonHub
+      ? "Pré-Temporada"
+      : comp === "SERIE_A"
+      ? "Série A Inazuma"
+      : comp === "WORLD"
+      ? "Mundial FFI"
+      : "Futebol Fronteira";
     if (subEl) {
       subEl.textContent =
         activeTeamDisp !== "Dream Team" ? `${activeUpper} ${modeLabel} ${compTag}` : `${modeLabel} ${compTag}`;
@@ -44,7 +61,7 @@ function renderHeaderAndBonds() {
         : "";
       const ffIcon = typeof ffLogoIconHTML === "function" ? ffLogoIconHTML("topbar-ff-ico") : "";
       const compPart = `<span class="topbar-comp-tag">${ffIcon}<span>${compPretty}</span></span>`;
-      const showModePart = isBeta || isStory || activeTeamDisp === "Dream Team";
+      const showModePart = isStory || activeTeamDisp === "Dream Team";
       tagsEl.innerHTML = `${teamPart}${compPart}${showModePart ? modePillHTML : ""}`;
     }
   } else {
@@ -275,7 +292,6 @@ function renderStartMenuScreen() {
   const rankCfg = getRankingConfig();
   const savedRun = loadActiveRunPreview();
   const isStorySelected = typeof isStoryMode === "function" && isStoryMode();
-  const isBetaSelected = !isStorySelected && typeof isBetaMode === "function" && isBetaMode();
 
   container.innerHTML = `
     <div class="start-menu-card">
@@ -298,7 +314,7 @@ function renderStartMenuScreen() {
         </button>
         <div class="start-hero-content">
           ${UI.ieLogo ? `<img class="start-ie-logo" src="${UI.ieLogo}" alt="Inazuma Eleven" />` : `<h2>INAZUMA ELEVEN</h2>`}
-          <div class="start-title-ribbon ${isStorySelected ? "is-story" : isBetaSelected ? "is-beta" : ""}">DREAM TEAM • ${isStorySelected ? "MODO HISTÓRIA (WIP)" : isBetaSelected ? "TESTE BETA" : "MODO RELÂMPAGO"}</div>
+          <div class="start-title-ribbon ${isStorySelected ? "is-story" : ""}">DREAM TEAM • ${isStorySelected ? "MODO HISTÓRIA (WIP)" : "MODO RELÂMPAGO"}</div>
         </div>
         <div class="start-hero-lightning-bar" aria-hidden="true"></div>
       </div>
@@ -324,11 +340,7 @@ function renderStartMenuScreen() {
         <div class="option-group" style="margin-top:0;">
           <label class="start-section-title">${ffLogoIconHTML("inline-ui-icon")} 1. Escolha o Modo de Jogo:</label>
           <div class="mode-select-grid">
-            ${(() => {
-              const isBeta = isBetaSelected;
-              const isStory = isStorySelected;
-              return `
-            <div class="mode-card ${!isBeta && !isStory ? "selected" : ""}" data-game-mode="relampago">
+            <div class="mode-card ${!isStorySelected ? "selected" : ""}" data-game-mode="relampago">
               <div class="mode-card-head">
                 <div class="mode-card-title">
                   ${uiAssetIconHTML("itemShoesThunder", "", "mode-card-ie-icon") || elemIconHTML("Vento")}
@@ -337,24 +349,11 @@ function renderStartMenuScreen() {
                 <span class="mode-badge is-active">LIBERADO</span>
               </div>
               <span class="mode-card-desc">
-                Roleta entre <strong>57 times</strong>, <strong>Física Aérea 2.5D</strong>, <strong>Vestiário no Intervalo</strong>, <strong>Futebol Fronteira</strong>, <strong>Mundial (FFI)</strong> e <strong>Ranking Oficial</strong>!
+                Roleta entre <strong>57 times</strong>, <strong>Simulação 2.5D</strong>, <strong>InaZap &amp; Sintonia Dinâmica</strong>, <strong>Respeito Técnico</strong>, <strong>Vestiário no Intervalo</strong>, <strong>Futebol Fronteira</strong>, <strong>Mundial (FFI)</strong> e <strong>Ranking Oficial</strong>!
               </span>
             </div>
 
-            <div class="mode-card is-beta ${isBeta ? "selected" : ""}" data-game-mode="beta">
-              <div class="mode-card-head">
-                <div class="mode-card-title">
-                  ${uiAssetIconHTML("keshinCoin", "", "mode-card-ie-icon") || elemIconHTML("Floresta")}
-                  <strong>Teste Beta</strong>
-                </div>
-                <span class="mode-badge is-beta">BETA</span>
-              </div>
-              <span class="mode-card-desc">
-                Recursos experimentais: <strong>Sintonia Dinâmica</strong> entre duplas, <strong>InaZap &amp; Mundo Vivo</strong>, <strong>Respeito ao Técnico</strong> e treinos de química (fora do Ranking oficial).
-              </span>
-            </div>
-
-            <div class="mode-card is-story is-full-row ${isStory ? "selected" : ""}" data-game-mode="historia">
+            <div class="mode-card is-story ${isStorySelected ? "selected" : ""}" data-game-mode="historia">
               <div class="mode-card-head">
                 <div class="mode-card-title">
                   ${uiAssetIconHTML("raimonEmblem", "", "mode-card-ie-icon") || buildInazumaBoltSVG("inline-svg-icon")}
@@ -366,8 +365,6 @@ function renderStartMenuScreen() {
                 <strong>Em desenvolvimento (Fase 1):</strong> Prancheta Tática (11 titulares + 5 reservas no 5x5), <strong>Série A com 10 clubes sem clones</strong>, Notas 0–10 e Estatísticas!
               </span>
             </div>
-              `;
-            })()}
           </div>
         </div>
 
@@ -402,12 +399,9 @@ function renderStartMenuScreen() {
 
         ${(() => {
           const isStory = isStorySelected;
-          const isBeta = isBetaSelected;
-          const ctaCls = isStory ? "is-story" : isBeta ? "is-beta" : "";
+          const ctaCls = isStory ? "is-story" : "";
           const ctaLabel = isStory
             ? "COMEÇAR MODO HISTÓRIA (WIP)!"
-            : isBeta
-            ? "COMEÇAR TESTE BETA E GIRAR ROLETA!"
             : "COMEÇAR MODO RELÂMPAGO E GIRAR ROLETA!";
           return `
         <button class="start-big-btn ${ctaCls}" id="btn-start-game-now">
@@ -452,7 +446,7 @@ function renderStartMenuScreen() {
   container.querySelectorAll("[data-game-mode]").forEach((el) => {
     el.addEventListener("click", () => {
       const mode = el.getAttribute("data-game-mode");
-      state.gameMode = mode === "historia" ? "historia" : mode === "beta" ? "beta" : "relampago";
+      state.gameMode = mode === "historia" ? "historia" : "relampago";
       state.storyLockNotice = false;
       renderHeaderAndBonds();
       renderStartMenuScreen();
@@ -613,9 +607,7 @@ function renderDraftScreen() {
     if (state.draftTeamName === null || state.draftTeamName === undefined) {
       state.draftTeamName = typeof getSavedTeamName === "function" ? getSavedTeamName() : "";
     }
-    const modeGoLabel = typeof isBetaMode === "function" && isBetaMode()
-      ? "DAR GO! — PREPARAR MODO TESTE BETA"
-      : "DAR GO! — PREPARAR MODO RELÂMPAGO";
+    const modeGoLabel = "DAR GO! — PREPARAR MODO RELÂMPAGO";
     container.innerHTML = `
       <div class="draft-team-name-bar">
         <label for="draft-team-name-input">${uiAssetIconHTML("raimonEmblem", "", "inline-ui-icon")} Nome do Time</label>
@@ -750,6 +742,7 @@ function renderDraftScreen() {
     container.querySelectorAll("[data-slot]").forEach((el) => {
       el.addEventListener("click", () => handleFieldSlotClick(el.getAttribute("data-slot")));
     });
+    if (typeof syncGameTopTabsBars === "function") syncGameTopTabsBars(container);
     return;
   }
 
@@ -1232,7 +1225,9 @@ function deserializeSquadFromSave(rawSquad) {
     if (!rawP || rawP.id == null) return;
     const baseP = idx.byId.get(String(rawP.id));
     if (!baseP) return;
-    const baseT = findTeamById(rawP.teamId) || findTeamById(baseP.teamId);
+    const baseT = rawP.teamId === "free_agent"
+      ? { id: "free_agent", name: "Agente Livre (Sem Clube)", emblem: UI.ffLogo || "" }
+      : (findTeamById(rawP.teamId) || findTeamById(baseP.teamId));
     const p = cloneFreshPlayerForSquad(baseP, baseT, Math.max(1, Number(rawP.level) || 1));
     if (!p) return;
     p.xp = Number(rawP.xp) || 0;
@@ -1486,11 +1481,21 @@ function serializePrepForSave(prep) {
     affectedPlayers: Array.isArray(prep.affectedPlayers)
       ? prep.affectedPlayers.map(({ sprite, ...rest }) => rest)
       : [],
+    pendingStarterSwap: prep.pendingStarterSwap ? JSON.parse(JSON.stringify(prep.pendingStarterSwap)) : null,
     recruitCandidate: prep.recruitCandidate
       ? {
           playerId: prep.recruitCandidate.player?.id != null ? String(prep.recruitCandidate.player.id) : null,
           teamId: prep.recruitCandidate.teamId ?? prep.recruitCandidate.team?.id ?? prep.recruitCandidate.player?.teamId ?? null,
-          role: prep.recruitCandidate.role || prep.recruitCandidate.player?.pos || "MF"
+          teamName: prep.recruitCandidate.teamName || prep.recruitCandidate.team?.name || prep.recruitCandidate.player?.teamName || null,
+          role: prep.recruitCandidate.role || prep.recruitCandidate.player?.pos || "MF",
+          previewKeshin: prep.recruitCandidate.previewKeshin
+            ? {
+                name: prep.recruitCandidate.previewKeshin.name,
+                iconKey: prep.recruitCandidate.previewKeshin.iconKey || null,
+                move: prep.recruitCandidate.previewKeshin.move || null,
+                moveCat: prep.recruitCandidate.previewKeshin.moveCat || null
+              }
+            : null
         }
       : null
   };
@@ -1525,6 +1530,7 @@ function deserializePrepFromSave(rawPrep, t) {
     chatReturnPhase: rawPrep.chatReturnPhase || "CHOOSE_LOC",
     appliedMsg: rawPrep.appliedMsg || null,
     affectedPlayers,
+    pendingStarterSwap: rawPrep.pendingStarterSwap ? JSON.parse(JSON.stringify(rawPrep.pendingStarterSwap)) : null,
     clash5v5: null,
     recruitCandidate: null,
     riskTargetSlotId: null
@@ -1553,16 +1559,28 @@ function deserializePrepFromSave(rawPrep, t) {
   } else if (prep.phase === "RECRUIT_OFFER") {
     const rc = rawPrep.recruitCandidate;
     const baseP = rc?.playerId ? buildPlayerLookupIndex().byId.get(String(rc.playerId)) : null;
-    const team = findTeamById(rc?.teamId) || findTeamById(baseP?.teamId);
+    const isFreeAgent = rc?.teamId === "free_agent";
+    const team = isFreeAgent
+      ? { id: "free_agent", name: "Agente Livre (Sem Clube)", emblem: UI.campinhoBg || UI.ffLogo || "" }
+      : (findTeamById(rc?.teamId) || findTeamById(baseP?.teamId));
     if (baseP) {
+      const pk = rc?.previewKeshin && rc.previewKeshin.name
+        ? {
+            name: rc.previewKeshin.name,
+            iconKey: rc.previewKeshin.iconKey || null,
+            icon: (rc.previewKeshin.iconKey && UI[rc.previewKeshin.iconKey]) || UI.keshinIcon || "",
+            move: rc.previewKeshin.move || null,
+            moveCat: rc.previewKeshin.moveCat || null
+          }
+        : null;
       prep.recruitCandidate = {
         player: baseP,
         team,
-        teamId: team?.id ?? rc?.teamId ?? baseP.teamId,
-        teamName: team?.name || rc?.teamName || baseP.teamName || "Time Rival",
+        teamId: isFreeAgent ? "free_agent" : (team?.id ?? rc?.teamId ?? baseP.teamId),
+        teamName: isFreeAgent ? "Agente Livre (Sem Clube)" : (team?.name || rc?.teamName || baseP.teamName || "Time Rival"),
         emblem: team?.emblem || "",
         role: rc?.role || baseP.pos || "MF",
-        previewKeshin: rc?.previewKeshin || null
+        previewKeshin: pk
       };
     } else {
       prep.phase = "DONE";
@@ -1584,15 +1602,17 @@ function saveActiveRunProgress() {
   try {
     if (state.phase === "menu" || state.phase === "story_intro") return;
     const isStorySave = typeof isStoryMode === "function" && isStoryMode();
-    const isBetaSave = !isStorySave && typeof isBetaMode === "function" && isBetaMode();
-    const saveModeKey = isStorySave ? "historia" : isBetaSave ? "beta" : "relampago";
-    const modePrefix = isStorySave ? "[HISTÓRIA WIP] " : isBetaSave ? "[BETA] " : "";
+    const saveModeKey = isStorySave ? "historia" : "relampago";
+    const modePrefix = isStorySave ? "[HISTÓRIA WIP] " : "";
     if (state.phase === "draft") {
       const pickedCount = getPickedCount();
       if (pickedCount === 0 && !state.currentTeam) return;
       const stats = calcSquadStats();
       const diffLabel = state.hideOvrBeforePick ? "Difícil" : "Fácil";
       const draftStageTitle = pickedCount >= 11 ? "Draft 11/11 Pronto" : `Draft (${pickedCount}/11 Escalados)`;
+      const draftPwrOrStatus = isStorySave
+        ? `Status ${stats.avgAttr || stats.ovr || 80}`
+        : `Poder ${Math.round(stats.power || 0).toLocaleString("pt-BR")}`;
       const payload = {
         v: 1,
         savedAt: new Date().toISOString(),
@@ -1610,7 +1630,7 @@ function saveActiveRunProgress() {
           phase: "draft",
           pickedCount,
           stageLabel: `${modePrefix}${draftStageTitle}`,
-          metaLine: `${state.formation} • Modo ${diffLabel} • Poder ${Math.round(stats.power || 0).toLocaleString("pt-BR")}`
+          metaLine: `${state.formation} • Modo ${diffLabel} • ${draftPwrOrStatus}`
         }
       };
       window.localStorage?.setItem(ACTIVE_RUN_SAVE_KEY, JSON.stringify(payload));
@@ -1632,13 +1652,24 @@ function saveActiveRunProgress() {
       const stats = calcSquadStats();
       const focusStage = t.prep ? t.stages?.[t.prep.nextStageIdx] || curSt : curSt;
       const stageTitle = focusStage?.stageName || "Torneio";
-      const baseStageLabel = t.prep
+      const isPreseasonMap = Boolean(
+        isStorySave &&
+        state.storyRun?.phase === "PRESEASON" &&
+        !t.prep &&
+        (!curSt || !curSt.isStoryFriendly)
+      );
+      const baseStageLabel = isPreseasonMap
+        ? `Pré-Temporada · Dia ${(state.storyRun.preseason?.dayIndex || 0) + 1}/${state.storyRun.preseason?.maxDays || 3}`
+        : t.prep
         ? `Preparação · ${stageTitle}`
         : curSt?.finished
         ? `Pós-Jogo · ${stageTitle}`
         : `Partida · ${stageTitle}`;
       const stageLabel = `${modePrefix}${baseStageLabel}`;
-      const metaLine = `Poder ${Math.round(stats.power || 0).toLocaleString("pt-BR")} • Nv. ${stats.avgLevel || 1} • Energia ${Math.round(safeEnergy)}% • ${state.formation}`;
+      const powerOrStatusLabel = isStorySave
+        ? `Status ${stats.avgAttr || stats.ovr || 80}`
+        : `Poder ${Math.round(stats.power || 0).toLocaleString("pt-BR")}`;
+      const metaLine = `${powerOrStatusLabel} • Nv. ${stats.avgLevel || 1} • Energia ${Math.round(safeEnergy)}% • ${state.formation}`;
 
       const compactStages = (t.stages || []).map((s) => ({
         stageName: s.stageName,
@@ -1728,6 +1759,11 @@ function saveActiveRunProgress() {
           chatActorCounts: t.chatActorCounts && typeof t.chatActorCounts === "object" ? JSON.parse(JSON.stringify(t.chatActorCounts)) : {},
           lastChatActorIds: Array.isArray(t.lastChatActorIds) ? [...t.lastChatActorIds] : [],
           chatTemplateHistory: Array.isArray(t.chatTemplateHistory) ? [...t.chatTemplateHistory] : [],
+          pendingMatchQuests: Array.isArray(t.pendingMatchQuests) ? JSON.parse(JSON.stringify(t.pendingMatchQuests)) : [],
+          activeCityPlots: Array.isArray(t.activeCityPlots) ? JSON.parse(JSON.stringify(t.activeCityPlots)) : [],
+          _usedInaZapLineKeys: Array.isArray(t._usedInaZapLineKeys) ? [...t._usedInaZapLineKeys] : [],
+          _usedProcKinds: Array.isArray(t._usedProcKinds) ? [...t._usedProcKinds] : [],
+          ...(Array.isArray(t._usedBlowoutIds) ? { _usedBlowoutIds: [...t._usedBlowoutIds] } : {}),
           tactics: { ...(t.tactics || { lane: "balanced", posture: "balanced", intensity: "medium" }) },
           playerSuggestedFormation: t.playerSuggestedFormation || null,
           prepBonuses: {
@@ -1759,6 +1795,12 @@ function loadActiveRunPreview() {
     const parsed = JSON.parse(raw);
     if (!parsed || parsed.v !== 1 || (parsed.phase !== "draft" && parsed.phase !== "tournament") || !parsed.preview) {
       return null;
+    }
+    if (parsed.gameMode === "beta") {
+      parsed.gameMode = "relampago";
+    }
+    if (typeof parsed.preview.stageLabel === "string") {
+      parsed.preview.stageLabel = parsed.preview.stageLabel.replace(/^\[BETA\]\s*/i, "");
     }
     return {
       preview: parsed.preview,
@@ -1792,7 +1834,7 @@ function resumeSavedRunProgress() {
   state.swapSlotId = null;
   state.swapBenchIdx = null;
 
-  state.gameMode = save.gameMode === "historia" ? "historia" : save.gameMode === "beta" ? "beta" : "relampago";
+  state.gameMode = save.gameMode === "historia" ? "historia" : "relampago";
   state.formation = DB.formations?.[save.formation] ? save.formation : "4-3-3";
   state.hideOvrBeforePick = Boolean(save.hideOvrBeforePick);
   state.simSpeed = [1, 2, 4].includes(save.simSpeed) ? save.simSpeed : 1;
@@ -1916,6 +1958,11 @@ function resumeSavedRunProgress() {
       chatActorCounts: rt.chatActorCounts && typeof rt.chatActorCounts === "object" ? JSON.parse(JSON.stringify(rt.chatActorCounts)) : {},
       lastChatActorIds: Array.isArray(rt.lastChatActorIds) ? [...rt.lastChatActorIds] : [],
       chatTemplateHistory: Array.isArray(rt.chatTemplateHistory) ? [...rt.chatTemplateHistory] : [],
+      pendingMatchQuests: Array.isArray(rt.pendingMatchQuests) ? JSON.parse(JSON.stringify(rt.pendingMatchQuests)) : [],
+      activeCityPlots: Array.isArray(rt.activeCityPlots) ? JSON.parse(JSON.stringify(rt.activeCityPlots)) : [],
+      _usedInaZapLineKeys: Array.isArray(rt._usedInaZapLineKeys) ? [...rt._usedInaZapLineKeys] : [],
+      _usedProcKinds: Array.isArray(rt._usedProcKinds) ? [...rt._usedProcKinds] : [],
+      ...(Array.isArray(rt._usedBlowoutIds) ? { _usedBlowoutIds: [...rt._usedBlowoutIds] } : {}),
       tactics: {
         lane: ["wings", "balanced", "center"].includes(rt.tactics?.lane) ? rt.tactics.lane : "balanced",
         posture: ["defensive", "balanced", "offensive"].includes(rt.tactics?.posture) ? rt.tactics.posture : "balanced",
@@ -1941,7 +1988,11 @@ function resumeSavedRunProgress() {
     restoredT.prep = deserializePrepFromSave(rt.prep, restoredT);
 
     const curSt = restoredT.stages[restoredT.stageIndex];
-    if (restoredT.prep || (curSt && curSt.finished)) {
+    if (
+      restoredT.prep ||
+      (curSt && curSt.finished) ||
+      (state.storyRun?.phase === "PRESEASON" && (!curSt || !curSt.isStoryFriendly))
+    ) {
       renderAll();
     } else if (curSt && !curSt.finished) {
       runLiveMatchSimulation(restoredT.stageIndex);
@@ -2076,9 +2127,6 @@ function getRankingStatusBadgeHTML(t) {
   if (typeof isStoryMode === "function" && isStoryMode()) {
     return `<span class="btn-inline-flex">${uiAssetIconHTML("raimonEmblem", "", "inline-ui-icon")} Modo História (WIP) — campanhas em desenvolvimento não entram no Ranking Oficial</span>`;
   }
-  if (typeof isBetaMode === "function" && isBetaMode()) {
-    return `<span class="btn-inline-flex">${uiAssetIconHTML("keshinCoin", "", "inline-ui-icon")} Modo Teste Beta — campanhas beta não entram no Ranking Oficial</span>`;
-  }
   const cfg = getRankingConfig();
   if (t?.rankingStatus === "saving") {
     return `<span class="btn-inline-flex">${buildInazumaBoltSVG("inline-svg-icon")} Salvando campanha no Ranking Global...</span>`;
@@ -2099,7 +2147,7 @@ function updateRunRankingStatusBadge(t, customHtml = null) {
 }
 
 function maybeAutoSaveRunToRanking(t = state.tournament) {
-  if (typeof isBetaMode === "function" && isBetaMode()) return;
+  if (typeof isStoryMode === "function" && isStoryMode()) return;
   if (!t || !t.runId) return;
   const summary = computeTournamentRunSummary(t);
   const stats = calcSquadStats();
@@ -2214,7 +2262,7 @@ function buildRunSummaryCardHTML(summary, stats, t) {
           ${getRankingStatusBadgeHTML(t)}
         </div>
         ${
-          typeof isBetaMode === "function" && isBetaMode()
+          typeof isStoryMode === "function" && isStoryMode()
             ? ""
             : `<form class="run-ranking-name-form" id="run-ranking-name-form">
           <input type="text"
@@ -2919,7 +2967,7 @@ async function exportRunSummaryImage(summary, stats, t) {
   ctx.textAlign = "center";
   ctx.fillStyle = "#64748b";
   ctx.font = `700 14px ${fontFamily}`;
-  const exportModeLabel = typeof isBetaMode === "function" && isBetaMode() ? "Teste Beta" : "Modo Relâmpago";
+  const exportModeLabel = typeof isStoryMode === "function" && isStoryMode() ? "Modo História" : "Modo Relâmpago";
   ctx.fillText(`Inazuma Eleven Dream Team • Resumo Oficial da Campanha (${exportModeLabel})`, W / 2, 1434 + extraStageH);
   ctx.textAlign = "left";
 

@@ -577,7 +577,9 @@ function playShotClashAndContinue(st, clash, onImpactOutcome, ovrDiff, onModalCl
     return;
   }
 
-  const dir = clash.dir === "rtl" ? "rtl" : "ltr";
+  const swapped = Boolean(st?.pitch?.sidesSwapped);
+  const baseDir = clash.dir === "rtl" ? "rtl" : "ltr";
+  const dir = swapped ? (baseDir === "rtl" ? "ltr" : "rtl") : baseDir;
   const dirCls = `dir-${dir}`;
   const topPillCls = "clash-move-shoot";
   const topIconCat = "SH";
@@ -594,11 +596,17 @@ function playShotClashAndContinue(st, clash, onImpactOutcome, ovrDiff, onModalCl
 
   slotEl.style.display = "flex";
 
-  // Modal de Chute / Bloqueio sobre o campo (Dream Team à ESQUERDA, Adversário à DIREITA)
+  // Modal de Chute / Bloqueio sobre o campo (acompanha sidesSwapped no 2º tempo / 2º tempo extra)
+  const leftFighterHTML = swapped
+    ? renderClashFighterColumnHTML(clash.oppPlayer, "side-opp")
+    : renderClashFighterColumnHTML(clash.userPlayer, "side-user");
+  const rightFighterHTML = swapped
+    ? renderClashFighterColumnHTML(clash.userPlayer, "side-user")
+    : renderClashFighterColumnHTML(clash.oppPlayer, "side-opp");
   slotEl.innerHTML = `
     <div class="shot-clash-stage pitch-modal-stage">
       <div class="clash-arena-grid">
-        ${renderClashFighterColumnHTML(clash.userPlayer, "side-user")}
+        ${leftFighterHTML}
 
         <div class="clash-center-lane">
           <div class="clash-move-pill ${topPillCls}">
@@ -614,7 +622,7 @@ function playShotClashAndContinue(st, clash, onImpactOutcome, ovrDiff, onModalCl
           </div>
         </div>
 
-        ${renderClashFighterColumnHTML(clash.oppPlayer, "side-opp")}
+        ${rightFighterHTML}
       </div>
       <div id="clash-result-mount"></div>
     </div>
@@ -696,6 +704,7 @@ function ensureMatchSupport(st, pitch) {
   const stageIdx = state.tournament.stageIndex || 0;
   const userStats = calcSquadStats();
   const oppStats = calcOpponentStats(st.oppTeam, stageIdx);
+  pitch.userTeamChem = userStats?.chem ?? 50;
   if (typeof isStoryMode === "function" && isStoryMode()) {
     const attrDiff = (userStats.avgAttr || userStats.ovr || 80) - (oppStats.avgAttr || oppStats.ovr || 80);
     const relAttrDiff = attrDiff / 100;
@@ -2493,7 +2502,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       activeShooter.player?.element && gkElem && ELEMENT_ADVANTAGE[gkElem] === activeShooter.player.element;
 
     const chainCandidates = (curAttNodes || [])
-      .filter((n) => n.uid !== activeShooter.uid && n.role !== "GK" && (n.staggerTimer || 0) <= 0 && n.stamina >= 48)
+      .filter((n) => n.uid !== activeShooter.uid && n.role !== "GK" && !n.sentOff && (n.staggerTimer || 0) <= 0 && n.stamina >= 48)
       .map((n) => {
         const proj = projectPointOnSegment(n.x, n.y, fromX, fromY, curGoalX, curGoalY);
         const chainPick = getNodeChainShotMove(n);
@@ -2670,7 +2679,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
   const executeShotPhase = (forceGatherInstant = false) => {
   // Verifica interceptadores na linha do chute: 1) Counter Shot, 2) Bloqueio de zaga
   const pathEnemies = origDefNodes
-    .filter((n) => n.role !== "GK" && (n.staggerTimer || 0) <= 0)
+    .filter((n) => n.role !== "GK" && !n.sentOff && (n.staggerTimer || 0) <= 0)
     .map((n) => {
       const proj = projectPointOnSegment(n.x, n.y, shotOriginX, shotOriginY, origGoalX, origGoalY);
       return {
@@ -2973,7 +2982,6 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         pitch.stats.userBlocks = (pitch.stats.userBlocks || 0) + 1;
         triggerCatenaccioCounterIfActive(pitch);
         recordUserPlayerStat(pitch, blockerNode, "blocks", 1);
-        recordUserPlayerStat(pitch, blockerNode, "steals", 1);
       } else {
         pitch.catenaccioCounterTimer = 0;
       }
@@ -3547,6 +3555,13 @@ function stepContinuousPhysics(st, pitch, dt) {
           })()
         : null;
     list.forEach((node) => {
+      if (node.sentOff) {
+        node.vx = 0;
+        node.vy = 0;
+        node.x = 50;
+        node.y = -12;
+        return;
+      }
       const dx = node.targetX - node.x;
       const dy = node.targetY - node.y;
       const dist = Math.hypot(dx, dy);
@@ -3580,7 +3595,7 @@ function stepContinuousPhysics(st, pitch, dt) {
       // Separação suave entre companheiros para aproveitar o campo amplo sem amontoar
       if (node.role !== "GK") {
         list.forEach((other) => {
-          if (other.uid === node.uid || other.role === "GK") return;
+          if (other.uid === node.uid || other.role === "GK" || other.sentOff) return;
           const rx = node.x - other.x;
           const ry = node.y - other.y;
           const rDist = Math.hypot(rx, ry);
@@ -4162,7 +4177,7 @@ function stepContinuousPhysics(st, pitch, dt) {
               (userStyle === "vertical" ? 1.0 : 0)
           );
       const isClearOnGoal = laneBlockers === 0 && shootableAngle && goalDist <= clearShotRange;
-      const clearBoxShot = inPenaltyX && centralLane && (laneBlockers === 0 || (laneBlockers === 1 && goalDist <= 22)) && (hasShAbility || goalDist <= 18);
+      const clearBoxShot = inPenaltyX && centralLane && goalDist <= 28.5 && (laneBlockers === 0 || (laneBlockers === 1 && goalDist <= 22)) && (hasShAbility || goalDist <= 18);
       const pointBlankShot = goalDist <= 19.0 && Math.abs(carrier.y - 50) <= 26;
       const openShotTrigger =
         isClearOnGoal &&
@@ -4719,6 +4734,7 @@ function stepContinuousPhysics(st, pitch, dt) {
       const interceptor = defNodes.find(
         (d) =>
           d.role !== "GK" &&
+          !d.sentOff &&
           d.staggerTimer <= 0 &&
           d.duelCooldown <= 0 &&
           visualPitchDist(d.x, d.y, pitch.ballX, pitch.ballY) <= 2.45
@@ -4848,6 +4864,7 @@ function stepContinuousPhysics(st, pitch, dt) {
       const airDef = defNodes.find(
         (d) =>
           d.role !== "GK" &&
+          !d.sentOff &&
           d.staggerTimer <= 0 &&
           d.duelCooldown <= 0 &&
           visualPitchDist(d.x, d.y, pitch.ballX, pitch.ballY) <= 2.2
@@ -4914,12 +4931,13 @@ function stepContinuousPhysics(st, pitch, dt) {
       : (peakZ < 0.60 || pitch.ballZ <= 0.62 || ps.progress >= 0.72);
     const catchRadius = (ps.isThroughBall || ps.isOneTwoPass) ? 2.85 : 2.35;
     let physicalCatcher = null;
-    if (canCatchByHeight && receiver && ps.progress >= 0.32 && visualPitchDist(receiver.x, receiver.y, pitch.ballX, pitch.ballY) <= catchRadius) {
+    if (canCatchByHeight && receiver && !receiver.sentOff && ps.progress >= 0.32 && visualPitchDist(receiver.x, receiver.y, pitch.ballX, pitch.ballY) <= catchRadius) {
       physicalCatcher = receiver;
     } else if (canCatchByHeight && ps.progress >= 0.55) {
       physicalCatcher = attNodes.find(
         (n) =>
           n.uid !== ps.passerUid &&
+          !n.sentOff &&
           n.staggerTimer <= 0 &&
           visualPitchDist(n.x, n.y, pitch.ballX, pitch.ballY) <= 2.15
       ) || null;

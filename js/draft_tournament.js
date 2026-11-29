@@ -302,6 +302,7 @@ function renderDraftWheelAndRoster(animateWheel = false) {
       }
     });
   });
+  if (typeof syncGameTopTabsBars === "function") syncGameTopTabsBars(container);
 
   // Posiciona e anima a tira da roleta com alinhamento exato pelo DOM dentro do marcador dourado
   const wheelBox = document.getElementById("wheel-box");
