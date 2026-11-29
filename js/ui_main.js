@@ -1018,14 +1018,13 @@ function renderTournamentScreen() {
     bindTournamentBracketModalEvents(null);
     if (typeof bindStoryModalEvents === "function") bindStoryModalEvents(t);
 
-    const proceedBtn = document.getElementById("btn-prep-proceed");
-    if (proceedBtn) {
+    container.querySelectorAll("#btn-prep-proceed, [data-prep-proceed]").forEach((proceedBtn) => {
       proceedBtn.addEventListener("click", () => {
         const nextIdx = t.prep.nextStageIdx;
         t.prep = null;
         runLiveMatchSimulation(nextIdx);
       });
-    }
+    });
     return;
   }
 

@@ -15283,3 +15283,221 @@ body.phase-menu .screen-card,
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================
+   DAYTIME MATCH DAY CARD (Post-Sleep Matchup + Marcação)
+   ========================================================= */
+.prep-matchday-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-top: 10px;
+  background:
+    radial-gradient(circle at 50% -15%, rgba(250, 204, 21, 0.24), transparent 56%),
+    linear-gradient(155deg, rgba(14, 56, 118, 0.94), rgba(22, 78, 148, 0.92) 55%, rgba(15, 34, 68, 0.97));
+  border: 1.5px solid rgba(96, 165, 250, 0.55);
+  box-shadow: 0 10px 28px rgba(8, 22, 48, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.pmd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pmd-day-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fef08a;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
+}
+
+.pmd-day-pill svg {
+  width: 15px;
+  height: 15px;
+  color: #fde047;
+  flex-shrink: 0;
+}
+
+.pmd-stage-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  color: #e0f2fe;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.pmd-versus {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0 14px;
+}
+
+.pmd-club {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 12px 10px;
+  border-radius: 12px;
+  background: rgba(8, 21, 46, 0.45);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.pmd-club.is-user {
+  border-color: rgba(250, 204, 21, 0.42);
+}
+
+.pmd-club.is-rival {
+  border-color: rgba(248, 113, 113, 0.42);
+}
+
+.pmd-emblem-ring {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.22), rgba(15, 23, 42, 0.85));
+  border: 2px solid rgba(250, 204, 21, 0.65);
+  box-shadow: 0 4px 16px rgba(250, 204, 21, 0.22);
+}
+
+.pmd-emblem-ring.is-rival {
+  background: radial-gradient(circle, rgba(248, 113, 113, 0.22), rgba(15, 23, 42, 0.85));
+  border-color: rgba(248, 113, 113, 0.65);
+  box-shadow: 0 4px 16px rgba(239, 68, 68, 0.22);
+}
+
+.pmd-emblem {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
+}
+
+.pmd-emblem-fallback {
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+.pmd-club-name {
+  font-size: 1rem;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.pmd-lvl-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #86efac;
+  background: rgba(21, 128, 61, 0.42);
+  border: 1px solid rgba(74, 222, 128, 0.6);
+}
+
+.pmd-lvl-pill.is-rival {
+  color: #fde68a;
+  background: rgba(180, 83, 9, 0.4);
+  border-color: rgba(251, 191, 36, 0.6);
+}
+
+.pmd-stats-line {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+.pmd-vs-badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, #facc15, #ea580c);
+  border: 2px solid #fef08a;
+  box-shadow: 0 4px 16px rgba(234, 88, 12, 0.45);
+  color: #0f172a;
+  font-size: 0.95rem;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.5px;
+}
+
+.pmd-cta-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pmd-start-btn {
+  font-size: 0.92rem;
+  padding: 10px 24px;
+}
+
+.pmd-chat-btn.has-unread {
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+}
+
+.prep-matchday-marking-wrap {
+  margin-top: 12px;
+}
+
+@media (max-width: 640px) {
+  .prep-matchday-card {
+    padding: 12px;
+  }
+
+  .pmd-versus {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin: 12px 0;
+  }
+
+  .pmd-vs-badge {
+    margin: 0 auto;
+    width: 36px;
+    height: 36px;
+    font-size: 0.82rem;
+  }
+
+  .pmd-emblem-ring {
+    width: 56px;
+    height: 56px;
+  }
+
+  .pmd-emblem {
+    width: 42px;
+    height: 42px;
+  }
+
+  .pmd-club-name {
+    font-size: 0.9rem;
+  }
+}

@@ -11655,6 +11655,68 @@ if (typeof window !== "undefined") {
   window.buildInaZapShellHTML = buildInaZapShellHTML;
 }
 
+function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
+  const oppTeam = nextStage?.oppTeam;
+  const oppStats = oppTeam ? calcOpponentStats(oppTeam, t.prep?.nextStageIdx || 0) : null;
+  const userTeamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
+  const userLvl = stats?.avgLevel || 1;
+  const oppLvl = oppStats?.oppLevel || oppStats?.avgLevel || 1;
+  const isStory = Boolean(opts.isStory);
+  const storyDayPrefix = isStory && typeof getStoryCurrentCalendarDay === "function"
+    ? `Dia ${getStoryCurrentCalendarDay()} • `
+    : "";
+  const userEmblemHTML = UI.raimonEmblem
+    ? `<img class="pmd-emblem" src="${UI.raimonEmblem}" alt="${escapeHtml(userTeamDisp)}" />`
+    : `<span class="pmd-emblem-fallback">⚡</span>`;
+  const oppEmblemHTML = oppTeam?.emblem
+    ? `<img class="pmd-emblem" src="${oppTeam.emblem}" alt="${escapeHtml(oppTeam.name)}" />`
+    : `<span class="pmd-emblem-fallback">🛡️</span>`;
+  const userStatLine = isStory
+    ? `Status ${stats?.avgAttr || stats?.ovr || 0} • OVR ${stats?.ovr || 0} • Quím ${stats?.chem || 0}%`
+    : `Poder ${(stats?.power || 0).toLocaleString("pt-BR")} • OVR ${stats?.ovr || 0} • Quím ${stats?.chem || 0}%`;
+  const oppStatLine = oppStats
+    ? `Poder ${(oppStats.power || 0).toLocaleString("pt-BR")} • OVR ${oppStats.ovr || 0} • Quím ${oppStats.chem || 0}%`
+    : "";
+  const chatBtnHTML = opts.showBetaChatFab
+    ? `<button type="button" class="ie-cmd-btn ie-cmd-blue pmd-chat-btn ${opts.unreadBetaChats > 0 ? "has-unread" : ""}" id="btn-open-map-chats">
+        <span class="btn-inline-flex">${typeof buildInazumaChatSVG === "function" ? buildInazumaChatSVG("inline-svg-icon") : ""} InaZap${opts.unreadBetaChats > 0 ? ` (${opts.unreadBetaChats})` : ""}</span>
+      </button>`
+    : "";
+
+  return `
+    <div class="prep-matchday-card">
+      <div class="pmd-head">
+        <span class="pmd-day-pill">${PREP_SVG_SUN} <span>${storyDayPrefix}DIA DE JOGO • SEM AÇÕES HOJE</span></span>
+        <span class="pmd-stage-pill">${escapeHtml(nextStage?.stageName || "Próxima Partida")}</span>
+      </div>
+      <div class="pmd-versus">
+        <div class="pmd-club is-user">
+          <div class="pmd-emblem-ring">${userEmblemHTML}</div>
+          <div class="pmd-club-name">${escapeHtml(userTeamDisp)}</div>
+          <span class="pmd-lvl-pill">Nv. ${userLvl}</span>
+          <div class="pmd-stats-line">${userStatLine}</div>
+        </div>
+        <div class="pmd-vs-badge" aria-hidden="true"><span>VS</span></div>
+        <div class="pmd-club is-rival">
+          <div class="pmd-emblem-ring is-rival">${oppEmblemHTML}</div>
+          <div class="pmd-club-name">${escapeHtml(oppTeam?.name || "Adversário")}</div>
+          <span class="pmd-lvl-pill is-rival">⚡ Nv. ${oppLvl}</span>
+          ${oppStatLine ? `<div class="pmd-stats-line">${oppStatLine}</div>` : ""}
+        </div>
+      </div>
+      <div class="pmd-cta-row">
+        <button type="button" class="ie-cmd-btn ie-cmd-green pmd-start-btn" data-prep-proceed="1">
+          <span>Iniciar Partida ▶</span>
+        </button>
+        ${chatBtnHTML}
+      </div>
+    </div>
+    <div class="prep-matchday-marking-wrap">
+      ${buildOpponentScoutCardHTML(nextStage, t.prep?.nextStageIdx || 0)}
+    </div>
+  `;
+}
+
 function buildBetweenMatchPrepHTML(t, stats) {
   const prep = t.prep;
   const nextStage = t.stages[prep.nextStageIdx];
@@ -11675,14 +11737,17 @@ function buildBetweenMatchPrepHTML(t, stats) {
 
   if (prep.phase === "CHOOSE_LOC") {
     const activeTeamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
-    const prepHeadline = isFirstMatchEver
+    const isMatchDay = Boolean(prep.restUsedThisRound);
+    const isNight = !isMatchDay && isPrepNightTime(t);
+    const prepHeadline = isMatchDay
+      ? `Dia de Jogo! ${escapeHtml(activeTeamDisp)} vs ${escapeHtml(nextStage?.oppTeam?.name || "Adversário")} — defina a Marcação Especial e inicie a partida.`
+      : isFirstMatchEver
       ? `Prepare ${activeTeamDisp === "Dream Team" ? "seu Dream Team" : `o ${escapeHtml(activeTeamDisp)}`} antes da partida de estreia!`
       : isWorldDebut
       ? "Prepare a seleção para a estreia na Fase de Grupos do Mundial!"
       : `Escolha até ${totActions} ações na cidade ou ajuste seu time nas abas acima:`;
 
     const snackActive = (t.nextMatchEnergyMul || 1) < 1;
-    const isNight = isPrepNightTime(t);
     const activeChatBuffsHTML =
       isBeta && Array.isArray(t.nextMatchChatBuffs) && t.nextMatchChatBuffs.length > 0
         ? `<div class="prep-banner-notice is-chat-buffs">${t.nextMatchChatBuffs.map((b) => `<span class="prep-chat-buff-pill" title="${b.desc || ""}">${b.label}</span>`).join("")}</div>`
@@ -11703,7 +11768,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
         <div class="prep-banner-actions">
           <span class="prep-xp-pill">Ações: ${remActions}/${totActions}</span>
           ${typeof isFourthActionHalfCostActive === "function" && isFourthActionHalfCostActive(t) ? `<span class="prep-xp-pill prep-half-cost-pill">4ª Ação: 50% OFF!</span>` : ""}
-          <span class="prep-xp-pill">Dormitório: ${prep.restUsedThisRound ? "Usado" : isNight ? `${PREP_SVG_MOON} Liberado` : "Disponível"}</span>
+          <span class="prep-xp-pill">${isMatchDay ? `${PREP_SVG_SUN} Dia de Jogo` : `Dormitório: ${isNight ? `${PREP_SVG_MOON} Liberado` : "Disponível"}`}</span>
         </div>
       </div>
     `;
@@ -11720,7 +11785,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
     const unreadBetaChats = isBeta ? betaChatsList.filter((c) => !c.resolved).length : 0;
 
     const prepTabs = [
-      { key: "city", label: "Cidade" },
+      { key: "city", label: isMatchDay ? "Dia de Jogo" : "Cidade" },
       { key: "team", label: isStory ? `Time (${(sr?.bench || []).length}/5)` : "Time" },
       { key: "tactics", label: "Táticas" },
       { key: "scout", label: "Adversário" }
@@ -11837,7 +11902,13 @@ function buildBetweenMatchPrepHTML(t, stats) {
       : "";
 
     if (activeTab === "city") {
-      bodyHTML = `
+      bodyHTML = isMatchDay
+        ? `
+        ${topBannerHTML}
+        ${storyCalendarHTML}
+        ${buildPrepMatchDayCardHTML(t, nextStage, stats, { isStory, showBetaChatFab, unreadBetaChats })}
+      `
+        : `
         ${topBannerHTML}
         ${mapStageHTML}
       `;
@@ -11917,7 +11988,9 @@ function buildBetweenMatchPrepHTML(t, stats) {
       sr.unreadNews = 0;
       bodyHTML = `<div class="game-tab-panel is-news-panel">${buildStoryNewsModalBodyHTML(sr)}</div>`;
     } else {
-      bodyHTML = `${topBannerHTML}${mapStageHTML}`;
+      bodyHTML = isMatchDay
+        ? `${topBannerHTML}${storyCalendarHTML}${buildPrepMatchDayCardHTML(t, nextStage, stats, { isStory, showBetaChatFab, unreadBetaChats })}`
+        : `${topBannerHTML}${mapStageHTML}`;
     }
 
     return `
@@ -12512,7 +12585,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
                   <span>Ir para ${nextStage.stageName} →</span>
                 </button>
                 <button class="ie-cmd-btn ie-cmd-gold" id="btn-prep-second-event" style="font-size:0.76rem; padding:7px 14px;">
-                  <span>Ajustar Escalação / Mapa</span>
+                  <span>${prep.restUsedThisRound ? "Dia de Jogo / Marcação Especial" : "Ajustar Escalação / Mapa"}</span>
                 </button>`;
               })()}
             </div>
