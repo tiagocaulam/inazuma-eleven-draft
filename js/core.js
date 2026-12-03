@@ -3368,7 +3368,7 @@ function buildGameTopTabsBarHTML(tabs, activeKey, opts = {}) {
     })
     .join("");
   return `
-    <div class="game-top-tabs-bar ${wrapperClass}"${barId ? ` id="${escAttr(barId)}"` : ""}>
+    <div class="game-top-tabs-bar ${wrapperClass}" data-tab-count="${(tabs || []).length}"${barId ? ` id="${escAttr(barId)}"` : ""}>
       <div class="game-top-tabs-viewport">
         <button type="button" class="gtab-scroll-btn is-left" aria-label="Rolar abas à esquerda">‹</button>
         <div class="game-top-tabs-scroll" role="tablist">
@@ -3384,6 +3384,15 @@ function buildGameTopTabsBarHTML(tabs, activeKey, opts = {}) {
 let _gtabWindowResizeBound = false;
 
 function syncGameTopTabsBars(rootEl = typeof document !== "undefined" ? document : null, opts = {}) {
+  if (
+    typeof document !== "undefined" &&
+    document.documentElement &&
+    document.documentElement.style &&
+    typeof document.documentElement.style.setProperty === "function" &&
+    document.documentElement.clientWidth > 0
+  ) {
+    document.documentElement.style.setProperty("--vw-full", `${document.documentElement.clientWidth}px`);
+  }
   if (!rootEl || typeof rootEl.querySelectorAll !== "function") return;
   const centerActive = opts?.centerActive !== false;
   const viewports = rootEl.querySelectorAll(".game-top-tabs-viewport");

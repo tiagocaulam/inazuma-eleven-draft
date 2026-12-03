@@ -12286,8 +12286,8 @@ function buildBetweenMatchPrepHTML(t, stats) {
     }
 
     return `
+      ${topTabsBarHTML}
       <div class="prep-stage-card" style="position:relative;">
-        ${topTabsBarHTML}
         ${bodyHTML}
       </div>
     `;

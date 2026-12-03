@@ -14406,6 +14406,17 @@ body.phase-menu .screen-card,
   margin: 8px 0 12px;
 }
 
+.game-top-tabs-bar:not(.is-modal-tabs):not(.is-season-end-tabs),
+.game-top-tabs-bar.story-league-bar:not(.is-modal-tabs):not(.is-season-end-tabs) {
+  width: var(--vw-full, 100vw);
+  max-width: var(--vw-full, 100vw);
+  margin: 4px calc(50% - (var(--vw-full, 100vw) / 2)) 12px;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  padding: 8px 14px;
+}
+
 .game-top-tabs-viewport {
   position: relative;
   display: flex;
@@ -14579,6 +14590,30 @@ body.phase-menu .screen-card,
   padding: 8px 14px;
   border-radius: 6px;
   box-shadow: 0 3px 0 #14532d, 0 0 12px rgba(34, 197, 94, 0.35);
+}
+
+@media (min-width: 1180px) {
+  .game-top-tabs-bar:not(.is-modal-tabs):not(.is-season-end-tabs),
+  .game-top-tabs-bar.story-league-bar:not(.is-modal-tabs):not(.is-season-end-tabs) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .game-top-tabs-bar:not(.is-modal-tabs):not(.is-season-end-tabs) .game-top-tabs-right {
+    width: auto;
+    padding-top: 0;
+    border-top: none;
+  }
+
+  .game-top-tabs-bar:not(.is-modal-tabs):not(.is-season-end-tabs) .game-top-tab {
+    padding: 6px 9px;
+  }
+
+  .game-top-tabs-bar:not(.is-modal-tabs):not(.is-season-end-tabs) .gtab-label {
+    font-size: 0.69rem;
+  }
 }
 
 .game-tab-panel {
@@ -15224,6 +15259,11 @@ body.phase-menu .screen-card,
     padding: 8px 9px;
   }
 
+  .game-top-tabs-bar:not(.is-modal-tabs):not(.is-season-end-tabs),
+  .game-top-tabs-bar.story-league-bar:not(.is-modal-tabs):not(.is-season-end-tabs) {
+    padding: 8px 10px;
+  }
+
   .game-top-tabs-right {
     width: 100%;
   }
@@ -15243,39 +15283,91 @@ body.phase-menu .screen-card,
     grid-template-columns: 1fr;
   }
 
-  .game-top-tabs-scroll {
-    width: 100%;
-    flex-wrap: nowrap;
+  .game-top-tabs-bar:not(.is-modal-tabs):not(.is-season-end-tabs),
+  .game-top-tabs-bar.story-league-bar:not(.is-modal-tabs):not(.is-season-end-tabs) {
+    padding: 6px 6px 7px;
     gap: 6px;
-    padding: 5px 8px 8px;
+  }
+
+  .game-top-tabs-viewport {
+    gap: 0;
+  }
+
+  .gtab-scroll-btn {
+    display: none !important;
+  }
+
+  .game-top-tabs-scroll {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+    overflow-x: visible;
+    padding: 2px 0;
+  }
+
+  .game-top-tabs-bar[data-tab-count="2"] .game-top-tabs-scroll {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .game-top-tabs-bar[data-tab-count="3"] .game-top-tabs-scroll,
+  .game-top-tabs-bar[data-tab-count="6"] .game-top-tabs-scroll {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .game-top-tabs-bar[data-tab-count="5"] .game-top-tabs-scroll {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .game-top-tab {
-    padding: 5px 10px;
-    transform: skewX(-8deg);
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    padding: 5px 2px 4px;
+    border-radius: 6px;
+    transform: none;
   }
 
   .game-top-tab:hover {
-    transform: skewX(-8deg) translateY(-1px);
+    transform: none;
   }
 
   .game-top-tab:active {
-    transform: skewX(-8deg) translateY(1px);
+    transform: scale(0.97);
   }
 
   .gtab-inner {
-    gap: 5px;
-    transform: skewX(8deg);
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+    text-align: center;
+    transform: none;
   }
 
   .gtab-ico,
   .gtab-svg-ico {
-    width: 17px;
-    height: 17px;
+    width: 15px;
+    height: 15px;
   }
 
   .gtab-label {
-    font-size: 0.69rem;
+    font-size: 0.56rem;
+    line-height: 1.08;
+    letter-spacing: 0.1px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .gtab-badge {
+    position: absolute;
+    top: -4px;
+    right: -2px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 3px;
+    font-size: 0.55rem;
   }
 
   .game-tab-panel {
@@ -16072,4 +16164,10 @@ body.phase-menu .screen-card,
 
 .ht-voice-tag.is-rival {
   color: #fdba74;
+}
+
+@media (max-width: 370px) {
+  .game-top-tabs-bar[data-tab-count="5"] .game-top-tabs-scroll {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }

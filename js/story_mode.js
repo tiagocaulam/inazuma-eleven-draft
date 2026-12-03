@@ -5795,8 +5795,8 @@ function renderStoryPreseasonScreen() {
   }
 
   container.innerHTML = `
+    ${topTabsBarHTML}
     <div class="story-preseason-card">
-      ${topTabsBarHTML}
       ${tabBodyHTML}
     </div>
     ${buildStoryModalsHTML(t)}
