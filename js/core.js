@@ -2447,6 +2447,9 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
   }
 
   // 1. Química & Poder por Sinergia Elemental em PROXIMIDADE (Dream Team)
+  const isStory = typeof isStoryMode === "function" && isStoryMode();
+  const fmtBondStat = (chemB, pwrB, extra = "") =>
+    isStory ? `(+${chemB}% Quím${extra})` : `(+${chemB}% • +${pwrB}${extra})`;
   const prepB = (!isOpponent && state.phase === "tournament") ? (state.tournament?.prepBonuses || null) : null;
   const elemResonanceActive = Boolean(prepB?.elemResonance);
   if (activeElemPairs.length > 0) {
@@ -2472,7 +2475,7 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
       .join(" ");
     activeBonds.push({
       type: "element",
-      label: `${activeElemPairs.length}x Links <span class="bond-nowrap">(${summaryParts})</span> (+${linkChem}% • +${linkPwr}${elemResonanceActive ? " · Ressonância" : ""})`,
+      label: `${activeElemPairs.length}x Links <span class="bond-nowrap">(${summaryParts})</span> ${fmtBondStat(linkChem, linkPwr, elemResonanceActive ? " · Ressonância" : "")}`,
       players: elemLinkPlayers
     });
   }
@@ -2491,7 +2494,7 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
         : ffLogoIconHTML("inline-ui-icon");
       activeBonds.push({
         type: "team",
-        label: `${emblemTag} ${c}x ${teamNames[tId]} (+${chemBonus}% • +${pwrBonus})`,
+        label: `${emblemTag} ${c}x ${teamNames[tId]} ${fmtBondStat(chemBonus, pwrBonus)}`,
         players: clubPlayersMap[tId] || []
       });
     }
@@ -2533,7 +2536,7 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
     if (pwrBonus > 0 || idx < 3) {
       activeBonds.push({
         type: "friendship",
-        label: `${entry.matchedCount}x ${entry.bond.name} (+${chemBonus}% • +${pwrBonus})`,
+        label: `${entry.matchedCount}x ${entry.bond.name} ${fmtBondStat(chemBonus, pwrBonus)}`,
         players: entry.matchedPlayers
       });
     }
@@ -2572,7 +2575,7 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
       activePairs.sort((a, b) => b.level - a.level || b.points - a.points);
       activeBonds.push({
         type: "friendship",
-        label: `${activePairs.length}x Sintonia de Campo (+${synChem}% • +${synPwr})`,
+        label: `${activePairs.length}x Sintonia de Campo ${fmtBondStat(synChem, synPwr)}`,
         players: activePairs.map((ap) => `${ap.aName} & ${ap.bName} (Nv.${ap.level})`)
       });
     }
@@ -2687,7 +2690,7 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
       : "";
     activeBonds.push({
       type: "friendship",
-      label: `${prepIcon} Treinos &amp; Itens (${evtCnt}x) (+${prepB.chem || 0}% • +${prepB.power || 0})`,
+      label: `${prepIcon} Treinos &amp; Itens (${evtCnt}x) ${isStory ? `(+${prepB.chem || 0}% Quím)` : `(+${prepB.chem || 0}% • +${prepB.power || 0})`}`,
       players: trainedPlayersList.length > 0 ? mergeUnique(trainedPlayersList) : ["Elenco completo"]
     });
   }
@@ -3066,6 +3069,7 @@ function getGameTopTabIconHTML(tabKey) {
   const u = typeof UI !== "undefined" && UI ? UI : {};
   const map = {
     city: u.iconDestVR || u.locTown || u.ffLogo,
+    calendar: u.iconCalendarVR || u.steelTowerIcon || u.ffLogo,
     preseason: u.iconDestVR || u.locTown || u.ffLogo,
     team: u.formation || u.raimonEmblem,
     squad: u.formation || u.raimonEmblem,

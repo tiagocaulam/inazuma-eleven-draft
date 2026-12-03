@@ -4,12 +4,81 @@
 // Liga Viva + Jornal InaNews, Substituições/Lesões/Faltas & Mundial de Clubes
 // ============================================================================
 
+const STORY_CANONICAL_ALIAS_MAP = {
+  "kiyama hiroto": "kiyama_hiroto_tatsuya",
+  "kiyama tatsuya": "kiyama_hiroto_tatsuya",
+  "ichihoshi hikaru": "ichihoshi_hikaru_mitsuru",
+  "ichihoshi mitsuru": "ichihoshi_hikaru_mitsuru"
+};
+
 function normalizeStoryPlayerKey(p) {
   const raw = typeof p === "string" ? p : (p?.fullName || p?.name || "");
-  if (typeof normalizePlayerFullName === "function") {
-    return normalizePlayerFullName(raw).trim().toLowerCase();
-  }
-  return String(raw || "").trim().toLowerCase();
+  const norm = typeof normalizePlayerFullName === "function"
+    ? normalizePlayerFullName(raw).trim().toLowerCase()
+    : String(raw || "").trim().toLowerCase();
+  return STORY_CANONICAL_ALIAS_MAP[norm] || norm;
+}
+
+function getEmblemFamilyKey(teamId) {
+  const id = String(teamId || "").trim().toLowerCase();
+  if (!id) return "";
+  if (id === "raimon" || id === "shinsei_raimon" || id === "inakuni_raimon") return "fam_raimon";
+  if (id === "teikoku_gakuen" || id === "henkaku_no_teikoku") return "fam_teikoku";
+  if (id.startsWith("hakuren")) return "fam_hakuren";
+  if (id.startsWith("kidokawa_seishuu")) return "fam_kidokawa";
+  if (id.startsWith("protocol_omega")) return "fam_protocol_omega";
+  if (id.startsWith("inazuma_japan")) return "fam_inazuma_japan";
+  if (id === "unicorn" || id === "star_unicorn") return "fam_unicorn";
+  return id;
+}
+
+function getAllOccupiedStoryPlayerKeys(sr = state.storyRun) {
+  const keys = new Set();
+  const addP = (p) => {
+    if (!p) return;
+    const k = normalizeStoryPlayerKey(p);
+    if (k) keys.add(k);
+  };
+  Object.values(state.squad || {}).forEach(addP);
+  if (!sr) return keys;
+  (sr.bench || []).forEach(addP);
+  (sr.usedFullNames || []).forEach((fn) => {
+    if (fn) keys.add(normalizeStoryPlayerKey(fn));
+  });
+  (sr.leagueFullNames || []).forEach((fn) => {
+    if (fn) keys.add(normalizeStoryPlayerKey(fn));
+  });
+  const addTeamsPlayers = (teams) => {
+    (teams || []).forEach((tm) => {
+      if (!tm || tm.isUser) return;
+      (tm.players || []).forEach(addP);
+    });
+  };
+  addTeamsPlayers(sr.league?.teams);
+  addTeamsPlayers(sr.divisions?.serieA?.teams);
+  addTeamsPlayers(sr.divisions?.serieB?.teams);
+  addTeamsPlayers(sr.preseason?.friendlyClubs);
+  (sr.cwc?.groups || []).forEach((g) => addTeamsPlayers(g?.teams));
+  if (sr.cwc?.playInOpp) addTeamsPlayers([sr.cwc.playInOpp]);
+  return keys;
+}
+
+function getAllUsedStoryEmblemFamilies(sr = state.storyRun) {
+  const fams = new Set(["fam_raimon"]);
+  if (!sr) return fams;
+  const addTeam = (tm) => {
+    if (!tm || tm.isUser) return;
+    const fam = getEmblemFamilyKey(tm.sourceTeamId || tm.id);
+    if (fam) fams.add(fam);
+  };
+  (sr.usedEmblemFamilies || []).forEach((f) => { if (f) fams.add(f); });
+  (sr.league?.teams || []).forEach(addTeam);
+  (sr.divisions?.serieA?.teams || []).forEach(addTeam);
+  (sr.divisions?.serieB?.teams || []).forEach(addTeam);
+  (sr.preseason?.friendlyClubs || []).forEach(addTeam);
+  (sr.cwc?.groups || []).forEach((g) => (g?.teams || []).forEach(addTeam));
+  if (sr.cwc?.playInOpp) addTeam(sr.cwc.playInOpp);
+  return fams;
 }
 
 function shuffleStoryCopy(list) {
@@ -677,10 +746,17 @@ const STORY_TIER_ARCHETYPES = {
 };
 
 function createLivingStoryRivalPlayer(rawPlayer, role = "MF") {
+  const m = rawPlayer?.moves || {};
   return {
     ...rawPlayer,
     pos: rawPlayer.pos || role,
     _storyLiving: true,
+    moves: {
+      SH: Array.isArray(m.SH) ? [...m.SH] : [],
+      OF: Array.isArray(m.OF) ? [...m.OF] : [],
+      DF: Array.isArray(m.DF) ? [...m.DF] : [],
+      GK: Array.isArray(m.GK) ? [...m.GK] : []
+    },
     level: Math.max(1, Number(rawPlayer.level) || 1),
     bonusStats: { for: 0, tec: 0, def: 0, vel: 0, fis: 0, ...(rawPlayer.bonusStats || {}) },
     bonusPower: 0,
@@ -850,13 +926,26 @@ function buildStoryFriendlyClubs(buckets, baseUsedKeys, freeAgentKeys, usedClubI
   ];
 
   const pickedNames = pickUniqueInventedClubNames(defs.length, usedClubNames);
-  const nonLeagueCrestTeams = shuffleStoryCopy(
+  const usedFams = new Set(["fam_raimon"]);
+  usedClubIds.forEach((cid) => {
+    const f = getEmblemFamilyKey(cid);
+    if (f) usedFams.add(f);
+  });
+  const crestPool = [];
+  shuffleStoryCopy(
     (DB.teams || []).filter((tm) => tm && tm.id && tm.emblem && !usedClubIds.has(tm.id))
-  );
-  const fallbackCrestTeams = shuffleStoryCopy(
-    (DB.teams || []).filter((tm) => tm && tm.id && tm.emblem && !nonLeagueCrestTeams.some((n) => n.id === tm.id))
-  );
-  const crestPool = [...nonLeagueCrestTeams, ...fallbackCrestTeams];
+  ).forEach((tm) => {
+    const fam = getEmblemFamilyKey(tm.id);
+    if (usedFams.has(fam)) return;
+    usedFams.add(fam);
+    crestPool.push(tm);
+  });
+  if (crestPool.length < defs.length) {
+    shuffleStoryCopy((DB.teams || []).filter((tm) => tm && tm.id && tm.emblem && !usedClubIds.has(tm.id) && !crestPool.some((c) => c.id === tm.id)))
+      .forEach((tm) => {
+        if (crestPool.length < defs.length) crestPool.push(tm);
+      });
+  }
 
   return defs.map((def, idx) => {
     const crestTeam = crestPool[idx] || null;
@@ -930,10 +1019,18 @@ function startStorySerieACampaign() {
 
   const userAvgOvr = Math.max(80, Math.min(92, calcSquadStats().ovr || 85));
 
-  // Seleciona 9 identidades distintas de clubes rivais (3 Título, 3 G-4, 3 Surpresa) com nomes inventados + emblemas reais
-  const clubIdentities = shuffleStoryCopy(
-    (DB.teams || []).filter((tm) => tm && tm.id && tm.name)
-  ).slice(0, 9);
+  // Seleciona 9 identidades distintas de clubes rivais (sem duplicar escudo da Raimon nem famílias visuais)
+  const usedLeagueFamilies = new Set(["fam_raimon"]);
+  const clubIdentities = [];
+  shuffleStoryCopy(
+    (DB.teams || []).filter((tm) => tm && tm.id && tm.name && getEmblemFamilyKey(tm.id) !== "fam_raimon")
+  ).forEach((tm) => {
+    if (clubIdentities.length >= 9) return;
+    const fam = getEmblemFamilyKey(tm.id);
+    if (usedLeagueFamilies.has(fam)) return;
+    usedLeagueFamilies.add(fam);
+    clubIdentities.push(tm);
+  });
 
   const usedClubNames = new Set();
   const rivalClubNames = pickUniqueInventedClubNames(clubIdentities.length, usedClubNames);
@@ -1001,6 +1098,15 @@ function startStorySerieACampaign() {
   // 3 clubes convidados para Amistosos de Pré-Temporada (nomes inventados + emblemas reais + jogadores OVR < 80 fora da Série A)
   const usedLeagueClubIds = new Set(clubIdentities.map((c) => c.id));
   const friendlyClubs = buildStoryFriendlyClubs(buckets, usedKeys, freeAgentKeys, usedLeagueClubIds, usedClubNames);
+  const usedEmblemFamilies = new Set(["fam_raimon"]);
+  clubIdentities.forEach((c) => usedEmblemFamilies.add(getEmblemFamilyKey(c.id)));
+  friendlyClubs.forEach((fc) => {
+    if (fc.sourceTeamId) usedEmblemFamilies.add(getEmblemFamilyKey(fc.sourceTeamId));
+    (fc.players || []).forEach((fp) => {
+      const fk = normalizeStoryPlayerKey(fp);
+      if (fk) usedKeys.add(fk);
+    });
+  });
 
   const userClubEntry = {
     id: "story_user",
@@ -1047,6 +1153,7 @@ function startStorySerieACampaign() {
   state.storyRun.bench = [];
   state.storyRun.usedFullNames = [...usedKeys];
   state.storyRun.leagueFullNames = [...usedKeys];
+  state.storyRun.usedEmblemFamilies = [...usedEmblemFamilies];
   state.storyRun.freeAgentPool = freeAgents;
   state.storyRun.calendarDay = 1;
   state.storyRun.lastAnnouncedDayKey = null;
@@ -1375,13 +1482,17 @@ function simulateStoryAiMatchScore(homeTeam, awayTeam, opts = {}) {
   const strH = computeStoryAiTeamStrength(homeTeam);
   const strA = computeStoryAiTeamStrength(awayTeam);
   const diff = strH - strA;
-  const homeEdge = opts.neutralVenue ? 0 : 0.10;
-  const baseMean = opts.isKnockout ? 1.28 : 1.38;
-  const lambdaH = Math.max(0.32, Math.min(3.40, baseMean + homeEdge + diff * 0.085));
-  const lambdaA = Math.max(0.28, Math.min(3.25, baseMean - homeEdge * 0.6 - diff * 0.085));
+  const homeEdge = opts.neutralVenue ? 0 : 0.14;
+  // Perfil dinâmico de ritmo (tático / movimentado / aberto estilo Inazuma Eleven)
+  const rTempo = Math.random();
+  const tempoMul = rTempo < 0.22 ? 0.55 : rTempo < 0.70 ? 1.08 : 1.48;
+  const baseMean = (opts.isKnockout ? 1.72 : 1.85) * tempoMul;
+  const swing = (Math.random() - 0.5) * 0.40;
+  const lambdaH = Math.max(0.32, Math.min(4.2, baseMean + homeEdge + diff * 0.115 + swing));
+  const lambdaA = Math.max(0.28, Math.min(4.0, baseMean - homeEdge * 0.55 - diff * 0.115 - swing * 0.6));
   return {
-    scoreH: sampleStoryPoissonGoals(lambdaH, 6),
-    scoreA: sampleStoryPoissonGoals(lambdaA, 6),
+    scoreH: sampleStoryPoissonGoals(lambdaH, 7),
+    scoreA: sampleStoryPoissonGoals(lambdaA, 7),
     diff
   };
 }
@@ -3576,7 +3687,8 @@ function renderStoryPreseasonScreen() {
 
   const benchList = Array.isArray(sr.bench) ? sr.bench : [];
   const injuredCount = typeof countStoryInjuredPlayers === "function" ? countStoryInjuredPlayers() : 0;
-  const canUseRest = isNight || curE < 95 || injuredCount > 0;
+  const canUseRairaiken = !isNight && pre.actionsLeft > 0 && (curE < 95 || injuredCount > 0);
+  const canUseSleep = isNight || curE < 95 || injuredCount > 0;
   const friendlyBlocked = isNight || pre.friendlyPlayedToday;
   const nextRivalName = t.stages?.[0]?.oppTeam?.name || "Série A";
   const boltSvg = typeof buildInazumaBoltSVG === "function" ? buildInazumaBoltSVG("inline-svg-icon") : "";
@@ -3585,8 +3697,8 @@ function renderStoryPreseasonScreen() {
     <div class="story-friendly-picker">
       <div class="story-friendly-picker-head">
         <div>
-          <strong>Amistosos no Estádio • Escolha o Adversário (1 por dia)</strong>
-          <small style="display:block; font-size:0.72rem; color:#93c5fd; margin-top:2px;">Cansa -24% Energia, evolui +1 Status em todos, +5% Entrosamento e +XP real (com relatório pós-jogo).</small>
+          <strong>Amistosos no Estádio • Escolha o Adversário</strong>
+          <small style="display:block; font-size:0.72rem; color:#93c5fd; margin-top:2px;">Limite de 1 por dia · -24% Energia · Evolui o elenco e dá XP real de jogo.</small>
         </div>
         <button type="button" class="ie-cmd-btn" id="btn-cancel-friendly-pick" style="padding:5px 12px; font-size:0.72rem; background:#334155;"><span>← Voltar ao Mapa</span></button>
       </div>
@@ -3612,52 +3724,69 @@ function renderStoryPreseasonScreen() {
   const preLocations = [
     {
       id: "friendly",
-      locLabel: pre.friendlyPlayedToday ? "Amistoso (Feito)" : "Amistoso (-24% · 1/dia)",
+      locLabel: pre.friendlyPlayedToday ? "Amistoso (Feito)" : "Amistoso",
       title: isNight
-        ? "Anoiteceu — abra o Dormitório para virar o dia"
+        ? "Anoiteceu — use o Dormitório para virar o dia"
         : pre.friendlyPlayedToday
-        ? "Limite de 1 Amistoso por dia já atingido hoje"
-        : "Estádio • Escolha entre 3 rivais (-24% Energia, +1 Status geral, +5% Quím, +XP real)",
+        ? "Amistoso de hoje já realizado (1 por dia)"
+        : "Estádio • Escolha um adversário (-24% Energia, +XP real e entrosamento)",
       badgeIcon: UI.ffLogo || UI.stadiumBg || "",
       subIcon: UI.iconBattleVR || UI.ffLogo || "",
       mapX: 72,
-      mapY: 28,
-      tagTxt: isNight ? "Noite" : pre.friendlyPlayedToday ? "Feito Hoje" : "-24% · 1/dia",
+      mapY: 26,
+      tagTxt: isNight ? "Noite" : pre.friendlyPlayedToday ? "Feito" : "-24% · 1x/dia",
       tagCls: friendlyBlocked ? "is-cost" : "is-gain",
       extraCls: "is-friendly-pin",
       disabled: friendlyBlocked
     },
     {
       id: "train",
-      locLabel: "Centro de Treino (3 focos)",
+      locLabel: "Centro de Treino",
       title: isNight
-        ? "Anoiteceu — abra o Dormitório"
-        : "Centro de Treino • Escolha treinar Ataque, Meio-Campo ou Defesa/GOL (-14% Energia)",
+        ? "Anoiteceu — use o Dormitório"
+        : "Centro de Treino • Escolha o setor (Ataque, Meio-Campo ou Defesa/GOL, -14% Energia)",
       badgeIcon: UI.iconSpecialTrainVR || UI.formation || "",
       subIcon: UI.itemShoesThunder || UI.itemShoesLegend || "",
       mapX: 76,
       mapY: 64,
-      tagTxt: isNight ? "Noite" : "-14% · 3 opções",
+      tagTxt: isNight ? "Noite" : "-14% · Setores",
       tagCls: "is-cost",
       extraCls: "",
       disabled: isNight
     },
     {
-      id: "rest",
-      locLabel: isNight ? "Dormitório (Virar Dia +30%)" : "Dormitório",
+      id: "rairaiken",
+      locLabel: "Lanchonete (Hibiki)",
       title: isNight
-        ? `Dormitório • Encerra o Dia ${day} (+30% Energia, +3% Quím, -1J DM)`
-        : canUseRest
-        ? "Dormitório • Escolha Descanso Curto, Fisioterapia ou Virar Dia"
-        : `Energia cheia (${curE}%) — faça treinos ou amistoso antes de descansar`,
+        ? "Lanchonete fechada à noite — use o Dormitório"
+        : canUseRairaiken
+        ? "Lanchonete Rairaiken • Lanche rápido do Mestre Hibiki (+20% Energia, consome 1 ação)"
+        : `Energia cheia (${curE}%) — treine ou jogue antes de lanchar`,
+      badgeIcon: UI.onigiriIcon || UI.locTown || UI.ffLogo || "",
+      subIcon: UI.sportsDrink || UI.tpPendant || "",
+      mapX: 40,
+      mapY: 68,
+      tagTxt: isNight ? "Fechada" : canUseRairaiken ? "+20% Lanche" : `Cheia (${curE}%)`,
+      tagCls: canUseRairaiken ? "is-gain" : "is-cost",
+      extraCls: "",
+      disabled: !canUseRairaiken
+    },
+    {
+      id: "rest",
+      locLabel: "Dormitório",
+      title: isNight
+        ? `Dormitório • Dormir e avançar ao Dia ${day < pre.maxDays ? day + 1 : "da Estreia"} (+30% Energia, -1J DM)`
+        : canUseSleep
+        ? `Dormitório • Dormir cedo para encerrar o Dia ${day} e recuperar +30% Energia (-1J DM)`
+        : `Energia cheia (${curE}%) — use suas ações do dia antes de dormir`,
       badgeIcon: UI.raimonEmblem || UI.iconDestVR || UI.ffLogo || "",
-      subIcon: UI.onigiriIcon || UI.sportsDrink || UI.tpPendant || "",
-      mapX: 22,
-      mapY: 44,
-      tagTxt: isNight ? "Virar Dia +30%" : canUseRest ? "+20~30% · Opções" : `Cheia (${curE}%)`,
-      tagCls: canUseRest ? "is-gain" : "is-cost",
-      extraCls: `is-rest-pin ${isNight ? "is-night-highlight" : canUseRest ? "is-rest-open" : ""}`,
-      disabled: !canUseRest
+      subIcon: UI.tpPendant || UI.onigiriIcon || "",
+      mapX: 20,
+      mapY: 40,
+      tagTxt: isNight ? "Virar Dia +30%" : canUseSleep ? "Dormir · Virar Dia" : `Cheia (${curE}%)`,
+      tagCls: canUseSleep ? "is-gain" : "is-cost",
+      extraCls: `is-rest-pin ${isNight ? "is-night-highlight" : canUseSleep ? "is-rest-open" : ""}`,
+      disabled: !canUseSleep
     }
   ];
 
@@ -3761,8 +3890,8 @@ function renderStoryPreseasonScreen() {
       tabBodyHTML = buildStoryPreseasonReportHTML(pre);
     } else {
       const descLine = isNight
-        ? `Suas <strong>${maxActions} ações</strong> do Dia ${day} acabaram! Abra o <strong>Dormitório</strong> no mapa para descansar (+30% Energia) e ${day < pre.maxDays ? `avançar ao Dia ${day + 1}` : "abrir a Série A"}.`
-        : `Antes de estrear contra <strong>${escapeHtml(nextRivalName)}</strong>, toque em um local do mapa para <strong>escolher 1 de 3 opções</strong> (Centro de Treino por setor ou Amistoso). Use o <strong>InaZap</strong> no mapa sem gastar ações!`;
+        ? `Suas <strong>${maxActions} ações</strong> do Dia ${day} acabaram! Toque no <strong>Dormitório</strong> para descansar (+30% Energia) e ${day < pre.maxDays ? `avançar ao Dia ${day + 1}` : "abrir a temporada"}.`
+        : `Antes de estrear contra <strong>${escapeHtml(nextRivalName)}</strong>, escolha no mapa: <strong>Centro de Treino</strong> por setor, <strong>Amistoso</strong>, <strong>Lanchonete do Hibiki</strong> (+20% Energia) ou <strong>Dormitório</strong> para virar o dia. O <strong>InaZap</strong> não gasta ações!`;
       tabBodyHTML = `
         <div class="story-pre-briefing">
           <div class="story-pre-brief-head">
@@ -3795,7 +3924,7 @@ function renderStoryPreseasonScreen() {
       <div class="game-tab-panel is-team-panel" id="preseason-inline-team-panel">
         <div class="game-tab-panel-head">
           <span class="btn-inline-flex">${formIco} Escalação &amp; Formação (<strong id="preseason-inline-form-val">${state.formation}</strong>)</span>
-          <small>Média Status ${stats.avgAttr || stats.ovr} • Química ${stats.chem}%</small>
+          <small>OVR Médio ${stats.ovr} • Química ${stats.chem}%</small>
         </div>
         ${typeof buildFormationSelectorStripHTML === "function" ? buildFormationSelectorStripHTML() : ""}
         <div id="preseason-inline-pitch-wrap">${buildPitchHTML(true)}</div>
@@ -3896,7 +4025,7 @@ function renderStoryPreseasonScreen() {
       const headMeta = preTeamPanel.querySelector(".game-tab-panel-head small");
       if (headMeta) {
         const curSt = calcSquadStats();
-        headMeta.textContent = `Média Status ${curSt.avgAttr || curSt.ovr} • Química ${curSt.chem}%`;
+        headMeta.textContent = `OVR Médio ${curSt.ovr} • Química ${curSt.chem}%`;
       }
     }
     if (typeof syncTacticsLeadersDOM === "function") syncTacticsLeadersDOM(container);
@@ -4014,11 +4143,12 @@ function renderStoryPreseasonScreen() {
         pre.viewPhase = "TRAIN_PICK";
         pre.pickingFriendly = false;
         renderStoryPreseasonScreen();
+      } else if (locId === "rairaiken") {
+        if (!canUseRairaiken) return;
+        executeStoryPreseasonRestOption("nap");
       } else if (locId === "rest") {
-        if (!canUseRest) return;
-        pre.viewPhase = "REST_PICK";
-        pre.pickingFriendly = false;
-        renderStoryPreseasonScreen();
+        if (!canUseSleep) return;
+        executeStoryPreseasonRestOption("sleep");
       }
     });
   });
@@ -4056,13 +4186,12 @@ function renderStoryPreseasonScreen() {
 // ============================================================================
 // FASE 3 — MUNDIAL DE CLUBES (PLAY-IN -> GRUPOS 4x4 -> IDA/VOLTA -> FINAL)
 // ============================================================================
-function buildStoryCwcPoolTeams(sr) {
-  const userTaken = new Set(
-    [...Object.values(state.squad || {}), ...(sr?.bench || [])]
-      .filter(Boolean)
-      .map((p) => normalizeStoryPlayerKey(p))
-  );
-  const cwcUsed = new Set(userTaken);
+function buildStoryCwcPoolTeams(sr, countNeeded = 16, extraExcludeClubs = []) {
+  const cwcUsed = getAllOccupiedStoryPlayerKeys(sr);
+  (sr?.freeAgentPool || []).forEach((fa) => {
+    const fk = normalizeStoryPlayerKey(fa.key || fa.fullName || fa.name || "");
+    if (fk) cwcUsed.add(fk);
+  });
   const dedupMap = new Map();
   (DB.teams || []).forEach((tm) => {
     (tm.players || []).forEach((pl) => {
@@ -4081,17 +4210,41 @@ function buildStoryCwcPoolTeams(sr) {
     buckets[pos].push(e);
   });
 
-  const foreignPriorityIds = ["ogre", "little_gigant", "orpheus", "unicorn", "the_kingdom", "knights_of_queen", "the_empire", "fire_dragon", "desert_lion", "big_waves", "red_matador", "brockhaus", "zero", "protocol_omega", "el_dorado_03", "zeus"];
-  const allDb = [...(DB.teams || [])];
-  allDb.sort((a, b) => {
-    const ia = foreignPriorityIds.some((fx) => String(a.id).toLowerCase().includes(fx)) ? 0 : 1;
-    const ib = foreignPriorityIds.some((fx) => String(b.id).toLowerCase().includes(fx)) ? 0 : 1;
-    return ia - ib || (b.baseOvr || 80) - (a.baseOvr || 80);
+  const foreignPriorityExactIds = new Set([
+    "ogre", "little_gigant", "orpheus", "unicorn", "the_kingdom",
+    "knights_of_queen", "the_empire", "fire_dragon", "zero",
+    "protocol_omega_3_0", "chrono_storm", "zeus", "the_genesis",
+    "shadow_of_orion", "muteki_no_giant", "perfect_spark"
+  ]);
+  const usedFams = getAllUsedStoryEmblemFamilies(sr);
+  (extraExcludeClubs || []).forEach((tm) => {
+    const fam = getEmblemFamilyKey(tm?.sourceTeamId || tm?.id);
+    if (fam) usedFams.add(fam);
   });
-  const selectedClubs = allDb.slice(0, 16);
+
+  const priorityPool = [];
+  const secondaryPool = [];
+  shuffleStoryCopy((DB.teams || []).filter((tm) => tm && tm.id && tm.name)).forEach((tm) => {
+    const fam = getEmblemFamilyKey(tm.id);
+    if (usedFams.has(fam)) return;
+    usedFams.add(fam);
+    if (foreignPriorityExactIds.has(String(tm.id).toLowerCase()) || (tm.baseOvr || 80) >= 85) {
+      priorityPool.push(tm);
+    } else {
+      secondaryPool.push(tm);
+    }
+  });
+  priorityPool.sort((a, b) => (b.baseOvr || 80) - (a.baseOvr || 80));
+  const selectedClubs = [...priorityPool, ...secondaryPool].slice(0, countNeeded);
 
   const usedClubNames = new Set();
   (sr?.league?.teams || []).forEach((tm) => {
+    if (tm && !tm.isUser && tm.name) usedClubNames.add(tm.name);
+  });
+  (sr?.divisions?.serieA?.teams || []).forEach((tm) => {
+    if (tm && !tm.isUser && tm.name) usedClubNames.add(tm.name);
+  });
+  (sr?.divisions?.serieB?.teams || []).forEach((tm) => {
     if (tm && !tm.isUser && tm.name) usedClubNames.add(tm.name);
   });
   (sr?.preseason?.friendlyClubs || []).forEach((fc) => {
@@ -4159,12 +4312,50 @@ function buildStoryCwcGroupStages(cwc, openPrep = true) {
   }
 }
 
+function cloneDomesticClubForCwc(teamRow, cwcSuffix = "dom") {
+  if (!teamRow) return null;
+  const players = (teamRow.players || []).map((p) => createLivingStoryRivalPlayer(p, p.pos || "MF"));
+  return {
+    ...teamRow,
+    id: `cwc_${cwcSuffix}_${teamRow.id}`,
+    domesticSourceId: teamRow.id,
+    sourceTeamId: teamRow.sourceTeamId || teamRow.id,
+    tier: "CWC_CONTENDER",
+    players,
+    isUser: false,
+    pts: 0, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, gd: 0, form: []
+  };
+}
+
 function startStoryClubWorldCup(withPlayIn = false) {
   const sr = state.storyRun;
   const t = state.tournament;
   if (!sr || !t) return;
   clearTournamentTimers(false);
-  const foreignTeams = buildStoryCwcPoolTeams(sr);
+
+  const topLeague = sr.divisions?.serieA || sr.league;
+  const rankedTop = sortStoryLeagueStandings([...(topLeague?.teams || [])]);
+  const directLeagueRivals = [];
+  const playInLeagueRivals = [];
+  rankedTop.slice(0, 2).forEach((tm) => {
+    if (tm && !tm.isUser) directLeagueRivals.push(cloneDomesticClubForCwc(tm, "g2"));
+  });
+  rankedTop.slice(2, 4).forEach((tm) => {
+    if (tm && !tm.isUser) playInLeagueRivals.push(cloneDomesticClubForCwc(tm, "playin"));
+  });
+
+  // Quando o usuário se classifica direto (1º ou 2º), o 3º e 4º disputam a vaga no Play-In para entrar na Fase de Grupos
+  let simPlayInWinner = null;
+  if (!withPlayIn && playInLeagueRivals.length >= 2) {
+    const simPi = simulateStoryAiMatchScore(playInLeagueRivals[0], playInLeagueRivals[1], { isKnockout: true, neutralVenue: true });
+    simPlayInWinner = simPi.scoreH >= simPi.scoreA ? playInLeagueRivals[0] : playInLeagueRivals[1];
+  } else if (!withPlayIn && playInLeagueRivals.length === 1) {
+    simPlayInWinner = playInLeagueRivals[0];
+  }
+
+  const domesticInGroups = [...directLeagueRivals, ...(simPlayInWinner ? [simPlayInWinner] : [])].filter(Boolean);
+  const foreignNeeded = Math.max(12, 16 - domesticInGroups.length);
+  const foreignTeams = buildStoryCwcPoolTeams(sr, foreignNeeded, [...domesticInGroups, ...playInLeagueRivals]);
   const userName = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
   const userRow = {
     id: "story_user",
@@ -4176,11 +4367,18 @@ function startStoryClubWorldCup(withPlayIn = false) {
     pts: 0, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, gd: 0, form: []
   };
 
+  // Distribui usuário + classificados reais da Série A + clubes estrangeiros pelos 4 grupos (4x4 = 16 times únicos)
+  const domB = domesticInGroups[0] || foreignTeams.pop();
+  const domC = domesticInGroups[1] || foreignTeams.pop();
+  const domD = domesticInGroups[2] || foreignTeams.pop();
+  const poolForGroups = [...foreignTeams];
+  const takeF = () => poolForGroups.shift();
+
   const groupBuckets = [
-    [userRow, foreignTeams[0], foreignTeams[5], foreignTeams[6]],
-    [foreignTeams[1], foreignTeams[4], foreignTeams[7], foreignTeams[8]],
-    [foreignTeams[2], foreignTeams[9], foreignTeams[10], foreignTeams[11]],
-    [foreignTeams[3], foreignTeams[12], foreignTeams[13], foreignTeams[14]]
+    [userRow, takeF(), takeF(), takeF()],
+    [domB, takeF(), takeF(), takeF()],
+    [domC, takeF(), takeF(), takeF()],
+    [domD, takeF(), takeF(), takeF()]
   ];
   const groups = ["Grupo A", "Grupo B", "Grupo C", "Grupo D"].map((gName, gIdx) => {
     const slice = groupBuckets[gIdx].filter(Boolean);
@@ -4192,7 +4390,9 @@ function startStoryClubWorldCup(withPlayIn = false) {
     };
   });
 
-  const playInOpp = foreignTeams[15] || foreignTeams[foreignTeams.length - 1];
+  const playInOpp = (withPlayIn && playInLeagueRivals[0])
+    ? playInLeagueRivals[0]
+    : (poolForGroups[0] || buildStoryCwcPoolTeams(sr, 1, domesticInGroups)[0]);
   sr.cwc = {
     active: true,
     stage: withPlayIn ? "PLAY_IN" : "GROUPS",
@@ -4724,15 +4924,7 @@ function getStoryFreeAgent5v5Candidates() {
   const idx = typeof buildPlayerLookupIndex === "function" ? buildPlayerLookupIndex() : null;
   if (!idx) return null;
 
-  const takenKeys = new Set(
-    [
-      ...Object.values(state.squad || {}),
-      ...(sr.bench || [])
-    ]
-      .filter(Boolean)
-      .map((p) => normalizeStoryPlayerKey(p))
-  );
-  (sr.leagueFullNames || []).forEach((k) => takenKeys.add(k));
+  const takenKeys = getAllOccupiedStoryPlayerKeys(sr);
 
   const hydrated = [];
   (sr.freeAgentPool || []).forEach((fa) => {
@@ -4751,7 +4943,7 @@ function getStoryFreeAgent5v5Candidates() {
 
   if (hydrated.length >= 10) return hydrated;
 
-  // Fallback seguro sem repetir ninguém da liga nem do usuário
+  // Fallback seguro sem repetir ninguém de nenhum clube nem dispensados
   (DB.teams || []).forEach((tm) => {
     (tm.players || []).forEach((p) => {
       const key = normalizeStoryPlayerKey(p);
@@ -4777,6 +4969,20 @@ function recruitFreeAgentToBench(starRecruit, replaceBenchIdx = null) {
   if (!sr || !prep || !starRecruit) return;
   if (!Array.isArray(sr.bench)) sr.bench = [];
 
+  const candKey = normalizeStoryPlayerKey(starRecruit.player);
+  const alreadyOwned = candKey && [
+    ...Object.values(state.squad || {}),
+    ...sr.bench
+  ].filter(Boolean).some((p) => normalizeStoryPlayerKey(p) === candKey);
+  if (alreadyOwned) {
+    prep.phase = "DONE";
+    prep.recruitCandidate = null;
+    prep.appliedMsg = `${starRecruit.player?.name || "O jogador"} já faz parte do seu elenco.`;
+    if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+    renderAll();
+    return;
+  }
+
   const targetRole = starRecruit.player?.pos || starRecruit.role || "MF";
   const recruitLvl = Math.max(getStorySquadAvgLevel(), 1);
   const newP = cloneFreshPlayerForSquad(
@@ -4801,11 +5007,17 @@ function recruitFreeAgentToBench(starRecruit, replaceBenchIdx = null) {
   }
 
   const rKey = normalizeStoryPlayerKey(newP);
-  if (rKey && Array.isArray(sr.usedFullNames) && !sr.usedFullNames.includes(rKey)) {
-    sr.usedFullNames.push(rKey);
+  if (rKey) {
+    if (!Array.isArray(sr.usedFullNames)) sr.usedFullNames = [];
+    if (!sr.usedFullNames.includes(rKey)) sr.usedFullNames.push(rKey);
+    if (Array.isArray(sr.leagueFullNames) && !sr.leagueFullNames.includes(rKey)) {
+      sr.leagueFullNames.push(rKey);
+    }
   }
   if (Array.isArray(sr.freeAgentPool)) {
-    sr.freeAgentPool = sr.freeAgentPool.filter((fa) => String(fa.id) !== String(starRecruit.player?.id));
+    sr.freeAgentPool = sr.freeAgentPool.filter(
+      (fa) => String(fa.id) !== String(starRecruit.player?.id) && (!rKey || fa.key !== rKey)
+    );
   }
 
   const newPwr = calcIndividualPlayerPower(newP, targetRole, recruitLvl);
@@ -5897,7 +6109,8 @@ function buildStorySeasonEndHTML(t, stats) {
   const sr = state.storyRun;
   const league = sr?.league;
   const teams = sortStoryLeagueStandings([...(league?.teams || [])]);
-  const rank = getUserStoryRank(league);
+  const rankIdx = teams.findIndex((tm) => tm && tm.isUser);
+  const rank = rankIdx >= 0 ? rankIdx + 1 : getUserStoryRank(league);
   const userRow = teams.find((tm) => tm.isUser) || { name: getActiveTeamName(), pts: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
   const allStats = Object.values(league?.playerStats || {});
   const bolaDeOuro = allStats.slice().sort((a, b) => b.avgRating - a.avgRating)[0];

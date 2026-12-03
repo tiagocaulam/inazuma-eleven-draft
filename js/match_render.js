@@ -3907,6 +3907,13 @@ function buildLiveScoreboardHTML(st, stats, oppStats) {
   const stadiumStyle = UI.stadiumBg ? `background-image: url('${UI.stadiumBg}');` : "";
   const oppLvl = oppStats.oppLevel || oppStats.avgLevel || 1;
   const userTeamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
+  const isStory = typeof isStoryMode === "function" && isStoryMode();
+  const userSubLine = isStory
+    ? `OVR ${stats.ovr} • ATQ ${stats.atk} · MEI ${stats.mid} · DEF ${stats.def} • Quím ${stats.chem}%`
+    : `Poder ${stats.power.toLocaleString("pt-BR")} • OVR ${stats.ovr} • Quím ${stats.chem}%`;
+  const oppSubLine = isStory
+    ? `OVR ${oppStats.ovr} • ATQ ${oppStats.atk} · MEI ${oppStats.mid} · DEF ${oppStats.def} • Quím ${oppStats.chem}%`
+    : `Poder ${oppStats.power.toLocaleString("pt-BR")} • Nv. ${oppLvl} • OVR ${oppStats.ovr}`;
   return `
     <div class="live-scoreboard" style="${stadiumStyle}">
       <div class="scoreboard-overlay"></div>
@@ -3916,7 +3923,7 @@ function buildLiveScoreboardHTML(st, stats, oppStats) {
           <span>${escapeHtml(userTeamDisp)}</span>
           <span class="stage-opp-buff-badge" style="border-color:#4ade80; color:#86efac; background:rgba(21,128,61,0.35);">Nv. ${stats.avgLevel || 1}</span>
         </div>
-        <div style="font-size:0.7rem; color:#fed7aa; font-weight:800;">Poder ${stats.power.toLocaleString("pt-BR")} • OVR ${stats.ovr} • Quím ${stats.chem}%</div>
+        <div style="font-size:0.7rem; color:#fed7aa; font-weight:800;">${userSubLine}</div>
       </div>
 
       <div class="score-digits">
@@ -3931,7 +3938,7 @@ function buildLiveScoreboardHTML(st, stats, oppStats) {
           <span>${st.oppTeam.name}</span>
           <span class="stage-opp-buff-badge">⚡ Nv. ${oppLvl}</span>
         </div>
-        <div style="font-size:0.7rem; color:#facc15; font-weight:800;">Poder ${oppStats.power.toLocaleString("pt-BR")} • Nv. ${oppLvl} • OVR ${oppStats.ovr}</div>
+        <div style="font-size:0.7rem; color:#facc15; font-weight:800;">${oppSubLine}</div>
       </div>
     </div>
   `;

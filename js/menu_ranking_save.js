@@ -87,11 +87,11 @@ function renderHeaderAndBonds() {
   const pwrEl = document.getElementById("val-power");
   const pwrPillSmall = document.getElementById("lbl-hud-power") || (typeof pwrEl?.closest === "function" ? pwrEl.closest(".ovr-pill")?.querySelector("small") : null);
   if (pwrPillSmall) {
-    pwrPillSmall.textContent = isStory ? "MÉDIA STATUS" : "PODER FINAL";
+    pwrPillSmall.textContent = isStory ? "OVR MÉDIO" : "PODER FINAL";
   }
   if (pwrEl) {
     pwrEl.textContent = isStory
-      ? String(stats.avgAttr || stats.ovr || 80)
+      ? String(stats.ovr || 80)
       : stats.power.toLocaleString("pt-BR");
   }
   const lvlEl = document.getElementById("val-lvl");
@@ -1773,6 +1773,10 @@ function saveActiveRunProgress() {
           },
           pairAffinity: t.pairAffinity && typeof t.pairAffinity === "object" ? JSON.parse(JSON.stringify(t.pairAffinity)) : {},
           prep: serializePrepForSave(t.prep),
+          championChats: Array.isArray(t.championChats) ? JSON.parse(JSON.stringify(t.championChats)) : null,
+          championChatActiveId: t.championChatActiveId || null,
+          championInaZapOpen: Boolean(t.championInaZapOpen),
+          _championChatsWorld: Boolean(t._championChatsWorld),
           showRunSummary: Boolean(t.showRunSummary),
           stages: compactStages
         },
@@ -1864,6 +1868,8 @@ function resumeSavedRunProgress() {
     const fresh = createFreshTournamentState();
     const storyAllTeams = [
       ...(state.storyRun?.league?.teams || []),
+      ...(state.storyRun?.divisions?.serieA?.teams || []),
+      ...(state.storyRun?.divisions?.serieB?.teams || []),
       ...(state.storyRun?.preseason?.friendlyClubs || []),
       ...((state.storyRun?.cwc?.groups || []).flatMap((g) => g.teams || [])),
       state.storyRun?.cwc?.playInOpp
@@ -1981,6 +1987,10 @@ function resumeSavedRunProgress() {
         log: Array.isArray(rt.prepBonuses?.log) ? [...rt.prepBonuses.log] : []
       },
       pairAffinity: rt.pairAffinity && typeof rt.pairAffinity === "object" ? JSON.parse(JSON.stringify(rt.pairAffinity)) : {},
+      championChats: Array.isArray(rt.championChats) ? JSON.parse(JSON.stringify(rt.championChats)) : null,
+      championChatActiveId: rt.championChatActiveId || null,
+      championInaZapOpen: Boolean(rt.championInaZapOpen),
+      _championChatsWorld: Boolean(rt._championChatsWorld),
       showRunSummary: Boolean(rt.showRunSummary)
     };
 

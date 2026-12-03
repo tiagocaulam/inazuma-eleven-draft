@@ -490,8 +490,10 @@ function buildPitchHTML(isComplete = false, liveStaminaByPlayerId = null) {
           ? "ovr-t60"
           : "ovr-t50";
       const pLvl = getPlayerLevel(p);
+      const isStoryPitch = typeof isStoryMode === "function" && isStoryMode();
       const pPwr = calcIndividualPlayerPower(p, slot.role, pLvl);
       const attrs = calcPlayerAttributes(p, slot.role, pLvl);
+      const pAttrAvg = Math.round(((attrs.for || 75) + (attrs.tec || 75) + (attrs.def || 75) + (attrs.vel || 75) + (attrs.fis || 75)) / 5);
       const isImprovised = !playerMatchesRole(p, slot.role);
       const nodeSprite = getPlayerFormSprite(p, slot.role);
       const pStam =
@@ -499,7 +501,12 @@ function buildPitchHTML(isComplete = false, liveStaminaByPlayerId = null) {
           ? liveStaminaByPlayerId[p.id]
           : null;
       const stamCol = pStam === null ? "" : pStam >= 70 ? "#4ade80" : pStam >= 45 ? "#facc15" : "#ef4444";
-      const nodeTooltip = `OVR ${effOvr} • Nv.${pLvl} • Poder ${pPwr}${pStam !== null ? ` • Fôlego ${pStam}%` : ""} | FOR ${attrs.for} · TEC ${attrs.tec} · DEF ${attrs.def} · VEL ${attrs.vel} · FIS ${attrs.fis}`;
+      const nodeTooltip = isStoryPitch
+        ? `OVR ${effOvr} • Nv.${pLvl} • Média ${pAttrAvg}${pStam !== null ? ` • Condição ${pStam}%` : ""} | FOR ${attrs.for} · TEC ${attrs.tec} · DEF ${attrs.def} · VEL ${attrs.vel} · FIS ${attrs.fis}`
+        : `OVR ${effOvr} • Nv.${pLvl} • Poder ${pPwr}${pStam !== null ? ` • Fôlego ${pStam}%` : ""} | FOR ${attrs.for} · TEC ${attrs.tec} · DEF ${attrs.def} · VEL ${attrs.vel} · FIS ${attrs.fis}`;
+      const nodeBadgeTxt = isStoryPitch
+        ? `OVR ${effOvr}`
+        : `${buildPowerBoltSVG("inline-svg-icon")} ${pPwr.toLocaleString("pt-BR")}`;
 
       return `
         <div class="field-node occupied ${isSwap ? "swap-active" : ""}"
@@ -517,7 +524,7 @@ function buildPitchHTML(isComplete = false, liveStaminaByPlayerId = null) {
             ${posIconHTML(slot.role, true)}
             <span class="node-slot-label">${slot.label}${isImprovised ? " *" : ""}</span>
           </div>
-          <div class="node-pwr-pill${isImprovised ? " is-improvised" : ""}" title="${nodeTooltip}">${buildPowerBoltSVG("inline-svg-icon")} ${pPwr.toLocaleString("pt-BR")}</div>
+          <div class="node-pwr-pill${isImprovised ? " is-improvised" : ""}" title="${nodeTooltip}">${nodeBadgeTxt}</div>
           ${pStam !== null ? `<div class="node-live-stam-track" title="Fôlego atual: ${pStam}%"><div class="node-live-stam-fill" style="width:${pStam}%; background:${stamCol};"></div></div>` : ""}
         </div>
       `;

@@ -216,6 +216,13 @@
   function moveWithArticle(moveName, prep = "") {
     const clean = String(moveName || "técnica").trim();
     const low = clean.toLowerCase();
+    // Evita duplo artigo quando a técnica já começa com O/A/Os/As (ex.: "O Muro", "A Muralha")
+    if (/^(o|a|os|as)\s+/i.test(low)) {
+      if (prep === "de") return low.startsWith("a ") ? `da ${clean.slice(2)}` : low.startsWith("as ") ? `das ${clean.slice(3)}` : low.startsWith("os ") ? `dos ${clean.slice(3)}` : `do ${clean.slice(2)}`;
+      if (prep === "em") return low.startsWith("a ") ? `na ${clean.slice(2)}` : low.startsWith("as ") ? `nas ${clean.slice(3)}` : low.startsWith("os ") ? `nos ${clean.slice(3)}` : `no ${clean.slice(2)}`;
+      if (prep === "com") return `com ${clean}`;
+      return clean;
+    }
     let art = "o";
     if (/^(asas|chamas|garras|ondas|estrelas|l[aâ]minas|sombras|espadas|rosas|balas)\b/i.test(low)) {
       art = "as";
@@ -4180,6 +4187,171 @@
     return { statusKind, statusTag, oppEmblem: st.oppTeam?.emblem || "", bubbles };
   }
 
+  function generateRelampagoChampionChats(t, isWorldTitle = false) {
+    if (!t || (typeof isStoryMode === "function" && isStoryMode())) return [];
+    if (Array.isArray(t.championChats) && t.championChats.length > 0 && Boolean(t._championChatsWorld) === Boolean(isWorldTitle)) {
+      return t.championChats;
+    }
+    const slots = typeof getSlots === "function" ? getSlots() : [];
+    const tac = typeof getTactics === "function" ? getTactics() : {};
+    const squadEntries = slots
+      .map((s) => ({ slot: s, p: state?.squad?.[s.id] }))
+      .filter((x) => x.p);
+    if (squadEntries.length < 2) return [];
+
+    const teamName = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
+    const lm = t.lastMatchMemory || {};
+    const scoreTxt = lm.scoreText || `${t.stages?.[t.stageIndex]?.userScore || 2}×${t.stages?.[t.stageIndex]?.oppScore || 1}`;
+    const oppName = lm.oppName || t.stages?.[t.stageIndex]?.oppTeam?.name || (isWorldTitle ? "Seleção Mundial" : "Instituto Imperial");
+    const capEntry = squadEntries.find((x) => x.p.id === tac.captainPlayerId) || squadEntries[0];
+    const heroEntry =
+      squadEntries.find((x) => lm.heroId && String(x.p.id) === String(lm.heroId)) ||
+      squadEntries.find((x) => x.slot.role === "FW" && x.p.id !== capEntry.p.id) ||
+      squadEntries[1];
+    const jokerEntry =
+      squadEntries.find((x) => {
+        if (x.p.id === capEntry.p.id || x.p.id === heroEntry.p.id) return false;
+        const v = resolveInazumaPersona(x.p).voice;
+        return v === "CHILL_JOKER" || v === "REBEL_TROLL" || v === "SPEED_SPARK";
+      }) ||
+      squadEntries.find((x) => x.p.id !== capEntry.p.id && x.p.id !== heroEntry.p.id) ||
+      heroEntry;
+    const gkEntry = squadEntries.find((x) => x.slot.role === "GK") || squadEntries[0];
+    const tactEntry =
+      squadEntries.find((x) => {
+        if (x.p.id === capEntry.p.id || x.p.id === heroEntry.p.id) return false;
+        const v = resolveInazumaPersona(x.p).voice;
+        return v === "TACTICIAN" || v === "STOIC_WALL" || v === "HEART_TEAM";
+      }) ||
+      gkEntry;
+
+    const spr = (entry) =>
+      typeof getPlayerFormSprite === "function"
+        ? getPlayerFormSprite(entry.p, entry.slot.role)
+        : entry.p.sprite || "";
+
+    const titleScope = isWorldTitle ? "Mundial FFI" : "Futebol Fronteira";
+    const pCap = resolveInazumaPersona(capEntry.p);
+    const pHero = resolveInazumaPersona(heroEntry.p);
+    const pJoker = resolveInazumaPersona(jokerEntry.p);
+    const pTact = resolveInazumaPersona(tactEntry.p);
+
+    const mkMsg = (idx, entry, pInfo, text, tone = "hype", minOffset = 0) => ({
+      senderIdx: idx,
+      speakerRole: "PLAYER",
+      speakerName: entry.p.name,
+      speakerSprite: spr(entry),
+      roleTag: entry.slot.role,
+      voiceLabel: pInfo.meta?.label || pInfo.label || "Titular",
+      tone,
+      time: `22:${String(10 + minOffset * 2).padStart(2, "0")}`,
+      text: humanizeInaZapText(text, entry.p)
+    });
+
+    const openerCap = pCap.voice === "COLD_ACE"
+      ? `${scoreTxt} contra ${oppName}. O troféu do ${titleScope} é nosso — trabalho limpo.`
+      : pCap.voice === "TACTICIAN"
+      ? `Missão cumprida no ${titleScope}! Fechamos ${scoreTxt} sobre ${oppName} com o plano encaixado do começo ao fim.`
+      : `CAMPEÕES DO ${titleScope.toUpperCase()}!! Vencemos ${oppName} por ${scoreTxt} — o ${teamName} entrou para a história!`;
+
+    const replyHero = pHero.voice === "COLD_ACE"
+      ? (isWorldTitle ? `Demorou, mas levantamos a taça do mundo. Valeu pelo passe e pela confiança.` : `O Fronteira já é nosso. Agora quero ver quem segura a gente no Mundial.`)
+      : pHero.voice === "DIVINE_PRIDE"
+      ? `Um palco digno do ${teamName}! Cada jogada contra ${oppName} foi uma obra-prima.`
+      : `A torcida não parou um segundo! Esse título do ${titleScope} é de cada um que correu até o apito final!`;
+
+    const replyJoker = pJoker.voice === "REBEL_TROLL"
+      ? `Falei ou não falei que ${oppName} não aguentava a pressão? Foto do troféu já vai pro mural kkk`
+      : pJoker.voice === "COLD_ACE"
+      ? `Comemorem hoje. Amanhã a régua sobe ainda mais.`
+      : `Que campanha absurda! Já pode emoldurar o card oficial de campeão do ${teamName}!`;
+
+    const threads = [
+      {
+        id: `champ_locker_${isWorldTitle ? "world" : "ff"}`,
+        category: "ELOGIO",
+        topicTitle: isWorldTitle ? "🏆 Campeões do Mundo (FFI)!" : "🏆 Campeões do Futebol Fronteira!",
+        resolved: false,
+        baseTimeMin: 1330,
+        interactionMode: "CLASSIC",
+        participants: [
+          { id: capEntry.p.id, name: capEntry.p.name, sprite: spr(capEntry), role: capEntry.slot.role, roleLabel: capEntry.slot.role, player: capEntry.p },
+          { id: heroEntry.p.id, name: heroEntry.p.name, sprite: spr(heroEntry), role: heroEntry.slot.role, roleLabel: heroEntry.slot.role, player: heroEntry.p },
+          { id: jokerEntry.p.id, name: jokerEntry.p.name, sprite: spr(jokerEntry), role: jokerEntry.slot.role, roleLabel: jokerEntry.slot.role, player: jokerEntry.p }
+        ],
+        messages: [
+          mkMsg(0, capEntry, pCap, openerCap, "hype", 0),
+          mkMsg(1, heroEntry, pHero, replyHero, "warm", 1),
+          mkMsg(2, jokerEntry, pJoker, replyJoker, "hype", 2)
+        ],
+        choices: [
+          {
+            label: isWorldTitle ? "Comemorar a conquista eterna do elenco" : "Exaltar o título e mirar o Mundial",
+            coachLine: isWorldTitle
+              ? `Parabéns, campeões do mundo! Esse vestiário escreveu a maior campanha do ${teamName}!`
+              : `Orgulho gigante dessa taça! Comemorem hoje, porque o mundo inteiro espera o ${teamName}!`,
+            quality: "GREAT",
+            reactions: [
+              mkMsg(0, capEntry, pCap, isWorldTitle ? `Obrigado por acreditar na equipe do início ao fim, professor!` : `Pode contar com a gente no Mundial, professor — vamos com tudo!`, "hype", 4),
+              mkMsg(1, heroEntry, pHero, `Bora eternizar essa foto de campeão do ${teamName}!`, "warm", 5)
+            ]
+          },
+          {
+            label: "Dedicar a taça ao trabalho tático e coletivo",
+            coachLine: `Ninguém ganha um ${titleScope} sozinho. Cada ajuste de posição e treino na cidade trouxe essa taça!`,
+            quality: "GOOD",
+            reactions: [
+              mkMsg(2, jokerEntry, pJoker, `Até quem ficou cansado correu dobrado hoje. Vestiário nota 10!`, "warm", 4),
+              mkMsg(0, capEntry, pCap, `União total do elenco. Esse grupo merece!`, "hype", 5)
+            ]
+          }
+        ]
+      },
+      {
+        id: `champ_tribute_${isWorldTitle ? "world" : "ff"}`,
+        category: "RESENHA",
+        topicTitle: "📸 Bastidores & Mural de Campeão",
+        resolved: false,
+        baseTimeMin: 1345,
+        interactionMode: "CLASSIC",
+        participants: [
+          { id: tactEntry.p.id, name: tactEntry.p.name, sprite: spr(tactEntry), role: tactEntry.slot.role, roleLabel: tactEntry.slot.role, player: tactEntry.p },
+          { id: capEntry.p.id, name: capEntry.p.name, sprite: spr(capEntry), role: capEntry.slot.role, roleLabel: capEntry.slot.role, player: capEntry.p }
+        ],
+        messages: [
+          mkMsg(0, tactEntry, pTact, `Professor, o arquivo do card oficial do ${teamName} já tá sendo montado com nossas notas e artilharia! Quer deixar uma última palavra pra foto da campanha?`, "calm", 0),
+          mkMsg(1, capEntry, pCap, `A gente tá esperando sua assinatura no vestiário antes de baixar o card campeão!`, "warm", 1)
+        ],
+        choices: [
+          {
+            label: "Assinar a foto oficial de Campeão",
+            coachLine: `Assinado! ${teamName} campeão do ${titleScope} — pode eternizar o pôster!`,
+            quality: "GREAT",
+            reactions: [
+              mkMsg(0, tactEntry, pTact, `Fechou! Mural atualizado com sucesso. Já pode baixar o PNG quando quiser!`, "hype", 3)
+            ]
+          },
+          {
+            label: "Elogiar a entrega silenciosa de todos os setores",
+            coachLine: `Do goleiro ao camisa 9, cada setor brilhou na hora decisiva. Obrigado pela entrega!`,
+            quality: "GOOD",
+            reactions: [
+              mkMsg(1, capEntry, pCap, `Essa mensagem fecha a campanha com chave de ouro, professor!`, "warm", 3)
+            ]
+          }
+        ]
+      }
+    ];
+
+    t.championChats = threads;
+    t._championChatsWorld = Boolean(isWorldTitle);
+    t.championChatActiveId = threads[0]?.id || null;
+    if (typeof t.championInaZapOpen !== "boolean") {
+      t.championInaZapOpen = false;
+    }
+    return threads;
+  }
+
   const g = typeof window !== "undefined" ? window : globalThis;
   g.resolveInazumaPersona = resolveInazumaPersona;
   g.humanizeInaZapText = humanizeInaZapText;
@@ -4192,4 +4364,5 @@
   g.attachDynamicEmojiReactions = attachDynamicEmojiReactions;
   g.generateProceduralBetaChat = generateProceduralBetaChat;
   g.buildHalftimeLockerTalk = buildHalftimeLockerTalk;
+  g.generateRelampagoChampionChats = generateRelampagoChampionChats;
 })();

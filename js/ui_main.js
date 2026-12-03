@@ -252,14 +252,16 @@ function syncTacticsLeadersDOM(rootEl) {
 function buildUserSquadModalHTML(stats, t) {
   const clipIcon = typeof buildClipboardIconSVG === "function" ? buildClipboardIconSVG("tactics-clip-svg inline-ui-icon") : "";
   const formIcon = typeof formationIconHTML === "function" ? formationIconHTML("inline-ui-icon") : "";
+  const isStory = typeof isStoryMode === "function" && isStoryMode();
   const activeTeamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
+  const modalStrengthLabel = isStory ? `OVR Médio <span id="squad-modal-pwr-val">${stats.ovr}</span>` : `<span id="squad-modal-pwr-val">${stats.power.toLocaleString("pt-BR")}</span> Poder`;
   return `
     <div class="live-tactics-modal-backdrop" id="squad-overview-modal">
       <div class="live-tactics-modal-card squad-overview-modal-card">
         <div class="live-tactics-modal-head">
           <div>
             <div id="squad-modal-eyebrow" style="font-size:0.68rem; font-weight:900; color:#4ade80; text-transform:uppercase;">${escapeHtml(activeTeamDisp)} • Formação <span id="squad-modal-form-val">${state.formation}</span></div>
-            <h4 id="squad-modal-title" style="margin:0; font-size:1rem; font-weight:900; color:#fff;">Escalação (<span id="squad-modal-pwr-val">${stats.power.toLocaleString("pt-BR")}</span> Poder)</h4>
+            <h4 id="squad-modal-title" style="margin:0; font-size:1rem; font-weight:900; color:#fff;">Escalação (${modalStrengthLabel})</h4>
           </div>
           <button type="button" class="ie-cmd-btn" id="btn-close-squad-modal" style="padding:5px 12px; font-size:0.74rem; background:#334155;">
             <span>Fechar ✕</span>
@@ -303,6 +305,7 @@ function buildTournamentBracketStripHTML(t, focusStageIdx) {
     : "Mata-Mata Eliminatório";
 
   const userStats = calcSquadStats();
+  const isStoryHero = typeof isStoryMode === "function" && isStoryMode();
 
   return `
     <div class="current-stage-hero-banner">
@@ -319,10 +322,10 @@ function buildTournamentBracketStripHTML(t, focusStageIdx) {
           </div>
           ${t.prep ? `
             <span class="prep-xp-pill" style="font-size:0.74rem; font-weight:900; background:rgba(161, 98, 7, 0.35); border:1px solid #facc15; color:#fde047;">
-              Poder: ${userStats.power.toLocaleString("pt-BR")}
+              ${isStoryHero ? `OVR Médio: ${userStats.ovr}` : `Poder: ${userStats.power.toLocaleString("pt-BR")}`}
             </span>
             <span class="prep-xp-pill" style="font-size:0.72rem; font-weight:900; background:rgba(21, 128, 61, 0.35); border:1px solid #4ade80; color:#86efac;">
-              Nv. ${userStats.avgLevel || 1} • OVR ${userStats.ovr} • Quím ${userStats.chem}%
+              Nv. ${userStats.avgLevel || 1} • ${isStoryHero ? `ATQ ${userStats.atk}/MEI ${userStats.mid}/DEF ${userStats.def}` : `OVR ${userStats.ovr}`} • Quím ${userStats.chem}%
             </span>
           ` : ""}
         </div>
@@ -337,7 +340,10 @@ function buildTournamentBracketStripHTML(t, focusStageIdx) {
           <div class="current-stage-opp-box">
             ${focusStage.oppTeam?.emblem ? `<img src="${focusStage.oppTeam.emblem}" alt="" class="current-stage-opp-emblem" />` : ""}
             <span class="current-stage-opp-name">${focusStage.oppTeam?.name || "A Definir"}</span>
-            <span class="stage-opp-buff-badge" title="Nível do time adversário nesta fase (OVR ${focusStage.oppTeam?.baseOvr || 82})">Nv. ${getStageOpponentBuff(focusStageIdx).oppLevel} • Poder ${calcOpponentStats(focusStage.oppTeam, focusStageIdx).power.toLocaleString("pt-BR")}</span>
+            ${(() => {
+              const oSt = calcOpponentStats(focusStage.oppTeam, focusStageIdx);
+              return `<span class="stage-opp-buff-badge" title="Nível do time adversário nesta fase (OVR ${oSt.ovr || focusStage.oppTeam?.baseOvr || 82})">Nv. ${getStageOpponentBuff(focusStageIdx).oppLevel} • ${isStoryHero ? `OVR ${oSt.ovr}` : `Poder ${oSt.power.toLocaleString("pt-BR")}`}</span>`;
+            })()}
           </div>
           <span class="current-stage-status-pill">${statusTxt}</span>
         </div>
@@ -649,14 +655,17 @@ function renderTournamentScreen() {
           const stNow = calcSquadStats();
           inlineMetaEl.textContent =
             typeof isStoryMode === "function" && isStoryMode()
-              ? `Média Status ${stNow.avgAttr || stNow.ovr} • Química ${stNow.chem}%`
+              ? `OVR Médio ${stNow.ovr} • Química ${stNow.chem}%`
               : `Poder ${stNow.power.toLocaleString("pt-BR")} • Química ${stNow.chem}%`;
         }
       }
       renderHeaderAndBonds();
       syncTacticsLeadersDOM(container);
       const pwrVal = document.getElementById("squad-modal-pwr-val");
-      if (pwrVal) pwrVal.textContent = calcSquadStats().power.toLocaleString("pt-BR");
+      if (pwrVal) {
+        const stM = calcSquadStats();
+        pwrVal.textContent = typeof isStoryMode === "function" && isStoryMode() ? String(stM.ovr) : stM.power.toLocaleString("pt-BR");
+      }
     };
 
     if (inlineTeamPanel) {
@@ -716,10 +725,13 @@ function renderTournamentScreen() {
           : `${escapeHtml(activeTeamDisp)} • Formação <span id="squad-modal-form-val">${state.formation}</span>`;
       }
       if (modalTitle) {
-        const curPwr = calcSquadStats().power.toLocaleString("pt-BR");
+        const stM = calcSquadStats();
+        const isStoryMod = typeof isStoryMode === "function" && isStoryMode();
         modalTitle.innerHTML = isTactics
           ? `Táticas, Capitão &amp; Especial`
-          : `Escalação em Campo (<span id="squad-modal-pwr-val">${curPwr}</span> Poder)`;
+          : isStoryMod
+          ? `Escalação em Campo (OVR Médio <span id="squad-modal-pwr-val">${stM.ovr}</span>)`
+          : `Escalação em Campo (<span id="squad-modal-pwr-val">${stM.power.toLocaleString("pt-BR")}</span> Poder)`;
       }
       if (!isTactics) {
         refreshSquadPitchAndBench();
@@ -1077,11 +1089,117 @@ function renderTournamentScreen() {
     }
     const runSummaryObj = computeTournamentRunSummary(t);
     maybeAutoSaveRunToRanking(t);
+    const isStoryModeActive = typeof isStoryMode === "function" && isStoryMode();
+    const isRelampagoTitle = (isFFFinalWin || isWorldFinalWin) && !isStoryModeActive;
+    if (isRelampagoTitle && typeof generateRelampagoChampionChats === "function") {
+      generateRelampagoChampionChats(t, Boolean(isWorldFinalWin));
+    }
+    const champChats = isRelampagoTitle && Array.isArray(t.championChats) ? t.championChats : [];
+    const unreadChampChats = champChats.filter((c) => c && !c.resolved).length;
+    const champChatPanelHTML = champChats.length > 0
+      ? (() => {
+          const openCls = t.championInaZapOpen ? "is-open" : "";
+          const badgeTxt = unreadChampChats > 0
+            ? `${unreadChampChats} ${unreadChampChats === 1 ? "mensagem nova" : "mensagens novas"}`
+            : "Todas respondidas ✓";
+          const shellHTML = t.championInaZapOpen && typeof buildInaZapShellHTML === "function"
+            ? buildInaZapShellHTML(champChats, t.championChatActiveId, t, {
+                hideRespectPill: true,
+                dateBanner: isWorldFinalWin
+                  ? "INAZAP • CAMPEÃO DO MUNDO (FFI)"
+                  : "INAZAP • CAMPEÃO DO FUTEBOL FRONTEIRA"
+              })
+            : "";
+          return `
+            <div class="champion-inazap-wrap ${openCls}" id="champion-inazap-wrap">
+              <div class="champion-inazap-bar">
+                <div class="ciz-left">
+                  ${typeof buildInazumaChatSVG === "function" ? buildInazumaChatSVG("inline-svg-icon") : ""}
+                  <div>
+                    <strong>InaZap do Título • Vestiário Campeão</strong>
+                    <span>Reaja às mensagens do elenco antes de exportar o Card Oficial!</span>
+                  </div>
+                </div>
+                <button type="button" class="ie-cmd-btn ${unreadChampChats > 0 ? "ie-cmd-blue" : "ie-cmd-gold"}" id="btn-toggle-champion-inazap">
+                  <span>${t.championInaZapOpen ? "Fechar InaZap ▲" : `Abrir InaZap (${badgeTxt}) ▼`}</span>
+                </button>
+              </div>
+              ${shellHTML}
+            </div>
+          `;
+        })()
+      : "";
     // No relatório final, não repete cards de chaveamento/topo nem de fases anteriores
     container.innerHTML = `
       ${groupTableHTML}
+      ${champChatPanelHTML}
       ${buildRunSummaryCardHTML(runSummaryObj, stats, t)}
     `;
+
+    if (champChats.length > 0) {
+      const toggleChampChatBtn = document.getElementById("btn-toggle-champion-inazap");
+      if (toggleChampChatBtn) {
+        toggleChampChatBtn.addEventListener("click", () => {
+          t.championInaZapOpen = !t.championInaZapOpen;
+          if (t.championInaZapOpen) {
+            const firstUnread = champChats.find((c) => c && !c.resolved) || champChats[0];
+            if (firstUnread) {
+              t.championChatActiveId = firstUnread.id;
+              if (!firstUnread._openedOnce) {
+                firstUnread._openedOnce = true;
+                firstUnread._animFromIdx = 0;
+                firstUnread._animMode = "OPEN";
+              }
+            }
+          }
+          if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+          renderTournamentScreen();
+        });
+      }
+      ["btn-close-map-chats", "btn-close-map-chats-top", "btn-close-map-chats-footer"].forEach((cid) => {
+        const cEl = document.getElementById(cid);
+        if (cEl) {
+          cEl.addEventListener("click", () => {
+            t.championInaZapOpen = false;
+            if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+            renderTournamentScreen();
+          });
+        }
+      });
+      const selectChampThread = (tid) => {
+        const ch = champChats.find((c) => c && c.id === tid);
+        if (!ch) return;
+        t.championChatActiveId = ch.id;
+        if (!ch._openedOnce) {
+          ch._openedOnce = true;
+          ch._animFromIdx = 0;
+          ch._animMode = "OPEN";
+        }
+        if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+        renderTournamentScreen();
+      };
+      container.querySelectorAll("[data-chat-thread-id]").forEach((rowBtn) => {
+        rowBtn.addEventListener("click", () => selectChampThread(rowBtn.getAttribute("data-chat-thread-id")));
+      });
+      const nextUnreadChamp = document.getElementById("btn-next-unread-chat");
+      if (nextUnreadChamp) {
+        nextUnreadChamp.addEventListener("click", () => selectChampThread(nextUnreadChamp.getAttribute("data-next-chat-id")));
+      }
+      container.querySelectorAll("[data-chat-choice]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cIdx = Number(btn.getAttribute("data-chat-choice"));
+          if (typeof resolveRelampagoChampionChat === "function") {
+            resolveRelampagoChampionChat(t.championChatActiveId, Number.isFinite(cIdx) ? cIdx : 0);
+          }
+        });
+      });
+      if (t.championInaZapOpen) {
+        const wppFeedEl = document.getElementById("wpp-chat-feed");
+        if (wppFeedEl && typeof initWppChatSequence === "function") {
+          initWppChatSequence(wppFeedEl);
+        }
+      }
+    }
 
     const rankingNameForm = document.getElementById("run-ranking-name-form");
     if (rankingNameForm) {

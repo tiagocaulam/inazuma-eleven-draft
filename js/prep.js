@@ -1297,18 +1297,28 @@ function buildStreet5v5Matchup() {
 
   const usedOppIds = getPickedPlayerIds();
   const isStory5v5 = typeof isStoryMode === "function" && isStoryMode();
+  const normKey = (p) =>
+    typeof normalizeStoryPlayerKey === "function"
+      ? normalizeStoryPlayerKey(p)
+      : String(p?.fullName || p?.name || "").trim().toLowerCase();
   const usedFullNames = new Set(
     Object.values(state.squad)
       .filter(Boolean)
-      .map((p) => (p.fullName || p.name || "").toLowerCase())
+      .map((p) => normKey(p))
   );
   if (isStory5v5 && state.storyRun) {
-    (state.storyRun.bench || []).forEach((p) => {
-      if (p) usedFullNames.add((p.fullName || p.name || "").toLowerCase());
-    });
-    (state.storyRun.leagueFullNames || []).forEach((fn) => {
-      if (fn) usedFullNames.add(String(fn).toLowerCase());
-    });
+    if (typeof getAllOccupiedStoryPlayerKeys === "function") {
+      getAllOccupiedStoryPlayerKeys(state.storyRun).forEach((k) => {
+        if (k) usedFullNames.add(k);
+      });
+    } else {
+      (state.storyRun.bench || []).forEach((p) => {
+        if (p) usedFullNames.add(normKey(p));
+      });
+      (state.storyRun.leagueFullNames || []).forEach((fn) => {
+        if (fn) usedFullNames.add(normKey({ fullName: fn, name: fn }));
+      });
+    }
   }
   const freeAgentCands =
     isStory5v5 && typeof getStoryFreeAgent5v5Candidates === "function"
@@ -1328,8 +1338,8 @@ function buildStreet5v5Matchup() {
     if (starCandidates.length === 0) {
       DB.teams.forEach((t) => {
         t.players.forEach((p) => {
-          const fn = (p.fullName || p.name || "").toLowerCase();
-          if (!usedOppIds.has(p.id) && !usedFullNames.has(fn) && (isStory5v5 ? p.ovr >= 82 : p.ovr >= 87)) {
+          const fn = normKey(p);
+          if (!usedOppIds.has(p.id) && fn && !usedFullNames.has(fn) && (isStory5v5 ? p.ovr >= 82 : p.ovr >= 87)) {
             starCandidates.push({
               player: p,
               teamName: isStory5v5 ? "Agente Livre (Sem Clube)" : t.name,
@@ -1347,7 +1357,8 @@ function buildStreet5v5Matchup() {
     : null;
   if (starRecruit) {
     usedOppIds.add(starRecruit.player.id);
-    usedFullNames.add((starRecruit.player.fullName || starRecruit.player.name || "").toLowerCase());
+    const sKey = normKey(starRecruit.player);
+    if (sKey) usedFullNames.add(sKey);
     const fn = String(starRecruit.player?.fullName || starRecruit.player?.name || "").toLowerCase();
     const canonK = typeof CHARACTER_CANONICAL_KESHINS !== "undefined"
       ? CHARACTER_CANONICAL_KESHINS.find((c) => fn.includes(c.match))
@@ -1382,22 +1393,22 @@ function buildStreet5v5Matchup() {
     const cands = [];
     if (freeAgentCands && freeAgentCands.length >= 5) {
       freeAgentCands.forEach((c) => {
-        const fn = (c.player?.fullName || c.player?.name || "").toLowerCase();
-        if (!usedOppIds.has(c.player.id) && !usedFullNames.has(fn) && c.role === role) {
+        const fn = normKey(c.player);
+        if (!usedOppIds.has(c.player.id) && fn && !usedFullNames.has(fn) && c.role === role) {
           cands.push(c);
         }
       });
       if (cands.length === 0) {
         freeAgentCands.forEach((c) => {
-          const fn = (c.player?.fullName || c.player?.name || "").toLowerCase();
-          if (!usedOppIds.has(c.player.id) && !usedFullNames.has(fn)) cands.push(c);
+          const fn = normKey(c.player);
+          if (!usedOppIds.has(c.player.id) && fn && !usedFullNames.has(fn)) cands.push(c);
         });
       }
     } else {
       if (isStory5v5 && freeAgentCands && freeAgentCands.length > 0) {
         freeAgentCands.forEach((c) => {
-          const fn = (c.player?.fullName || c.player?.name || "").toLowerCase();
-          if (!usedOppIds.has(c.player.id) && !usedFullNames.has(fn) && c.role === role) {
+          const fn = normKey(c.player);
+          if (!usedOppIds.has(c.player.id) && fn && !usedFullNames.has(fn) && c.role === role) {
             cands.push(c);
           }
         });
@@ -1405,8 +1416,8 @@ function buildStreet5v5Matchup() {
       if (cands.length === 0) {
         DB.teams.forEach((t) => {
           t.players.forEach((p) => {
-            const fn = (p.fullName || p.name || "").toLowerCase();
-            if (!usedOppIds.has(p.id) && !usedFullNames.has(fn) && p.pos === role && p.ovr >= 76 && p.ovr <= 89) {
+            const fn = normKey(p);
+            if (!usedOppIds.has(p.id) && fn && !usedFullNames.has(fn) && p.pos === role && p.ovr >= 76 && p.ovr <= 89) {
               cands.push({
                 player: p,
                 teamName: isStory5v5 ? "Agente Livre (Sem Clube)" : t.name,
@@ -1419,18 +1430,32 @@ function buildStreet5v5Matchup() {
         });
       }
     }
-    const picked = cands[Math.floor(Math.random() * cands.length)] || {
-      player: DB.teams[0].players[0],
-      teamName: isStory5v5 ? "Agente Livre (Sem Clube)" : DB.teams[0].name,
-      teamId: isStory5v5 ? "free_agent" : DB.teams[0].id,
-      emblem: isStory5v5 ? (UI.ffLogo || "") : DB.teams[0].emblem,
-      role
-    };
+    if (cands.length === 0) {
+      DB.teams.forEach((t) => {
+        t.players.forEach((p) => {
+          const fn = normKey(p);
+          if (!usedOppIds.has(p.id) && fn && !usedFullNames.has(fn)) {
+            cands.push({
+              player: p,
+              teamName: isStory5v5 ? "Agente Livre (Sem Clube)" : t.name,
+              teamId: isStory5v5 ? "free_agent" : t.id,
+              emblem: isStory5v5 ? (UI.ffLogo || "") : t.emblem,
+              role: p.pos || role
+            });
+          }
+        });
+      });
+    }
+    const picked = cands.length > 0
+      ? cands[Math.floor(Math.random() * cands.length)]
+      : null;
+    if (!picked) return null;
     usedOppIds.add(picked.player.id);
-    usedFullNames.add((picked.player.fullName || picked.player.name || "").toLowerCase());
+    const pKey = normKey(picked.player);
+    if (pKey) usedFullNames.add(pKey);
     return picked;
   };
-  const oppQuintet = ["GK", "DF", "MF", "MF", "FW"].map(pickOppByRole);
+  const oppQuintet = ["GK", "DF", "MF", "MF", "FW"].map(pickOppByRole).filter(Boolean);
 
   return { userQuintet, oppQuintet, starRecruit, status: "READY", miniSt: null, xpSummary: [] };
 }
@@ -2342,6 +2367,22 @@ function handleRecruitStarPlayer(starRecruit, replaceSlotId) {
   if (isStory) {
     const sr = state.storyRun;
     if (!Array.isArray(sr.bench)) sr.bench = [];
+    const candKey = typeof normalizeStoryPlayerKey === "function"
+      ? normalizeStoryPlayerKey(starRecruit.player)
+      : String(starRecruit.player?.fullName || starRecruit.player?.name || "").trim().toLowerCase();
+    const alreadyOwned = candKey && [
+      ...Object.values(state.squad || {}),
+      ...sr.bench
+    ].filter(Boolean).some((p) => (typeof normalizeStoryPlayerKey === "function" ? normalizeStoryPlayerKey(p) : String(p?.fullName || p?.name || "").trim().toLowerCase()) === candKey);
+    if (alreadyOwned) {
+      prep.pendingStarterSwap = null;
+      prep.recruitCandidate = null;
+      prep.phase = "DONE";
+      prep.appliedMsg = `${starRecruit.player?.name || "O jogador"} já faz parte do seu elenco.`;
+      if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+      renderAll();
+      return;
+    }
     if (sr.bench.length >= 5) {
       prep.pendingStarterSwap = { slotId: replaceSlotId };
       prep.phase = "RECRUIT_OFFER";
@@ -2380,9 +2421,14 @@ function handleRecruitStarPlayer(starRecruit, replaceSlotId) {
     if (rKey) {
       if (!Array.isArray(sr.usedFullNames)) sr.usedFullNames = [];
       if (!sr.usedFullNames.includes(rKey)) sr.usedFullNames.push(rKey);
+      if (Array.isArray(sr.leagueFullNames) && !sr.leagueFullNames.includes(rKey)) {
+        sr.leagueFullNames.push(rKey);
+      }
     }
     if (Array.isArray(sr.freeAgentPool)) {
-      sr.freeAgentPool = sr.freeAgentPool.filter((fa) => String(fa.id) !== String(starRecruit.player?.id));
+      sr.freeAgentPool = sr.freeAgentPool.filter(
+        (fa) => String(fa.id) !== String(starRecruit.player?.id) && (!rKey || fa.key !== rKey)
+      );
     }
     const newStatus = typeof getPlayerAttrAvg === "function" ? getPlayerAttrAvg(newP, targetRole) : getEffectiveOvr(newP, targetRole);
     prep.pendingStarterSwap = null;
@@ -2478,9 +2524,14 @@ function completeStoryStarterRecruitWithBenchCut(cutBenchIdx) {
   if (rKey) {
     if (!Array.isArray(sr.usedFullNames)) sr.usedFullNames = [];
     if (!sr.usedFullNames.includes(rKey)) sr.usedFullNames.push(rKey);
+    if (Array.isArray(sr.leagueFullNames) && !sr.leagueFullNames.includes(rKey)) {
+      sr.leagueFullNames.push(rKey);
+    }
   }
   if (Array.isArray(sr.freeAgentPool)) {
-    sr.freeAgentPool = sr.freeAgentPool.filter((fa) => String(fa.id) !== String(starRecruit.player?.id));
+    sr.freeAgentPool = sr.freeAgentPool.filter(
+      (fa) => String(fa.id) !== String(starRecruit.player?.id) && (!rKey || fa.key !== rKey)
+    );
   }
 
   const newStatus = typeof getPlayerAttrAvg === "function" ? getPlayerAttrAvg(newP, targetRole) : getEffectiveOvr(newP, targetRole);
@@ -10556,6 +10607,68 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
   renderAll();
 }
 
+function resolveRelampagoChampionChat(chatId, choiceIdx) {
+  const t = state.tournament;
+  if (!t || !Array.isArray(t.championChats)) return;
+  const chat = t.championChats.find((c) => c && c.id === (chatId || t.championChatActiveId));
+  if (!chat || chat.resolved) return;
+
+  const choice = chat.choices?.[choiceIdx] || chat.choices?.[0];
+  if (!choice) return;
+
+  const baseT = chat.baseTimeMin || 1330;
+  const curLen = chat.messages.length;
+  chat._openedOnce = true;
+  chat._animFromIdx = curLen;
+  chat._animMode = "REPLY";
+
+  const coachTxt = typeof humanizeInaZapText === "function"
+    ? humanizeInaZapText(choice.coachLine || choice.label, null)
+    : (choice.coachLine || choice.label);
+  chat.messages.push({
+    senderIdx: -1,
+    speakerRole: "COACH",
+    speakerName: "Você (Técnico)",
+    speakerSprite: UI.coachIcon || UI.ffLogo || "",
+    roleTag: "Técnico",
+    tone: "coach",
+    time: formatChatTimestamp(baseT, curLen),
+    text: coachTxt
+  });
+
+  (choice.reactions || []).forEach((rm) => {
+    const actor = chat.participants?.[rm.senderIdx] || null;
+    const cleanTxt = typeof humanizeInaZapText === "function" ? humanizeInaZapText(rm.text, actor) : rm.text;
+    chat.messages.push({
+      ...rm,
+      text: cleanTxt,
+      time: rm.time || formatChatTimestamp(baseT, chat.messages.length)
+    });
+  });
+
+  chat.messages = stampThreadTimestamps(chat.messages, baseT);
+  sanitizeChatQuotes(chat.messages, { startIdx: curLen, enrichNaturalQuotes: false });
+  if (typeof attachDynamicEmojiReactions === "function") {
+    attachDynamicEmojiReactions(chat.messages, chat.participants, chat.category, choice.quality || "GREAT", curLen);
+  }
+
+  chat.resolved = true;
+  chat.chosenIdx = choiceIdx;
+  chat.outcomeQuality = choice.quality || "GREAT";
+  chat.outcomeSummary = buildStructuredChatOutcomeHTML({
+    headline: "🏆 Vestiário em Festa!",
+    chips: [`<span class="b-chem">Campanha Eternizada</span>`],
+    details: [`<span class="b-tech">📸 Mensagem registrada antes do Card Oficial de Campeão!</span>`]
+  });
+
+  if (typeof playSfx === "function") playSfx("prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderAll();
+}
+if (typeof window !== "undefined") {
+  window.resolveRelampagoChampionChat = resolveRelampagoChampionChat;
+}
+
 function runStreet5v5Challenge() {
   const t = state.tournament;
   const prep = t.prep;
@@ -11271,6 +11384,7 @@ function buildActiveScalableBuffsHTML(t) {
 function buildOpponentScoutCardHTML(nextStage, stageIdx) {
   const oppTeam = nextStage?.oppTeam;
   if (!oppTeam) return "";
+  const isStory = typeof isStoryMode === "function" && isStoryMode();
   const oppStats = calcOpponentStats(oppTeam, stageIdx);
   const highlights = oppStats.highlights || [];
   const tac = getTactics();
@@ -11296,7 +11410,7 @@ function buildOpponentScoutCardHTML(nextStage, stageIdx) {
           <span class="opp-stat-pill">DEF <strong>${oppStats.def}</strong></span>
           <span class="opp-stat-pill">OVR <strong>${oppStats.ovr}</strong></span>
           <span class="opp-stat-pill">Quím <strong>${oppStats.chem}%</strong></span>
-          <span class="opp-stat-pill is-pwr">Poder <strong>${oppStats.power.toLocaleString("pt-BR")}</strong></span>
+          ${isStory ? "" : `<span class="opp-stat-pill is-pwr">Poder <strong>${oppStats.power.toLocaleString("pt-BR")}</strong></span>`}
         </div>
       </div>
       <div class="opp-scout-subhead-row">
@@ -11313,6 +11427,10 @@ function buildOpponentScoutCardHTML(nextStage, stageIdx) {
             const p = h.player;
             const canMark = h.role !== "GK";
             const isMarked = Boolean(canMark && markedId && p.id === markedId);
+            const attrAvg = h.attrAvg || Math.round(((h.attrs?.for || 80) + (h.attrs?.tec || 80) + (h.attrs?.def || 80) + (h.attrs?.vel || 80) + (h.attrs?.fis || 80)) / 5);
+            const strengthLabel = isStory
+              ? `<span class="b-lvl">Média ${attrAvg}</span>`
+              : `<span class="b-pwr">Poder ${h.indivPower}</span>`;
             const innerHTML = `
                 <img class="opp-scout-avatar" src="${getPlayerFormSprite(p, h.role)}" alt="${p.name}" />
                 <div class="opp-scout-pinfo">
@@ -11322,7 +11440,7 @@ function buildOpponentScoutCardHTML(nextStage, stageIdx) {
                     <span class="opp-scout-pname">${p.name}</span>
                   </div>
                   <div class="opp-scout-pmeta">
-                    <span>OVR ${h.effOvr}</span> • <span class="b-pwr">Poder ${h.indivPower}</span>
+                    <span>OVR ${h.effOvr}</span> • ${strengthLabel}
                   </div>
                   <div class="opp-scout-pmove">${h.primaryMove}</div>
                   ${
@@ -11672,10 +11790,12 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
     ? `<img class="pmd-emblem" src="${oppTeam.emblem}" alt="${escapeHtml(oppTeam.name)}" />`
     : `<span class="pmd-emblem-fallback">🛡️</span>`;
   const userStatLine = isStory
-    ? `Status ${stats?.avgAttr || stats?.ovr || 0} • OVR ${stats?.ovr || 0} • Quím ${stats?.chem || 0}%`
+    ? `OVR ${stats?.ovr || 0} • ATQ ${stats?.atk || 0} · MEI ${stats?.mid || 0} · DEF ${stats?.def || 0} • Quím ${stats?.chem || 0}%`
     : `Poder ${(stats?.power || 0).toLocaleString("pt-BR")} • OVR ${stats?.ovr || 0} • Quím ${stats?.chem || 0}%`;
   const oppStatLine = oppStats
-    ? `Poder ${(oppStats.power || 0).toLocaleString("pt-BR")} • OVR ${oppStats.ovr || 0} • Quím ${oppStats.chem || 0}%`
+    ? isStory
+      ? `OVR ${oppStats.ovr || 0} • ATQ ${oppStats.atk || 0} · MEI ${oppStats.mid || 0} · DEF ${oppStats.def || 0} • Quím ${oppStats.chem || 0}%`
+      : `Poder ${(oppStats.power || 0).toLocaleString("pt-BR")} • OVR ${oppStats.ovr || 0} • Quím ${oppStats.chem || 0}%`
     : "";
   const chatBtnHTML = opts.showBetaChatFab
     ? `<button type="button" class="ie-cmd-btn ie-cmd-blue pmd-chat-btn ${opts.unreadBetaChats > 0 ? "has-unread" : ""}" id="btn-open-map-chats">
