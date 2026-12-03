@@ -786,13 +786,41 @@ function renderTournamentScreen() {
         backMgrBtn.addEventListener("click", () => {
           t.prep.phase = "CHOOSE_LOC";
           if (t.prep.storyMgr) {
+            t.prep.storyMgr.activeLoc = null;
             t.prep.storyMgr.pickMode = null;
             t.prep.storyMgr.targetPlayerRef = null;
+            t.prep.storyMgr.secretEditSlotIdx = null;
+            t.prep.storyMgr.secretTempPlayerRef = null;
+            t.prep.storyMgr.shopSelectedItemId = null;
           }
           saveActiveRunProgress();
           renderTournamentScreen();
         });
       }
+      const bindMgrAttr = (attr, actionKey) => {
+        container.querySelectorAll(`[${attr}]`).forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (typeof executeStoryManagerAction === "function") {
+              executeStoryManagerAction(actionKey, btn.getAttribute(attr));
+            }
+          });
+        });
+      };
+      bindMgrAttr("data-story-mgr-loc", "open_loc");
+      bindMgrAttr("data-story-ct-focus", "ct_focus");
+      bindMgrAttr("data-story-ct-int", "ct_int");
+      bindMgrAttr("data-story-secret-open", "secret_open");
+      bindMgrAttr("data-story-secret-player", "secret_player");
+      bindMgrAttr("data-story-secret-goal", "secret_goal");
+      bindMgrAttr("data-story-secret-cat", "secret_cat");
+      bindMgrAttr("data-story-secret-clear", "secret_clear");
+      bindMgrAttr("data-story-coop-player", "coop_player");
+      bindMgrAttr("data-story-coop-cat", "coop_cat");
+      bindMgrAttr("data-story-coop-clear", "coop_clear");
+      bindMgrAttr("data-story-shop-item", "shop_item");
+      bindMgrAttr("data-story-shop-player", "shop_player");
+      bindMgrAttr("data-story-physio-player", "physio_player");
+      bindMgrAttr("data-story-day-report-close", "day_report_close");
       container.querySelectorAll("[data-story-mgr-sector]").forEach((btn) => {
         btn.addEventListener("click", () => {
           if (typeof executeStoryManagerAction === "function") {

@@ -4528,8 +4528,8 @@
         const rivInfo = typeof getStoryRivalryInfo === "function" && st.oppTeam?.id ? getStoryRivalryInfo(st.oppTeam.id) : null;
         const heat = rivInfo?.heat || 0;
         const oppSaves = Number(pitchStats.oppSaves) || 0;
-        const uG = Number(st.goalsUser) || 0;
-        const oG = Number(st.goalsOpp) || 0;
+        const uG = Number(st.userScore ?? st.goalsUser) || 0;
+        const oG = Number(st.oppScore ?? st.goalsOpp) || 0;
         const uName = typeof getActiveTeamName === "function" ? getActiveTeamName() : "seu time";
         const tauntCtx = oG > uG
           ? "AHEAD"

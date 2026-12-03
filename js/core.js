@@ -1069,6 +1069,22 @@ const COOP_LEARNABLE_MOVES = {
     "Rede Absoluta",
     "Blindagem Sonora",
     "Prisão da Tempestade"
+  ],
+  DUO_GK: [
+    "Mão Dupla Celestial",
+    "Barreira Gêmea",
+    "Defesa Sincronizada",
+    "Muralha Cruzada",
+    "Vórtice Guardião",
+    "Escudo Duplo"
+  ],
+  TRIO_GK: [
+    "Muralha Infinita Tripla",
+    "Santuário dos Três",
+    "Barreira Relâmpago",
+    "Fortaleza Suprema",
+    "Vórtice Absoluto",
+    "Mão dos Guardiões"
   ]
 };
 
@@ -1086,7 +1102,8 @@ function normalizeLearnableCoopName(moveName) {
 }
 
 function teachCoopMoveToGroup(groupEntries, minAffinityLvl = 1, preferredCat = null) {
-  if (typeof isBetaMode === "function" && !isBetaMode()) {
+  const allowMode = (typeof isBetaMode === "function" && isBetaMode()) || (typeof isStoryMode === "function" && isStoryMode());
+  if (!allowMode) {
     return { learned: false, move: null, cat: null, tier: null, recipientNames: [], newlyAddedNames: [] };
   }
   if (!Array.isArray(groupEntries) || groupEntries.length < 2) {
@@ -1118,8 +1135,8 @@ function teachCoopMoveToGroup(groupEntries, minAffinityLvl = 1, preferredCat = n
   });
 
   let catOrder = ["OF", "SH", "DF"];
-  if (preferredCat && ["SH", "OF", "DF"].includes(preferredCat)) {
-    catOrder = [preferredCat, ...["SH", "OF", "DF"].filter((c) => c !== preferredCat)];
+  if (preferredCat && ["SH", "OF", "DF", "GK"].includes(preferredCat)) {
+    catOrder = [preferredCat, ...["SH", "OF", "DF", "GK"].filter((c) => c !== preferredCat)];
   } else if (counts.FW > 0 && counts.FW >= counts.DF) {
     catOrder = ["SH", "OF", "DF"];
   } else if (counts.MF >= counts.DF && counts.MF >= counts.FW) {

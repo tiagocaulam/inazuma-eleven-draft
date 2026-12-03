@@ -11919,6 +11919,21 @@ if (typeof window !== "undefined") {
   window.buildInaZapShellHTML = buildInaZapShellHTML;
 }
 
+function buildInaZapMapFabHTML(unreadCount = 0, opts = {}) {
+  const unread = Math.max(0, Number(unreadCount) || 0);
+  const titleAttr = opts.title || "Abrir InaZap do elenco (+Entrosamento e Sintonia, 0 energia, 0 ações)";
+  const ariaAttr = opts.ariaLabel || `InaZap (${unread} pendentes)`;
+  const btnId = opts.id || "btn-open-map-chats";
+  return `
+    <button type="button" class="prep-map-chat-fab ${unread > 0 ? "has-unread" : ""}" id="${btnId}" aria-label="${escapeHtmlAttr(ariaAttr)}" title="${escapeHtmlAttr(titleAttr)}">
+      <svg class="prep-map-chat-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-3 9H7V9h10v2zm-4 4H7v-2h6v2zm4-8H7V5h10v2z"/>
+      </svg>
+      ${unread > 0 ? `<span class="prep-map-chat-dot" aria-hidden="true"></span><span class="prep-map-chat-badge is-alert">${unread}</span>` : ""}
+    </button>
+  `;
+}
+
 function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
   const oppTeam = nextStage?.oppTeam;
   const oppStats = oppTeam ? calcOpponentStats(oppTeam, t.prep?.nextStageIdx || 0) : null;
@@ -11945,7 +11960,7 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
     : "";
   const chatBtnHTML = opts.showBetaChatFab
     ? `<button type="button" class="ie-cmd-btn ie-cmd-blue pmd-chat-btn ${opts.unreadBetaChats > 0 ? "has-unread" : ""}" id="btn-open-map-chats">
-        <span class="btn-inline-flex">${typeof buildInazumaChatSVG === "function" ? buildInazumaChatSVG("inline-svg-icon") : ""} InaZap${opts.unreadBetaChats > 0 ? ` (${opts.unreadBetaChats})` : ""}</span>
+        <span class="btn-inline-flex">${typeof buildInazumaChatSVG === "function" ? buildInazumaChatSVG("inline-svg-icon") : `<svg class="inline-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`} ${opts.unreadBetaChats > 0 ? `<span class="chat-unread-dot" aria-hidden="true"></span>` : ""}InaZap${opts.unreadBetaChats > 0 ? ` <span class="pmd-chat-count">(${opts.unreadBetaChats})</span>` : ""}</span>
       </button>`
     : "";
 
@@ -12171,14 +12186,10 @@ function buildBetweenMatchPrepHTML(t, stats) {
             .join("")}
           ${(() => {
             if (!showBetaChatFab) return "";
-            return `
-              <button type="button" class="prep-map-chat-fab ${unreadBetaChats > 0 ? "has-unread" : ""}" id="btn-open-map-chats" aria-label="Conversas (${unreadBetaChats} pendentes)" title="Abrir conversas espontâneas do elenco (0 energia, 0 ações)">
-                <svg class="prep-map-chat-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-3 9H7V9h10v2zm-4 4H7v-2h6v2zm4-8H7V5h10v2z"/>
-                </svg>
-                ${unreadBetaChats > 0 ? `<span class="prep-map-chat-badge is-alert">${unreadBetaChats}</span>` : ""}
-              </button>
-            `;
+            return buildInaZapMapFabHTML(unreadBetaChats, {
+              title: "Abrir conversas espontâneas do elenco (0 energia, 0 ações)",
+              ariaLabel: `Conversas (${unreadBetaChats} pendentes)`
+            });
           })()}
         </div>
       `
@@ -12867,11 +12878,10 @@ function buildBetweenMatchPrepHTML(t, stats) {
                 const hasMoreDayActions = prep.lastActionWasFreeRest ? (prep.eventsRemaining > 0 && !cantAffordMoreCity) : (prep.eventsRemaining > 1 && !cantAffordMoreCity);
                 const isStoryDone = typeof isStoryMode === "function" && isStoryMode();
                 if (isStoryDone && typeof isStoryManagerMatchDay === "function" && !isStoryManagerMatchDay(t, state.storyRun)) {
-                  const mgrActionsLeftDone = Math.max(0, t.prep?.storyMgr?.actionsLeft || 0);
                   return `
                 ${doneChatBtn}
                 <button class="ie-cmd-btn ie-cmd-gold" id="btn-prep-second-event">
-                  <span>${mgrActionsLeftDone > 0 ? "Voltar ao Centro Técnico →" : "Ir ao Dormitório / Avançar Dia →"}</span>
+                  <span>Voltar ao Mapa de Inazuma →</span>
                 </button>`;
                 }
                 if (hasMoreDayActions) {
