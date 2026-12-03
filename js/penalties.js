@@ -147,10 +147,14 @@ function finishPenaltyShootout(st) {
   awardPostMatchExperience(st);
   if (st.isStoryCwc && typeof finalizeStoryCwcMatch === "function") {
     finalizeStoryCwcMatch(st);
+  } else if (st.isStoryCup && typeof finalizeStoryCupMatch === "function") {
+    finalizeStoryCupMatch(st);
+  } else if (st.isStoryPlayoff && typeof finalizeStoryPlayoffMatch === "function") {
+    finalizeStoryPlayoffMatch(st);
   } else if (typeof advanceTournamentBracketAfterStage === "function") {
     advanceTournamentBracketAfterStage(st);
   }
-  if (!st.isStoryLeague && !st.isStoryFriendly && !st.isStoryCwc && isTournamentRunTerminal(state.tournament)) {
+  if (!st.isStoryLeague && !st.isStoryFriendly && !st.isStoryCwc && !st.isStoryCup && !st.isStoryPlayoff && isTournamentRunTerminal(state.tournament)) {
     maybeAutoSaveRunToRanking(state.tournament);
   }
   renderTournamentScreen();

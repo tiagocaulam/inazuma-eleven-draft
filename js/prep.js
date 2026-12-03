@@ -11338,6 +11338,7 @@ function escapeHtmlAttr(str) {
 }
 
 function buildActiveScalableBuffsHTML(t) {
+  if (typeof isStoryMode === "function" && isStoryMode()) return "";
   const b = t?.prepBonuses || {};
   const chips = [];
 
@@ -11972,10 +11973,21 @@ function buildBetweenMatchPrepHTML(t, stats) {
 
   if (prep.phase === "CHOOSE_LOC") {
     const activeTeamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
-    const isMatchDay = Boolean(prep.restUsedThisRound);
-    const isNight = !isMatchDay && isPrepNightTime(t);
+    const isMatchDay = isStory && typeof isStoryManagerMatchDay === "function"
+      ? isStoryManagerMatchDay(t, state.storyRun)
+      : Boolean(prep.restUsedThisRound);
+    const isNight = !isMatchDay && (isStory && t.prep?.storyMgr
+      ? (t.prep.storyMgr.actionsLeft || 0) <= 0
+      : isPrepNightTime(t));
+    const sr = state.storyRun;
+    const storySeasonTag = isStory && typeof getStorySeasonTag === "function" ? getStorySeasonTag(sr) : "Temporada";
+    const mgrActionsLeft = isStory && t.prep?.storyMgr ? Math.max(0, t.prep.storyMgr.actionsLeft || 0) : remActions;
+    const mgrActionsMax = isStory && t.prep?.storyMgr ? (t.prep.storyMgr.maxActions || 2) : totActions;
+    const storySingleBonus = isStory ? (t.storyNextMatchPrepBonus || null) : null;
     const prepHeadline = isMatchDay
       ? `Dia de Jogo! ${escapeHtml(activeTeamDisp)} vs ${escapeHtml(nextStage?.oppTeam?.name || "Adversário")} — defina a Marcação Especial e inicie a partida.`
+      : isStory
+      ? `${storySeasonTag} • Planeje o dia antes de enfrentar ${escapeHtml(nextStage?.oppTeam?.name || "o próximo rival")}:`
       : isFirstMatchEver
       ? `Prepare ${activeTeamDisp === "Dream Team" ? "seu Dream Team" : `o ${escapeHtml(activeTeamDisp)}`} antes da partida de estreia!`
       : isWorldDebut
@@ -11983,6 +11995,9 @@ function buildBetweenMatchPrepHTML(t, stats) {
       : `Escolha até ${totActions} ações na cidade ou ajuste seu time nas abas acima:`;
 
     const snackActive = (t.nextMatchEnergyMul || 1) < 1;
+    const storyPrepTagHTML = storySingleBonus
+      ? `<div class="prep-banner-notice is-chat-buffs"><span class="prep-chat-buff-pill">📋 Plano Tático: ${escapeHtml(storySingleBonus.label || "Preparo Tático (1 Jogo)")}</span></div>`
+      : "";
     const activeChatBuffsHTML =
       isBeta && Array.isArray(t.nextMatchChatBuffs) && t.nextMatchChatBuffs.length > 0
         ? `<div class="prep-banner-notice is-chat-buffs">${t.nextMatchChatBuffs.map((b) => `<span class="prep-chat-buff-pill" title="${b.desc || ""}">${b.label}</span>`).join("")}</div>`
@@ -11997,19 +12012,21 @@ function buildBetweenMatchPrepHTML(t, stats) {
           ${typeof getStoryInjuryBannerHTML === "function" ? getStoryInjuryBannerHTML(curTeamEnergy) : ""}
           ${prep.autoRestMsg ? `<div class="prep-banner-notice is-rest">${prep.autoRestMsg}</div>` : ""}
           ${snackActive ? `<div class="prep-banner-notice is-snack">${prepAssetIconHTML(UI.onigiriIcon || UI.tpPendant, "")} Lanche Ativo (-20% gasto de energia no próximo jogo)</div>` : ""}
+          ${storyPrepTagHTML}
           ${activeChatBuffsHTML}
           ${prep.energyNotice ? `<div class="prep-banner-notice is-warn">${prepAssetIconHTML(UI.whistleIcon || UI.refereeWhistle, "")} ${prep.energyNotice}</div>` : ""}
         </div>
         <div class="prep-banner-actions">
-          <span class="prep-xp-pill">Ações: ${remActions}/${totActions}</span>
-          ${typeof isFourthActionHalfCostActive === "function" && isFourthActionHalfCostActive(t) ? `<span class="prep-xp-pill prep-half-cost-pill">4ª Ação: 50% OFF!</span>` : ""}
-          <span class="prep-xp-pill">${isMatchDay ? `${PREP_SVG_SUN} Dia de Jogo` : `Dormitório: ${isNight ? `${PREP_SVG_MOON} Liberado` : "Disponível"}`}</span>
+          <span class="prep-xp-pill">Ações: ${isStory ? `${mgrActionsLeft}/${mgrActionsMax}` : `${remActions}/${totActions}`}</span>
+          ${!isStory && typeof isFourthActionHalfCostActive === "function" && isFourthActionHalfCostActive(t) ? `<span class="prep-xp-pill prep-half-cost-pill">4ª Ação: 50% OFF!</span>` : ""}
+          <span class="prep-xp-pill">${isMatchDay ? `${PREP_SVG_SUN} Dia de Jogo` : isStory ? `Dormitório: Avança Dia` : `Dormitório: ${isNight ? `${PREP_SVG_MOON} Liberado` : "Disponível"}`}</span>
         </div>
       </div>
     `;
 
-    const sr = state.storyRun;
     const isCwcStage = Boolean(nextStage?.isStoryCwc || sr?.phase === "CWC");
+    const isCupStage = Boolean(nextStage?.isStoryCup);
+    const isPlayoffStage = Boolean(nextStage?.isStoryPlayoff);
     const hasBracketOrGroup = Boolean(
       isStory ||
       (typeof getActiveBracketForTournament === "function" && getActiveBracketForTournament(t, prep.nextStageIdx)) ||
@@ -12020,13 +12037,14 @@ function buildBetweenMatchPrepHTML(t, stats) {
     const unreadBetaChats = isBeta ? betaChatsList.filter((c) => !c.resolved).length : 0;
 
     const prepTabs = [
-      { key: "city", label: isMatchDay ? "Dia de Jogo" : "Cidade" },
+      { key: "city", label: isMatchDay ? "Dia de Jogo" : isStory ? "Centro Técnico" : "Cidade" },
       { key: "team", label: isStory ? `Time (${(sr?.bench || []).length}/5)` : "Time" },
       { key: "tactics", label: "Táticas" },
       { key: "scout", label: "Adversário" }
     ];
     if (isStory) {
-      prepTabs.push({ key: "comp", label: isCwcStage ? "Mundial" : "Tabela (10)" });
+      prepTabs.push({ key: "comp", label: isCwcStage ? "Mundial" : isCupStage ? "Copa & Tabela" : isPlayoffStage ? "Playoffs" : "Tabela" });
+      prepTabs.push({ key: "calendar", label: "Calendário" });
       prepTabs.push({ key: "stats", label: "Estatísticas" });
       prepTabs.push({ key: "news", label: "InaNews", badge: unreadNews > 0 ? unreadNews : null });
     } else {
@@ -12143,6 +12161,12 @@ function buildBetweenMatchPrepHTML(t, stats) {
         ${storyCalendarHTML}
         ${buildPrepMatchDayCardHTML(t, nextStage, stats, { isStory, showBetaChatFab, unreadBetaChats })}
       `
+        : isStory && typeof buildStoryManagerCityHTML === "function"
+        ? `
+        ${topBannerHTML}
+        ${storyCalendarHTML}
+        ${buildStoryManagerCityHTML(t, stats)}
+      `
         : `
         ${topBannerHTML}
         ${mapStageHTML}
@@ -12198,12 +12222,15 @@ function buildBetweenMatchPrepHTML(t, stats) {
         compBody = `${gHTML}${bHTML}`;
       }
       bodyHTML = `<div class="game-tab-panel is-comp-panel">${compBody}</div>`;
+    } else if (activeTab === "calendar" && isStory && sr && typeof buildStoryCalendarTabHTML === "function") {
+      bodyHTML = `<div class="game-tab-panel is-calendar-panel">${buildStoryCalendarTabHTML(sr, t)}</div>`;
     } else if (activeTab === "stats" && isStory && sr?.league && typeof buildStoryStatsRowsHTML === "function") {
       const sTab = sr.league.activeStatsTab || "ratings";
+      const statsDivLbl = typeof getStoryActiveDivisionLabel === "function" ? getStoryActiveDivisionLabel(sr) : "Série A";
       bodyHTML = `
         <div class="game-tab-panel is-stats-panel" id="prep-inline-stats-panel">
           <div class="game-tab-panel-head">
-            <span>Central de Estatísticas • Série A (Notas 0–10)</span>
+            <span>Central de Estatísticas • Ano ${sr.seasonNumber || 1} (${statsDivLbl}) • Notas 0–10</span>
           </div>
           <div class="story-stats-tabs">
             ${[
@@ -12231,6 +12258,14 @@ function buildBetweenMatchPrepHTML(t, stats) {
     return `
       <div class="prep-stage-card" style="position:relative;">
         ${topTabsBarHTML}
+        ${bodyHTML}
+      </div>
+    `;
+  } else if (prep.phase === "STORY_MGR_PICK" && isStory && typeof buildStoryManagerPickHTML === "function") {
+    bodyHTML = buildStoryManagerPickHTML(t, stats);
+    return `
+      <div class="prep-stage-card" style="position:relative;">
+        ${topBannerHTML}
         ${bodyHTML}
       </div>
     `;
@@ -12800,6 +12835,15 @@ function buildBetweenMatchPrepHTML(t, stats) {
                 const cantAffordMoreCity = curTeamEnergy < minCityCost;
                 const entersNightNow = !prep.lastActionWasFreeRest && !prep.restUsedThisRound && (prep.eventsRemaining === 1 || cantAffordMoreCity);
                 const hasMoreDayActions = prep.lastActionWasFreeRest ? (prep.eventsRemaining > 0 && !cantAffordMoreCity) : (prep.eventsRemaining > 1 && !cantAffordMoreCity);
+                const isStoryDone = typeof isStoryMode === "function" && isStoryMode();
+                if (isStoryDone && typeof isStoryManagerMatchDay === "function" && !isStoryManagerMatchDay(t, state.storyRun)) {
+                  const mgrActionsLeftDone = Math.max(0, t.prep?.storyMgr?.actionsLeft || 0);
+                  return `
+                ${doneChatBtn}
+                <button class="ie-cmd-btn ie-cmd-gold" id="btn-prep-second-event">
+                  <span>${mgrActionsLeftDone > 0 ? "Voltar ao Centro Técnico →" : "Ir ao Dormitório / Avançar Dia →"}</span>
+                </button>`;
+                }
                 if (hasMoreDayActions) {
                   return `
                 ${doneChatBtn}

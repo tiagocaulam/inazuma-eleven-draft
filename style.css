@@ -15551,3 +15551,391 @@ body.phase-menu .screen-card,
   font-size: 0.72rem;
   color: #cbd5e1;
 }
+
+/* =========================================================
+   STORY MODE 2.0 — MANAGER HUB, 30-DAY CALENDAR, CUP & CAREER
+   ========================================================= */
+.story-mgr-hub,
+.story-mgr-pick-wrap,
+.story-cal-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.story-mgr-topcard,
+.story-mgr-pick-head,
+.story-cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(16, 40, 88, 0.92), rgba(9, 22, 52, 0.96));
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+}
+
+.story-mgr-topcard h3,
+.story-mgr-pick-head h3,
+.story-cal-header h3 {
+  margin: 4px 0 2px;
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #fff;
+}
+
+.story-mgr-topcard p,
+.story-mgr-pick-head p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+}
+
+.story-mgr-actions-box,
+.story-cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.story-mgr-act-pill,
+.story-cal-month-pill {
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.48);
+  color: #fde047;
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+.story-mgr-act-pill.is-empty {
+  background: rgba(248, 113, 113, 0.14);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+}
+
+.story-mgr-notice {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.42);
+  color: #bbf7d0;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.story-mgr-grid,
+.story-mgr-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  gap: 10px;
+}
+
+.story-mgr-card,
+.story-mgr-pick-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 5px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: linear-gradient(155deg, rgba(15, 36, 76, 0.92), rgba(10, 23, 52, 0.95));
+  border: 1.5px solid rgba(96, 165, 250, 0.35);
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.story-mgr-card:hover:not(:disabled),
+.story-mgr-pick-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: rgba(250, 204, 21, 0.72);
+  box-shadow: 0 8px 18px rgba(2, 6, 23, 0.45);
+}
+
+.story-mgr-card.is-rest {
+  border-color: rgba(74, 222, 128, 0.42);
+}
+
+.story-mgr-card.is-sleep {
+  border-color: rgba(167, 139, 250, 0.55);
+  background: linear-gradient(155deg, rgba(34, 27, 74, 0.92), rgba(14, 20, 48, 0.96));
+}
+
+.story-mgr-card.is-disabled,
+.story-mgr-card:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.smc-tag {
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+.story-mgr-card strong,
+.story-mgr-pick-card strong {
+  font-size: 0.88rem;
+  color: #fff;
+}
+
+.story-mgr-card small,
+.story-mgr-pick-card small {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  line-height: 1.32;
+}
+
+.story-cal-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 900;
+  color: #facc15;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.story-cal-next-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: rgba(250, 204, 21, 0.12);
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  font-size: 0.78rem;
+  color: #fef08a;
+}
+
+.story-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.story-cal-cell {
+  min-height: 62px;
+  padding: 6px 7px;
+  border-radius: 8px;
+  background: rgba(15, 29, 60, 0.84);
+  border: 1px solid rgba(71, 85, 105, 0.48);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.story-cal-cell.is-past {
+  opacity: 0.72;
+}
+
+.story-cal-cell.is-today {
+  border: 2px solid #4ade80;
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.3);
+  opacity: 1;
+}
+
+.story-cal-cell.is-ev-league {
+  border-color: rgba(56, 189, 248, 0.6);
+  background: rgba(14, 48, 86, 0.88);
+}
+
+.story-cal-cell.is-ev-cup,
+.story-cal-cell.is-ev-final {
+  border-color: rgba(250, 204, 21, 0.65);
+  background: rgba(68, 46, 14, 0.86);
+}
+
+.story-cal-cell.is-ev-playoff,
+.story-cal-cell.is-ev-cwc {
+  border-color: rgba(168, 85, 247, 0.65);
+  background: rgba(52, 24, 82, 0.86);
+}
+
+.scc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.scc-num {
+  font-size: 0.7rem;
+  font-weight: 900;
+  color: #94a3b8;
+}
+
+.scc-badge {
+  font-size: 0.56rem;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(250, 204, 21, 0.22);
+  color: #fde047;
+}
+
+.scc-badge.is-ct {
+  background: rgba(74, 222, 128, 0.24);
+  color: #86efac;
+}
+
+.scc-ev-label {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.2;
+}
+
+.scc-idle-label {
+  font-size: 0.6rem;
+  color: #64748b;
+}
+
+.scc-score {
+  font-size: 0.68rem;
+  font-weight: 900;
+  color: #4ade80;
+}
+
+.story-cal-legend {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 0.72rem;
+  color: #cbd5e1;
+}
+
+.story-cal-legend i,
+.dot-releg {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+
+.dot-cal-today { background: #4ade80; }
+.dot-cal-league { background: #38bdf8; }
+.dot-cal-cup { background: #facc15; }
+.dot-cal-cwc { background: #c084fc; }
+.dot-releg { background: #ef4444; }
+
+.story-table-subtabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.story-cup-bracket {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 10px;
+}
+
+.scb-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scb-col-head {
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #fde047;
+  text-transform: uppercase;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(250, 204, 21, 0.1);
+}
+
+.scb-match {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(15, 29, 60, 0.85);
+  border: 1px solid rgba(71, 85, 105, 0.5);
+  font-size: 0.72rem;
+}
+
+.scb-match.is-user {
+  border-color: rgba(250, 204, 21, 0.75);
+}
+
+.scb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 0;
+  color: #cbd5e1;
+}
+
+.scb-row.is-win {
+  color: #86efac;
+  font-weight: 900;
+}
+
+.scb-row img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+.scb-pen {
+  display: block;
+  font-size: 0.62rem;
+  color: #facc15;
+  margin-top: 2px;
+}
+
+.story-career-cabinet {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(250, 204, 21, 0.08);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+}
+
+.story-career-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.story-career-pill {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(15, 29, 60, 0.9);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  font-size: 0.74rem;
+}
+
+.story-career-pill strong {
+  display: block;
+  color: #fde047;
+}
+
+.story-career-pill span {
+  color: #cbd5e1;
+  font-size: 0.7rem;
+}
+
+@media (max-width: 720px) {
+  .story-cal-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

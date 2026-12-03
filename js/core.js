@@ -550,18 +550,10 @@ const VALID_RANKING_ELEMENTS = new Set(["Fogo", "Floresta", "Vento", "Montanha"]
 
 function isPermanentRunEnd(t = state.tournament) {
   if (!t || !Array.isArray(t.stages) || t.stages.length === 0) return false;
+  if (typeof isStoryMode === "function" && isStoryMode()) return false;
   const st = t.stages[t.stageIndex];
   if (!st || !st.finished) return false;
-  if (st.isStoryFriendly) return false;
-  if (st.isStoryLeague) {
-    return Boolean(
-      t.stageIndex >= t.stages.length - 1 &&
-      (typeof getUserStoryRank === "function" ? getUserStoryRank(state.storyRun?.league) > 4 : true)
-    );
-  }
-  if (st.isStoryCwc) {
-    return Boolean(state.storyRun?.phase === "CWC_ENDED" || state.storyRun?.phase === "CWC_CHAMPION");
-  }
+  if (st.isStoryFriendly || st.isStoryLeague || st.isStoryCwc || st.isStoryCup || st.isStoryPlayoff) return false;
   const isWorldFinalWin = Boolean(st.won && t.worldUnlocked && t.stageIndex === t.stages.length - 1);
   const isGroupElim = Boolean(st.isGroupStage && st.groupRoundIdx === 2 && getUserGroupRank(t.worldGroup) > 2);
   const isKnockoutLoss = Boolean(!st.isGroupStage && !st.won);
@@ -1527,6 +1519,7 @@ function adjustTeamEnergy(delta) {
 }
 
 function isFourthActionHalfCostActive(t = state.tournament) {
+  if (typeof isStoryMode === "function" && isStoryMode()) return false;
   return Boolean(
     t?.prepBonuses?.permanentDoublePrep &&
     t?.prep &&
@@ -1538,7 +1531,7 @@ function isFourthActionHalfCostActive(t = state.tournament) {
 function getPrepLocationCost(loc, t = state.tournament) {
   const baseCost = loc?.energyCost || 0;
   if (baseCost <= 0) return 0;
-  const bonuses = t?.prepBonuses || {};
+  const bonuses = (typeof isStoryMode === "function" && isStoryMode()) ? {} : (t?.prepBonuses || {});
   const passDiscount = bonuses.permanentDoublePrep ? 3 : 0;
   const effDiscount = [0, 4, 7, 10][Math.min(3, bonuses.efficiencyLvl || 0)] || 0;
   const flatCost = Math.max(5, baseCost - passDiscount - effDiscount);
@@ -1546,7 +1539,7 @@ function getPrepLocationCost(loc, t = state.tournament) {
 }
 
 function getRestEnergyGain(t = state.tournament) {
-  const restLvl = t?.prepBonuses?.restLvl || 0;
+  const restLvl = (typeof isStoryMode === "function" && isStoryMode()) ? 0 : (t?.prepBonuses?.restLvl || 0);
   return 35 + restLvl * 7;
 }
 
@@ -1992,10 +1985,11 @@ function calcPlayerAttributes(player, slotRole = null, forcedLevel = null) {
 
   // Bônus dinâmicos de função dos buffs escaláveis (ativos apenas durante o torneio, nunca vazando para o draft!)
   const isSquadMember = state.phase === "tournament" && Object.values(state.squad).some((sp) => sp && sp.id === player.id);
-  const pb = isSquadMember ? state.tournament?.prepBonuses || {} : {};
-  const wingStat = (role === "FW" || role === "MF") ? (pb.wingExplosionLvl || 0) * 2 : 0;
-  const midStat = role === "MF" ? (pb.midSynergyLvl || 0) * 2 : 0;
-  const defStat = (role === "GK" || role === "DF") ? (pb.defBlockLvl || 0) * 2 : 0;
+  const storySingleMatchBonus = (typeof isStoryMode === "function" && isStoryMode() && isSquadMember) ? (state.tournament?.storyNextMatchPrepBonus || null) : null;
+  const pb = (!(typeof isStoryMode === "function" && isStoryMode()) && isSquadMember) ? (state.tournament?.prepBonuses || {}) : {};
+  const wingStat = (role === "FW" || role === "MF") ? ((pb.wingExplosionLvl || 0) * 2 + (storySingleMatchBonus?.atq || 0)) : 0;
+  const midStat = role === "MF" ? ((pb.midSynergyLvl || 0) * 2 + (storySingleMatchBonus?.mei || 0)) : 0;
+  const defStat = (role === "GK" || role === "DF") ? ((pb.defBlockLvl || 0) * 2 + (storySingleMatchBonus?.def || 0)) : 0;
 
   const finalFor = Math.round(
     baseMap.for + lvlSteps * ovrGrowthScale * roleWeights.for + (bStats.for || 0) + wingStat + (role === "FW" ? keshinBonus + evoBonus + manualBonus : Math.floor(keshinBonus / 2))
@@ -2080,11 +2074,12 @@ function calcIndividualPlayerPower(player, slotRole = null, forcedLevel = null, 
   const evoPwr = (player.moveEvoCount || 0) * 13;
   const manualPwr = player.learnedSecretManual ? 18 : 0;
   const isSquadMember = state.phase === "tournament" && Object.values(state.squad).some((sp) => sp && sp.id === player.id);
-  const pb = isSquadMember ? state.tournament?.prepBonuses || {} : {};
+  const storySingleMatchBonus = (typeof isStoryMode === "function" && isStoryMode() && isSquadMember) ? (state.tournament?.storyNextMatchPrepBonus || null) : null;
+  const pb = (!(typeof isStoryMode === "function" && isStoryMode()) && isSquadMember) ? (state.tournament?.prepBonuses || {}) : {};
   let roleScalablePwr = 0;
-  if (role === "FW" || role === "MF") roleScalablePwr += (pb.wingExplosionLvl || 0) * 4;
-  if (role === "MF") roleScalablePwr += (pb.midSynergyLvl || 0) * 4;
-  if (role === "GK" || role === "DF") roleScalablePwr += (pb.defBlockLvl || 0) * 4;
+  if (role === "FW" || role === "MF") roleScalablePwr += (pb.wingExplosionLvl || 0) * 4 + (storySingleMatchBonus?.atq || 0) * 2;
+  if (role === "MF") roleScalablePwr += (pb.midSynergyLvl || 0) * 4 + (storySingleMatchBonus?.mei || 0) * 2;
+  if (role === "GK" || role === "DF") roleScalablePwr += (pb.defBlockLvl || 0) * 4 + (storySingleMatchBonus?.def || 0) * 2;
   return Math.round(basePwr + levelPwr + itemPwr + keshinPwr + evoPwr + manualPwr + roleScalablePwr + (extraComboPower || 0));
 }
 
@@ -2203,9 +2198,10 @@ function pickStaminaGatedMove(node, category) {
   // Técnicas padrão/médias têm gasto equilibrado ao longo dos 90 minutos
   const stdCost = category === "GK" || category === "SH" ? 14 : 12;
   const userIntensity = node?.side === "user" ? getTactics().intensity : "medium";
-  const masteryLvl = node?.side === "user" ? (state.tournament?.prepBonuses?.hissatsuMasteryLvl || 0) : 0;
+  const allowScalable = !(typeof isStoryMode === "function" && isStoryMode());
+  const masteryLvl = (node?.side === "user" && allowScalable) ? (state.tournament?.prepBonuses?.hissatsuMasteryLvl || 0) : 0;
   const masteryBonus = [0, 0.6, 1.2, 1.8][masteryLvl] || 0;
-  const keshinSurgeLvl = node?.side === "user" ? (state.tournament?.prepBonuses?.keshinSurgeLvl || 0) : 0;
+  const keshinSurgeLvl = (node?.side === "user" && allowScalable) ? (state.tournament?.prepBonuses?.keshinSurgeLvl || 0) : 0;
   const hasKeshinCharm = typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(node?.player, "keshin_charm");
   const hasTowerGloves = category === "GK" && typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(node?.player, "raimon_keeper_gloves");
 
@@ -2705,7 +2701,7 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
   const isStory = typeof isStoryMode === "function" && isStoryMode();
   const fmtBondStat = (chemB, pwrB, extra = "") =>
     isStory ? `(+${chemB}% Quím${extra})` : `(+${chemB}% • +${pwrB}${extra})`;
-  const prepB = (!isOpponent && state.phase === "tournament") ? (state.tournament?.prepBonuses || null) : null;
+  const prepB = (!isOpponent && !isStory && state.phase === "tournament") ? (state.tournament?.prepBonuses || null) : null;
   const elemResonanceActive = Boolean(prepB?.elemResonance);
   if (activeElemPairs.length > 0) {
     const linkChem = isStory ? Math.min(20, activeElemPairs.length * 3) : Math.min(35, activeElemPairs.length * 5);

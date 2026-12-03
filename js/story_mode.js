@@ -239,39 +239,39 @@ function renderStoryIntroScreen() {
       chapter: "ATO I · CONVITE DA FEDERAÇÃO",
       speakerIcon: ffSrc,
       speaker: "DIRETOR DA FEDERAÇÃO",
-      text: "Treinador! A nova Série A Inazuma acaba de abrir uma vaga especial. Você foi escolhido para assumir o 10º clube e construir uma equipe do zero!",
+      text: "Treinador! A Liga Nacional Inazuma agora tem Série B e Série A. Você assume o novo clube na Série B (Ano 1) para conquistar o acesso e brilhar no Mundial!",
       visualHTML: `
         <div class="story-vn-emblem-hero">
           ${ffSrc ? `<img class="story-vn-hero-crest" src="${ffSrc}" alt="Federação Inazuma" />` : ""}
-          <div class="story-vn-eyebrow">TEMPORADA INAUGURAL • FASES 1, 2 &amp; 3 (WIP)</div>
+          <div class="story-vn-eyebrow">CARREIRA DE TÉCNICO • TEMPORADAS CONTÍNUAS</div>
           <h2 class="story-vn-hero-title">PROJETO CLUBE ESPECIAL</h2>
-          <p class="story-vn-hero-sub">Do rascunho na Prancheta Tática ao Mundial de Clubes em Status Puros</p>
+          <p class="story-vn-hero-sub">Da Série B à Série A, Copa Inazuma e Mundial de Clubes em Status Puros</p>
         </div>
       `
     },
     {
       bg: UI.stadiumBg || "",
-      chapter: "ATO I · REGULAMENTO DA SÉRIE A",
+      chapter: "ATO I · REGULAMENTO DA TEMPORADA",
       speakerIcon: ffSrc,
       speaker: "DIRETOR DA FEDERAÇÃO",
-      text: "Dez clubes se enfrentam em turno único de 9 rodadas — sem jogadores repetidos na liga. O Top 2 vai direto ao Mundial de Clubes, e 3º e 4º disputam o Play-In.",
+      text: "Cada divisão tem 10 clubes em 9 rodadas — sem jogadores repetidos no país! A Copa Inazuma mistura Série A e B, e na Série A o Top 2 vai ao Mundial (3º–4º ao Play-In).",
       visualHTML: `
         <div class="story-vn-visual-head">
           <div class="story-vn-eyebrow">REGRAS DO CAMPEONATO</div>
-          <h3 class="story-vn-stage-title">Série A Inazuma — Turno Único</h3>
+          <h3 class="story-vn-stage-title">Série B → Série A &amp; Copa Inazuma</h3>
         </div>
         <div class="story-vn-rules-strip">
           <div class="story-vn-rule-tile">
-            <span class="story-vn-rule-kpi">10 CLUBES</span>
-            <span class="story-vn-rule-desc">9 rodadas (empate vale 1 pt)</span>
+            <span class="story-vn-rule-kpi">10 CLUBES / DIV</span>
+            <span class="story-vn-rule-desc">Série B (1º–2º sobe, 3º–6º Playoff) → Série A</span>
           </div>
           <div class="story-vn-rule-tile">
             <span class="story-vn-rule-kpi">ZERO CLONES</span>
-            <span class="story-vn-rule-desc">Nenhum atleta repetido na liga</span>
+            <span class="story-vn-rule-desc">Nenhum atleta repetido nas 2 divisões</span>
           </div>
           <div class="story-vn-rule-tile">
-            <span class="story-vn-rule-kpi">TOP 2 / G-4</span>
-            <span class="story-vn-rule-desc">Mundial direto • 3º–4º Play-In</span>
+            <span class="story-vn-rule-kpi">COPA &amp; MUNDIAL</span>
+            <span class="story-vn-rule-desc">Copa Inazuma (A+B) e Mundial Top 4</span>
           </div>
         </div>
       `
@@ -857,7 +857,21 @@ const STORY_INVENTED_CLUB_NAMES = [
   "Blitz Dolphins",
   "Mirage Gazelles",
   "Summit Leopards",
-  "Flash Wolves"
+  "Flash Wolves",
+  "Zephyr Lions",
+  "Ironclad Tigers",
+  "Vortex Griffins",
+  "Aurora Falcons",
+  "Magma Rhinos",
+  "Boreal Wolves",
+  "Nova Ravens",
+  "Lightning Lynx",
+  "Thunder Eagles",
+  "Cobalt Foxes",
+  "Atlas Condors",
+  "Radiant Bears",
+  "Phantom Stags",
+  "Solar Jaguars"
 ];
 const STORY_FRIENDLY_INVENTED_CLUB_NAMES = STORY_INVENTED_CLUB_NAMES;
 
@@ -980,6 +994,48 @@ function buildStoryFriendlyClubs(buckets, baseUsedKeys, freeAgentKeys, usedClubI
   });
 }
 
+function getStoryActiveDivisionLabel(sr = state.storyRun) {
+  return sr?.division === "SERIE_B" ? "Série B" : "Série A";
+}
+
+function getStorySeasonTag(sr = state.storyRun) {
+  return `Ano ${Math.max(1, Number(sr?.seasonNumber) || 1)} · ${getStoryActiveDivisionLabel(sr)}`;
+}
+
+function buildStoryDivisionObject(teams, schedule) {
+  return {
+    roundIndex: 0,
+    teams,
+    schedule,
+    playerStats: {},
+    lastRoundResults: [],
+    lastUserMatchRatings: [],
+    activeStatsTab: "ratings"
+  };
+}
+
+function buildStoryLeagueStagesFromSchedule(schedule, allTeams, divLabel = "Série B", divKey = "SERIE_B") {
+  const teamsById = Object.fromEntries((allTeams || []).map((t) => [t.id, t]));
+  const fallbackOpp = (allTeams || []).find((t) => t && !t.isUser) || allTeams?.[0];
+  return (schedule || []).map((roundMatches, rIdx) => {
+    const userMatch = roundMatches.find((m) => m.homeId === "story_user" || m.awayId === "story_user");
+    const oppId = userMatch ? (userMatch.homeId === "story_user" ? userMatch.awayId : userMatch.homeId) : null;
+    const oppTeam = (oppId && teamsById[oppId]) || fallbackOpp;
+    return createTournamentStage({
+      stageName: `Rodada ${rIdx + 1} · ${divLabel}`,
+      oppTeam,
+      competition: divKey,
+      ovrBoost: 0,
+      oppBuffPct: 0,
+      oppLevel: 1,
+      isStoryLeague: true,
+      allowDraw: true,
+      storyRoundIdx: rIdx,
+      storyDivision: divKey
+    });
+  });
+}
+
 function startStorySerieACampaign() {
   clearTournamentTimers(false);
   resetSquadPrepBonuses();
@@ -1034,13 +1090,13 @@ function startStorySerieACampaign() {
 
   const userAvgOvr = Math.max(80, Math.min(92, calcSquadStats().ovr || 85));
 
-  // Seleciona 9 identidades distintas de clubes rivais (sem duplicar escudo da Raimon nem famílias visuais)
+  // Seleciona 19 identidades distintas de clubes rivais (10 Série A + 9 Série B + Usuário na Série B Ano 1)
   const usedLeagueFamilies = new Set(["fam_raimon"]);
   const clubIdentities = [];
   shuffleStoryCopy(
     (DB.teams || []).filter((tm) => tm && tm.id && tm.name && getEmblemFamilyKey(tm.id) !== "fam_raimon")
   ).forEach((tm) => {
-    if (clubIdentities.length >= 9) return;
+    if (clubIdentities.length >= 19) return;
     const fam = getEmblemFamilyKey(tm.id);
     if (usedLeagueFamilies.has(fam)) return;
     usedLeagueFamilies.add(fam);
@@ -1051,21 +1107,24 @@ function startStorySerieACampaign() {
   const rivalClubNames = pickUniqueInventedClubNames(clubIdentities.length, usedClubNames);
 
   const formKeys = ["4-3-3", "4-4-2", "3-4-3", "3-5-2"];
-  const tierPlan = ["TITLE", "TITLE", "TITLE", "CONTENDER", "CONTENDER", "CONTENDER", "UNDERDOG", "UNDERDOG", "UNDERDOG"];
-  const rivalLeagueTeams = clubIdentities.map((club, idx) => {
+  const serieATierPlan = ["TITLE", "TITLE", "TITLE", "TITLE", "CONTENDER", "CONTENDER", "CONTENDER", "CONTENDER", "UNDERDOG", "UNDERDOG"];
+  const serieBTierPlan = ["TITLE", "CONTENDER", "CONTENDER", "CONTENDER", "CONTENDER", "UNDERDOG", "UNDERDOG", "UNDERDOG", "UNDERDOG"];
+
+  const makeAiClubRow = (club, idx, name, tier, divisionKey) => {
     const formKey = formKeys[idx % formKeys.length];
-    const tier = tierPlan[idx] || "CONTENDER";
-    const roster = pickTieredUniquePlayersForClub(buckets, formKey, usedKeys, tier, userAvgOvr);
+    const centerOvr = divisionKey === "SERIE_A" ? Math.min(93, userAvgOvr + 1) : Math.max(79, userAvgOvr - 2);
+    const roster = pickTieredUniquePlayersForClub(buckets, formKey, usedKeys, tier, centerOvr);
     const avgOvr = roster.length > 0
       ? Math.round(roster.reduce((a, p) => a + (p.ovr || 80), 0) / roster.length)
-      : 83;
+      : 82;
     return {
       id: `story_${club.id}`,
       sourceTeamId: club.id,
-      name: rivalClubNames[idx] || club.name,
+      name: name || club.name,
       emblem: club.emblem || UI.ffLogo || "",
       formation: formKey,
       tier,
+      division: divisionKey,
       _storyLivingRoster: true,
       baseOvr: avgOvr,
       players: roster,
@@ -1080,9 +1139,16 @@ function startStorySerieACampaign() {
       gd: 0,
       form: []
     };
-  });
+  };
 
-  // Agentes Livres reservados para peneiras 5x5 (totalmente disjuntos dos 10 clubes!)
+  const serieAAiClubs = clubIdentities.slice(0, 10).map((club, idx) =>
+    makeAiClubRow(club, idx, rivalClubNames[idx], serieATierPlan[idx] || "CONTENDER", "SERIE_A")
+  );
+  const serieBAiClubs = clubIdentities.slice(10, 19).map((club, idx) =>
+    makeAiClubRow(club, idx, rivalClubNames[10 + idx], serieBTierPlan[idx] || "UNDERDOG", "SERIE_B")
+  );
+
+  // Agentes Livres reservados para peneiras 5x5 (totalmente disjuntos dos 20 clubes!)
   const remainingEntries = ["GK", "DF", "MF", "FW"]
     .flatMap((r) => buckets[r])
     .filter((e) => !usedKeys.has(e.key));
@@ -1105,12 +1171,12 @@ function startStorySerieACampaign() {
       });
     });
   };
-  pickFreeAgentsByPos("GK", 10);
-  pickFreeAgentsByPos("DF", 20);
-  pickFreeAgentsByPos("MF", 24);
-  pickFreeAgentsByPos("FW", 18);
+  pickFreeAgentsByPos("GK", 6);
+  pickFreeAgentsByPos("DF", 14);
+  pickFreeAgentsByPos("MF", 16);
+  pickFreeAgentsByPos("FW", 12);
 
-  // 3 clubes convidados para Amistosos de Pré-Temporada (nomes inventados + emblemas reais + jogadores OVR < 80 fora da Série A)
+  // 3 clubes convidados para Amistosos de Pré-Temporada (nomes inventados + emblemas reais + jogadores OVR < 80 fora das ligas)
   const usedLeagueClubIds = new Set(clubIdentities.map((c) => c.id));
   const friendlyClubs = buildStoryFriendlyClubs(buckets, usedKeys, freeAgentKeys, usedLeagueClubIds, usedClubNames);
   const usedEmblemFamilies = new Set(["fam_raimon"]);
@@ -1128,6 +1194,7 @@ function startStorySerieACampaign() {
     name: chosenTeamName,
     emblem: UI.raimonEmblem || "",
     formation: state.formation || "4-3-3",
+    division: "SERIE_B",
     baseOvr: userAvgOvr,
     isUser: true,
     pts: 0,
@@ -1141,30 +1208,22 @@ function startStorySerieACampaign() {
     form: []
   };
 
-  const allLeagueTeams = [userClubEntry, ...rivalLeagueTeams];
-  const teamIds = allLeagueTeams.map((t) => t.id);
-  const schedule = buildStoryRoundRobinSchedule(teamIds);
-  const teamsById = Object.fromEntries(allLeagueTeams.map((t) => [t.id, t]));
+  const allSerieATeams = [...serieAAiClubs];
+  const scheduleA = buildStoryRoundRobinSchedule(allSerieATeams.map((t) => t.id));
+  const divisionSerieA = buildStoryDivisionObject(allSerieATeams, scheduleA);
 
-  const stages = schedule.map((roundMatches, rIdx) => {
-    const userMatch = roundMatches.find((m) => m.homeId === "story_user" || m.awayId === "story_user");
-    const oppId = userMatch.homeId === "story_user" ? userMatch.awayId : userMatch.homeId;
-    const oppTeam = teamsById[oppId] || rivalLeagueTeams[0];
-    return createTournamentStage({
-      stageName: `Rodada ${rIdx + 1} · Série A`,
-      oppTeam,
-      competition: "SERIE_A",
-      ovrBoost: 0,
-      oppBuffPct: 0,
-      oppLevel: 1,
-      isStoryLeague: true,
-      allowDraw: true,
-      storyRoundIdx: rIdx
-    });
-  });
+  const allSerieBTeams = [userClubEntry, ...serieBAiClubs];
+  const scheduleB = buildStoryRoundRobinSchedule(allSerieBTeams.map((t) => t.id));
+  const divisionSerieB = buildStoryDivisionObject(allSerieBTeams, scheduleB);
+
+  const stages = buildStoryLeagueStagesFromSchedule(scheduleB, allSerieBTeams, "Série B", "SERIE_B");
 
   if (!state.storyRun) initFreshStoryIntroState();
+  state.storyRun.schemaVersion = 2;
   state.storyRun.phase = "PRESEASON";
+  state.storyRun.seasonNumber = 1;
+  state.storyRun.division = "SERIE_B";
+  state.storyRun.activeTableTab = "SERIE_B";
   state.storyRun.bench = [];
   state.storyRun.usedFullNames = [...usedKeys];
   state.storyRun.leagueFullNames = [...usedKeys];
@@ -1173,6 +1232,8 @@ function startStorySerieACampaign() {
   state.storyRun.calendarDay = 1;
   state.storyRun.lastAnnouncedDayKey = null;
   state.storyRun._lastCwcAnnouncedStageIdx = -1;
+  state.storyRun.careerHistory = [];
+  state.storyRun.rivalries = {};
   state.storyRun.preseason = {
     dayIndex: 0,
     maxDays: 3,
@@ -1196,20 +1257,22 @@ function startStorySerieACampaign() {
   state.storyRun.unreadNews = 0;
   state.storyRun.activeNewsIdx = 0;
   state.storyRun.cwc = null;
-  state.storyRun.league = {
-    roundIndex: 0,
-    teams: allLeagueTeams,
-    schedule,
-    playerStats: {},
-    lastRoundResults: [],
-    lastUserMatchRatings: [],
-    activeStatsTab: "ratings"
+  state.storyRun.playoffs = null;
+  state.storyRun.divisions = {
+    serieA: divisionSerieA,
+    serieB: divisionSerieB
   };
+  state.storyRun.league = divisionSerieB;
+  state.storyRun.cup = typeof buildStoryInazumaCup === "function" ? buildStoryInazumaCup(state.storyRun) : null;
+  state.storyRun.calendar = typeof buildStorySeasonCalendarSchedule === "function"
+    ? buildStorySeasonCalendarSchedule(state.storyRun)
+    : null;
 
   state.phase = "tournament";
   state.tournament = {
     ...createFreshTournamentState(),
     rankingTeamName: chosenTeamName,
+    storyNextMatchPrepBonus: null,
     stages
   };
 
@@ -1221,13 +1284,13 @@ function startStorySerieACampaign() {
   }
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
   renderMainScreen();
-  const r1Opp = state.tournament?.stages?.[0]?.oppTeam?.name || "Série A";
+  const r1Opp = state.tournament?.stages?.[0]?.oppTeam?.name || "Série B";
   showStoryDaySplashModal({
     key: "PRESEASON_DAY_1",
     day: 1,
-    tag: "FASE 2 · PRÉ-TEMPORADA",
+    tag: "ANO 1 · SÉRIE B · PRÉ-TEMPORADA",
     title: "Pré-Temporada · Dia 1 de 3",
-    subtitle: `Prepare seu elenco no mapa antes da estreia contra ${r1Opp} (Dia 4)! Use o InaZap sem gastar ações.`
+    subtitle: `Prepare seu elenco no mapa antes da estreia na Série B contra ${r1Opp}! Use o InaZap sem gastar ações.`
   });
 }
 
@@ -1512,12 +1575,51 @@ function simulateStoryAiMatchScore(homeTeam, awayTeam, opts = {}) {
   };
 }
 
+function simulateAiLeagueDivisionRound(divLeague, rIdx) {
+  if (!divLeague || !Array.isArray(divLeague.schedule) || !divLeague.schedule[rIdx]) return;
+  const teamsById = Object.fromEntries((divLeague.teams || []).map((tm) => [tm.id, tm]));
+  const roundMatches = divLeague.schedule[rIdx] || [];
+  const roundResults = [];
+  roundMatches.forEach((m) => {
+    if (m.played || m.homeId === "story_user" || m.awayId === "story_user") return;
+    const hTeam = teamsById[m.homeId];
+    const aTeam = teamsById[m.awayId];
+    if (!hTeam || !aTeam) return;
+    const { scoreH, scoreA } = simulateStoryAiMatchScore(hTeam, aTeam);
+    m.scoreH = scoreH;
+    m.scoreA = scoreA;
+    m.played = true;
+    applyMatchScoreToTableRow(hTeam, scoreH, scoreA);
+    applyMatchScoreToTableRow(aTeam, scoreA, scoreH);
+    simulateClubPlayerStatsForAiTeam(divLeague, hTeam, scoreH, scoreA);
+    simulateClubPlayerStatsForAiTeam(divLeague, aTeam, scoreA, scoreH);
+    roundResults.push({
+      homeId: m.homeId,
+      homeName: hTeam.name,
+      homeEmblem: hTeam.emblem || "",
+      awayId: m.awayId,
+      awayName: aTeam.name,
+      awayEmblem: aTeam.emblem || "",
+      scoreH,
+      scoreA,
+      involvesUser: false
+    });
+  });
+  divLeague.lastRoundResults = roundResults;
+  sortStoryLeagueStandings(divLeague.teams);
+  divLeague.roundIndex = Math.min(9, rIdx + 1);
+  if (typeof evolveStoryLivingLeagueRivals === "function") {
+    evolveStoryLivingLeagueRivals(divLeague, rIdx);
+  }
+}
+
 function finalizeStoryLeagueRound(st) {
   if (!st || !st.isStoryLeague || st._storyRecorded) return;
   const sr = state.storyRun;
   const league = sr?.league;
   if (!sr || !league) return;
 
+  if (state.tournament) state.tournament.storyNextMatchPrepBonus = null;
   st._storyRecorded = true;
   const rIdx = typeof st.storyRoundIdx === "number" ? st.storyRoundIdx : (league.roundIndex || 0);
   const roundMatches = league.schedule?.[rIdx] || [];
@@ -1632,6 +1734,12 @@ function finalizeStoryLeagueRound(st) {
   sortStoryLeagueStandings(league.teams);
   league.roundIndex = Math.min(9, rIdx + 1);
 
+  // Simula a outra divisão em paralelo (Série A quando o jogador está na Série B e vice-versa!)
+  const otherDiv = sr.division === "SERIE_B" ? sr.divisions?.serieA : sr.divisions?.serieB;
+  if (otherDiv && otherDiv !== league) {
+    simulateAiLeagueDivisionRound(otherDiv, rIdx);
+  }
+
   // Registra notas individuais desta rodada para o Jornal InaNews (Seleção da Rodada)
   const roundRatings = [...userRatings];
   if (typeof league._lastAiRatingsForRound !== "undefined") {
@@ -1647,9 +1755,10 @@ function finalizeStoryLeagueRound(st) {
   if (typeof tickStoryInjuriesAfterMatch === "function") {
     tickStoryInjuriesAfterMatch(st);
   }
+  const divLabel = getStoryActiveDivisionLabel(sr);
   if (typeof generateStoryInaNewsIssue === "function") {
     generateStoryInaNewsIssue(sr, {
-      editionLabel: `Rodada ${rIdx + 1} · Série A`,
+      editionLabel: `Rodada ${rIdx + 1} · ${divLabel}`,
       roundResults,
       rivalHighlights,
       roundRatings,
@@ -1657,8 +1766,23 @@ function finalizeStoryLeagueRound(st) {
     });
   }
 
+  // Intercala rodadas da Copa Inazuma (Oitavas após R2, Quartas após R4, Semifinal após R6, Final após R8)
+  if ((rIdx === 1 || rIdx === 3 || rIdx === 5 || rIdx === 7) && typeof maybeScheduleOrSimulateCopaRound === "function") {
+    maybeScheduleOrSimulateCopaRound(sr, state.tournament);
+  }
+
   if (rIdx >= 8) {
-    sr.phase = "SERIE_A_DONE";
+    if (sr.division === "SERIE_B" && typeof maybeStartSerieBPlayoffsAfterRound9 === "function") {
+      const userNeedsPlayoffs = maybeStartSerieBPlayoffsAfterRound9(sr, state.tournament);
+      if (!userNeedsPlayoffs) {
+        sr.phase = "SERIE_A_DONE";
+      }
+    } else {
+      if (typeof simulateAiSerieBPlayoffsIfNeeded === "function") {
+        simulateAiSerieBPlayoffsIfNeeded(sr);
+      }
+      sr.phase = "SERIE_A_DONE";
+    }
   }
 }
 
@@ -2271,111 +2395,194 @@ function generateStoryInaNewsIssue(sr, { editionLabel = "Série A", roundResults
 }
 
 // ============================================================================
-// CALENDÁRIO DE DIAS (PRÉ-TEMPORADA, SÉRIE A, MUNDIAL) & MODAL DE TRANSIÇÃO
+// CALENDÁRIO MENSAL (30 DIAS/MÊS), COPA INAZUMA, PLAYOFFS & CENTRO DO TÉCNICO
 // ============================================================================
+const STORY_SEASON_MONTH_NAMES = [
+  "Mês 1 · Primavera",
+  "Mês 2 · Campeonato",
+  "Mês 3 · Decisões",
+  "Mês 4 · Mundial",
+  "Mês 5 · Intertemporada",
+  "Mês 6 · Preparação",
+  "Mês 7 · Revisão"
+];
+
+function absDayToStoryMonthDay(absDay) {
+  const safeAbs = Math.max(1, Math.min(210, Math.round(Number(absDay) || 1)));
+  return {
+    month: Math.floor((safeAbs - 1) / 30) + 1,
+    day: ((safeAbs - 1) % 30) + 1,
+    absDay: safeAbs
+  };
+}
+
+function storyMonthDayToAbsDay(month, day) {
+  return (Math.max(1, Number(month) || 1) - 1) * 30 + Math.max(1, Math.min(30, Number(day) || 1));
+}
+
+function buildStorySeasonCalendarSchedule(sr = state.storyRun) {
+  const divLabel = getStoryActiveDivisionLabel(sr);
+  const events = [
+    { absDay: 1, month: 1, day: 1, kind: "PRESEASON", label: "Pré-Temp. Dia 1", badge: "CT" },
+    { absDay: 2, month: 1, day: 2, kind: "PRESEASON", label: "Pré-Temp. Dia 2", badge: "CT" },
+    { absDay: 3, month: 1, day: 3, kind: "PRESEASON", label: "Pré-Temp. Dia 3", badge: "CT" },
+    { absDay: 6, month: 1, day: 6, kind: "LEAGUE", roundIdx: 0, label: `R1 · ${divLabel}`, badge: "LIGA" },
+    { absDay: 10, month: 1, day: 10, kind: "LEAGUE", roundIdx: 1, label: `R2 · ${divLabel}`, badge: "LIGA" },
+    { absDay: 14, month: 1, day: 14, kind: "CUP", cupRoundIdx: 0, label: "Copa · Oitavas", badge: "COPA" },
+    { absDay: 18, month: 1, day: 18, kind: "LEAGUE", roundIdx: 2, label: `R3 · ${divLabel}`, badge: "LIGA" },
+    { absDay: 22, month: 1, day: 22, kind: "LEAGUE", roundIdx: 3, label: `R4 · ${divLabel}`, badge: "LIGA" },
+    { absDay: 26, month: 1, day: 26, kind: "CUP", cupRoundIdx: 1, label: "Copa · Quartas", badge: "COPA" },
+    { absDay: 30, month: 1, day: 30, kind: "LEAGUE", roundIdx: 4, label: `R5 · ${divLabel}`, badge: "LIGA" },
+    { absDay: 34, month: 2, day: 4, kind: "LEAGUE", roundIdx: 5, label: `R6 · ${divLabel}`, badge: "LIGA" },
+    { absDay: 38, month: 2, day: 8, kind: "CUP", cupRoundIdx: 2, label: "Copa · Semifinal", badge: "COPA" },
+    { absDay: 42, month: 2, day: 12, kind: "LEAGUE", roundIdx: 6, label: `R7 · ${divLabel}`, badge: "LIGA" },
+    { absDay: 46, month: 2, day: 16, kind: "LEAGUE", roundIdx: 7, label: `R8 · ${divLabel}`, badge: "LIGA" },
+    { absDay: 50, month: 2, day: 20, kind: "CUP", cupRoundIdx: 3, label: "Copa · Final", badge: "FINAL" },
+    { absDay: 54, month: 2, day: 24, kind: "LEAGUE", roundIdx: 8, label: `R9 · ${divLabel}`, badge: "LIGA" },
+    { absDay: 58, month: 2, day: 28, kind: "PLAYOFF", poRoundIdx: 0, label: "Playoff · Semi", badge: "PLAYOFF" },
+    { absDay: 62, month: 3, day: 2, kind: "PLAYOFF", poRoundIdx: 1, label: "Playoff · Final", badge: "PLAYOFF" },
+    { absDay: 68, month: 3, day: 8, kind: "CWC", cwcStage: "PLAY_IN", label: "Mundial Play-In", badge: "MUNDIAL" },
+    { absDay: 72, month: 3, day: 12, kind: "CWC", cwcStage: "GROUPS_0", label: "Mundial · Gr. 1", badge: "MUNDIAL" },
+    { absDay: 76, month: 3, day: 16, kind: "CWC", cwcStage: "GROUPS_1", label: "Mundial · Gr. 2", badge: "MUNDIAL" },
+    { absDay: 80, month: 3, day: 20, kind: "CWC", cwcStage: "GROUPS_2", label: "Mundial · Gr. 3", badge: "MUNDIAL" },
+    { absDay: 84, month: 3, day: 24, kind: "CWC", cwcStage: "QF_0", label: "Mundial · QFs Ida", badge: "MUNDIAL" },
+    { absDay: 88, month: 3, day: 28, kind: "CWC", cwcStage: "QF_1", label: "Mundial · QFs Volta", badge: "MUNDIAL" },
+    { absDay: 92, month: 4, day: 2, kind: "CWC", cwcStage: "SF_0", label: "Mundial · Semi Ida", badge: "MUNDIAL" },
+    { absDay: 96, month: 4, day: 6, kind: "CWC", cwcStage: "SF_1", label: "Mundial · Semi Volta", badge: "MUNDIAL" },
+    { absDay: 102, month: 4, day: 12, kind: "CWC", cwcStage: "FINAL", label: "Mundial · Final", badge: "FINAL" }
+  ];
+  return {
+    daysPerMonth: 30,
+    totalMonths: 7,
+    curMonth: 1,
+    curDay: 1,
+    curAbsDay: 1,
+    viewMonth: 1,
+    events
+  };
+}
+
+function ensureStoryCalendarState(sr = state.storyRun) {
+  if (!sr) return null;
+  if (!sr.calendar || !Array.isArray(sr.calendar.events)) {
+    const built = buildStorySeasonCalendarSchedule(sr);
+    if (Number.isFinite(Number(sr.calendarDay)) && Number(sr.calendarDay) >= 1) {
+      const md = absDayToStoryMonthDay(sr.calendarDay);
+      built.curAbsDay = md.absDay;
+      built.curMonth = md.month;
+      built.curDay = md.day;
+      built.viewMonth = md.month;
+    }
+    sr.calendar = built;
+  }
+  return sr.calendar;
+}
+
+function getStoryStageTargetAbsDay(stageObj, sr = state.storyRun) {
+  const cal = ensureStoryCalendarState(sr);
+  if (!cal || !stageObj) return Math.max(4, Number(sr?.calendarDay) || 6);
+  const ev = cal.events.find((e) => {
+    if (stageObj.isStoryLeague && e.kind === "LEAGUE") return e.roundIdx === (stageObj.storyRoundIdx ?? 0);
+    if (stageObj.isStoryCup && e.kind === "CUP") return e.cupRoundIdx === (stageObj.cupRoundIdx ?? 0);
+    if (stageObj.isStoryPlayoff && e.kind === "PLAYOFF") return e.poRoundIdx === (stageObj.playoffRoundIdx ?? 0);
+    if (stageObj.isStoryCwc && e.kind === "CWC") {
+      if (stageObj.cwcPhase === "PLAY_IN") return e.cwcStage === "PLAY_IN";
+      if (stageObj.cwcPhase === "GROUPS") return e.cwcStage === `GROUPS_${stageObj.cwcGroupRoundIdx || 0}`;
+      if (stageObj.cwcPhase === "QF") return e.cwcStage === (stageObj.isCwcTwoLegSecond ? "QF_1" : "QF_0");
+      if (stageObj.cwcPhase === "SF") return e.cwcStage === (stageObj.isCwcTwoLegSecond ? "SF_1" : "SF_0");
+      if (stageObj.cwcPhase === "FINAL") return e.cwcStage === "FINAL";
+    }
+    return false;
+  });
+  return ev ? ev.absDay : Math.max((cal.curAbsDay || 4) + 3, 6);
+}
+
+function setStoryCalendarAbsDay(absDay, sr = state.storyRun) {
+  const cal = ensureStoryCalendarState(sr);
+  const md = absDayToStoryMonthDay(absDay);
+  if (cal) {
+    cal.curAbsDay = md.absDay;
+    cal.curMonth = md.month;
+    cal.curDay = md.day;
+    cal.viewMonth = md.month;
+  }
+  if (sr) sr.calendarDay = md.absDay;
+  return md;
+}
+
 function getStoryCurrentCalendarDay(sr = state.storyRun) {
   if (!sr) return 1;
   if (sr.phase === "PRESEASON" && sr.preseason) {
     const preDay = (Number(sr.preseason.dayIndex) || 0) + 1;
     sr.calendarDay = preDay;
+    if (sr.calendar) {
+      sr.calendar.curAbsDay = preDay;
+      sr.calendar.curMonth = 1;
+      sr.calendar.curDay = preDay;
+    }
     return preDay;
+  }
+  const cal = ensureStoryCalendarState(sr);
+  if (cal && Number.isFinite(Number(cal.curAbsDay))) {
+    sr.calendarDay = Math.max(1, Math.round(Number(cal.curAbsDay)));
+    return sr.calendarDay;
   }
   if (Number.isFinite(Number(sr.calendarDay)) && Number(sr.calendarDay) >= 1) {
     return Math.round(Number(sr.calendarDay));
   }
-  if (sr.phase === "CWC") {
-    sr.calendarDay = 31;
-    return 31;
-  }
-  const rIdx = Math.max(0, Number(sr.league?.roundIndex) || 0);
-  sr.calendarDay = 4 + rIdx * 3;
+  sr.calendarDay = sr.phase === "CWC" ? 68 : 6;
   return sr.calendarDay;
 }
 
 function buildStoryCalendarTimelineHTML(sr = state.storyRun, t = state.tournament) {
   if (!sr || typeof isStoryMode !== "function" || !isStoryMode()) return "";
   const curDay = getStoryCurrentCalendarDay(sr);
+  const md = absDayToStoryMonthDay(curDay);
+  const cal = ensureStoryCalendarState(sr);
   const stages = Array.isArray(t?.stages) ? t.stages : [];
   const stageIdx = t?.prep?.nextStageIdx ?? t?.stageIndex ?? 0;
-  const r1Opp = stages.find((s) => s && !s.isStoryFriendly)?.oppTeam?.name || "Série A";
+  const curStage = stages[stageIdx] || {};
+  const divLbl = getStoryActiveDivisionLabel(sr);
   const items = [];
 
   if (sr.phase === "PRESEASON" && sr.preseason) {
     const preDay = Math.min(3, (Number(sr.preseason.dayIndex) || 0) + 1);
     for (let d = 1; d <= 3; d++) {
       items.push({
-        dayTxt: `DIA ${d}`,
+        dayTxt: `M1·D${d}`,
         label: "Pré-Temporada",
         cls: d < preDay ? "is-done" : d === preDay ? "is-current" : ""
       });
     }
+    const r1Opp = stages.find((s) => s && !s.isStoryFriendly)?.oppTeam?.name || divLbl;
     items.push({
-      dayTxt: "DIA 4",
-      label: `Jogo: ${r1Opp}`,
+      dayTxt: "M1·D6",
+      label: `Estreia ${divLbl}: ${r1Opp}`,
       cls: "is-matchday"
     });
-  } else if (sr.phase === "CWC" && sr.cwc) {
-    const curStage = stages[stageIdx] || {};
-    const curOpp = curStage?.oppTeam?.name || "Rival Mundial";
-    const cwcStage = sr.cwc.stage || "GROUPS";
-    const phaseShort = cwcStage === "PLAY_IN"
-      ? "Play-In"
-      : cwcStage === "GROUPS"
-      ? "Grupos"
-      : cwcStage === "QF"
-      ? "Quartas"
-      : cwcStage === "SF"
-      ? "Semifinal"
-      : "Final";
-    const nextPhase = cwcStage === "PLAY_IN"
-      ? "Grupos do Mundial"
-      : cwcStage === "GROUPS"
-      ? "Quartas de Final"
-      : cwcStage === "QF"
-      ? "Semifinal"
-      : cwcStage === "SF"
-      ? "Grande Final"
-      : "Título Mundial";
-    items.push({ dayTxt: `DIA ${Math.max(28, curDay - 3)}`, label: "Fase Anterior", cls: "is-done" });
-    items.push({ dayTxt: `DIA ${curDay}`, label: `${phaseShort}: ${curOpp}`, cls: "is-current is-matchday" });
-    items.push({ dayTxt: `DIA ${curDay + 3}`, label: nextPhase, cls: "" });
   } else {
-    const rIdx = Math.max(0, Number(sr.league?.roundIndex) || 0);
-    const rNum = rIdx + 1;
-    const prevLbl = rIdx === 0 ? "Pré-Temporada" : `Rodada ${rIdx}`;
-    items.push({
-      dayTxt: `DIA ${rIdx === 0 ? 3 : Math.max(1, curDay - 3)}`,
-      label: prevLbl,
-      cls: "is-done"
-    });
-    const curOpp = stages[stageIdx]?.oppTeam?.name || "Série A";
-    items.push({
-      dayTxt: `DIA ${curDay}`,
-      label: `Jogo R${rNum}: ${curOpp}`,
-      cls: "is-current is-matchday"
-    });
-    if (rIdx + 1 < 9) {
-      const nextOpp = stages[stageIdx + 1]?.oppTeam?.name || `Rodada ${rNum + 1}`;
+    const targetAbs = getStoryStageTargetAbsDay(curStage, sr);
+    const futureEvs = (cal?.events || []).filter((e) => e.absDay > targetAbs && e.kind !== "PRESEASON");
+    if (curDay < targetAbs) {
       items.push({
-        dayTxt: `DIA ${curDay + 3}`,
-        label: `R${rNum + 1}: ${nextOpp}`,
-        cls: "is-matchday"
-      });
-    } else {
-      items.push({
-        dayTxt: `DIA ${curDay + 3}`,
-        label: "Mundial / Fim da Liga",
-        cls: ""
+        dayTxt: `M${md.month}·D${md.day}`,
+        label: `Hoje · Centro Técnico (${targetAbs - curDay}d p/ jogo)`,
+        cls: "is-current"
       });
     }
-    if (rIdx + 2 < 9) {
-      const nextOpp2 = stages[stageIdx + 2]?.oppTeam?.name || `Rodada ${rNum + 2}`;
+    const tMd = absDayToStoryMonthDay(targetAbs);
+    items.push({
+      dayTxt: `M${tMd.month}·D${tMd.day}`,
+      label: `${curStage.stageName || divLbl}: ${curStage.oppTeam?.name || "Rival"}`,
+      cls: `${curDay >= targetAbs ? "is-current " : ""}is-matchday`
+    });
+    futureEvs.slice(0, 2).forEach((fe) => {
       items.push({
-        dayTxt: `DIA ${curDay + 6}`,
-        label: `R${rNum + 2}: ${nextOpp2}`,
-        cls: ""
+        dayTxt: `M${fe.month}·D${fe.day}`,
+        label: fe.label,
+        cls: fe.kind === "CUP" || fe.kind === "FINAL" ? "is-cup" : ""
       });
-    }
+    });
   }
 
   return `
@@ -2395,11 +2602,1056 @@ function buildStoryCalendarTimelineHTML(sr = state.storyRun, t = state.tournamen
   `;
 }
 
+function buildStoryCalendarTabHTML(sr = state.storyRun, t = state.tournament) {
+  if (!sr) return "";
+  const cal = ensureStoryCalendarState(sr);
+  const viewMonth = Math.max(1, Math.min(cal.totalMonths || 7, Number(cal.viewMonth) || cal.curMonth || 1));
+  cal.viewMonth = viewMonth;
+  const curAbs = getStoryCurrentCalendarDay(sr);
+  const curMd = absDayToStoryMonthDay(curAbs);
+  const monthLabel = STORY_SEASON_MONTH_NAMES[viewMonth - 1] || `Mês ${viewMonth}`;
+  const stages = Array.isArray(t?.stages) ? t.stages : [];
+  const nextStageIdx = t?.prep?.nextStageIdx ?? t?.stageIndex ?? 0;
+  const nextStage = stages[nextStageIdx] || null;
+  const nextTargetAbs = nextStage ? getStoryStageTargetAbsDay(nextStage, sr) : curAbs;
+
+  const findPlayedStageResult = (ev) => {
+    const match = stages.find((s) => {
+      if (!s || !s.finished) return false;
+      if (ev.kind === "LEAGUE" && s.isStoryLeague) return s.storyRoundIdx === ev.roundIdx;
+      if (ev.kind === "CUP" && s.isStoryCup) return s.cupRoundIdx === ev.cupRoundIdx;
+      if (ev.kind === "PLAYOFF" && s.isStoryPlayoff) return s.playoffRoundIdx === ev.poRoundIdx;
+      if (ev.kind === "CWC" && s.isStoryCwc) return getStoryStageTargetAbsDay(s, sr) === ev.absDay;
+      return false;
+    });
+    return match ? `${match.userScore || 0}×${match.oppScore || 0}` : "";
+  };
+
+  const monthEvents = (cal.events || []).filter((e) => e.month === viewMonth);
+  const byDay = new Map();
+  monthEvents.forEach((e) => byDay.set(e.day, e));
+
+  let cellsHTML = "";
+  for (let d = 1; d <= 30; d++) {
+    const abs = storyMonthDayToAbsDay(viewMonth, d);
+    const ev = byDay.get(d) || null;
+    const isToday = abs === curAbs;
+    const isPast = abs < curAbs;
+    const scoreTxt = ev ? findPlayedStageResult(ev) : "";
+    const kindCls = ev ? `is-ev-${String(ev.kind || "").toLowerCase()}` : "is-training-day";
+    cellsHTML += `
+      <div class="story-cal-cell ${kindCls} ${isToday ? "is-today" : ""} ${isPast ? "is-past" : ""}">
+        <div class="scc-head">
+          <span class="scc-num">${d}</span>
+          ${ev ? `<span class="scc-badge">${escapeHtml(ev.badge)}</span>` : isToday ? `<span class="scc-badge is-ct">HOJE</span>` : ""}
+        </div>
+        <div class="scc-body">
+          ${ev ? `<div class="scc-ev-label">${escapeHtml(ev.label)}</div>` : `<div class="scc-idle-label">${isPast ? "Concluído" : "Dia de Treino"}</div>`}
+          ${scoreTxt ? `<div class="scc-score">${escapeHtml(scoreTxt)}</div>` : ""}
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="story-cal-wrap">
+      <div class="story-cal-header">
+        <div>
+          <div class="story-cal-eyebrow">${escapeHtml(getStorySeasonTag(sr))} • Hoje: Mês ${curMd.month}, Dia ${curMd.day}</div>
+          <h3>📅 Calendário Oficial · ${escapeHtml(monthLabel)}</h3>
+        </div>
+        <div class="story-cal-nav">
+          <button type="button" class="ie-cmd-btn story-cal-nav-btn" data-story-cal-month="prev" ${viewMonth <= 1 ? "disabled" : ""}><span>◀ Mês Ant.</span></button>
+          <span class="story-cal-month-pill">${viewMonth} / ${cal.totalMonths || 7}</span>
+          <button type="button" class="ie-cmd-btn story-cal-nav-btn" data-story-cal-month="next" ${viewMonth >= (cal.totalMonths || 7) ? "disabled" : ""}><span>Próx. Mês ▶</span></button>
+        </div>
+      </div>
+      ${nextStage ? `
+        <div class="story-cal-next-banner">
+          <span>Próximo compromisso: <strong>${escapeHtml(nextStage.stageName || "Partida")}</strong> vs <strong>${escapeHtml(nextStage.oppTeam?.name || "Adversário")}</strong></span>
+          <small>${nextTargetAbs > curAbs ? `Faltam ${nextTargetAbs - curAbs} dia(s) de preparo` : "HOJE (Dia de Jogo)"}</small>
+        </div>
+      ` : ""}
+      <div class="story-cal-grid">${cellsHTML}</div>
+      <div class="story-cal-legend">
+        <span><i class="dot-cal-today"></i> Hoje</span>
+        <span><i class="dot-cal-league"></i> Liga (${escapeHtml(getStoryActiveDivisionLabel(sr))})</span>
+        <span><i class="dot-cal-cup"></i> Copa Inazuma (A+B)</span>
+        <span><i class="dot-cal-cwc"></i> Mundial / Playoffs</span>
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// COPA INAZUMA (16 CLUBES: 10 SÉRIE A + 6 SÉRIE B) & PLAYOFFS DE ACESSO
+// ============================================================================
+function buildStoryInazumaCup(sr = state.storyRun) {
+  const serieA = (sr?.divisions?.serieA?.teams || []).filter(Boolean);
+  const serieB = (sr?.divisions?.serieB?.teams || []).filter(Boolean);
+  const userRow = [...serieA, ...serieB].find((tm) => tm.isUser);
+  const nonUserA = shuffleStoryCopy(serieA.filter((tm) => !tm.isUser));
+  const nonUserB = shuffleStoryCopy(serieB.filter((tm) => !tm.isUser));
+
+  const picked = [];
+  if (userRow) picked.push(userRow);
+  nonUserA.forEach((tm) => {
+    if (picked.length < 16 && !picked.some((x) => x.id === tm.id)) picked.push(tm);
+  });
+  nonUserB.forEach((tm) => {
+    if (picked.length < 16 && !picked.some((x) => x.id === tm.id)) picked.push(tm);
+  });
+  // Se houver menos que 16 (edge), completa com os restantes
+  [...nonUserA, ...nonUserB].forEach((tm) => {
+    if (picked.length < 16 && !picked.some((x) => x.id === tm.id)) picked.push(tm);
+  });
+
+  const shuffled = shuffleStoryCopy(picked.slice(0, 16));
+  const toCupRef = (tm) => tm ? { id: tm.id, name: tm.name, emblem: tm.emblem || "", isUser: Boolean(tm.isUser), division: tm.division || "" } : null;
+  const r16 = [];
+  for (let i = 0; i + 1 < shuffled.length; i += 2) {
+    r16.push({
+      tieId: `cup_r16_${i / 2}`,
+      a: toCupRef(shuffled[i]),
+      b: toCupRef(shuffled[i + 1]),
+      played: false,
+      scoreA: 0,
+      scoreB: 0,
+      penText: null,
+      winner: null
+    });
+  }
+  return {
+    active: true,
+    userEliminated: false,
+    userChampion: false,
+    roundIdx: 0, // 0: Oitavas, 1: Quartas, 2: Semi, 3: Final
+    roundNames: ["Oitavas de Final", "Quartas de Final", "Semifinal", "Grande Final"],
+    rounds: [r16, [], [], []],
+    champion: null
+  };
+}
+
+function findFullStoryClubById(sr, clubId) {
+  if (!sr || !clubId) return null;
+  if (clubId === "story_user") {
+    return (sr.league?.teams || []).find((x) => x.isUser) || { id: "story_user", name: getActiveTeamName(), isUser: true };
+  }
+  const all = [
+    ...(sr.league?.teams || []),
+    ...(sr.divisions?.serieA?.teams || []),
+    ...(sr.divisions?.serieB?.teams || [])
+  ];
+  return all.find((x) => x && String(x.id) === String(clubId)) || null;
+}
+
+function simulateCupAiTie(sr, tie) {
+  if (!tie || tie.played || !tie.a || !tie.b) return;
+  const clubA = findFullStoryClubById(sr, tie.a.id) || tie.a;
+  const clubB = findFullStoryClubById(sr, tie.b.id) || tie.b;
+  const sim = simulateStoryAiMatchScore(clubA, clubB, { isKnockout: true, neutralVenue: true });
+  tie.scoreA = sim.scoreH;
+  tie.scoreB = sim.scoreA;
+  tie.played = true;
+  if (sim.scoreH > sim.scoreA) {
+    tie.winner = { ...tie.a };
+  } else if (sim.scoreA > sim.scoreH) {
+    tie.winner = { ...tie.b };
+  } else {
+    const pickA = (computeStoryAiTeamStrength(clubA) + Math.random() * 4) >= (computeStoryAiTeamStrength(clubB) + Math.random() * 4);
+    tie.winner = pickA ? { ...tie.a } : { ...tie.b };
+    tie.penText = pickA ? "4–3 pên." : "3–4 pên.";
+  }
+}
+
+function advanceCupRoundWinners(cup, roundIdx) {
+  if (!cup) return;
+  const curMatches = cup.rounds?.[roundIdx] || [];
+  const winners = curMatches.map((m) => m.winner).filter(Boolean);
+  if (roundIdx >= 3) {
+    cup.champion = winners[0] || curMatches[0]?.winner || null;
+    cup.active = false;
+    cup.userChampion = Boolean(cup.champion?.isUser);
+    return;
+  }
+  const nextMatches = [];
+  for (let i = 0; i + 1 < winners.length; i += 2) {
+    nextMatches.push({
+      tieId: `cup_r${roundIdx + 1}_${i / 2}`,
+      a: { ...winners[i] },
+      b: { ...winners[i + 1] },
+      played: false,
+      scoreA: 0,
+      scoreB: 0,
+      penText: null,
+      winner: null
+    });
+  }
+  cup.rounds[roundIdx + 1] = nextMatches;
+  cup.roundIdx = roundIdx + 1;
+}
+
+function maybeScheduleOrSimulateCopaRound(sr = state.storyRun, t = state.tournament) {
+  const cup = sr?.cup;
+  if (!cup || !cup.active) return false;
+  const rIdx = cup.roundIdx || 0;
+  const matches = cup.rounds?.[rIdx] || [];
+  if (matches.length === 0) return false;
+
+  const userTie = matches.find((m) => m && (m.a?.isUser || m.b?.isUser));
+  if (userTie && !userTie.played && t) {
+    const alreadyQueued = (t.stages || []).some((s) => s && s.isStoryCup && s.cupRoundIdx === rIdx);
+    if (!alreadyQueued) {
+      const oppRef = userTie.a?.isUser ? userTie.b : userTie.a;
+      const oppFull = findFullStoryClubById(sr, oppRef?.id) || oppRef;
+      const rName = cup.roundNames?.[rIdx] || "Copa Inazuma";
+      const cupStage = createTournamentStage({
+        stageName: `Copa Inazuma · ${rName}`,
+        oppTeam: oppFull,
+        competition: "CUP",
+        ovrBoost: 0,
+        oppBuffPct: 0,
+        oppLevel: Math.round(oppFull?.players?.[0]?.level || 2),
+        isStoryCup: true,
+        allowDraw: false,
+        cupRoundIdx: rIdx,
+        cupTieId: userTie.tieId
+      });
+      const insertAt = Math.min((t.stages || []).length, (t.stageIndex || 0) + 1);
+      t.stages.splice(insertAt, 0, cupStage);
+      return true;
+    }
+    return false;
+  }
+
+  // Se o usuário já foi eliminado da Copa, simula a rodada inteira em segundo plano
+  matches.forEach((m) => simulateCupAiTie(sr, m));
+  advanceCupRoundWinners(cup, rIdx);
+  return false;
+}
+
+function finalizeStoryCupMatch(st) {
+  if (!st || !st.isStoryCup || st._cupRecorded) return;
+  st._cupRecorded = true;
+  if (state.tournament) state.tournament.storyNextMatchPrepBonus = null;
+  const sr = state.storyRun;
+  const cup = sr?.cup;
+  if (!sr || !cup) return;
+
+  const userTeamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
+  const rawPlayerStats = Object.values(st.pitch?.stats?.playerStats || {});
+  const gkSavesFallback = Number(st.pitch?.stats?.userSaves) || 0;
+  const ratings = rawPlayerStats.map((ps) => {
+    const role = ps.role || "MF";
+    const saves = role === "GK" ? Math.max(ps.saves || 0, gkSavesFallback) : (ps.saves || 0);
+    return {
+      id: ps.id,
+      name: ps.name,
+      sprite: ps.sprite || getPlayerFormSprite(ps, role),
+      role,
+      teamId: "story_user",
+      teamName: userTeamDisp,
+      isUser: true,
+      goals: ps.goals || 0,
+      assists: ps.assists || 0,
+      saves,
+      rating: computePlayerMatchRating({
+        role, goals: ps.goals || 0, assists: ps.assists || 0,
+        passesOk: ps.passesOk || 0, passesTry: ps.passesTry || 0,
+        dribblesOk: ps.dribblesOk || 0, steals: ps.steals || 0, blocks: ps.blocks || 0,
+        saves, teamGF: st.userScore || 0, teamGA: st.oppScore || 0
+      })
+    };
+  }).sort((a, b) => b.rating - a.rating);
+  st.storyPlayerRatings = ratings;
+  tickStoryInjuriesAfterMatch(st);
+
+  const rIdx = typeof st.cupRoundIdx === "number" ? st.cupRoundIdx : (cup.roundIdx || 0);
+  const matches = cup.rounds?.[rIdx] || [];
+  const roundResults = [];
+  matches.forEach((m) => {
+    if (m.a?.isUser || m.b?.isUser) {
+      const userIsA = Boolean(m.a?.isUser);
+      m.scoreA = userIsA ? (st.userScore || 0) : (st.oppScore || 0);
+      m.scoreB = userIsA ? (st.oppScore || 0) : (st.userScore || 0);
+      m.played = true;
+      if (m.penText || st.penaltiesText) m.penText = st.penaltiesText || null;
+      const userRef = userIsA ? { ...m.a, name: userTeamDisp } : { ...m.b, name: userTeamDisp };
+      const oppRef = userIsA ? { ...m.b } : { ...m.a };
+      m.winner = st.won ? userRef : oppRef;
+      if (!st.won) cup.userEliminated = true;
+    } else {
+      simulateCupAiTie(sr, m);
+    }
+    roundResults.push({
+      homeId: m.a?.id || "",
+      homeName: m.a?.isUser ? userTeamDisp : (m.a?.name || "Clube"),
+      homeEmblem: m.a?.emblem || "",
+      awayId: m.b?.id || "",
+      awayName: m.b?.isUser ? userTeamDisp : (m.b?.name || "Clube"),
+      awayEmblem: m.b?.emblem || "",
+      scoreH: m.scoreA || 0,
+      scoreA: m.scoreB || 0,
+      involvesUser: Boolean(m.a?.isUser || m.b?.isUser)
+    });
+  });
+
+  if (typeof generateStoryInaNewsIssue === "function") {
+    generateStoryInaNewsIssue(sr, {
+      editionLabel: `Copa Inazuma · ${cup.roundNames?.[rIdx] || "Mata-Mata"}`,
+      roundResults: roundResults.slice(0, 5),
+      rivalHighlights: [],
+      roundRatings: ratings,
+      league: sr.league
+    });
+  }
+
+  advanceCupRoundWinners(cup, rIdx);
+}
+
+function buildStoryCupBracketHTML(sr = state.storyRun) {
+  const cup = sr?.cup;
+  if (!cup) return `<div class="story-empty-stats">Copa Inazuma ainda não iniciada.</div>`;
+  const userDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Seu Clube";
+  const roundCols = (cup.rounds || []).map((matches, rIdx) => {
+    const title = cup.roundNames?.[rIdx] || `Fase ${rIdx + 1}`;
+    const cards = (matches || []).map((m) => {
+      const aName = m.a?.isUser ? userDisp : (m.a?.name || "A definir");
+      const bName = m.b?.isUser ? userDisp : (m.b?.name || "A definir");
+      return `
+        <div class="scb-match ${(m.a?.isUser || m.b?.isUser) ? "is-user" : ""}">
+          <div class="scb-row ${m.winner?.id === m.a?.id ? "is-win" : ""}">
+            <span>${m.a?.emblem ? `<img src="${m.a.emblem}" alt="" />` : ""}${escapeHtml(aName)}</span>
+            <strong>${m.played ? m.scoreA : "—"}</strong>
+          </div>
+          <div class="scb-row ${m.winner?.id === m.b?.id ? "is-win" : ""}">
+            <span>${m.b?.emblem ? `<img src="${m.b.emblem}" alt="" />` : ""}${escapeHtml(bName)}</span>
+            <strong>${m.played ? m.scoreB : "—"}</strong>
+          </div>
+          ${m.penText ? `<small class="scb-pen">${escapeHtml(m.penText)}</small>` : ""}
+        </div>
+      `;
+    }).join("");
+    return `
+      <div class="scb-col">
+        <div class="scb-col-head">${escapeHtml(title)}</div>
+        ${cards || `<div class="scb-empty">Aguardando chave anterior</div>`}
+      </div>
+    `;
+  }).join("");
+
+  return `
+    <div class="story-cup-wrap">
+      <div class="story-zone-legend">
+        <span><strong>Copa Inazuma (16 Clubes: 10 Série A + 6 Série B)</strong></span>
+        ${cup.champion ? `<span>🏆 Campeão: <strong>${escapeHtml(cup.champion.isUser ? userDisp : cup.champion.name)}</strong></span>` : `<span>Campeão garante vaga no Play-In do Mundial!</span>`}
+      </div>
+      <div class="story-cup-bracket">${roundCols}</div>
+    </div>
+  `;
+}
+
+function buildStoryPromotionPlayoffs(sr = state.storyRun) {
+  const leagueB = sr?.divisions?.serieB || (sr?.division === "SERIE_B" ? sr.league : null);
+  if (!leagueB) return null;
+  const sorted = sortStoryLeagueStandings([...(leagueB.teams || [])]);
+  const seeds = sorted.slice(2, 6);
+  if (seeds.length < 4) return null;
+  const toRef = (tm, seedNum) => ({ id: tm.id, name: tm.name, emblem: tm.emblem || "", isUser: Boolean(tm.isUser), seed: seedNum });
+  return {
+    active: true,
+    roundIdx: 0,
+    semis: [
+      { tieId: "po_sf_0", a: toRef(seeds[0], 3), b: toRef(seeds[3], 6), played: false, scoreA: 0, scoreB: 0, winner: null },
+      { tieId: "po_sf_1", a: toRef(seeds[1], 4), b: toRef(seeds[2], 5), played: false, scoreA: 0, scoreB: 0, winner: null }
+    ],
+    final: null,
+    winner: null
+  };
+}
+
+function simulateAiSerieBPlayoffsIfNeeded(sr = state.storyRun) {
+  if (!sr) return null;
+  if (!sr.playoffs) sr.playoffs = buildStoryPromotionPlayoffs(sr);
+  const po = sr.playoffs;
+  if (!po || po.winner) return po;
+  (po.semis || []).forEach((tie) => simulateCupAiTie(sr, tie));
+  const w0 = po.semis?.[0]?.winner;
+  const w1 = po.semis?.[1]?.winner;
+  if (w0 && w1) {
+    po.final = { tieId: "po_final", a: { ...w0 }, b: { ...w1 }, played: false, scoreA: 0, scoreB: 0, winner: null };
+    simulateCupAiTie(sr, po.final);
+    po.winner = po.final.winner;
+    po.active = false;
+  }
+  return po;
+}
+
+function maybeStartSerieBPlayoffsAfterRound9(sr = state.storyRun, t = state.tournament) {
+  if (!sr || sr.division !== "SERIE_B") return false;
+  const leagueB = sr.divisions?.serieB || sr.league;
+  if (leagueB?.teams) sortStoryLeagueStandings(leagueB.teams);
+  const rank = getUserStoryRank(leagueB);
+  if (rank >= 3 && rank <= 6) {
+    sr.playoffs = buildStoryPromotionPlayoffs(sr);
+    const po = sr.playoffs;
+    const userSemi = po?.semis?.find((m) => m.a?.isUser || m.b?.isUser);
+    if (po && userSemi && t) {
+      const oppRef = userSemi.a?.isUser ? userSemi.b : userSemi.a;
+      const oppFull = findFullStoryClubById(sr, oppRef?.id) || oppRef;
+      t.stages.push(createTournamentStage({
+        stageName: "Playoff de Acesso · Semifinal",
+        oppTeam: oppFull,
+        competition: "PLAYOFF",
+        ovrBoost: 0,
+        oppBuffPct: 0,
+        oppLevel: Math.round(oppFull?.players?.[0]?.level || 4),
+        isStoryPlayoff: true,
+        allowDraw: false,
+        playoffRoundIdx: 0
+      }));
+      return true;
+    }
+  }
+  simulateAiSerieBPlayoffsIfNeeded(sr);
+  return false;
+}
+
+function finalizeStoryPlayoffMatch(st) {
+  if (!st || !st.isStoryPlayoff || st._poRecorded) return;
+  st._poRecorded = true;
+  if (state.tournament) state.tournament.storyNextMatchPrepBonus = null;
+  const sr = state.storyRun;
+  const po = sr?.playoffs;
+  const t = state.tournament;
+  if (!sr || !po) return;
+
+  const userTeamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
+  const rawPlayerStats = Object.values(st.pitch?.stats?.playerStats || {});
+  const gkSavesFallback = Number(st.pitch?.stats?.userSaves) || 0;
+  st.storyPlayerRatings = rawPlayerStats.map((ps) => ({
+    id: ps.id, name: ps.name, sprite: ps.sprite || getPlayerFormSprite(ps, ps.role || "MF"),
+    role: ps.role || "MF", teamId: "story_user", teamName: userTeamDisp, isUser: true,
+    goals: ps.goals || 0, assists: ps.assists || 0,
+    saves: (ps.role || "MF") === "GK" ? Math.max(ps.saves || 0, gkSavesFallback) : (ps.saves || 0),
+    rating: computePlayerMatchRating({
+      role: ps.role || "MF", goals: ps.goals || 0, assists: ps.assists || 0,
+      passesOk: ps.passesOk || 0, passesTry: ps.passesTry || 0,
+      dribblesOk: ps.dribblesOk || 0, steals: ps.steals || 0, blocks: ps.blocks || 0,
+      saves: (ps.role || "MF") === "GK" ? Math.max(ps.saves || 0, gkSavesFallback) : (ps.saves || 0),
+      teamGF: st.userScore || 0, teamGA: st.oppScore || 0
+    })
+  })).sort((a, b) => b.rating - a.rating);
+  tickStoryInjuriesAfterMatch(st);
+
+  if (st.playoffRoundIdx === 0) {
+    (po.semis || []).forEach((m) => {
+      if (m.a?.isUser || m.b?.isUser) {
+        const userIsA = Boolean(m.a?.isUser);
+        m.scoreA = userIsA ? (st.userScore || 0) : (st.oppScore || 0);
+        m.scoreB = userIsA ? (st.oppScore || 0) : (st.userScore || 0);
+        m.played = true;
+        m.winner = st.won
+          ? (userIsA ? { ...m.a, name: userTeamDisp } : { ...m.b, name: userTeamDisp })
+          : (userIsA ? { ...m.b } : { ...m.a });
+      } else {
+        simulateCupAiTie(sr, m);
+      }
+    });
+    const w0 = po.semis?.[0]?.winner;
+    const w1 = po.semis?.[1]?.winner;
+    if (w0 && w1) {
+      po.final = { tieId: "po_final", a: { ...w0 }, b: { ...w1 }, played: false, scoreA: 0, scoreB: 0, winner: null };
+      po.roundIdx = 1;
+      if (st.won && t) {
+        const oppRef = w0.isUser ? w1 : w0;
+        const oppFull = findFullStoryClubById(sr, oppRef?.id) || oppRef;
+        t.stages.push(createTournamentStage({
+          stageName: "Playoff de Acesso · Final Única",
+          oppTeam: oppFull,
+          competition: "PLAYOFF",
+          ovrBoost: 0,
+          oppBuffPct: 0,
+          oppLevel: Math.round(oppFull?.players?.[0]?.level || 5),
+          isStoryPlayoff: true,
+          allowDraw: false,
+          playoffRoundIdx: 1
+        }));
+        return;
+      }
+      simulateCupAiTie(sr, po.final);
+      po.winner = po.final.winner;
+    }
+    po.active = false;
+    sr.phase = "SERIE_A_DONE";
+  } else {
+    if (po.final) {
+      const userIsA = Boolean(po.final.a?.isUser);
+      po.final.scoreA = userIsA ? (st.userScore || 0) : (st.oppScore || 0);
+      po.final.scoreB = userIsA ? (st.oppScore || 0) : (st.userScore || 0);
+      po.final.played = true;
+      po.final.winner = st.won
+        ? (userIsA ? { ...po.final.a, name: userTeamDisp } : { ...po.final.b, name: userTeamDisp })
+        : (userIsA ? { ...po.final.b } : { ...po.final.a });
+      po.winner = po.final.winner;
+    }
+    po.active = false;
+    sr.phase = "SERIE_A_DONE";
+  }
+}
+
+function buildStoryPlayoffBracketHTML(sr = state.storyRun) {
+  const po = sr?.playoffs;
+  if (!po) return `<div class="story-empty-stats">Playoffs de Acesso (3º–6º da Série B) iniciam ao término das 9 rodadas.</div>`;
+  const userDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Seu Clube";
+  const renderTie = (m) => {
+    if (!m) return "";
+    const aName = m.a?.isUser ? userDisp : (m.a?.name || "A definir");
+    const bName = m.b?.isUser ? userDisp : (m.b?.name || "A definir");
+    return `
+      <div class="scb-match ${(m.a?.isUser || m.b?.isUser) ? "is-user" : ""}">
+        <div class="scb-row ${m.winner?.id === m.a?.id ? "is-win" : ""}"><span>${escapeHtml(aName)}</span><strong>${m.played ? m.scoreA : "—"}</strong></div>
+        <div class="scb-row ${m.winner?.id === m.b?.id ? "is-win" : ""}"><span>${escapeHtml(bName)}</span><strong>${m.played ? m.scoreB : "—"}</strong></div>
+      </div>
+    `;
+  };
+  return `
+    <div class="story-cup-wrap">
+      <div class="story-zone-legend">
+        <span><strong>Playoffs de Acesso à Série A (3º–6º da Série B)</strong></span>
+        ${po.winner ? `<span>🎟️ Promovido: <strong>${escapeHtml(po.winner.isUser ? userDisp : po.winner.name)}</strong></span>` : ""}
+      </div>
+      <div class="story-cup-bracket">
+        <div class="scb-col"><div class="scb-col-head">Semifinais</div>${(po.semis || []).map(renderTie).join("")}</div>
+        <div class="scb-col"><div class="scb-col-head">Final (Acesso)</div>${renderTie(po.final) || `<div class="scb-empty">Aguardando Semifinais</div>`}</div>
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// CENTRO DE TREINO DO TÉCNICO ENTRE JOGOS (SEM COMBOS / COM CALENDÁRIO REAL)
+// ============================================================================
+const STORY_MGR_EQUIPMENT = [
+  { id: "shoes_legend", title: "Chuteiras Lendárias", desc: "+FOR/+VEL em chutes e arranques", roles: ["FW", "MF"], iconKey: "itemShoesLegend" },
+  { id: "shoes_thunder", title: "Chuteiras do Trovão", desc: "+VEL e condução de bola", roles: ["FW", "MF", "DF"], iconKey: "itemShoesThunder" },
+  { id: "tactical_visor", title: "Óculos Táticos", desc: "-16% interceptação de passe +6 TEC", roles: ["MF", "DF"], iconKey: "manualSkill" },
+  { id: "spike_block", title: "Travas de Bloqueio", desc: "+DEF/+FIS para desarmes e bloqueios", roles: ["DF"], iconKey: "itemSpikeBlock" },
+  { id: "glove_legend", title: "Luvas Lendárias", desc: "+DEF e fôlego de Goleiro", roles: ["GK"], iconKey: "itemGloveLegend" },
+  { id: "raimon_keeper_gloves", title: "Luvas Torre de Aço", desc: "-15% desgaste de fôlego no gol", roles: ["GK"], iconKey: "itemGloveRaimon" },
+  { id: "keshin_charm", title: "Amuleto Keshin", desc: "-20% custo Keshin + garra nos duelos", roles: ["GK", "DF", "MF", "FW"], iconKey: "keshinCoin" },
+  { id: "captain_armband", title: "Braçadeira do Líder", desc: "+Liderança e +Química do elenco", roles: ["GK", "DF", "MF", "FW"], iconKey: "captain" }
+];
+
+function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
+  if (!t?.prep || !sr) return null;
+  if (!t.prep.storyMgr || typeof t.prep.storyMgr !== "object") {
+    const nextStage = t.stages?.[t.prep.nextStageIdx ?? t.stageIndex ?? 0];
+    const targetAbs = getStoryStageTargetAbsDay(nextStage, sr);
+    t.prep.storyMgr = {
+      dayMatchTargetAbs: targetAbs,
+      actionsLeft: 2,
+      maxActions: 2,
+      pickMode: null,
+      targetPlayerRef: null,
+      lastResultMsg: null,
+      log: []
+    };
+  }
+  return t.prep.storyMgr;
+}
+
+function isStoryManagerMatchDay(t = state.tournament, sr = state.storyRun) {
+  if (!t?.prep) return true;
+  if (t.prep.restUsedThisRound) return true;
+  if (!sr) return Boolean(t.prep.restUsedThisRound);
+  const mgr = ensureStoryManagerDayState(t, sr);
+  const curAbs = getStoryCurrentCalendarDay(sr);
+  const targetAbs = mgr?.dayMatchTargetAbs || curAbs;
+  if (curAbs >= targetAbs) {
+    t.prep.restUsedThisRound = true;
+    return true;
+  }
+  return false;
+}
+
+function getAllStoryRosterEntries(sr = state.storyRun) {
+  const slots = typeof getSlots === "function" ? getSlots() : [];
+  const entries = [];
+  slots.forEach((sl) => {
+    const p = state.squad?.[sl.id];
+    if (p) entries.push({ refKey: `slot:${sl.id}`, isBench: false, slotId: sl.id, benchIdx: -1, role: sl.role, player: p });
+  });
+  (sr?.bench || []).forEach((bp, idx) => {
+    if (bp) entries.push({ refKey: `bench:${idx}`, isBench: true, slotId: null, benchIdx: idx, role: bp.pos || "MF", player: bp });
+  });
+  return entries;
+}
+
+function resolveStoryRosterRef(refKey, sr = state.storyRun) {
+  if (!refKey) return null;
+  return getAllStoryRosterEntries(sr).find((e) => e.refKey === refKey) || null;
+}
+
+function executeStoryManagerAction(actionKey, subKey = null) {
+  const t = state.tournament;
+  const sr = state.storyRun;
+  if (!t?.prep || !sr) return;
+  const mgr = ensureStoryManagerDayState(t, sr);
+  const preDiv = getStoryActiveDivisionLabel(sr);
+
+  if (actionKey === "sector_menu") {
+    mgr.pickMode = "SECTOR";
+    t.prep.phase = "STORY_MGR_PICK";
+    renderTournamentScreen();
+    return;
+  }
+  if (actionKey === "individual_menu") {
+    mgr.pickMode = "INDIVIDUAL_PLAYER";
+    mgr.targetPlayerRef = null;
+    t.prep.phase = "STORY_MGR_PICK";
+    renderTournamentScreen();
+    return;
+  }
+  if (actionKey === "scrim5v5_menu") {
+    mgr.pickMode = "SCRIM_5V5";
+    t.prep.phase = "STORY_MGR_PICK";
+    renderTournamentScreen();
+    return;
+  }
+  if (actionKey === "tactics_menu") {
+    mgr.pickMode = "TACTICS_ROOM";
+    t.prep.phase = "STORY_MGR_PICK";
+    renderTournamentScreen();
+    return;
+  }
+  if (actionKey === "sleep") {
+    advanceStoryManagerDay(1);
+    return;
+  }
+  if (actionKey === "skip_matchday") {
+    skipStoryManagerToMatchDay();
+    return;
+  }
+
+  if ((mgr.actionsLeft || 0) <= 0) {
+    mgr.lastResultMsg = "Ações do dia esgotadas! Descanse no Dormitório para virar o dia.";
+    renderTournamentScreen();
+    return;
+  }
+
+  if (actionKey === "sector_do") {
+    const sectorDefs = {
+      attack: { label: "Treino de Ataque", roles: ["FW"], deltas: { for: 2, vel: 1 }, xp: 62 },
+      midfield: { label: "Treino de Meio-Campo", roles: ["MF"], deltas: { tec: 2, vel: 1 }, xp: 62 },
+      defense: { label: "Treino de Defesa", roles: ["DF"], deltas: { def: 2, fis: 1 }, xp: 62 },
+      gk: { label: "Treino de Goleiro", roles: ["GK"], deltas: { def: 2, fis: 1 }, xp: 64 },
+      fitness: { label: "Preparo Físico Geral", roles: ["GK", "DF", "MF", "FW"], deltas: { fis: 1, vel: 1 }, xp: 48 }
+    };
+    const def = sectorDefs[subKey] || sectorDefs.midfield;
+    const focusSet = new Set(def.roles);
+    let lvls = 0;
+    getAllStoryRosterEntries(sr).forEach((e) => {
+      const isFocus = focusSet.has(e.role);
+      const gainXp = isFocus ? def.xp : Math.round(def.xp * 0.45);
+      if (isFocus) applyStoryTargetedAttrGain(e.player, def.deltas);
+      if (typeof adjustPlayerCondition === "function") {
+        adjustPlayerCondition(e.player, isFocus ? -12 : -5);
+        e.player.fatigueLoad = (Number(e.player.fatigueLoad) || 0) + (isFocus ? 9 : 3);
+      }
+      if (typeof gainPlayerXp === "function") {
+        const xr = gainPlayerXp(e.player, gainXp, e.role);
+        lvls += xr?.levelsGained || 0;
+      }
+    });
+    if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
+    mgr.actionsLeft = Math.max(0, mgr.actionsLeft - 1);
+    mgr.pickMode = null;
+    t.prep.phase = "CHOOSE_LOC";
+    mgr.lastResultMsg = `${def.label} concluído (${preDiv}): foco evoluiu atributos e ganhou +${def.xp} XP${lvls > 0 ? ` (${lvls} subida(s) de nível)` : ""}.`;
+    mgr.log.unshift(mgr.lastResultMsg);
+  } else if (actionKey === "indiv_select_player") {
+    mgr.targetPlayerRef = subKey;
+    mgr.pickMode = "INDIVIDUAL_FOCUS";
+    t.prep.phase = "STORY_MGR_PICK";
+    renderTournamentScreen();
+    return;
+  } else if (actionKey === "indiv_do") {
+    const target = resolveStoryRosterRef(mgr.targetPlayerRef, sr);
+    if (!target) return;
+    const pl = target.player;
+    let summary = "";
+    if (subKey === "stat") {
+      applyStoryAttrGain(pl, target.role, 2);
+      if (typeof gainPlayerXp === "function") gainPlayerXp(pl, 55, target.role);
+      summary = `${pl.name} recebeu Treino Individual (+2 Status Focado e +55 XP).`;
+    } else if (subKey === "move") {
+      let learnedMove = null;
+      if (Array.isArray(pl.canonicalMoveTree)) {
+        const nextNode = pl.canonicalMoveTree.find((n) => n && !n.unlocked);
+        if (nextNode) {
+          nextNode.unlocked = true;
+          if (!pl.moves) pl.moves = { SH: [], OF: [], DF: [], GK: [] };
+          const catArr = pl.moves[nextNode.cat] || (pl.moves[nextNode.cat] = []);
+          if (!catArr.includes(nextNode.move)) catArr.unshift(nextNode.move);
+          learnedMove = `${nextNode.move} (${nextNode.cat})`;
+        }
+      }
+      if (!learnedMove && typeof evolvePlayerPrimaryMove === "function") {
+        const res = evolvePlayerPrimaryMove(pl, target.role);
+        learnedMove = res?.newMove || "Nova Hissatsu";
+      }
+      summary = `${pl.name} treinou fundamentos e dominou ${learnedMove || "nova variação técnica"}!`;
+    } else if (String(subKey || "").startsWith("equip:")) {
+      const itemId = String(subKey).split(":")[1];
+      const itemDef = STORY_MGR_EQUIPMENT.find((x) => x.id === itemId) || STORY_MGR_EQUIPMENT[0];
+      if (!Array.isArray(pl.equippedItems)) pl.equippedItems = [];
+      pl.equippedItems.push({ id: itemDef.id, title: itemDef.title, icon: (itemDef.iconKey && UI[itemDef.iconKey]) || UI.itemShoesLegend || "" });
+      if (itemDef.id === "shoes_legend" || itemDef.id === "shoes_thunder") {
+        applyStoryTargetedAttrGain(pl, { for: 1, vel: 2 });
+      } else if (itemDef.id === "tactical_visor") {
+        applyStoryTargetedAttrGain(pl, { tec: 3 });
+      } else if (itemDef.id === "spike_block" || itemDef.id === "glove_legend" || itemDef.id === "raimon_keeper_gloves") {
+        applyStoryTargetedAttrGain(pl, { def: 2, fis: 1 });
+      } else {
+        applyStoryTargetedAttrGain(pl, { for: 1, tec: 1, fis: 1 });
+      }
+      summary = `${pl.name} equipou ${itemDef.title} (${itemDef.desc})!`;
+    }
+    if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(pl, -8);
+    if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
+    mgr.actionsLeft = Math.max(0, mgr.actionsLeft - 1);
+    mgr.pickMode = null;
+    mgr.targetPlayerRef = null;
+    t.prep.phase = "CHOOSE_LOC";
+    mgr.lastResultMsg = summary;
+    mgr.log.unshift(summary);
+  } else if (actionKey === "scrim_do") {
+    if (subKey === "freeagent") {
+      mgr.actionsLeft = Math.max(0, mgr.actionsLeft - 1);
+      mgr.pickMode = null;
+      t.prep.phase = "CHOOSE_LOC";
+      if (typeof startPrepLocationTripleSlot === "function") {
+        startPrepLocationTripleSlot("riverbank");
+      }
+      return;
+    }
+    // Coletivo 5v5 interno (prioriza reservas + titulares com menos ritmo -> XP alto + Química)
+    const allEntries = getAllStoryRosterEntries(sr);
+    const benchEntries = allEntries.filter((e) => e.isBench);
+    const starterPool = shuffleStoryCopy(allEntries.filter((e) => !e.isBench));
+    const chosen = [...benchEntries, ...starterPool].slice(0, 5);
+    let lvlUps = 0;
+    chosen.forEach((e) => {
+      if (typeof gainPlayerXp === "function") {
+        const r = gainPlayerXp(e.player, e.isBench ? 125 : 95, e.role);
+        lvlUps += r?.levelsGained || 0;
+      }
+      if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(e.player, -12);
+    });
+    t.prepBonuses.chem = Math.min(25, (t.prepBonuses.chem || 0) + 2);
+    if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
+    mgr.actionsLeft = Math.max(0, mgr.actionsLeft - 1);
+    mgr.pickMode = null;
+    t.prep.phase = "CHOOSE_LOC";
+    mgr.lastResultMsg = `Coletivo 5x5 no CT: ${chosen.map((c) => c.player.name).join(", ")} ganharam ~110 XP + 3% Química${lvlUps > 0 ? ` (${lvlUps} evolução)` : ""}!`;
+    mgr.log.unshift(mgr.lastResultMsg);
+  } else if (actionKey === "tactic_do") {
+    const tacMap = {
+      atq: { atq: 3, mei: 0, def: 0, label: "Plano Ofensivo (+3 ATQ próximo jogo)" },
+      mei: { atq: 0, mei: 3, def: 0, label: "Controle de Meio (+3 MEI próximo jogo)" },
+      def: { atq: 0, mei: 0, def: 3, label: "Ferrolho Defensivo (+3 DEF próximo jogo)" },
+      all: { atq: 1, mei: 1, def: 1, label: "Equilíbrio Total (+1 ATQ/MEI/DEF + Química)" }
+    };
+    const bonus = tacMap[subKey] || tacMap.all;
+    t.storyNextMatchPrepBonus = { ...bonus };
+    t.prepBonuses.chem = Math.min(25, (t.prepBonuses.chem || 0) + 1);
+    mgr.actionsLeft = Math.max(0, mgr.actionsLeft - 1);
+    mgr.pickMode = null;
+    t.prep.phase = "CHOOSE_LOC";
+    mgr.lastResultMsg = `Sala Tática: ${bonus.label} preparado para o próximo confronto!`;
+    mgr.log.unshift(mgr.lastResultMsg);
+  } else if (actionKey === "rairaiken") {
+    getAllStoryRosterEntries(sr).forEach((e) => {
+      if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(e.player, 20);
+      e.player.fatigueLoad = Math.max(0, (Number(e.player.fatigueLoad) || 0) - 10);
+    });
+    if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
+    t.nextMatchEnergyMul = 0.85;
+    mgr.actionsLeft = Math.max(0, mgr.actionsLeft - 1);
+    mgr.lastResultMsg = "Lanchonete do Hibiki: +20% Energia no elenco e -15% desgaste no próximo jogo!";
+    mgr.log.unshift(mgr.lastResultMsg);
+  } else if (actionKey === "physio") {
+    const healed = typeof healStoryInjuriesBy === "function" ? healStoryInjuriesBy(1) : [];
+    getAllStoryRosterEntries(sr).forEach((e) => {
+      if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(e.player, 15);
+      e.player.fatigueLoad = Math.max(0, (Number(e.player.fatigueLoad) || 0) - 22);
+    });
+    if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
+    mgr.actionsLeft = Math.max(0, mgr.actionsLeft - 1);
+    mgr.lastResultMsg = `Fisioterapia & DM: +15% Energia${healed.length > 0 ? ` · Liberou do DM: ${healed.join(", ")}` : " · Prevenção muscular reforçada"}.`;
+    mgr.log.unshift(mgr.lastResultMsg);
+  }
+
+  if (mgr.log.length > 8) mgr.log = mgr.log.slice(0, 8);
+  if (typeof playSfx === "function") playSfx("prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderTournamentScreen();
+}
+
+function advanceStoryManagerDay(days = 1) {
+  const t = state.tournament;
+  const sr = state.storyRun;
+  if (!t?.prep || !sr) return;
+  const mgr = ensureStoryManagerDayState(t, sr);
+  const step = Math.max(1, Number(days) || 1);
+  for (let d = 0; d < step; d++) {
+    getAllStoryRosterEntries(sr).forEach((e) => {
+      if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(e.player, 22);
+      e.player.fatigueLoad = Math.max(0, (Number(e.player.fatigueLoad) || 0) - 15);
+    });
+    if (typeof healStoryInjuriesBy === "function") healStoryInjuriesBy(1);
+  }
+  if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
+  const nextAbs = Math.min(mgr.dayMatchTargetAbs || 210, getStoryCurrentCalendarDay(sr) + step);
+  const md = setStoryCalendarAbsDay(nextAbs, sr);
+  mgr.actionsLeft = mgr.maxActions || 2;
+  mgr.pickMode = null;
+  t.prep.phase = "CHOOSE_LOC";
+  if (nextAbs >= (mgr.dayMatchTargetAbs || nextAbs)) {
+    t.prep.restUsedThisRound = true;
+    mgr.lastResultMsg = `Chegou o Dia de Jogo (Mês ${md.month}, Dia ${md.day})!`;
+  } else {
+    mgr.lastResultMsg = `Novo dia no CT (Mês ${md.month}, Dia ${md.day}): elenco descansou (+22% Energia).`;
+  }
+  if (typeof playSfx === "function") playSfx("prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderTournamentScreen();
+}
+
+function skipStoryManagerToMatchDay() {
+  const t = state.tournament;
+  const sr = state.storyRun;
+  if (!t?.prep || !sr) return;
+  const mgr = ensureStoryManagerDayState(t, sr);
+  const curAbs = getStoryCurrentCalendarDay(sr);
+  const diff = Math.max(1, (mgr.dayMatchTargetAbs || curAbs) - curAbs);
+  advanceStoryManagerDay(diff);
+}
+
+function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats()) {
+  const sr = state.storyRun;
+  const mgr = ensureStoryManagerDayState(t, sr);
+  const curAbs = getStoryCurrentCalendarDay(sr);
+  const md = absDayToStoryMonthDay(curAbs);
+  const nextStage = t.stages?.[t.prep?.nextStageIdx ?? t.stageIndex ?? 0];
+  const daysToGame = Math.max(1, (mgr?.dayMatchTargetAbs || curAbs) - curAbs);
+  const noActions = (mgr?.actionsLeft || 0) <= 0;
+  const injCnt = typeof countStoryInjuredPlayers === "function" ? countStoryInjuredPlayers() : 0;
+  const mgrChats = Array.isArray(t.prep?.teamChats) ? t.prep.teamChats : [];
+  const unreadMgrChats = mgrChats.filter((c) => c && !c.resolved).length;
+
+  return `
+    <div class="story-mgr-hub">
+      <div class="story-mgr-topcard">
+        <div>
+          <span class="story-wip-pill">MÊS ${md.month} · DIA ${md.day} · ${escapeHtml(getStorySeasonTag(sr))}</span>
+          <h3>Centro Técnico do Treinador</h3>
+          <p>Faltam <strong>${daysToGame} dia(s)</strong> para enfrentar <strong>${escapeHtml(nextStage?.oppTeam?.name || "o próximo rival")}</strong> (${escapeHtml(nextStage?.stageName || "")}).</p>
+        </div>
+        <div class="story-mgr-actions-box">
+          <span class="story-mgr-act-pill ${noActions ? "is-empty" : ""}">⚡ ${mgr.actionsLeft}/${mgr.maxActions} Ações Hoje</span>
+          ${mgrChats.length > 0 ? `<button type="button" class="ie-cmd-btn ie-cmd-blue" id="btn-open-map-chats"><span>💬 InaZap${unreadMgrChats > 0 ? ` (${unreadMgrChats})` : ""}</span></button>` : ""}
+          <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-story-mgr-skip-matchday">
+            <span>Avançar até o Dia de Jogo ⏭</span>
+          </button>
+        </div>
+      </div>
+
+      ${mgr?.lastResultMsg ? `<div class="story-mgr-notice">📋 ${escapeHtml(mgr.lastResultMsg)}</div>` : ""}
+
+      <div class="story-mgr-grid">
+        <button type="button" class="story-mgr-card ${noActions ? "is-disabled" : ""}" data-story-mgr-action="sector_menu" ${noActions ? "disabled" : ""}>
+          <span class="smc-tag">SETOR</span>
+          <strong>Treino por Área</strong>
+          <small>Foque em Ataque, Meio, Defesa, Goleiro ou Físico (+Atributos e XP)</small>
+        </button>
+
+        <button type="button" class="story-mgr-card ${noActions ? "is-disabled" : ""}" data-story-mgr-action="individual_menu" ${noActions ? "disabled" : ""}>
+          <span class="smc-tag">INDIVIDUAL</span>
+          <strong>Treino de Jogador</strong>
+          <small>Evolua titular ou reserva: +2 Status, Técnica Canônica ou Equipamento</small>
+        </button>
+
+        <button type="button" class="story-mgr-card ${noActions ? "is-disabled" : ""}" data-story-mgr-action="scrim5v5_menu" ${noActions ? "disabled" : ""}>
+          <span class="smc-tag">CAMPINHO 5x5</span>
+          <strong>Coletivo &amp; Olheiro</strong>
+          <small>Coletivo 5v5 para reservas ganharem XP (+Química) ou Peneira de Agente Livre</small>
+        </button>
+
+        <button type="button" class="story-mgr-card ${noActions ? "is-disabled" : ""}" data-story-mgr-action="tactics_menu" ${noActions ? "disabled" : ""}>
+          <span class="smc-tag">ANÁLISE</span>
+          <strong>Sala Tática (1 Jogo)</strong>
+          <small>Defina o plano da próxima partida (+3 ATQ, +3 MEI, +3 DEF ou Equilíbrio)</small>
+        </button>
+
+        <button type="button" class="story-mgr-card is-rest ${noActions ? "is-disabled" : ""}" data-story-mgr-action="rairaiken" ${noActions ? "disabled" : ""}>
+          <span class="smc-tag">ENERGIA</span>
+          <strong>Lanchonete Hibiki</strong>
+          <small>+20% Condição do elenco inteiro e -15% desgaste no próximo jogo</small>
+        </button>
+
+        <button type="button" class="story-mgr-card is-rest ${noActions ? "is-disabled" : ""}" data-story-mgr-action="physio" ${noActions ? "disabled" : ""}>
+          <span class="smc-tag">${injCnt > 0 ? `DM (${injCnt})` : "SAÚDE"}</span>
+          <strong>Fisioterapia &amp; DM</strong>
+          <small>-1 jogo no Departamento Médico e +15% recuperação muscular</small>
+        </button>
+
+        <button type="button" class="story-mgr-card is-sleep" id="btn-story-mgr-sleep" data-story-mgr-action="sleep">
+          <span class="smc-tag">VIRAR DIA</span>
+          <strong>Dormitório do Clube</strong>
+          <small>Descansa (+22% Energia, -1J DM) e avança para o Dia ${md.day + 1}</small>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function buildStoryManagerPickHTML(t = state.tournament) {
+  const sr = state.storyRun;
+  const mgr = ensureStoryManagerDayState(t, sr);
+  const mode = mgr?.pickMode || "SECTOR";
+  const backHead = (eyebrow, title, sub) => `
+    <div class="story-mgr-pick-head">
+      <div>
+        <span class="story-wip-pill">${escapeHtml(eyebrow)}</span>
+        <h3>${escapeHtml(title)}</h3>
+        <p>${escapeHtml(sub)}</p>
+      </div>
+      <button type="button" class="ie-cmd-btn" id="btn-story-mgr-back" style="background:#334155;"><span>← Voltar</span></button>
+    </div>
+  `;
+
+  if (mode === "SECTOR") {
+    const sectors = [
+      { k: "attack", tag: "ATAQUE (FW)", t: "Finalização & Arrancada", d: "+2 FOR · +1 VEL · +62 XP nos Atacantes (+45% XP nos demais)" },
+      { k: "midfield", tag: "MEIO (MF)", t: "Armação & Posse", d: "+2 TEC · +1 VEL · +62 XP nos Meias" },
+      { k: "defense", tag: "DEFESA (DF)", t: "Marcação & Cobertura", d: "+2 DEF · +1 FIS · +62 XP nos Defensores" },
+      { k: "gk", tag: "GOLEIRO (GK)", t: "Reflexos & Saída de Gol", d: "+2 DEF · +1 FIS · +64 XP no Goleiro" },
+      { k: "fitness", tag: "ELENCO TODO", t: "Condicionamento Físico", d: "+1 FIS · +1 VEL · +48 XP no elenco inteiro" }
+    ];
+    return `
+      <div class="story-mgr-pick-wrap">
+        ${backHead("TREINO POR SETOR", "Escolha a Área Prioritária", "Evolui os atributos reais do setor sem acumular combos.")}
+        <div class="story-mgr-pick-grid">
+          ${sectors.map((s) => `
+            <button type="button" class="story-mgr-pick-card" data-story-mgr-sector="${s.k}">
+              <span class="smc-tag">${s.tag}</span>
+              <strong>${s.t}</strong>
+              <small>${s.d}</small>
+            </button>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  if (mode === "INDIVIDUAL_PLAYER") {
+    const roster = getAllStoryRosterEntries(sr);
+    return `
+      <div class="story-mgr-pick-wrap">
+        ${backHead("TREINO INDIVIDUAL", "Selecione Titular ou Reserva", "Treine qualquer atleta do elenco para evoluir atributos, técnica ou equipamento.")}
+        <div class="prep-pick-grid">
+          ${roster.map((e) => {
+            const p = e.player;
+            const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : (p.condition || 100);
+            return `
+              <button type="button" class="prep-pick-card" data-story-mgr-player="${escapeHtmlAttr(e.refKey)}">
+                <img class="prep-pick-sprite" src="${getPlayerFormSprite(p, e.role)}" alt="${escapeHtmlAttr(p.name)}" />
+                <div style="text-align:left; min-width:0; flex:1;">
+                  <div style="font-size:0.78rem; font-weight:900; color:#fff;">${e.isBench ? "[RES] " : ""}${e.role} · ${escapeHtml(p.name)}</div>
+                  <div style="font-size:0.68rem; color:#93c5fd;">Nv.${getPlayerLevel(p)} · OVR ${getEffectiveOvr(p, e.role)} · Condição ${cond}%</div>
+                </div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  if (mode === "INDIVIDUAL_FOCUS") {
+    const target = resolveStoryRosterRef(mgr.targetPlayerRef, sr);
+    const pl = target?.player;
+    const role = target?.role || "MF";
+    const nextCan = Array.isArray(pl?.canonicalMoveTree) ? pl.canonicalMoveTree.find((n) => n && !n.unlocked) : null;
+    const matchingEquip = STORY_MGR_EQUIPMENT.filter((eq) => eq.roles.includes(role)).slice(0, 2);
+    return `
+      <div class="story-mgr-pick-wrap">
+        ${backHead("FOCO INDIVIDUAL", `Plano para ${pl?.name || "Atleta"} (${role})`, "Escolha uma evolução específica para hoje.")}
+        <div class="story-mgr-pick-grid">
+          <button type="button" class="story-mgr-pick-card" data-story-mgr-indiv-kind="stat">
+            <span class="smc-tag">ATRIBUTOS</span>
+            <strong>Treino Focado na Posição</strong>
+            <small>+2 Status principais da função e +55 XP</small>
+          </button>
+          <button type="button" class="story-mgr-pick-card" data-story-mgr-indiv-kind="move">
+            <span class="smc-tag">HISSATSU</span>
+            <strong>Aprender Técnica Canônica</strong>
+            <small>${nextCan ? `Desbloqueia: ${escapeHtml(nextCan.move)} (${nextCan.cat})` : "Aperfeiçoa técnica principal em campo"}</small>
+          </button>
+          ${matchingEquip.map((eq) => `
+            <button type="button" class="story-mgr-pick-card" data-story-mgr-indiv-kind="equip:${eq.id}">
+              <span class="smc-tag">EQUIPAMENTO</span>
+              <strong>${escapeHtml(eq.title)}</strong>
+              <small>${escapeHtml(eq.desc)}</small>
+            </button>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  if (mode === "SCRIM_5V5") {
+    return `
+      <div class="story-mgr-pick-wrap">
+        ${backHead("CAMPINHO 5x5", "Coletivo Interno ou Peneira", "Use reservas para dar ritmo e XP, ou enfrente agentes livres para contratar reforços.")}
+        <div class="story-mgr-pick-grid">
+          <button type="button" class="story-mgr-pick-card" data-story-mgr-scrim="internal">
+            <span class="smc-tag">XP DO ELENCO</span>
+            <strong>Coletivo 5x5 Interno</strong>
+            <small>Dá +125 XP para reservas (e +95 XP para titulares sorteados) + 3% Química</small>
+          </button>
+          <button type="button" class="story-mgr-pick-card" data-story-mgr-scrim="freeagent">
+            <span class="smc-tag">MERCADO</span>
+            <strong>Peneira 5x5 (Agentes Livres)</strong>
+            <small>Dispute gol de ouro no Campinho para recrutar 1 novo jogador para o Banco (até 5/5)</small>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  // TACTICS_ROOM
+  return `
+    <div class="story-mgr-pick-wrap">
+      ${backHead("SALA TÁTICA", "Preparação Específica (Próximo Jogo)", "Estude o adversário para ganhar vantagem tática válida somente na próxima partida.")}
+      <div class="story-mgr-pick-grid">
+        <button type="button" class="story-mgr-pick-card" data-story-mgr-tactic="atq"><span class="smc-tag">ATAQUE</span><strong>Pressão Ofensiva</strong><small>+3 ATQ para o próximo confronto</small></button>
+        <button type="button" class="story-mgr-pick-card" data-story-mgr-tactic="mei"><span class="smc-tag">MEIO-CAMPO</span><strong>Controle de Posse</strong><small>+3 MEI para o próximo confronto</small></button>
+        <button type="button" class="story-mgr-pick-card" data-story-mgr-tactic="def"><span class="smc-tag">DEFESA</span><strong>Linha Compacta</strong><small>+3 DEF para o próximo confronto</small></button>
+        <button type="button" class="story-mgr-pick-card" data-story-mgr-tactic="all"><span class="smc-tag">EQUILÍBRIO</span><strong>Leitura Completa</strong><small>+1 ATQ, +1 MEI, +1 DEF e +2% Química</small></button>
+      </div>
+    </div>
+  `;
+}
+
 function buildStoryDaySplashModalHTML(opts = {}) {
   const dayNum = Math.max(1, Math.round(Number(opts.day) || 1));
+  const md = absDayToStoryMonthDay(dayNum);
   const isMatch = Boolean(opts.isMatchDay);
   const tagTxt = opts.tag || (isMatch ? "DIA DE JOGO" : "CALENDÁRIO");
-  const titleTxt = opts.title || `Dia ${dayNum}`;
+  const titleTxt = opts.title || `Mês ${md.month} · Dia ${md.day}`;
   const subTxt = opts.subtitle || "";
   const matchupHTML = isMatch && opts.oppName ? `
     <div class="sds-matchup">
@@ -2418,7 +3670,7 @@ function buildStoryDaySplashModalHTML(opts = {}) {
   return `
     <div class="story-day-splash-card ${isMatch ? "is-matchday" : ""}">
       <span class="sds-tag">${escapeHtml(tagTxt)}</span>
-      <div class="sds-day-num">DIA ${dayNum}</div>
+      <div class="sds-day-num">MÊS ${md.month} · DIA ${md.day}</div>
       <h3 class="sds-title">${escapeHtml(titleTxt)}</h3>
       ${matchupHTML}
       ${subTxt ? `<p class="sds-sub">${escapeHtml(subTxt)}</p>` : ""}
@@ -2479,37 +3731,58 @@ function syncAndAnnounceStoryMatchDay(stageIdx, sr = state.storyRun, t = state.t
   if (!sr || sr.phase === "PRESEASON") return;
   const stageObj = t?.stages?.[stageIdx] || {};
   const opp = stageObj?.oppTeam || null;
-  if (sr.phase === "SERIE_A") {
-    const rIdx = Math.max(0, Number(sr.league?.roundIndex) || 0);
-    sr.calendarDay = 4 + rIdx * 3;
-  } else if (sr.phase === "CWC") {
-    if (sr._lastCwcAnnouncedStageIdx !== stageIdx) {
-      sr._lastCwcAnnouncedStageIdx = stageIdx;
-      const curD = Number(sr.calendarDay) || 28;
-      sr.calendarDay = Math.max(31, curD + 3);
+  const targetAbs = getStoryStageTargetAbsDay(stageObj, sr);
+  const curAbs = getStoryCurrentCalendarDay(sr);
+  // Ao avançar após uma partida oficial, entra nos dias de treino entre jogos (se houver janela), ou direto no dia do próximo jogo
+  if (stageIdx === 0 && (sr.league?.roundIndex || 0) === 0 && curAbs <= 6) {
+    setStoryCalendarAbsDay(targetAbs, sr);
+  } else {
+    const startAbs = Math.max(curAbs + 1, Math.min(targetAbs, Math.max(4, targetAbs - 3)));
+    setStoryCalendarAbsDay(startAbs, sr);
+    if (t?.prep) {
+      t.prep.storyMgr = {
+        dayMatchTargetAbs: targetAbs,
+        actionsLeft: 2,
+        maxActions: 2,
+        pickMode: null,
+        targetPlayerRef: null,
+        lastResultMsg: null,
+        log: []
+      };
+      t.prep.restUsedThisRound = startAbs >= targetAbs;
     }
   }
   const day = getStoryCurrentCalendarDay(sr);
+  const divLbl = getStoryActiveDivisionLabel(sr);
   const rNum = (Number(sr.league?.roundIndex) || 0) + 1;
-  const isCwc = sr.phase === "CWC";
-  const tag = isCwc ? "DIA DE JOGO · MUNDIAL DE CLUBES" : `DIA DE JOGO · SÉRIE A (RODADA ${rNum}/9)`;
-  const title = stageObj?.stageName || (isCwc ? "Mundial de Clubes" : `Rodada ${rNum} da Série A`);
-  const subtitle = isCwc
-    ? "Prepare a equipe na cidade e avance para a partida decisiva do Mundial!"
-    : `Prepare o elenco no mapa (treinos, scout e descanso) antes de encarar ${opp?.name || "o rival"}!`;
-  const userEmblem = sr.userEmblem || UI.raimonEmblem || "";
-  const oppEmblem = opp?.emblem || "";
+  const isCwc = Boolean(stageObj?.isStoryCwc || sr.phase === "CWC");
+  const isCup = Boolean(stageObj?.isStoryCup);
+  const isPo = Boolean(stageObj?.isStoryPlayoff);
+  const isTrainingWindow = day < targetAbs;
+  const tag = isCwc
+    ? "MUNDIAL DE CLUBES"
+    : isCup
+    ? "COPA INAZUMA (SÉRIE A + B)"
+    : isPo
+    ? "PLAYOFF DE ACESSO · SÉRIE A"
+    : isTrainingWindow
+    ? `PREPARAÇÃO · ${divLbl.toUpperCase()}`
+    : `DIA DE JOGO · ${divLbl.toUpperCase()} (${rNum}/9)`;
+  const title = stageObj?.stageName || (isCwc ? "Mundial de Clubes" : `Rodada ${rNum} · ${divLbl}`);
+  const subtitle = isTrainingWindow
+    ? `Você tem ${targetAbs - day} dia(s) no Centro Técnico antes de encarar ${opp?.name || "o rival"}!`
+    : `Tudo pronto para encarar ${opp?.name || "o rival"}!`;
   showStoryDaySplashModal({
     key: `${sr.phase}_S${stageIdx}_D${day}`,
     day,
-    isMatchDay: true,
+    isMatchDay: !isTrainingWindow,
     tag,
     title,
     subtitle,
     userName: typeof getActiveTeamName === "function" ? getActiveTeamName() : "Seu Clube",
-    userEmblem,
+    userEmblem: sr.userEmblem || UI.raimonEmblem || "",
     oppName: opp?.name || "Adversário",
-    oppEmblem,
+    oppEmblem: opp?.emblem || "",
     deferModal: Boolean(opts.deferModal)
   });
 }
@@ -2562,12 +3835,14 @@ function beginStorySerieAFromPreseason() {
   t.stages = (t.stages || []).filter((s) => !s.isStoryFriendly);
   t.stageIndex = 0;
   sr.phase = "SERIE_A";
-  sr.calendarDay = 4;
+  const r1Abs = getStoryStageTargetAbsDay(t.stages?.[0], sr);
+  setStoryCalendarAbsDay(r1Abs, sr);
   openBetweenMatchPrep(0);
-  // Se completou a pré-temporada, estreia entra direto em Dia de Jogo (sem ganhar +3 treinos grátis antes da Rodada 1!)
-  if (pre && pre.dayIndex >= pre.maxDays && t.prep) {
+  // Estreia entra direto em Dia de Jogo (sem ganhar +3 treinos grátis antes da Rodada 1!)
+  if (t.prep) {
     t.prep.eventsRemaining = 0;
     t.prep.restUsedThisRound = true;
+    renderAll();
   }
 }
 
@@ -2982,6 +4257,7 @@ function startStoryPreseasonFriendly(clubIdx) {
 function finalizeStoryFriendlyMatch(st) {
   if (!st || !st.isStoryFriendly || st._friendlyRecorded) return;
   st._friendlyRecorded = true;
+  if (state.tournament) state.tournament.storyNextMatchPrepBonus = null;
   const sr = state.storyRun;
   const pre = sr?.preseason;
   const rawPlayerStats = Object.values(st.pitch?.stats?.playerStats || {});
@@ -3983,15 +5259,17 @@ function renderStoryPreseasonScreen() {
           return `<span class="story-pre-step ${isDone ? "is-done" : isCur ? "is-current" : ""}">${isDone ? "✓ " : ""}Dia ${n}</span>`;
         })
         .join("")}
-      <span class="story-pre-step is-goal">Série A</span>
+      <span class="story-pre-step is-goal">${escapeHtml(getStoryActiveDivisionLabel(sr))}</span>
     </div>
   `;
 
+  const preDivLabel = getStoryActiveDivisionLabel(sr);
   const preTabs = [
     { key: "preseason", label: `Cidade (Dia ${day}/${pre.maxDays})` },
     { key: "team", label: benchList.length > 0 ? `Time (${benchList.length}/5)` : "Time" },
     { key: "tactics", label: "Táticas" },
-    { key: "table", label: "Tabela (10)" },
+    { key: "table", label: "Tabela" },
+    { key: "calendar", label: "Calendário" },
     { key: "news", label: "InaNews", badge: unread > 0 && pre.activeTab !== "news" ? unread : null }
   ];
   const activeTab = preTabs.some((tb) => tb.key === pre.activeTab) ? pre.activeTab : "preseason";
@@ -3999,7 +5277,7 @@ function renderStoryPreseasonScreen() {
 
   const skipCTA = `
     <button type="button" class="ie-cmd-btn ie-cmd-green game-tabs-cta-btn" id="btn-skip-to-serie-a">
-      <span>Iniciar Série A (Rodada 1) ▶</span>
+      <span>Iniciar ${escapeHtml(preDivLabel)} (Rodada 1) ▶</span>
     </button>
   `;
   const topTabsBarHTML = typeof buildGameTopTabsBarHTML === "function"
@@ -4085,6 +5363,8 @@ function renderStoryPreseasonScreen() {
     `;
   } else if (activeTab === "table") {
     tabBodyHTML = `<div class="game-tab-panel is-comp-panel">${buildStoryTableModalBodyHTML(sr.league)}</div>`;
+  } else if (activeTab === "calendar") {
+    tabBodyHTML = `<div class="game-tab-panel is-calendar-panel">${buildStoryCalendarTabHTML(sr, t)}</div>`;
   } else if (activeTab === "news") {
     sr.unreadNews = 0;
     tabBodyHTML = `<div class="game-tab-panel is-news-panel">${buildStoryNewsModalBodyHTML(sr)}</div>`;
@@ -4323,6 +5603,25 @@ function renderStoryPreseasonScreen() {
   });
   const skipBtn = document.getElementById("btn-skip-to-serie-a");
   if (skipBtn) skipBtn.addEventListener("click", beginStorySerieAFromPreseason);
+  container.querySelectorAll("[data-story-cal-month]").forEach((mBtn) => {
+    mBtn.addEventListener("click", () => {
+      const dir = mBtn.getAttribute("data-story-cal-month");
+      const cal = ensureStoryCalendarState(sr);
+      if (!cal) return;
+      if (dir === "prev") cal.viewMonth = Math.max(1, (cal.viewMonth || 1) - 1);
+      else if (dir === "next") cal.viewMonth = Math.min(cal.totalMonths || 7, (cal.viewMonth || 1) + 1);
+      else cal.viewMonth = Math.max(1, Math.min(cal.totalMonths || 7, Number(dir) || 1));
+      saveActiveRunProgress();
+      renderStoryPreseasonScreen();
+    });
+  });
+  container.querySelectorAll("[data-story-table-tab]").forEach((tBtn) => {
+    tBtn.addEventListener("click", () => {
+      sr.activeTableTab = tBtn.getAttribute("data-story-table-tab") || "SERIE_B";
+      saveActiveRunProgress();
+      renderStoryPreseasonScreen();
+    });
+  });
 }
 
 // ============================================================================
@@ -4665,6 +5964,7 @@ function buildCwcRoundHighlights(teamsList) {
 function finalizeStoryCwcMatch(st) {
   if (!st || !st.isStoryCwc || st._cwcRecorded) return;
   st._cwcRecorded = true;
+  if (state.tournament) state.tournament.storyNextMatchPrepBonus = null;
   const sr = state.storyRun;
   const t = state.tournament;
   const cwc = sr?.cwc;
@@ -5830,16 +7130,49 @@ function buildStoryCwcModalBodyHTML(sr) {
 }
 
 function buildStoryTableModalBodyHTML(league) {
-  const teams = sortStoryLeagueStandings([...(league?.teams || [])]);
+  const sr = state.storyRun;
+  const hasMultiDiv = Boolean(sr?.divisions?.serieA && sr?.divisions?.serieB);
+  const tabDefs = [];
+  if (hasMultiDiv) {
+    tabDefs.push({ k: "SERIE_B", lbl: `Série B${sr?.division === "SERIE_B" ? " ★" : ""}` });
+    tabDefs.push({ k: "SERIE_A", lbl: `Série A${sr?.division !== "SERIE_B" ? " ★" : ""}` });
+  } else {
+    tabDefs.push({ k: "SERIE_A", lbl: "Série A" });
+  }
+  if (sr?.cup) tabDefs.push({ k: "CUP", lbl: "Copa Inazuma (A+B)" });
+  if (sr?.playoffs) tabDefs.push({ k: "PLAYOFFS", lbl: "Playoffs Série B" });
+
+  const defaultTab = sr?.division === "SERIE_B" && hasMultiDiv ? "SERIE_B" : "SERIE_A";
+  const activeTab = sr && tabDefs.some((d) => d.k === sr.activeTableTab) ? sr.activeTableTab : defaultTab;
+  if (sr) sr.activeTableTab = activeTab;
+
+  const subTabsHTML = tabDefs.length > 1 ? `
+    <div class="story-table-subtabs">
+      ${tabDefs.map((d) => `<button type="button" class="story-stats-tab ${activeTab === d.k ? "is-active" : ""}" data-story-table-tab="${d.k}">${escapeHtml(d.lbl)}</button>`).join("")}
+    </div>
+  ` : "";
+
+  if (activeTab === "CUP" && sr?.cup) {
+    return `${subTabsHTML}${buildStoryCupBracketHTML(sr)}`;
+  }
+  if (activeTab === "PLAYOFFS" && sr?.playoffs) {
+    return `${subTabsHTML}${buildStoryPlayoffBracketHTML(sr)}`;
+  }
+
+  const targetLeague = activeTab === "SERIE_B"
+    ? (sr?.divisions?.serieB || league)
+    : activeTab === "SERIE_A"
+    ? (sr?.divisions?.serieA || league)
+    : league;
+  const isSerieBView = activeTab === "SERIE_B";
+  const teams = sortStoryLeagueStandings([...(targetLeague?.teams || [])]);
   const rowsHTML = teams
     .map((tm, idx) => {
       const rank = idx + 1;
-      const cls = [
-        tm.isUser ? "is-user-row" : "",
-        rank <= 2 ? "is-g2" : rank <= 4 ? "is-g4" : "is-out"
-      ]
-        .filter(Boolean)
-        .join(" ");
+      const zoneCls = isSerieBView
+        ? (rank <= 2 ? "is-g2" : rank <= 6 ? "is-g4" : "is-out")
+        : (rank <= 2 ? "is-g2" : rank <= 4 ? "is-g4" : rank >= 8 ? "is-releg" : "is-out");
+      const cls = [tm.isUser ? "is-user-row" : "", zoneCls].filter(Boolean).join(" ");
       const gdStr = (tm.gd || 0) > 0 ? `+${tm.gd}` : String(tm.gd || 0);
       return `
         <tr class="${cls}">
@@ -5861,11 +7194,11 @@ function buildStoryTableModalBodyHTML(league) {
     })
     .join("");
 
-  const lastRes = Array.isArray(league?.lastRoundResults) ? league.lastRoundResults : [];
+  const lastRes = Array.isArray(targetLeague?.lastRoundResults) ? targetLeague.lastRoundResults : [];
   const resultsHTML = lastRes.length > 0
     ? `
       <div class="story-last-results">
-        <div class="story-subhead">Resultados da Última Rodada</div>
+        <div class="story-subhead">Resultados da Última Rodada (${isSerieBView ? "Série B" : "Série A"})</div>
         <div class="story-results-grid">
           ${lastRes
             .map(
@@ -5883,10 +7216,14 @@ function buildStoryTableModalBodyHTML(league) {
     `
     : "";
 
+  const legendHTML = isSerieBView
+    ? `<span><i class="dot-g2"></i> 1º–2º Acesso Direto à Série A</span><span><i class="dot-g4"></i> 3º–6º Playoffs de Acesso</span>`
+    : `<span><i class="dot-g2"></i> 1º–2º Direto Mundial</span><span><i class="dot-g4"></i> 3º–4º Play-In Mundial</span><span><i class="dot-releg"></i> 8º–10º Rebaixamento Série B</span>`;
+
   return `
+    ${subTabsHTML}
     <div class="story-zone-legend">
-      <span><i class="dot-g2"></i> 1º–2º Direto Mundial de Clubes</span>
-      <span><i class="dot-g4"></i> 3º–4º Play-In Mundial (Jogo Único)</span>
+      ${legendHTML}
     </div>
     <div class="world-group-table-wrap">
       <table class="world-group-table story-league-table">
@@ -6249,9 +7586,172 @@ function buildStoryRecapRatingsHTML(st) {
   `;
 }
 
+function startNextStorySeason(sr = state.storyRun) {
+  if (!sr) return;
+  clearTournamentTimers(false);
+  if (sr.divisions?.serieB && !sr.playoffs?.winner) {
+    simulateAiSerieBPlayoffsIfNeeded(sr);
+  }
+
+  const prevYear = Math.max(1, Number(sr.seasonNumber) || 1);
+  const prevDiv = sr.division === "SERIE_B" ? "SERIE_B" : "SERIE_A";
+  const prevDivLabel = prevDiv === "SERIE_B" ? "Série B" : "Série A";
+  const curLeague = sr.league;
+  const curTeamsSorted = sortStoryLeagueStandings([...(curLeague?.teams || [])]);
+  const rankIdx = curTeamsSorted.findIndex((tm) => tm && tm.isUser);
+  const rank = rankIdx >= 0 ? rankIdx + 1 : getUserStoryRank(curLeague);
+  const userRow = curTeamsSorted.find((tm) => tm.isUser) || { pts: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
+
+  const serieATeams = sortStoryLeagueStandings([...(sr.divisions?.serieA?.teams || [])]);
+  const serieBTeams = sortStoryLeagueStandings([...(sr.divisions?.serieB?.teams || [])]);
+
+  let nextDivision = prevDiv;
+  let promotedIds = new Set();
+  let relegatedIds = new Set();
+
+  if (serieATeams.length >= 10 && serieBTeams.length >= 10) {
+    const top2B = serieBTeams.slice(0, 2);
+    const poWinnerId = sr.playoffs?.winner?.id || null;
+    const poWinnerTeam = (poWinnerId && serieBTeams.find((tm) => tm.id === poWinnerId && !top2B.some((x) => x.id === tm.id)))
+      || serieBTeams[2];
+    const promotedFromB = [...top2B, poWinnerTeam].filter(Boolean);
+    promotedFromB.forEach((tm) => promotedIds.add(tm.id));
+
+    const relegatedFromA = serieATeams.slice(-promotedFromB.length);
+    relegatedFromA.forEach((tm) => relegatedIds.add(tm.id));
+
+    const newSerieA = [
+      ...serieATeams.filter((tm) => !relegatedIds.has(tm.id)),
+      ...promotedFromB
+    ];
+    const newSerieB = [
+      ...serieBTeams.filter((tm) => !promotedIds.has(tm.id)),
+      ...relegatedFromA
+    ];
+
+    const resetClubSeasonRow = (tm, divKey) => {
+      if (!tm) return tm;
+      if (!tm.isUser && Array.isArray(tm.players)) {
+        tm.players.forEach((p) => {
+          p._storyLiving = true;
+          p.condition = 100;
+          p.level = Math.min(30, (Number(p.level) || 1) + 1);
+          applyStoryAttrGain(p, p.pos || "MF", divKey === "SERIE_A" ? 2 : 1);
+          if (typeof checkAndLearnLevelMoves === "function") checkAndLearnLevelMoves(p, p.pos || "MF");
+        });
+      }
+      return {
+        ...tm,
+        division: divKey,
+        pts: 0, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, gd: 0, form: []
+      };
+    };
+
+    const nextA = newSerieA.map((tm) => resetClubSeasonRow(tm, "SERIE_A"));
+    const nextB = newSerieB.map((tm) => resetClubSeasonRow(tm, "SERIE_B"));
+    const schedA = buildStoryRoundRobinSchedule(nextA.map((x) => x.id));
+    const schedB = buildStoryRoundRobinSchedule(nextB.map((x) => x.id));
+    sr.divisions = {
+      serieA: buildStoryDivisionObject(nextA, schedA),
+      serieB: buildStoryDivisionObject(nextB, schedB)
+    };
+    nextDivision = nextA.some((tm) => tm.isUser) ? "SERIE_A" : "SERIE_B";
+    sr.league = nextDivision === "SERIE_A" ? sr.divisions.serieA : sr.divisions.serieB;
+  } else if (curLeague) {
+    // Fallback para saves v1 migrados
+    const resetTeams = (curLeague.teams || []).map((tm) => ({
+      ...tm, pts: 0, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, gd: 0, form: []
+    }));
+    const sched = buildStoryRoundRobinSchedule(resetTeams.map((x) => x.id));
+    sr.league = buildStoryDivisionObject(resetTeams, sched);
+  }
+
+  const cupWon = Boolean(sr.cup?.userChampion);
+  const cwcResult = sr.phase === "CWC_CHAMPION" ? "Campeão Mundial" : sr.phase === "CWC_ENDED" ? "Mundial Disputado" : null;
+  if (!Array.isArray(sr.careerHistory)) sr.careerHistory = [];
+  sr.careerHistory.push({
+    year: prevYear,
+    division: prevDiv,
+    divisionLabel: prevDivLabel,
+    rank,
+    pts: userRow.pts || 0,
+    record: `${userRow.w || 0}V ${userRow.d || 0}E ${userRow.l || 0}D`,
+    cupWon,
+    cwcResult,
+    promoted: prevDiv === "SERIE_B" && nextDivision === "SERIE_A",
+    relegated: prevDiv === "SERIE_A" && nextDivision === "SERIE_B"
+  });
+
+  // Limpa fadiga/DM do elenco do jogador para o novo ano mantendo níveis, técnicas e afinidades!
+  [...Object.values(state.squad || {}), ...(sr.bench || [])].filter(Boolean).forEach((pl) => {
+    pl.condition = 100;
+    pl.fatigueLoad = 0;
+    pl.injury = null;
+  });
+
+  sr.seasonNumber = prevYear + 1;
+  sr.division = nextDivision;
+  sr.activeTableTab = nextDivision;
+  sr.phase = "PRESEASON";
+  sr.cwc = null;
+  sr.playoffs = null;
+  sr.cup = buildStoryInazumaCup(sr);
+  sr.calendar = buildStorySeasonCalendarSchedule(sr);
+  sr.calendarDay = 1;
+  sr.lastAnnouncedDayKey = null;
+  sr._lastCwcAnnouncedStageIdx = -1;
+  sr.seasonEndTab = "awards";
+
+  const nextDivLabel = getStoryActiveDivisionLabel(sr);
+  const nextStages = buildStoryLeagueStagesFromSchedule(
+    sr.league.schedule,
+    sr.league.teams,
+    nextDivLabel,
+    nextDivision
+  );
+
+  if (sr.preseason) {
+    sr.preseason.dayIndex = 0;
+    sr.preseason.actionsLeft = sr.preseason.maxActionsPerDay || 3;
+    sr.preseason.friendlyPlayedToday = false;
+    sr.preseason.lastFriendlySummary = null;
+    sr.preseason.dayDialogueSeen = {};
+    sr.preseason.lastDialogueReaction = null;
+    sr.preseason.completedDays = 0;
+    sr.preseason.viewPhase = "MAP";
+    sr.preseason.pickingFriendly = false;
+    sr.preseason.lastReport = null;
+    sr.preseason.teamChats = [];
+    sr.preseason.inazapOpen = false;
+    sr.preseason.activeChatId = null;
+    sr.preseason.rivalsSimulatedDays = 0;
+    sr.preseason.log = [`Início do Ano ${sr.seasonNumber} (${nextDivLabel})!`];
+  }
+
+  const prevPairAff = state.tournament?.pairAffinity || {};
+  state.phase = "tournament";
+  state.tournament = {
+    ...createFreshTournamentState(),
+    rankingTeamName: getActiveTeamName(),
+    pairAffinity: prevPairAff,
+    storyNextMatchPrepBonus: null,
+    teamEnergy: 100,
+    stages: nextStages
+  };
+
+  if (typeof ensureStoryPreseasonDayChat === "function") {
+    ensureStoryPreseasonDayChat(1, sr, state.tournament);
+  }
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderMainScreen();
+}
+
 function buildStorySeasonEndHTML(t, stats) {
   const sr = state.storyRun;
   const league = sr?.league;
+  const divKey = sr?.division === "SERIE_B" ? "SERIE_B" : "SERIE_A";
+  const divLabel = getStoryActiveDivisionLabel(sr);
+  const yearNum = Math.max(1, Number(sr?.seasonNumber) || 1);
   const teams = sortStoryLeagueStandings([...(league?.teams || [])]);
   const rankIdx = teams.findIndex((tm) => tm && tm.isUser);
   const rank = rankIdx >= 0 ? rankIdx + 1 : getUserStoryRank(league);
@@ -6265,34 +7765,55 @@ function buildStorySeasonEndHTML(t, stats) {
 
   const isCwcChamp = sr?.phase === "CWC_CHAMPION";
   const isCwcEnd = sr?.phase === "CWC_ENDED" || isCwcChamp;
+  const isSerieB = divKey === "SERIE_B";
+  const wonPlayoffAccess = Boolean(isSerieB && sr?.playoffs?.winner?.isUser);
+  const promotedDirect = Boolean(isSerieB && rank <= 2);
+  const wonCopaInazuma = Boolean(sr?.cup?.userChampion);
+  const relegated = Boolean(!isSerieB && rank >= 8);
 
   const qualTitle = isCwcChamp
     ? `🏆 CAMPEÃO DO MUNDIAL DE CLUBES! (${getActiveTeamName()})`
     : isCwcEnd
     ? `Fim da Campanha no Mundial (${sr?.cwc?.endedReason || "Torneio encerrado"})`
-    : rank === 1
-    ? `Campeão da Série A Inazuma! (${userRow.pts} pts)`
-    : rank === 2
-    ? `Vice-Campeão da Série A — Vaga Direta no Mundial! (${userRow.pts} pts)`
-    : rank <= 4
-    ? `${rank}º Lugar — Classificado ao Play-In do Mundial! (${userRow.pts} pts)`
-    : `Fim da Série A em ${rank}º Lugar (${userRow.pts} pts)`;
+    : isSerieB
+    ? (rank === 1
+        ? `🏆 Campeão da Série B + Acesso à Série A! (${userRow.pts} pts)`
+        : promotedDirect
+        ? `⬆️ Vice-Campeão da Série B — Acesso Direto à Série A! (${userRow.pts} pts)`
+        : wonPlayoffAccess
+        ? `🎟️ Promovido via Playoffs de Acesso à Série A!`
+        : `${rank}º Lugar na Série B (${userRow.pts} pts)`)
+    : (rank === 1
+        ? `Campeão da Série A Inazuma! (${userRow.pts} pts)`
+        : rank === 2
+        ? `Vice-Campeão da Série A — Vaga Direta no Mundial! (${userRow.pts} pts)`
+        : rank <= 4
+        ? `${rank}º Lugar — Classificado ao Play-In do Mundial! (${userRow.pts} pts)`
+        : relegated
+        ? `${rank}º Lugar na Série A — Rebaixado à Série B (${userRow.pts} pts)`
+        : `Fim da Série A em ${rank}º Lugar (${userRow.pts} pts)`);
 
   const qualSub = isCwcChamp
-    ? "Você conquistou a Série A e levantou a taça máxima do Mundial de Clubes em Status Puros!"
+    ? `Temporada histórica no Ano ${yearNum}! Seu elenco segue pronto para defender os títulos no Ano ${yearNum + 1}.`
     : isCwcEnd
-    ? "Confira o balanço completo da sua campanha na Série A e no Mundial de Clubes."
+    ? `Confira o balanço completo do Ano ${yearNum} e avance para a próxima temporada mantendo seu elenco.`
+    : isSerieB
+    ? (promotedDirect || wonPlayoffAccess
+        ? `Parabéns! No Ano ${yearNum + 1} seu clube disputará a elite na Série A${wonCopaInazuma ? " (e como Campeão da Copa Inazuma também tem vaga no Play-In do Mundial!)" : ""}.`
+        : `Sua evolução, reservas e técnicas continuam no Ano ${yearNum + 1} para buscar o acesso à Série A!`)
     : rank <= 2
     ? "Seu clube garantiu vaga direta na Fase de Grupos do Mundial de Clubes (4 Grupos × 4 + Ida/Volta + Final Única)!"
-    : rank <= 4
+    : rank <= 4 || wonCopaInazuma
     ? "Seu clube garantiu vaga no Play-In em jogo único pelo Mundial de Clubes!"
-    : "Campanha encerrada na Série A. Tente novamente ou use as estatísticas abaixo para ajustar sua próxima escalação.";
+    : relegated
+    ? `Você caiu para a Série B no Ano ${yearNum + 1}, mas todo seu elenco e evolução continuam na carreira!`
+    : `Campanha encerrada na Série A. Continue para o Ano ${yearNum + 1} mantendo jogadores, técnicas e rivalidades!`;
 
-  const canEnterGroupsDirect = !isCwcEnd && rank <= 2;
-  const canEnterPlayIn = !isCwcEnd && (rank === 3 || rank === 4);
+  const canEnterGroupsDirect = !isCwcEnd && !isSerieB && rank <= 2;
+  const canEnterPlayIn = !isCwcEnd && ((!isSerieB && (rank === 3 || rank === 4)) || wonCopaInazuma);
   const endTabs = [
-    { key: "awards", label: "Prêmios" },
-    { key: "comp", label: isCwcEnd && sr?.cwc ? "Mundial de Clubes" : "Tabela Final" },
+    { key: "awards", label: "Prêmios & Carreira" },
+    { key: "comp", label: isCwcEnd && sr?.cwc ? "Mundial de Clubes" : "Tabelas & Copa" },
     { key: "stats", label: "Estatísticas" },
     { key: "news", label: "InaNews" }
   ];
@@ -6301,7 +7822,7 @@ function buildStorySeasonEndHTML(t, stats) {
 
   const endMenuBtn = `
     <button type="button" class="ie-cmd-btn ie-cmd-green game-tabs-cta-btn" id="btn-story-back-menu">
-      <span>Voltar ao Menu Inicial</span>
+      <span>Menu Inicial</span>
     </button>
   `;
   const endTabsBarHTML = typeof buildGameTopTabsBarHTML === "function"
@@ -6311,9 +7832,25 @@ function buildStorySeasonEndHTML(t, stats) {
       })
     : "";
 
+  const history = Array.isArray(sr.careerHistory) ? sr.careerHistory : [];
+  const careerStripHTML = history.length > 0 ? `
+    <div class="story-career-cabinet">
+      <div class="story-subhead">🏆 Galeria da Carreira (${history.length} Temporada(s) Concluída(s))</div>
+      <div class="story-career-grid">
+        ${history.map((h) => `
+          <div class="story-career-pill">
+            <strong>Ano ${h.year} · ${escapeHtml(h.divisionLabel || (h.division === "SERIE_B" ? "Série B" : "Série A"))}</strong>
+            <span>${h.rank}º lugar (${h.record})${h.promoted ? " · ⬆️ Acesso" : ""}${h.relegated ? " · ⬇️ Rebaixado" : ""}${h.cupWon ? " · 🏆 Copa" : ""}${h.cwcResult ? ` · 🌍 ${escapeHtml(h.cwcResult)}` : ""}</span>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  ` : "";
+
   let endTabBodyHTML = "";
   if (activeEndTab === "awards") {
     endTabBodyHTML = `
+      ${careerStripHTML}
       <div class="story-awards-grid">
         <div class="story-award-card">
           <small>Bola de Ouro (Nota Média)</small>
@@ -6369,30 +7906,32 @@ function buildStorySeasonEndHTML(t, stats) {
 
   return `
     <div class="story-season-end-card">
-      <div class="story-season-hero ${isCwcChamp || rank <= 2 ? "is-gold" : rank <= 4 ? "is-playin" : ""}">
-        <span class="story-wip-pill">MODO HISTÓRIA WIP • ${isCwcEnd ? "MUNDIAL DE CLUBES" : "FIM DA SÉRIE A"}</span>
+      <div class="story-season-hero ${isCwcChamp || promotedDirect || wonPlayoffAccess || (!isSerieB && rank <= 2) ? "is-gold" : (!isSerieB && rank <= 4) || wonCopaInazuma ? "is-playin" : ""}">
+        <span class="story-wip-pill">MODO HISTÓRIA • ANO ${yearNum} • ${isCwcEnd ? "MUNDIAL DE CLUBES" : `FIM DA ${divLabel.toUpperCase()}`}</span>
         <h2>${qualTitle}</h2>
         <p>${qualSub}</p>
         <div class="story-season-meta">
-          <span>Média Status: <strong>${stats.avgAttr || stats.ovr || 80}</strong></span>
-          <span>Série A: <strong>${userRow.w}V ${userRow.d}E ${userRow.l}D</strong></span>
+          <span>OVR Médio: <strong>${stats.ovr || stats.avgAttr || 80}</strong></span>
+          <span>${divLabel}: <strong>${userRow.w}V ${userRow.d}E ${userRow.l}D</strong></span>
           <span>Gols: <strong>${userRow.gf}:${userRow.ga}</strong></span>
+          ${wonCopaInazuma ? `<span>Copa Inazuma: <strong>🏆 Campeão</strong></span>` : ""}
         </div>
       </div>
 
-      ${canEnterGroupsDirect ? `
-        <div class="story-cwc-qual-cta">
+      <div class="story-cwc-qual-cta" style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+        ${canEnterGroupsDirect ? `
           <button type="button" class="ie-cmd-btn ie-cmd-gold" id="btn-start-cwc-direct">
-            <span>🌍 Avançar para a Fase de Grupos do Mundial de Clubes →</span>
+            <span>🌍 Avançar para o Mundial de Clubes →</span>
           </button>
-        </div>
-      ` : canEnterPlayIn ? `
-        <div class="story-cwc-qual-cta">
+        ` : canEnterPlayIn ? `
           <button type="button" class="ie-cmd-btn ie-cmd-gold" id="btn-start-cwc-playin">
-            <span>🌍 Disputar Play-In do Mundial de Clubes (Jogo Único) →</span>
+            <span>🌍 Disputar Play-In do Mundial de Clubes →</span>
           </button>
-        </div>
-      ` : ""}
+        ` : ""}
+        <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-story-next-season">
+          <span>📅 Iniciar Ano ${yearNum + 1} (Próxima Temporada) →</span>
+        </button>
+      </div>
 
       ${endTabsBarHTML}
       ${endTabBodyHTML}
@@ -6501,6 +8040,26 @@ function serializePreseasonForSave(pre) {
   };
 }
 
+function serializeStoryLeagueForSave(lg) {
+  if (!lg || typeof lg !== "object") return null;
+  const slimLastUserRatings = Array.isArray(lg.lastUserMatchRatings)
+    ? lg.lastUserMatchRatings.map((r) => (r ? {
+        ...r,
+        sprite: r.sprite && !String(r.sprite).startsWith("data:") ? r.sprite : "",
+        teamEmblem: r.teamEmblem && !String(r.teamEmblem).startsWith("data:") ? r.teamEmblem : ""
+      } : r))
+    : [];
+  return {
+    roundIndex: lg.roundIndex || 0,
+    activeStatsTab: lg.activeStatsTab || "ratings",
+    lastRoundResults: Array.isArray(lg.lastRoundResults) ? [...lg.lastRoundResults] : [],
+    lastUserMatchRatings: slimLastUserRatings,
+    playerStats: lg.playerStats ? JSON.parse(JSON.stringify(lg.playerStats)) : {},
+    schedule: lg.schedule ? JSON.parse(JSON.stringify(lg.schedule)) : [],
+    teams: (lg.teams || []).map(serializeLivingTeamForSave)
+  };
+}
+
 function serializeStoryRunForSave(sr) {
   if (!sr || typeof sr !== "object") return null;
   const benchRaw = {};
@@ -6508,28 +8067,51 @@ function serializeStoryRunForSave(sr) {
     if (p) benchRaw[idx] = p;
   });
   const serializedBench = typeof serializeSquadForSave === "function" ? serializeSquadForSave(benchRaw) : {};
-  const slimLastUserRatings = Array.isArray(sr.league?.lastUserMatchRatings)
-    ? sr.league.lastUserMatchRatings.map((r) => (r ? {
-        ...r,
-        sprite: r.sprite && !String(r.sprite).startsWith("data:") ? r.sprite : "",
-        teamEmblem: r.teamEmblem && !String(r.teamEmblem).startsWith("data:") ? r.teamEmblem : ""
-      } : r))
-    : [];
+  const serializeTeamRef = (ref) => ref ? { id: ref.id, name: ref.name, isUser: Boolean(ref.isUser), division: ref.division || "", seed: ref.seed || null } : null;
+  const serializeTie = (m) => m ? { ...m, a: serializeTeamRef(m.a), b: serializeTeamRef(m.b), winner: serializeTeamRef(m.winner) } : null;
   return {
+    schemaVersion: 2,
     active: Boolean(sr.active),
     wip: true,
     phase: sr.phase || "SERIE_A",
+    seasonNumber: Number(sr.seasonNumber) || 1,
+    division: sr.division === "SERIE_B" ? "SERIE_B" : "SERIE_A",
+    activeTableTab: sr.activeTableTab || null,
     calendarDay: Number(sr.calendarDay) || 1,
+    calendar: sr.calendar ? JSON.parse(JSON.stringify(sr.calendar)) : null,
+    careerHistory: Array.isArray(sr.careerHistory) ? JSON.parse(JSON.stringify(sr.careerHistory)) : [],
+    rivalries: sr.rivalries && typeof sr.rivalries === "object" ? JSON.parse(JSON.stringify(sr.rivalries)) : {},
     lastAnnouncedDayKey: sr.lastAnnouncedDayKey || null,
     _lastCwcAnnouncedStageIdx: Number.isFinite(sr._lastCwcAnnouncedStageIdx) ? sr._lastCwcAnnouncedStageIdx : -1,
     usedFullNames: Array.isArray(sr.usedFullNames) ? [...sr.usedFullNames] : [],
     leagueFullNames: Array.isArray(sr.leagueFullNames) ? [...sr.leagueFullNames] : [],
+    usedEmblemFamilies: Array.isArray(sr.usedEmblemFamilies) ? [...sr.usedEmblemFamilies] : [],
     freeAgentPool: Array.isArray(sr.freeAgentPool) ? [...sr.freeAgentPool] : [],
     bench: serializedBench,
     newsIssues: Array.isArray(sr.newsIssues) ? sr.newsIssues.slice(0, 12) : [],
     unreadNews: Number(sr.unreadNews) || 0,
     activeNewsIdx: Number(sr.activeNewsIdx) || 0,
     preseason: serializePreseasonForSave(sr.preseason),
+    cup: sr.cup
+      ? {
+          active: Boolean(sr.cup.active),
+          userEliminated: Boolean(sr.cup.userEliminated),
+          userChampion: Boolean(sr.cup.userChampion),
+          roundIdx: Number(sr.cup.roundIdx) || 0,
+          roundNames: Array.isArray(sr.cup.roundNames) ? [...sr.cup.roundNames] : [],
+          rounds: (sr.cup.rounds || []).map((rnd) => (rnd || []).map(serializeTie)),
+          champion: serializeTeamRef(sr.cup.champion)
+        }
+      : null,
+    playoffs: sr.playoffs
+      ? {
+          active: Boolean(sr.playoffs.active),
+          roundIdx: Number(sr.playoffs.roundIdx) || 0,
+          semis: (sr.playoffs.semis || []).map(serializeTie),
+          final: serializeTie(sr.playoffs.final),
+          winner: serializeTeamRef(sr.playoffs.winner)
+        }
+      : null,
     cwc: sr.cwc
       ? {
           ...sr.cwc,
@@ -6566,17 +8148,13 @@ function serializeStoryRunForSave(sr) {
             : null
         }
       : null,
-    league: sr.league
+    divisions: sr.divisions
       ? {
-          roundIndex: sr.league.roundIndex || 0,
-          activeStatsTab: sr.league.activeStatsTab || "ratings",
-          lastRoundResults: Array.isArray(sr.league.lastRoundResults) ? [...sr.league.lastRoundResults] : [],
-          lastUserMatchRatings: slimLastUserRatings,
-          playerStats: sr.league.playerStats ? JSON.parse(JSON.stringify(sr.league.playerStats)) : {},
-          schedule: sr.league.schedule ? JSON.parse(JSON.stringify(sr.league.schedule)) : [],
-          teams: (sr.league.teams || []).map(serializeLivingTeamForSave)
+          serieA: serializeStoryLeagueForSave(sr.divisions.serieA),
+          serieB: serializeStoryLeagueForSave(sr.divisions.serieB)
         }
-      : null
+      : null,
+    league: serializeStoryLeagueForSave(sr.league)
   };
 }
 
@@ -6794,6 +8372,14 @@ function migrateSavedStoryClubNames(league, preseason, cwc, newsIssues) {
   }
 }
 
+function deserializeStoryLeagueFromSave(rawLg, idxMap) {
+  if (!rawLg) return null;
+  return {
+    ...rawLg,
+    teams: (rawLg.teams || []).map((tm) => deserializeLivingTeamFromSave(tm, idxMap))
+  };
+}
+
 function deserializeStoryRunFromSave(raw) {
   if (!raw || typeof raw !== "object") return null;
   const idxMap = typeof buildPlayerLookupIndex === "function" ? buildPlayerLookupIndex() : null;
@@ -6803,13 +8389,17 @@ function deserializeStoryRunFromSave(raw) {
     .map((k) => restoredBenchMap[k])
     .filter(Boolean);
 
-  let league = null;
-  if (raw.league) {
-    league = {
-      ...raw.league,
-      teams: (raw.league.teams || []).map((tm) => deserializeLivingTeamFromSave(tm, idxMap))
-    };
-  }
+  const divSerieA = raw.divisions?.serieA ? deserializeStoryLeagueFromSave(raw.divisions.serieA, idxMap) : null;
+  const divSerieB = raw.divisions?.serieB ? deserializeStoryLeagueFromSave(raw.divisions.serieB, idxMap) : null;
+  // Auto-migra saves schema v1 (apenas sr.league em Série A) para schema v2 e preserva referência única sr.league === sr.divisions[ativa]
+  const division = raw.division === "SERIE_B" ? "SERIE_B" : "SERIE_A";
+  let league = raw.league ? deserializeStoryLeagueFromSave(raw.league, idxMap) : null;
+  if (!league) league = division === "SERIE_B" ? divSerieB : divSerieA;
+  const divisions = {
+    serieA: division === "SERIE_A" ? league : divSerieA,
+    serieB: division === "SERIE_B" ? league : divSerieB
+  };
+
   const preseason = raw.preseason
     ? {
         ...raw.preseason,
@@ -6859,24 +8449,56 @@ function deserializeStoryRunFromSave(raw) {
   const fallbackCalDay = restoredPhase === "PRESEASON" && preseason
     ? (Number(preseason.dayIndex) || 0) + 1
     : restoredPhase === "CWC"
-    ? 31
-    : 4 + (Number(league?.roundIndex) || 0) * 3;
-  return {
+    ? 68
+    : 6 + (Number(league?.roundIndex) || 0) * 4;
+  const calDay = Number.isFinite(Number(raw.calendarDay)) && Number(raw.calendarDay) >= 1 ? Math.round(Number(raw.calendarDay)) : fallbackCalDay;
+  const out = {
+    schemaVersion: 2,
     active: Boolean(raw.active),
     wip: true,
     phase: restoredPhase,
-    calendarDay: Number.isFinite(Number(raw.calendarDay)) && Number(raw.calendarDay) >= 1 ? Math.round(Number(raw.calendarDay)) : fallbackCalDay,
+    seasonNumber: Math.max(1, Number(raw.seasonNumber) || 1),
+    division,
+    activeTableTab: raw.activeTableTab || division,
+    calendarDay: calDay,
+    calendar: raw.calendar ? JSON.parse(JSON.stringify(raw.calendar)) : null,
+    careerHistory: Array.isArray(raw.careerHistory) ? JSON.parse(JSON.stringify(raw.careerHistory)) : [],
+    rivalries: raw.rivalries && typeof raw.rivalries === "object" ? JSON.parse(JSON.stringify(raw.rivalries)) : {},
     lastAnnouncedDayKey: raw.lastAnnouncedDayKey || null,
     _lastCwcAnnouncedStageIdx: Number.isFinite(Number(raw._lastCwcAnnouncedStageIdx)) ? Number(raw._lastCwcAnnouncedStageIdx) : -1,
     usedFullNames: Array.isArray(raw.usedFullNames) ? [...raw.usedFullNames] : [],
     leagueFullNames: Array.isArray(raw.leagueFullNames) ? [...raw.leagueFullNames] : [],
+    usedEmblemFamilies: Array.isArray(raw.usedEmblemFamilies) ? [...raw.usedEmblemFamilies] : [],
     freeAgentPool: Array.isArray(raw.freeAgentPool) ? [...raw.freeAgentPool] : [],
     bench,
     newsIssues,
     unreadNews: Number(raw.unreadNews) || 0,
     activeNewsIdx: Number(raw.activeNewsIdx) || 0,
     preseason,
+    cup: raw.cup ? JSON.parse(JSON.stringify(raw.cup)) : null,
+    playoffs: raw.playoffs ? JSON.parse(JSON.stringify(raw.playoffs)) : null,
     cwc,
+    divisions,
     league
   };
+
+  // Re-hidrata escudos nas refs da Copa Inazuma e Playoffs
+  const rehydrateRefEmblem = (ref) => {
+    if (!ref || ref.isUser) {
+      if (ref?.isUser) ref.emblem = UI.raimonEmblem || "";
+      return;
+    }
+    const full = findFullStoryClubById(out, ref.id);
+    if (full?.emblem) ref.emblem = full.emblem;
+  };
+  (out.cup?.rounds || []).forEach((rnd) => (rnd || []).forEach((m) => { rehydrateRefEmblem(m?.a); rehydrateRefEmblem(m?.b); rehydrateRefEmblem(m?.winner); }));
+  if (out.cup?.champion) rehydrateRefEmblem(out.cup.champion);
+  (out.playoffs?.semis || []).forEach((m) => { rehydrateRefEmblem(m?.a); rehydrateRefEmblem(m?.b); rehydrateRefEmblem(m?.winner); });
+  if (out.playoffs?.final) { rehydrateRefEmblem(out.playoffs.final.a); rehydrateRefEmblem(out.playoffs.final.b); rehydrateRefEmblem(out.playoffs.final.winner); }
+
+  if (!out.calendar) {
+    out.calendar = buildStorySeasonCalendarSchedule(out);
+    setStoryCalendarAbsDay(calDay, out);
+  }
+  return out;
 }

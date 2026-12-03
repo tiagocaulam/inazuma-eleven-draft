@@ -1,3 +1,9 @@
+function getStorySafePrepBonus(key, fallback = 0) {
+  if (typeof isStoryMode === "function" && isStoryMode()) return fallback;
+  const val = state.tournament?.prepBonuses?.[key];
+  return val == null ? fallback : val;
+}
+
 function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats = calcOpponentStats(oppTeam, state.tournament.stageIndex)) {
   if (!st.finished && st.penalties) {
     return buildPenaltyShootoutHTML(st);
@@ -459,7 +465,7 @@ function evaluateCoopMoveSupport(moveName, cat, actorNode, teamNodes, pitch, awa
 
   let cap = isShot ? (partners.length >= 2 ? 3.8 : 2.6) : (partners.length >= 2 ? 2.8 : 2.0);
   if (actorNode?.side === "user" && !pitch?.is5v5) {
-    const ccLvl = state.tournament?.prepBonuses?.chainCoopLvl || 0;
+    const ccLvl = getStorySafePrepBonus("chainCoopLvl", 0);
     if (ccLvl > 0) {
       total *= [1, 1.15, 1.30, 1.45][ccLvl] || 1;
       cap += ccLvl * 0.35;
@@ -877,7 +883,7 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
   const spdBonus = Math.max(-4.5, Math.min(4.5, spdDiff * 0.28));
   let dribTacBonus = 0;
   if (attIsUser) {
-    const dLvl = state.tournament?.prepBonuses?.dribbleEdgeLvl || 0;
+    const dLvl = getStorySafePrepBonus("dribbleEdgeLvl", 0);
     if (dLvl > 0) {
       dribTacBonus += [0, 0.9, 1.8, 2.7][dLvl] || 2.7;
       const lane = getTactics().lane;
@@ -1179,7 +1185,7 @@ function resolveGkRushClash(st, pitch, carrier, oppGk, attSupport, defSupport, o
   let gkWon = handGrabSure;
   if (!handGrabSure) {
     const ofPick = pickStaminaGatedMove(carrier, "OF");
-    const gkRefLvl = oppGk.side === "user" && !pitch?.is5v5 ? (state.tournament?.prepBonuses?.gkReflexLvl || 0) : 0;
+    const gkRefLvl = oppGk.side === "user" && !pitch?.is5v5 ? getStorySafePrepBonus("gkReflexLvl", 0) : 0;
     const gkRefBonus = [0, 0.6, 1.2, 1.8][gkRefLvl] || 0;
     const gkScore = calcNodeDuelScore(oppGk, defSupport, carrier?.player?.element, "GK") + gkPick.duelBonus + 2.4 + gkRefBonus;
     const attScore = calcNodeDuelScore(carrier, attSupport, oppGk?.player?.element, "OF") + ofPick.duelBonus;
@@ -2548,7 +2554,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
           : null;
       const chainAffLv = chainPairAff?.level || 0;
 
-      const ccLvl = curAttIsUser && !pitch.is5v5 ? (state.tournament?.prepBonuses?.chainCoopLvl || 0) : 0;
+      const ccLvl = curAttIsUser && !pitch.is5v5 ? getStorySafePrepBonus("chainCoopLvl", 0) : 0;
       let willProb = 0.40 + ([0, 0.08, 0.16, 0.24][chainAffLv] || 0) + ([0, 0.10, 0.20, 0.30][ccLvl] || 0);
       if (cPick.isCanonicalChain) willProb += 0.22;
       if (shooterDisadv && chainBetterVsGk) willProb += 0.22;
@@ -2717,7 +2723,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
     .find((x) => x.cPick);
 
   const counterBaseProb = counterCandEntry ? (counterCandEntry.cPick.isShCounter ? 0.44 : 0.25) : 0;
-  const userCounterLvl = !origAttIsUser ? (state.tournament?.prepBonuses?.counterShotLvl || 0) : 0;
+  const userCounterLvl = !origAttIsUser ? getStorySafePrepBonus("counterShotLvl", 0) : 0;
   const counterTriggerProb = counterBaseProb + ([0, 0.12, 0.24, 0.35][userCounterLvl] || 0);
 
   if (counterCandEntry && Math.random() < Math.min(0.85, counterTriggerProb)) {
@@ -3207,7 +3213,7 @@ function stepContinuousPhysics(st, pitch, dt) {
     if (n.duelCooldown > 0) n.duelCooldown = Math.max(0, n.duelCooldown - dt);
     if (n.staggerTimer > 0) n.staggerTimer = Math.max(0, n.staggerTimer - dt);
 
-    const kSurgeLvl = n.side === "user" && !pitch.is5v5 ? (state.tournament?.prepBonuses?.keshinSurgeLvl || 0) : 0;
+    const kSurgeLvl = n.side === "user" && !pitch.is5v5 ? getStorySafePrepBonus("keshinSurgeLvl", 0) : 0;
     const hasKCharm = typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(n.player, "keshin_charm");
 
     // KESHIN DINÂMICA: 1x por jogo, jogador decide quando invocar (nunca em esforço Baixo!), fica forte e depois cansa!
@@ -3496,11 +3502,11 @@ function stepContinuousPhysics(st, pitch, dt) {
       });
       if (!pitch.is5v5) {
         const tac = getTactics();
-        const hasLateRes = Boolean(state.tournament?.prepBonuses?.lateMatchNoStaminaLoss && st.minute >= 75);
+        const hasLateRes = Boolean(getStorySafePrepBonus("lateMatchNoStaminaLoss", false) && st.minute >= 75);
         const lateDrainMul = hasLateRes ? 0.5 : 1;
         const etDrainMul = st.minute > 90 ? 0.60 : 1;
         const perMinDrain = tac.intensity === "high" ? 0.62 : tac.intensity === "low" ? 0.22 : 0.38;
-        const stamMul = state.tournament?.prepBonuses?.staminaMul || 1;
+        const stamMul = getStorySafePrepBonus("staminaMul", 1);
         const snackMul = state.tournament?.nextMatchEnergyMul || 1;
         adjustTeamEnergy(-(perMinDrain * stamMul * lateDrainMul * etDrainMul * snackMul));
         syncTeamEnergyBarDOM("live", st.minute);
@@ -4710,7 +4716,7 @@ function stepContinuousPhysics(st, pitch, dt) {
       const ballInDefBox = oppGk && (attIsUser ? pitch.ballX >= 78 : pitch.ballX <= 22) && Math.abs(pitch.ballY - 50) <= 24;
       if (oppGk && ballInDefBox && visualPitchDist(oppGk.x, oppGk.y, pitch.ballX, pitch.ballY) <= 3.4) {
         oppGk.duelCooldown = 1.25;
-        const gkRefCrossLvl = oppGk.side === "user" && !pitch?.is5v5 ? (state.tournament?.prepBonuses?.gkReflexLvl || 0) : 0;
+        const gkRefCrossLvl = oppGk.side === "user" && !pitch?.is5v5 ? getStorySafePrepBonus("gkReflexLvl", 0) : 0;
         const gkCatchProb = Math.max(
           0.42,
           Math.min(0.92, 0.58 + ((oppGk.effOvr || 80) - (ps.passerNode?.effOvr || 75)) * 0.015 + ([0, 0.05, 0.10, 0.15][gkRefCrossLvl] || 0))
@@ -4769,7 +4775,7 @@ function stepContinuousPhysics(st, pitch, dt) {
         const rawSuccessProb = Math.max(0.10, Math.min(0.48, 0.32 + (defScore - passScore) * 0.022));
         let finalInterceptProb = Math.random() < powerWhiffChance ? 0 : rawSuccessProb;
         if (attIsUser && finalInterceptProb > 0) {
-          const pbLvl = state.tournament?.prepBonuses?.passBypassLvl || 0;
+          const pbLvl = getStorySafePrepBonus("passBypassLvl", 0);
           if (pbLvl > 0) {
             const mult = [1, 0.85, 0.72, 0.60][pbLvl] || 0.60;
             finalInterceptProb *= mult;
@@ -4808,7 +4814,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           if (getSideCaptainAuraType(pitch, "opp") === "STRATEGIST") {
             finalInterceptProb *= 0.85;
           }
-          const psLvl = state.tournament?.prepBonuses?.pressStealLvl || 0;
+          const psLvl = getStorySafePrepBonus("pressStealLvl", 0);
           if (psLvl > 0) {
             finalInterceptProb = Math.min(0.68, finalInterceptProb * ([1, 1.12, 1.24, 1.35][psLvl] || 1.35));
           }

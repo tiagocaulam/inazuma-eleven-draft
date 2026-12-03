@@ -752,6 +752,10 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
       if (typeof finalizeStoryFriendlyMatch === "function") finalizeStoryFriendlyMatch(st);
     } else if (st.isStoryCwc) {
       if (typeof finalizeStoryCwcMatch === "function") finalizeStoryCwcMatch(st);
+    } else if (st.isStoryCup) {
+      if (typeof finalizeStoryCupMatch === "function") finalizeStoryCupMatch(st);
+    } else if (st.isStoryPlayoff) {
+      if (typeof finalizeStoryPlayoffMatch === "function") finalizeStoryPlayoffMatch(st);
     } else if (st.isStoryLeague) {
       if (typeof finalizeStoryLeagueRound === "function") finalizeStoryLeagueRound(st);
     } else if (st.isGroupStage) {
@@ -762,7 +766,7 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
     if (!st.isGoldenGoal5v5 && !st.isStoryFriendly) {
       awardPostMatchExperience(st);
     }
-    if (!st.isStoryLeague && !st.isStoryFriendly && !st.isStoryCwc && isTournamentRunTerminal(state.tournament)) {
+    if (!st.isStoryLeague && !st.isStoryFriendly && !st.isStoryCwc && !st.isStoryCup && !st.isStoryPlayoff && isTournamentRunTerminal(state.tournament)) {
       maybeAutoSaveRunToRanking(state.tournament);
     }
 

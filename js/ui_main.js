@@ -555,11 +555,11 @@ function renderTournamentScreen() {
   const isWorldFinalWin = Boolean(st.finished && st.won && t.worldUnlocked && t.stageIndex === t.stages.length - 1);
   const isGroupElim = Boolean(st.finished && st.isGroupStage && st.groupRoundIdx === 2 && getUserGroupRank(t.worldGroup) > 2);
   const isStorySeasonEnded = Boolean(
-    (st.isStoryLeague || st.isStoryCwc || state.storyRun?.phase === "SERIE_A_DONE" || state.storyRun?.phase === "CWC_CHAMPION" || state.storyRun?.phase === "CWC_ENDED") &&
+    (st.isStoryLeague || st.isStoryCwc || st.isStoryCup || st.isStoryPlayoff || state.storyRun?.phase === "SERIE_A_DONE" || state.storyRun?.phase === "CWC_CHAMPION" || state.storyRun?.phase === "CWC_ENDED") &&
     st.finished &&
     t.stageIndex >= t.stages.length - 1
   );
-  const isKnockoutLoss = Boolean(st.finished && !st.isGroupStage && !st.isStoryLeague && !st.isStoryFriendly && !st.isStoryCwc && !st.won);
+  const isKnockoutLoss = Boolean(st.finished && !st.isGroupStage && !st.isStoryLeague && !st.isStoryFriendly && !st.isStoryCwc && !st.isStoryCup && !st.isStoryPlayoff && !st.won);
   const isRunEnded = isWorldFinalWin || isGroupElim || isKnockoutLoss || isStorySeasonEnded || (isFFFinalWin && t.showRunSummary);
 
   if (t.prep) {
@@ -768,6 +768,86 @@ function renderTournamentScreen() {
         startPrepLocationTripleSlot(card.getAttribute("data-prep-loc"));
       });
     });
+
+    if (typeof isStoryMode === "function" && isStoryMode() && state.storyRun) {
+      const srObj = state.storyRun;
+      container.querySelectorAll("[data-story-mgr-action]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const act = btn.getAttribute("data-story-mgr-action");
+          if (act && typeof executeStoryManagerAction === "function") executeStoryManagerAction(act);
+        });
+      });
+      const skipMatchDayBtn = document.getElementById("btn-story-mgr-skip-matchday");
+      if (skipMatchDayBtn && typeof skipStoryManagerToMatchDay === "function") {
+        skipMatchDayBtn.addEventListener("click", () => skipStoryManagerToMatchDay());
+      }
+      const backMgrBtn = document.getElementById("btn-story-mgr-back");
+      if (backMgrBtn) {
+        backMgrBtn.addEventListener("click", () => {
+          t.prep.phase = "CHOOSE_LOC";
+          if (t.prep.storyMgr) {
+            t.prep.storyMgr.pickMode = null;
+            t.prep.storyMgr.targetPlayerRef = null;
+          }
+          saveActiveRunProgress();
+          renderTournamentScreen();
+        });
+      }
+      container.querySelectorAll("[data-story-mgr-sector]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof executeStoryManagerAction === "function") {
+            executeStoryManagerAction("sector_do", btn.getAttribute("data-story-mgr-sector"));
+          }
+        });
+      });
+      container.querySelectorAll("[data-story-mgr-player]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof executeStoryManagerAction === "function") {
+            executeStoryManagerAction("indiv_select_player", btn.getAttribute("data-story-mgr-player"));
+          }
+        });
+      });
+      container.querySelectorAll("[data-story-mgr-indiv-kind]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof executeStoryManagerAction === "function") {
+            executeStoryManagerAction("indiv_do", btn.getAttribute("data-story-mgr-indiv-kind"));
+          }
+        });
+      });
+      container.querySelectorAll("[data-story-mgr-scrim]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof executeStoryManagerAction === "function") {
+            executeStoryManagerAction("scrim_do", btn.getAttribute("data-story-mgr-scrim"));
+          }
+        });
+      });
+      container.querySelectorAll("[data-story-mgr-tactic]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof executeStoryManagerAction === "function") {
+            executeStoryManagerAction("tactic_do", btn.getAttribute("data-story-mgr-tactic"));
+          }
+        });
+      });
+      container.querySelectorAll("[data-story-cal-month]").forEach((mBtn) => {
+        mBtn.addEventListener("click", () => {
+          const dir = mBtn.getAttribute("data-story-cal-month");
+          const cal = typeof ensureStoryCalendarState === "function" ? ensureStoryCalendarState(srObj) : srObj.calendar;
+          if (!cal) return;
+          if (dir === "prev") cal.viewMonth = Math.max(1, (cal.viewMonth || 1) - 1);
+          else if (dir === "next") cal.viewMonth = Math.min(cal.totalMonths || 7, (cal.viewMonth || 1) + 1);
+          else cal.viewMonth = Math.max(1, Math.min(cal.totalMonths || 7, Number(dir) || 1));
+          saveActiveRunProgress();
+          renderTournamentScreen();
+        });
+      });
+      container.querySelectorAll("[data-story-table-tab]").forEach((tBtn) => {
+        tBtn.addEventListener("click", () => {
+          srObj.activeTableTab = tBtn.getAttribute("data-story-table-tab") || "SERIE_B";
+          saveActiveRunProgress();
+          renderTournamentScreen();
+        });
+      });
+    }
 
     bindTacticsControls(container, () => {
       // Atualiza painel inline e modal in-place para preservar scroll e seleções!
@@ -1083,6 +1163,20 @@ function renderTournamentScreen() {
           renderTournamentScreen();
         });
       }
+      const nextSeasonBtn = document.getElementById("btn-story-next-season");
+      if (nextSeasonBtn && typeof startNextStorySeason === "function") {
+        nextSeasonBtn.addEventListener("click", () => {
+          startNextStorySeason(state.storyRun);
+        });
+      }
+      container.querySelectorAll("[data-story-table-tab]").forEach((tBtn) => {
+        tBtn.addEventListener("click", () => {
+          if (!state.storyRun) return;
+          state.storyRun.activeTableTab = tBtn.getAttribute("data-story-table-tab") || "SERIE_B";
+          saveActiveRunProgress();
+          renderTournamentScreen();
+        });
+      });
       const backBtn = document.getElementById("btn-story-back-menu");
       if (backBtn) backBtn.addEventListener("click", () => goToMenu());
       return;
@@ -1331,11 +1425,68 @@ function renderTournamentScreen() {
           </div>
         `;
       }
+    } else if (st.isStoryCup) {
+      const nextStage = t.stages[t.stageIndex + 1];
+      const cupResTxt = st.won ? "Classificado na Copa Inazuma!" : `Eliminado da Copa Inazuma por ${st.oppTeam.name}`;
+      if (nextStage) {
+        postMatchBarHTML = `
+          <div class="match-finish-bar ${st.won ? "is-win" : "is-loss"}">
+            <div>
+              <strong>${cupResTxt}</strong>
+              <span>Notas 0–10 e chaveamento da Copa Inazuma atualizados!</span>
+            </div>
+            <button class="ie-cmd-btn ie-cmd-green" id="btn-next-round">
+              <span>Preparar para ${nextStage.stageName} →</span>
+            </button>
+          </div>
+        `;
+      } else {
+        postMatchBarHTML = `
+          <div class="match-finish-bar ${st.won ? "is-win" : "is-loss"}">
+            <div>
+              <strong>${cupResTxt}</strong>
+              <span>Confira o balanço completo da temporada!</span>
+            </div>
+            <button class="ie-cmd-btn ie-cmd-gold" id="btn-view-run-results">
+              <span>Ver Premiação &amp; Próxima Temporada →</span>
+            </button>
+          </div>
+        `;
+      }
+    } else if (st.isStoryPlayoff) {
+      const nextStage = t.stages[t.stageIndex + 1];
+      const poResTxt = st.won ? "Vitória no Playoff de Acesso!" : `Eliminado no Playoff de Acesso (${st.oppTeam.name})`;
+      if (nextStage) {
+        postMatchBarHTML = `
+          <div class="match-finish-bar ${st.won ? "is-win" : "is-loss"}">
+            <div>
+              <strong>${poResTxt}</strong>
+              <span>Você está na Final Única pelo acesso à Série A!</span>
+            </div>
+            <button class="ie-cmd-btn ie-cmd-gold" id="btn-next-round">
+              <span>Preparar para ${nextStage.stageName} →</span>
+            </button>
+          </div>
+        `;
+      } else {
+        postMatchBarHTML = `
+          <div class="match-finish-bar ${st.won ? "is-win" : "is-loss"}">
+            <div>
+              <strong>${st.won ? "🎟️ ACESSO CONQUISTADO PARA A SÉRIE A!" : poResTxt}</strong>
+              <span>Temporada encerrada. Veja os prêmios e avance para o próximo ano!</span>
+            </div>
+            <button class="ie-cmd-btn ie-cmd-gold" id="btn-view-run-results">
+              <span>Ver Premiação &amp; Próxima Temporada →</span>
+            </button>
+          </div>
+        `;
+      }
     } else if (st.isStoryLeague) {
       const league = state.storyRun?.league;
+      const divLbl = typeof getStoryActiveDivisionLabel === "function" ? getStoryActiveDivisionLabel(state.storyRun) : "Série A";
       const rank = typeof getUserStoryRank === "function" ? getUserStoryRank(league) : 1;
       const userRow = (league?.teams || []).find((tm) => tm.isUser) || { pts: 0 };
-      const resTxt = st.won ? "Vitória na Série A!" : st.isDraw ? "Empate na Série A!" : `Derrota para ${st.oppTeam.name}`;
+      const resTxt = st.won ? `Vitória na ${divLbl}!` : st.isDraw ? `Empate na ${divLbl}!` : `Derrota para ${st.oppTeam.name}`;
       const nextStage = t.stages[t.stageIndex + 1];
       if (nextStage) {
         postMatchBarHTML = `
@@ -1353,8 +1504,8 @@ function renderTournamentScreen() {
         postMatchBarHTML = `
           <div class="match-finish-bar ${rank <= 2 ? "is-win" : rank <= 4 ? "" : "is-loss"}">
             <div>
-              <strong>Fim da Série A Inazuma! ${rank}º lugar (${userRow.pts || 0} pts)</strong>
-              <span>Todas as 9 rodadas concluídas. Confira suas notas finais e premiação da temporada!</span>
+              <strong>Fim da ${divLbl} Inazuma! ${rank}º lugar (${userRow.pts || 0} pts)</strong>
+              <span>Todas as 9 rodadas concluídas. Confira premiação, acessos e próximo ano!</span>
             </div>
             <button class="ie-cmd-btn ie-cmd-gold" id="btn-view-run-results">
               <span>Ver Classificação Final &amp; Premiação →</span>
