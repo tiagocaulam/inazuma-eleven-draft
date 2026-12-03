@@ -4,6 +4,7 @@
 function renderHeaderAndBonds() {
   const inPrep = Boolean(state.phase === "tournament" && state.tournament?.prep);
   document.body?.classList?.toggle("phase-menu", state.phase === "menu");
+  document.body?.classList?.toggle("phase-draft", state.phase === "draft");
   document.body?.classList?.toggle("phase-tournament", state.phase === "tournament");
   document.body?.classList?.toggle("phase-prep", inPrep);
   const mainScreenEl = document.getElementById("main-screen-container");
@@ -85,7 +86,9 @@ function renderHeaderAndBonds() {
   headerWrap.style.display = "flex";
   const stats = calcSquadStats();
   const pwrEl = document.getElementById("val-power");
-  const pwrPillSmall = document.getElementById("lbl-hud-power") || (typeof pwrEl?.closest === "function" ? pwrEl.closest(".ovr-pill")?.querySelector("small") : null);
+  const pwrPill = pwrEl && typeof pwrEl.closest === "function" ? pwrEl.closest(".ovr-pill") : null;
+  if (pwrPill) pwrPill.style.display = isStory ? "none" : "";
+  const pwrPillSmall = document.getElementById("lbl-hud-power") || (pwrPill ? pwrPill.querySelector("small") : null);
   if (pwrPillSmall) {
     pwrPillSmall.textContent = isStory ? "OVR MÉDIO" : "PODER FINAL";
   }
@@ -674,7 +677,6 @@ function renderDraftScreen() {
       : "";
 
     const placingCoreHTML = `
-      ${draftTabsBarHTML}
       <div class="placing-banner">
         ${
           sel
@@ -714,10 +716,10 @@ function renderDraftScreen() {
 
       ${buildPitchHTML()}
     `;
-    container.innerHTML =
-      typeof wrapStoryClipboardHTML === "function"
-        ? wrapStoryClipboardHTML(placingCoreHTML, `PRANCHETA TÁTICA • ESCALANDO ${pickedCount + 1}/11 · MODO HISTÓRIA (WIP)`)
-        : placingCoreHTML;
+    const wrappedPlacing = typeof wrapStoryClipboardHTML === "function"
+      ? wrapStoryClipboardHTML(placingCoreHTML, `PRANCHETA TÁTICA • ESCALANDO ${pickedCount + 1}/11 · MODO HISTÓRIA`)
+      : placingCoreHTML;
+    container.innerHTML = `${draftTabsBarHTML}${wrappedPlacing}`;
 
     const backToTeamBtn = document.getElementById("btn-back-to-team");
     if (backToTeamBtn) {

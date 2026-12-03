@@ -1220,7 +1220,7 @@ function startStorySerieACampaign() {
 
   if (!state.storyRun) initFreshStoryIntroState();
   state.storyRun.schemaVersion = 2;
-  state.storyRun.phase = "PRESEASON";
+  state.storyRun.phase = "SERIE_A";
   state.storyRun.seasonNumber = 1;
   state.storyRun.division = "SERIE_B";
   state.storyRun.activeTableTab = "SERIE_B";
@@ -1242,25 +1242,7 @@ function startStorySerieACampaign() {
     physioRefs: []
   };
   state.storyRun.trainingProgress = { keshin: {}, move: {}, coop: {} };
-  state.storyRun.preseason = {
-    dayIndex: 0,
-    maxDays: 3,
-    actionsLeft: 3,
-    maxActionsPerDay: 3,
-    friendlyPlayedToday: false,
-    lastFriendlySummary: null,
-    dayDialogueSeen: {},
-    lastDialogueReaction: null,
-    completedDays: 0,
-    viewPhase: "MAP",
-    pickingFriendly: false,
-    lastReport: null,
-    teamChats: [],
-    inazapOpen: false,
-    activeChatId: null,
-    log: [],
-    friendlyClubs
-  };
+  state.storyRun.preseason = null;
   state.storyRun.newsIssues = [];
   state.storyRun.unreadNews = 0;
   state.storyRun.activeNewsIdx = 0;
@@ -1284,21 +1266,31 @@ function startStorySerieACampaign() {
     stages
   };
 
-  if (typeof ensureStoryPreseasonDayChat === "function") {
-    ensureStoryPreseasonDayChat(1, state.storyRun, state.tournament);
-  }
   if (typeof generateStoryIntroInaNews === "function") {
     generateStoryIntroInaNews(state.storyRun);
+  }
+  if (typeof openBetweenMatchPrep === "function") {
+    openBetweenMatchPrep(0);
+    if (state.tournament?.prep) {
+      state.tournament.prep.restUsedThisRound = false;
+      const day1Chat = typeof buildStoryDayInaZapChat === "function"
+        ? buildStoryDayInaZapChat(1, state.storyRun, state.tournament, "story_day1_intro")
+        : null;
+      if (day1Chat) {
+        state.tournament.prep.teamChats = [day1Chat];
+        state.tournament.prep.activeChatId = day1Chat.id;
+      }
+    }
   }
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
   renderMainScreen();
   const r1Opp = state.tournament?.stages?.[0]?.oppTeam?.name || "Série B";
   showStoryDaySplashModal({
-    key: "PRESEASON_DAY_1",
+    key: "SEASON_1_DAY_1",
     day: 1,
-    tag: "ANO 1 · SÉRIE B · PRÉ-TEMPORADA",
-    title: "Pré-Temporada · Dia 1 de 3",
-    subtitle: `Prepare seu elenco no mapa antes da estreia na Série B contra ${r1Opp}! Use o InaZap sem gastar ações.`
+    tag: "ANO 1 · SÉRIE B · DIA 1",
+    title: "Dia 1 • Centro de Inazuma",
+    subtitle: `Faltam 3 dias para enfrentar ${r1Opp} na estreia (Dia 4)! Configure sua rotina no mapa e converse no InaZap.`
   });
 }
 
@@ -2666,11 +2658,8 @@ function storyMonthDayToAbsDay(month, day) {
 function buildStorySeasonCalendarSchedule(sr = state.storyRun) {
   const divLabel = getStoryActiveDivisionLabel(sr);
   const events = [
-    { absDay: 1, month: 1, day: 1, kind: "PRESEASON", label: "Pré-Temp. Dia 1", badge: "CT" },
-    { absDay: 2, month: 1, day: 2, kind: "PRESEASON", label: "Pré-Temp. Dia 2", badge: "CT" },
-    { absDay: 3, month: 1, day: 3, kind: "PRESEASON", label: "Pré-Temp. Dia 3", badge: "CT" },
-    { absDay: 6, month: 1, day: 6, kind: "LEAGUE", roundIdx: 0, label: `R1 · ${divLabel}`, badge: "LIGA" },
-    { absDay: 10, month: 1, day: 10, kind: "LEAGUE", roundIdx: 1, label: `R2 · ${divLabel}`, badge: "LIGA" },
+    { absDay: 4, month: 1, day: 4, kind: "LEAGUE", roundIdx: 0, label: `R1 · ${divLabel}`, badge: "LIGA" },
+    { absDay: 8, month: 1, day: 8, kind: "LEAGUE", roundIdx: 1, label: `R2 · ${divLabel}`, badge: "LIGA" },
     { absDay: 14, month: 1, day: 14, kind: "CUP", cupRoundIdx: 0, label: "Copa · Oitavas", badge: "COPA" },
     { absDay: 18, month: 1, day: 18, kind: "LEAGUE", roundIdx: 2, label: `R3 · ${divLabel}`, badge: "LIGA" },
     { absDay: 22, month: 1, day: 22, kind: "LEAGUE", roundIdx: 3, label: `R4 · ${divLabel}`, badge: "LIGA" },
@@ -3587,6 +3576,7 @@ function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
       actionsLeft: 2,
       maxActions: 2,
       activeLoc: null,
+      subLoc: null,
       pickMode: null,
       targetPlayerRef: null,
       secretEditSlotIdx: null,
@@ -3599,6 +3589,7 @@ function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
       encounterDone: false,
       encounterData: null,
       lastDayReport: null,
+      lastActionResult: null,
       lastResultMsg: null,
       log: []
     };
@@ -3606,6 +3597,7 @@ function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
     const m = t.prep.storyMgr;
     if (!m.shopOffer || !Array.isArray(m.shopOffer.items)) m.shopOffer = buildStoryShopPromoOffer(sr);
     if (m.activeLoc === undefined) m.activeLoc = null;
+    if (m.subLoc === undefined) m.subLoc = null;
   }
   return t.prep.storyMgr;
 }
@@ -3938,6 +3930,8 @@ function executeStoryManagerAction(actionKey, subKey = null) {
       mgr.encounterData = buildStoryCityRivalEncounterData(nextStage, sr);
     }
     mgr.activeLoc = loc;
+    mgr.subLoc = null;
+    mgr.lastActionResult = null;
     mgr.pickMode = "LOC";
     mgr.secretEditSlotIdx = null;
     mgr.secretTempPlayerRef = null;
@@ -3947,10 +3941,58 @@ function executeStoryManagerAction(actionKey, subKey = null) {
     return;
   }
 
-  if (actionKey === "day_report_close") {
+  if (actionKey === "open_subloc") {
+    mgr.subLoc = subKey || null;
+    if (mgr.activeLoc === "inabikari" && mgr.subLoc === "move" && !["SH", "OF", "DF", "GK"].includes(mgr.inabikariMoveCat)) {
+      mgr.inabikariMoveCat = "SH";
+    }
+    renderTournamentScreen();
+    return;
+  }
+
+  if (actionKey === "back_subloc") {
+    mgr.subLoc = null;
+    mgr.shopSelectedItemId = null;
+    renderTournamentScreen();
+    return;
+  }
+
+  if (actionKey === "action_result_close" || actionKey === "day_report_close") {
     mgr.activeLoc = null;
+    mgr.subLoc = null;
+    mgr.lastActionResult = null;
     mgr.pickMode = null;
     t.prep.phase = "CHOOSE_LOC";
+    renderTournamentScreen();
+    return;
+  }
+
+  if (actionKey === "secret_assign_keshin" || actionKey === "secret_assign_move") {
+    const ref = subKey;
+    const targetKind = actionKey === "secret_assign_keshin" ? "keshin" : "move";
+    const moveCat = mgr.inabikariMoveCat || "SH";
+    const resolved = resolveStoryRosterRef(ref, sr);
+    if (!resolved) return;
+    const existingIdx = rt.secretSlots.findIndex((s) => s.playerRef === ref);
+    if (existingIdx >= 0) {
+      if (rt.secretSlots[existingIdx].kind === targetKind && (targetKind !== "move" || rt.secretSlots[existingIdx].moveCat === moveCat)) {
+        rt.secretSlots.splice(existingIdx, 1);
+      } else {
+        if (targetKind === "keshin" && resolved.player?.keshin) return;
+        rt.secretSlots[existingIdx].kind = targetKind;
+        rt.secretSlots[existingIdx].moveCat = moveCat;
+      }
+    } else {
+      if (targetKind === "keshin" && resolved.player?.keshin) return;
+      if (rt.secretSlots.length >= 2) {
+        mgr.lastResultMsg = "As 2 vagas individuais já estão ocupadas! Remova uma para trocar.";
+        renderTournamentScreen();
+        return;
+      }
+      assignPlayerToRoutineBucket(sr, ref, "secret");
+      rt.secretSlots.push({ playerRef: ref, kind: targetKind, moveCat });
+    }
+    if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
     renderTournamentScreen();
     return;
   }
@@ -4025,11 +4067,18 @@ function executeStoryManagerAction(actionKey, subKey = null) {
   }
 
   if (actionKey === "secret_cat") {
-    const idx = Math.max(0, Math.min(1, Number(mgr.secretEditSlotIdx ?? 0)));
-    const slot = rt.secretSlots[idx];
-    if (slot && ["SH", "OF", "DF", "GK"].includes(subKey)) {
-      slot.moveCat = subKey;
-      slot.kind = "move";
+    if (["SH", "OF", "DF", "GK"].includes(subKey)) {
+      mgr.inabikariMoveCat = subKey;
+      const idx = Math.max(0, Math.min(1, Number(mgr.secretEditSlotIdx ?? 0)));
+      const slot = rt.secretSlots[idx];
+      if (slot && mgr.subLoc !== "move") {
+        slot.moveCat = subKey;
+        slot.kind = "move";
+      } else {
+        rt.secretSlots.forEach((sl) => {
+          if (sl.kind === "move" && mgr.subLoc === "move") sl.moveCat = sl.moveCat || subKey;
+        });
+      }
     }
     if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
     renderTournamentScreen();
@@ -4080,7 +4129,8 @@ function executeStoryManagerAction(actionKey, subKey = null) {
 
   if (actionKey === "shop_item") {
     if (mgr.shopOffer?.claimed) return;
-    mgr.shopSelectedItemId = mgr.shopSelectedItemId === subKey ? null : subKey;
+    mgr.shopSelectedItemId = subKey;
+    mgr.subLoc = "shop_player";
     renderTournamentScreen();
     return;
   }
@@ -4096,7 +4146,24 @@ function executeStoryManagerAction(actionKey, subKey = null) {
     mgr.shopOffer.claimedBy = target.player.name;
     mgr.shopOffer.claimedItemTitle = itemDef.title;
     mgr.shopSelectedItemId = null;
-    mgr.lastResultMsg = `Loja de Inazuma: ${target.player.name} equipou ${itemDef.title} (${itemDef.desc})!`;
+    mgr.subLoc = null;
+    mgr.activeLoc = "action_result";
+    mgr.pickMode = "LOC";
+    t.prep.phase = "STORY_MGR_PICK";
+    mgr.lastActionResult = {
+      tag: "LOJA DE INAZUMA",
+      title: `${itemDef.title} Equipado!`,
+      icon: (itemDef.iconKey && UI[itemDef.iconKey]) || UI.itemShoesLegend || "",
+      subtitle: `${target.player.name} recebeu ${itemDef.desc}`,
+      players: [{
+        name: target.player.name,
+        role: target.role,
+        sprite: getPlayerFormSprite(target.player, target.role),
+        badge: itemDef.title,
+        sub: itemDef.desc
+      }]
+    };
+    mgr.lastResultMsg = `Loja: ${target.player.name} equipou ${itemDef.title}.`;
     mgr.log.unshift(mgr.lastResultMsg);
     if (mgr.log.length > 8) mgr.log = mgr.log.slice(0, 8);
     if (typeof playSfx === "function") playSfx("prep_reward");
@@ -4259,20 +4326,40 @@ function executeStoryManagerAction(actionKey, subKey = null) {
     const starterPool = shuffleStoryCopy(allEntriesOrFresh(sr).filter((e) => !e.isBench));
     const chosen = [...benchEntries, ...starterPool].slice(0, 5);
     let lvlUps = 0;
-    chosen.forEach((e) => {
+    const playerCards = chosen.map((e) => {
+      const xpAdd = e.isBench ? 125 : 95;
+      const condBefore = typeof getPlayerCondition === "function" ? getPlayerCondition(e.player) : 100;
+      let levelsGained = 0;
       if (typeof gainPlayerXp === "function") {
-        const r = gainPlayerXp(e.player, e.isBench ? 125 : 95, e.role);
-        lvlUps += r?.levelsGained || 0;
+        const r = gainPlayerXp(e.player, xpAdd, e.role);
+        levelsGained = r?.levelsGained || 0;
+        lvlUps += levelsGained;
       }
       if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(e.player, -11);
+      const condAfter = typeof getPlayerCondition === "function" ? getPlayerCondition(e.player) : condBefore;
+      return {
+        name: e.player.name,
+        role: e.role,
+        sprite: getPlayerFormSprite(e.player, e.role),
+        badge: `+${xpAdd} XP${levelsGained > 0 ? ` · Nv.${getPlayerLevel(e.player)}!` : ""}`,
+        sub: `Energia ${condBefore}% → ${condAfter}%`
+      };
     });
     t.prepBonuses.chem = Math.min(25, (t.prepBonuses.chem || 0) + 2);
     if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
     mgr.scrim5v5DoneToday = true;
-    mgr.activeLoc = null;
-    mgr.pickMode = null;
-    t.prep.phase = "CHOOSE_LOC";
-    mgr.lastResultMsg = `Coletivo 5x5 no Campinho: ${chosen.map((c) => c.player.name).join(", ")} ganharam +95/+125 XP e +2% Química${lvlUps > 0 ? ` (${lvlUps} evolução)` : ""}!`;
+    mgr.activeLoc = "action_result";
+    mgr.subLoc = null;
+    mgr.pickMode = "LOC";
+    t.prep.phase = "STORY_MGR_PICK";
+    mgr.lastActionResult = {
+      tag: "CAMPINHO 5×5 INTERNO",
+      title: `Coletivo Concluído! (+2% Química${lvlUps > 0 ? ` · ${lvlUps} Evolução` : ""})`,
+      icon: UI.locRiverbank || UI.ffLogo || "",
+      subtitle: "Participantes que ganharam ritmo e experiência:",
+      players: playerCards
+    };
+    mgr.lastResultMsg = `Coletivo 5×5: ${chosen.length} atletas evoluíram (+2% Química).`;
     mgr.log.unshift(mgr.lastResultMsg);
   } else if (actionKey === "tactic_do") {
     const tacMap = {
@@ -4285,6 +4372,7 @@ function executeStoryManagerAction(actionKey, subKey = null) {
     t.storyNextMatchPrepBonus = { ...bonus };
     t.prepBonuses.chem = Math.min(25, (t.prepBonuses.chem || 0) + 1);
     mgr.activeLoc = null;
+    mgr.subLoc = null;
     mgr.pickMode = null;
     t.prep.phase = "CHOOSE_LOC";
     mgr.lastResultMsg = `Sala Tática: ${bonus.label} definido para o próximo confronto!`;
@@ -4295,17 +4383,27 @@ function executeStoryManagerAction(actionKey, subKey = null) {
       renderTournamentScreen();
       return;
     }
+    const eBefore = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
     getAllStoryRosterEntries(sr).forEach((e) => {
       if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(e.player, 20);
       e.player.fatigueLoad = Math.max(0, (Number(e.player.fatigueLoad) || 0) - 10);
     });
     if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
+    const eAfter = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
     t.nextMatchEnergyMul = 0.85;
     mgr.hibikiUsedThisCycle = true;
-    mgr.activeLoc = null;
-    mgr.pickMode = null;
-    t.prep.phase = "CHOOSE_LOC";
-    mgr.lastResultMsg = "Lanchonete do Hibiki: +20% Energia no elenco e -15% desgaste no próximo jogo!";
+    mgr.activeLoc = "action_result";
+    mgr.subLoc = null;
+    mgr.pickMode = "LOC";
+    t.prep.phase = "STORY_MGR_PICK";
+    mgr.lastActionResult = {
+      tag: "LANCHONETE RAIRAIKEN",
+      title: "Lanche do Mestre Hibiki Servido!",
+      icon: UI.onigiriIcon || UI.tpPendant || "",
+      subtitle: `Energia do elenco: ${eBefore}% → ${eAfter}% · -15% desgaste no próximo jogo!`,
+      players: []
+    };
+    mgr.lastResultMsg = `Hibiki: Energia ${eBefore}% → ${eAfter}% (-15% desgaste no próximo jogo).`;
     mgr.log.unshift(mgr.lastResultMsg);
   } else if (actionKey === "physio") {
     const healed = typeof healStoryInjuriesBy === "function" ? healStoryInjuriesBy(1) : [];
@@ -4398,93 +4496,93 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
   const encStar = showRivalEncounter ? findStoryRivalStarPlayer(nextStage?.oppTeam) : null;
   const encRiv = showRivalEncounter ? getStoryRivalryInfo(nextStage?.oppTeam?.id, sr) : null;
 
-  const focusShort = { all: "Time Todo", attack: "Ataque", midfield: "Meio", defense: "Defesa", gk: "Goleiro" }[rt.teamFocus] || "Time Todo";
-  const intShort = { light: "Leve", normal: "Padrão", heavy: "Pesado" }[rt.teamIntensity] || "Padrão";
+  const focusShort = { all: "Geral", attack: "Ataque", midfield: "Meio", defense: "Defesa", gk: "Goleiro" }[rt.teamFocus] || "Geral";
   const coopN = rt.coopTraining.playerRefs.length;
-  const tacLbl = t.storyNextMatchPrepBonus?.label ? t.storyNextMatchPrepBonus.label.split("(")[0].trim() : "Sem plano";
+  const teamEnergy = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
+  const eCls = teamEnergy >= 70 ? "is-high" : teamEnergy >= 45 ? "is-mid" : "is-low";
 
   const mapPins = [
     {
-      id: "ct",
-      label: "Centro de Treino",
-      mapX: 74,
-      mapY: 63,
-      badgeIcon: UI.iconSpecialTrainVR || UI.formation || "",
-      subIcon: UI.manualSkill || "",
-      tag: `${focusShort} · ${intShort}`,
+      id: "dorm",
+      label: "Dormitório",
+      mapX: 17,
+      mapY: 25,
+      badgeIcon: UI.raimonEmblem || UI.iconDestVR || "",
+      subIcon: UI.tpPendant || "",
+      tag: `→D${md.day + 1}`,
       tagCls: "is-gain",
-      title: "Configurar foco coletivo do time por setor, intensidade e Sala Tática"
-    },
-    {
-      id: "inabikari",
-      label: "Centro Inabikari",
-      mapX: 82,
-      mapY: 31,
-      badgeIcon: UI.iconSecretTrain || UI.keshinPegasus || UI.keshinIcon || "",
-      subIcon: UI.keshinCoin || UI.manualInazuma || "",
-      tag: `Ind ${rt.secretSlots.length}/2 · Conj ${coopN >= 2 ? `${coopN}J ${rt.coopTraining.moveCat}` : coopN === 1 ? "1/2+" : "Off"}`,
-      tagCls: (rt.secretSlots.length > 0 || coopN >= 2) ? "is-cost" : "is-gain",
-      title: "Treino Secreto: 2 vagas individuais (Incorporação/Técnica) + Laboratório de Conjunta (até 3 jogadores)"
-    },
-    {
-      id: "riverbank",
-      label: "Campinho 5×5",
-      mapX: 25,
-      mapY: 68,
-      badgeIcon: UI.locRiverbank || UI.ffLogo || "",
-      subIcon: UI.iconBattleVR || "",
-      tag: mgr.freeAgent5v5DoneThisCycle ? "Coletivo 5×5" : "5×5 + Peneira",
-      tagCls: "is-gain",
-      title: "Campinho da Margem do Rio: Coletivo 5×5 para reservas ou Peneira de Agentes Livres"
-    },
-    {
-      id: "shop",
-      label: "Loja de Inazuma",
-      mapX: 50,
-      mapY: 46,
-      badgeIcon: UI.iconShopBag || UI.itemShoesLegend || "",
-      subIcon: UI.iconShopBoots || UI.itemShoesThunder || "",
-      tag: mgr.shopOffer?.claimed ? "Resgatado ✓" : "3 Itens Promo",
-      tagCls: mgr.shopOffer?.claimed ? "is-gain" : "is-gain",
-      title: "Vitrine Promocional: selecione 1 equipamento e equipe em qualquer titular ou reserva"
+      extraCls: "is-rest-pin is-rest-open",
+      title: `Executar rotina e dormir para Dia ${md.day + 1}`
     },
     {
       id: "hibiki",
-      label: "Hibiki & Fisio",
-      mapX: 39,
-      mapY: 27,
+      label: "Hibiki & DM",
+      mapX: 48,
+      mapY: 23,
       badgeIcon: UI.onigiriIcon || UI.tpPendant || "",
       subIcon: UI.sportsDrink || "",
-      tag: injCnt > 0 ? `DM (${injCnt}) · Fisio ${rt.physioRefs.length}/2` : (mgr.hibikiUsedThisCycle ? `Fisio ${rt.physioRefs.length}/2` : "Lanche +20%"),
+      tag: injCnt > 0 ? `DM ${injCnt}` : (mgr.hibikiUsedThisCycle ? `Fisio ${rt.physioRefs.length}/2` : "+20%"),
       tagCls: "is-gain",
-      title: "Lanchonete do Hibiki (+20% Energia no elenco) & Fisioterapia individual (até 2 vagas)"
+      title: "Lanchonete do Hibiki & Fisioterapia / DM"
     },
     {
-      id: "dorm",
-      label: "Dormitório",
-      mapX: 16,
-      mapY: 38,
-      badgeIcon: UI.raimonEmblem || UI.iconDestVR || "",
-      subIcon: UI.tpPendant || "",
-      tag: `Virar Dia ${md.day}→${md.day + 1}`,
+      id: "inabikari",
+      label: "Inabikari",
+      mapX: 77,
+      mapY: 36,
+      badgeIcon: UI.iconSecretTrain || UI.keshinPegasus || UI.keshinIcon || "",
+      subIcon: UI.keshinCoin || UI.manualInazuma || "",
+      tag: `${rt.secretSlots.length}/2${coopN >= 2 ? ` +${coopN}J` : ""}`,
+      tagCls: (rt.secretSlots.length > 0 || coopN >= 2) ? "is-cost" : "is-gain",
+      title: "Centro Inabikari: Incorporação, Técnica Especial e Dupla/Trio"
+    },
+    {
+      id: "riverbank",
+      label: "Campinho",
+      mapX: 19,
+      mapY: 73,
+      badgeIcon: UI.locRiverbank || UI.ffLogo || "",
+      subIcon: UI.iconBattleVR || "",
+      tag: "5×5",
       tagCls: "is-gain",
-      extraCls: "is-rest-pin is-rest-open",
-      title: `Executar a rotina configurada hoje, descansar e avançar para o Dia ${md.day + 1}`
+      title: "Coletivo 5×5 Interno e Peneira de Agentes Livres"
+    },
+    {
+      id: "shop",
+      label: "Loja",
+      mapX: 50,
+      mapY: 73,
+      badgeIcon: UI.iconShopBag || UI.itemShoesLegend || "",
+      subIcon: UI.iconShopBoots || UI.itemShoesThunder || "",
+      tag: mgr.shopOffer?.claimed ? "✓" : "Promo",
+      tagCls: "is-gain",
+      title: "Equipamentos em promoção"
+    },
+    {
+      id: "ct",
+      label: "Treino",
+      mapX: 81,
+      mapY: 73,
+      badgeIcon: UI.iconSpecialTrainVR || UI.formation || "",
+      subIcon: UI.manualSkill || "",
+      tag: focusShort,
+      tagCls: "is-gain",
+      title: "Treino Coletivo por área e Sala Tática"
     }
   ];
 
   if (showRivalEncounter) {
     mapPins.push({
       id: "rival",
-      label: `Encontro: ${encStar?.player?.name || "Rival"}`,
-      mapX: 55,
-      mapY: 74,
+      label: encStar?.player?.name || "Rival",
+      mapX: 50,
+      mapY: 48,
       badgeIcon: encStar?.player ? getPlayerFormSprite(encStar.player, encStar.role || "FW") : (nextStage?.oppTeam?.emblem || ""),
       subIcon: nextStage?.oppTeam?.emblem || "",
-      tag: encRiv && encRiv.heat > 0 ? `⚔️ Calor ${encRiv.heat}` : "⚔️ Encontro",
+      tag: encRiv && encRiv.heat > 0 ? `⚔️ ${encRiv.heat}` : "⚔️",
       tagCls: "is-cost",
       extraCls: "has-city-plot",
-      title: `Evento livre na cidade contra ${nextStage.oppTeam.name}`
+      title: `Encontro na Cidade com ${nextStage.oppTeam.name}`
     });
   }
 
@@ -4492,43 +4590,28 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
 
   return `
     <div class="story-mgr-hub">
-      <div class="story-mgr-topcard">
-        <div>
-          <span class="story-wip-pill">MÊS ${md.month} · DIA ${md.day} · ${escapeHtml(getStorySeasonTag(sr))}</span>
-          <h3>Planejamento Diário • Inazuma</h3>
-          <p>Faltam <strong>${daysToGame} dia(s)</strong> para enfrentar <strong>${escapeHtml(nextStage?.oppTeam?.name || "o próximo rival")}</strong> (${escapeHtml(nextStage?.stageName || "")}). Configure seus locais no mapa e durma para executar o dia!</p>
+      <div class="story-compact-daybar">
+        <div class="scd-top">
+          <div class="scd-when">
+            <span class="story-wip-pill">MÊS ${md.month} · DIA ${md.day}</span>
+            <span class="scd-next-opp">${nextStage?.oppTeam?.emblem ? `<img src="${nextStage.oppTeam.emblem}" alt="" />` : ""}${escapeHtml(nextStage?.oppTeam?.name || "Rival")} <strong>(${daysToGame}d)</strong></span>
+          </div>
+          <span class="scd-energy ${eCls}" title="Energia Média do Time">⚡ ${teamEnergy}%</span>
         </div>
-        <div class="story-mgr-actions-box">
-          <button type="button" class="ie-cmd-btn ie-cmd-gold" data-story-mgr-action="sleep">
-            <span>Encerrar Dia ${md.day} e Dormir 🌙</span>
+        <div class="scd-actions">
+          <button type="button" class="ie-cmd-btn ie-cmd-gold scd-btn" data-story-mgr-action="sleep">
+            <span>🌙 Dormir (Dia ${md.day + 1})</span>
           </button>
-          <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-story-mgr-skip-matchday">
-            <span>Simular até o Jogo ⏭</span>
+          <button type="button" class="ie-cmd-btn ie-cmd-green scd-btn" id="btn-story-mgr-skip-matchday">
+            <span>⏭ Simular p/ Jogo</span>
           </button>
         </div>
       </div>
-
-      <div class="story-routine-bar">
-        <button type="button" class="srb-chip" data-story-mgr-loc="ct"><strong>CT:</strong> ${escapeHtml(focusShort)} (${escapeHtml(intShort)})</button>
-        <button type="button" class="srb-chip ${rt.secretSlots.length > 0 ? "is-active" : ""}" data-story-mgr-loc="inabikari"><strong>Inabikari:</strong> ${rt.secretSlots.length}/2 Ind · ${coopN >= 2 ? `${coopN}J Conj (${rt.coopTraining.moveCat})` : "Conj Off"}</button>
-        <button type="button" class="srb-chip ${rt.physioRefs.length > 0 ? "is-active" : ""}" data-story-mgr-loc="hibiki"><strong>Fisio:</strong> ${rt.physioRefs.length}/2</button>
-        <button type="button" class="srb-chip ${t.storyNextMatchPrepBonus ? "is-active" : ""}" data-story-mgr-loc="ct"><strong>Tática:</strong> ${escapeHtml(tacLbl)}</button>
-        ${!mgr.shopOffer?.claimed ? `<button type="button" class="srb-chip is-promo" data-story-mgr-loc="shop"><strong>Loja:</strong> Promoção Ativa</button>` : ""}
-      </div>
-
-      ${typeof buildTeamEnergyBarHTML === "function" ? buildTeamEnergyBarHTML(false) : ""}
 
       ${mapImgSrc ? `
-        <div class="prep-inazuma-map-stage has-beta-chat-fab">
-          <img class="prep-inazuma-map-img" src="${mapImgSrc}" alt="Mapa da Cidade de Inazuma" />
+        <div class="prep-inazuma-map-stage has-beta-chat-fab is-story-clean-map">
+          <img class="prep-inazuma-map-img" src="${mapImgSrc}" alt="Mapa de Inazuma" />
           <div class="prep-inazuma-map-shade"></div>
-          <div class="prep-map-header-tag">
-            <span>Mês ${md.month} · Dia ${md.day} • Toque em um local fixo para configurar</span>
-          </div>
-          <div class="prep-map-footer-tag">
-            ${UI.iconDestVR ? `<img src="${UI.iconDestVR}" alt="" />` : ""}
-            <span>Inazuma • Rotina Diária</span>
-          </div>
           ${mapPins.map((pin) => `
             <div class="prep-map-pin ${pin.extraCls || ""}" data-story-mgr-loc="${pin.id}" style="left:${pin.mapX}%; top:${pin.mapY}%;" title="${escapeHtmlAttr(pin.title)}">
               <div class="prep-map-pin-orb">
@@ -4541,14 +4624,12 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
           `).join("")}
           ${typeof buildInaZapMapFabHTML === "function"
             ? buildInaZapMapFabHTML(unreadMgrChats, {
-                title: "Abrir InaZap do elenco (sugestões de técnicas e entrosamento)",
+                title: "Abrir InaZap do elenco",
                 ariaLabel: `InaZap (${unreadMgrChats} pendentes)`
               })
             : ""}
         </div>
       ` : ""}
-
-      ${mgr?.lastResultMsg ? `<div class="story-mgr-notice">📋 ${escapeHtml(mgr.lastResultMsg)}</div>` : ""}
     </div>
   `;
 }
@@ -4560,18 +4641,56 @@ function buildStoryManagerPickHTML(t = state.tournament) {
   const curAbs = getStoryCurrentCalendarDay(sr);
   const md = absDayToStoryMonthDay(curAbs);
   const loc = mgr?.activeLoc || "ct";
+  const subLoc = mgr?.subLoc || null;
   const allEntries = getAllStoryRosterEntries(sr);
 
-  const backHead = (eyebrow, title, sub) => `
+  const backHead = (eyebrow, title, sub, useSubBack = false) => `
     <div class="story-mgr-pick-head">
       <div>
         <span class="story-wip-pill">${escapeHtml(eyebrow)}</span>
         <h3>${escapeHtml(title)}</h3>
-        <p>${escapeHtml(sub)}</p>
+        ${sub ? `<p>${escapeHtml(sub)}</p>` : ""}
       </div>
-      <button type="button" class="ie-cmd-btn" id="btn-story-mgr-back" style="background:#334155;"><span>← Mapa de Inazuma</span></button>
+      <button type="button" class="ie-cmd-btn" id="${useSubBack ? "btn-story-subloc-back" : "btn-story-mgr-back"}" style="background:#334155;"><span>${useSubBack ? "← Voltar" : "← Mapa de Inazuma"}</span></button>
     </div>
   `;
+
+  if (loc === "action_result" && mgr.lastActionResult) {
+    const res = mgr.lastActionResult;
+    return `
+      <div class="story-mgr-pick-wrap">
+        <div class="story-action-result-card">
+          <div class="sar-head">
+            ${res.icon ? `<img class="sar-icon" src="${res.icon}" alt="" />` : ""}
+            <div>
+              <span class="story-wip-pill">${escapeHtml(res.tag)}</span>
+              <h3>${escapeHtml(res.title)}</h3>
+              ${res.subtitle ? `<p>${escapeHtml(res.subtitle)}</p>` : ""}
+            </div>
+          </div>
+          ${Array.isArray(res.players) && res.players.length > 0 ? `
+            <div class="sar-player-grid">
+              ${res.players.map((pl) => `
+                <div class="sar-player-row">
+                  <img class="sar-p-avatar" src="${pl.sprite || ""}" alt="${escapeHtmlAttr(pl.name)}" />
+                  <div class="sar-p-info">
+                    <strong>${escapeHtml(pl.role)} · ${escapeHtml(pl.name)}</strong>
+                    <span>${escapeHtml(pl.sub || "")}</span>
+                  </div>
+                  <span class="sar-p-badge">${escapeHtml(pl.badge || "")}</span>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+          <div class="sdr-footer-actions">
+            <button type="button" class="ie-cmd-btn ie-cmd-green" data-story-action-result-close="1">
+              <span>Continuar no Mapa ▶</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
 
   if (loc === "day_report" && mgr.lastDayReport) {
     const rep = mgr.lastDayReport;
@@ -4580,7 +4699,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
         <div class="story-day-report-card">
           <span class="story-wip-pill">VIRADA DE DIA · MÊS ${rep.toMonth}</span>
           <h3>Dia ${rep.fromDay} Concluído → Dia ${rep.toDay} Amanheceu!</h3>
-          <p class="sdr-energy-line">Energia Média do Elenco: <strong>${rep.energyBefore}%</strong> → <strong style="color:${rep.energyAfter >= 70 ? "#4ade80" : rep.energyAfter >= 48 ? "#facc15" : "#f87171"};">${rep.energyAfter}%</strong></p>
+          <p class="sdr-energy-line">Energia Média: <strong style="color:${rep.energyAfter >= 70 ? "#4ade80" : rep.energyAfter >= 48 ? "#facc15" : "#f87171"};">${rep.energyBefore}% → ${rep.energyAfter}%</strong></p>
 
           <div class="sdr-blocks-grid">
             <div class="sdr-block">
@@ -4588,7 +4707,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
                 ${UI.iconSpecialTrainVR ? `<img src="${UI.iconSpecialTrainVR}" alt="" />` : ""}
                 <strong>Treino Coletivo (${escapeHtml(rep.focusLabel)} · ${escapeHtml(rep.intensityLabel)})</strong>
               </div>
-              <p>${rep.levelUps.length > 0 ? `Subiram de nível: <strong>${rep.levelUps.map((u) => `${escapeHtml(u.name)} (Nv.${u.toLvl})`).join(", ")}</strong>` : "Evolução de atributos e XP aplicada ao elenco."}</p>
+              <p>${rep.levelUps.length > 0 ? `Subiram de nível: <strong>${rep.levelUps.map((u) => `${escapeHtml(u.name)} (Nv.${u.toLvl})`).join(", ")}</strong>` : "XP e atributos aplicados ao elenco."}</p>
             </div>
 
             ${rep.secretOutcomes.length > 0 ? `
@@ -4605,7 +4724,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
               <div class="sdr-block">
                 <div class="sdr-bhead">
                   ${UI.manualSkill ? `<img src="${UI.manualSkill}" alt="" />` : ""}
-                  <strong>Laboratório de Técnica Conjunta (${escapeHtml(rep.coopOutcome.cat)})</strong>
+                  <strong>Técnica Conjunta (${escapeHtml(rep.coopOutcome.cat)})</strong>
                 </div>
                 <p><strong>${rep.coopOutcome.names.map((n) => escapeHtml(n)).join(" + ")}:</strong> ${escapeHtml(rep.coopOutcome.detail)}</p>
               </div>
@@ -4615,7 +4734,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
               <div class="sdr-block">
                 <div class="sdr-bhead">
                   ${UI.tpPendant ? `<img src="${UI.tpPendant}" alt="" />` : ""}
-                  <strong>Fisioterapia &amp; Departamento Médico</strong>
+                  <strong>Fisioterapia &amp; DM</strong>
                 </div>
                 ${rep.physioNotes.length > 0 ? `<p>${rep.physioNotes.map((x) => escapeHtml(x)).join(", ")}</p>` : ""}
                 ${rep.healedDm.length > 0 ? `<p>Liberados do DM: <strong>${rep.healedDm.map((x) => escapeHtml(x)).join(", ")}</strong></p>` : ""}
@@ -4635,28 +4754,21 @@ function buildStoryManagerPickHTML(t = state.tournament) {
 
   if (loc === "ct") {
     const areas = [
-      { k: "all", tag: "ELENCO TODO", t: "Time Todo · Base", d: "+1 FIS/VEL · +40 XP no elenco", ico: UI.formation || UI.iconSpecialTrainVR || "" },
-      { k: "attack", tag: "ATAQUE (FW)", t: "Finalização & Arrancada", d: "+FOR/+VEL e XP dobrado nos Atacantes", ico: UI.iconShoesShoot || UI.itemShoesLegend || UI.iconBattleVR || "" },
-      { k: "midfield", tag: "MEIO (MF)", t: "Armação & Posse", d: "+TEC/+VEL e XP dobrado nos Meias", ico: UI.manualSkill || UI.formation || "" },
-      { k: "defense", tag: "DEFESA (DF)", t: "Marcação & Cobertura", d: "+DEF/+FIS e XP dobrado nos Defensores", ico: UI.itemSpikeBlock || UI.steelTowerIcon || "" },
-      { k: "gk", tag: "GOLEIRO (GK)", t: "Reflexos & Saída", d: "+DEF/+FIS e XP focado no Goleiro", ico: UI.itemGloveLegend || UI.itemGloveRaimon || "" }
+      { k: "all", tag: "GERAL", t: "Time Todo · Base", d: "+FIS/+VEL e +40 XP", ico: UI.formation || UI.iconSpecialTrainVR || "" },
+      { k: "attack", tag: "ATAQUE", t: "Finalização (FW)", d: "+FOR/+VEL nos Atacantes", ico: UI.iconShoesShoot || UI.itemShoesLegend || UI.iconBattleVR || "" },
+      { k: "midfield", tag: "MEIO", t: "Armação (MF)", d: "+TEC/+VEL nos Meias", ico: UI.manualSkill || UI.formation || "" },
+      { k: "defense", tag: "DEFESA", t: "Marcação (DF)", d: "+DEF/+FIS nos Defensores", ico: UI.itemSpikeBlock || UI.steelTowerIcon || "" },
+      { k: "gk", tag: "GOLEIRO", t: "Reflexos (GK)", d: "+DEF/+FIS no Goleiro", ico: UI.itemGloveLegend || UI.itemGloveRaimon || "" }
     ];
-    const ints = [
-      { k: "light", t: "Leve (-4% Energia)", d: "Ritmo solto (0.65× ganho)" },
-      { k: "normal", t: "Padrão (-9% Energia)", d: "Equilibrado (1.0× ganho)" },
-      { k: "heavy", t: "Pesado (-15% Energia)", d: "Alta carga (1.35× XP + 2× Status)" }
-    ];
-    const tactics = [
-      { k: "atq", tag: "ATAQUE", t: "Pressão Ofensiva", d: "+3 ATQ só na próxima partida", ico: UI.iconBattleVR || UI.itemShoesLegend || "" },
-      { k: "mei", tag: "MEIO", t: "Controle de Posse", d: "+3 MEI só na próxima partida", ico: UI.formation || UI.manualSkill || "" },
-      { k: "def", tag: "DEFESA", t: "Ferrolho Compacto", d: "+3 DEF só na próxima partida", ico: UI.steelTowerIcon || UI.itemSpikeBlock || "" },
-      { k: "all", tag: "GERAL", t: "Leitura Completa", d: "+1 ATQ/MEI/DEF + 1% Química", ico: UI.captain || UI.ffLogo || "" }
-    ];
-    return `
-      <div class="story-mgr-pick-wrap">
-        ${backHead("CENTRO DE TREINO (CT)", `Rotina Coletiva · Mês ${md.month}, Dia ${md.day}`, "Configure livremente sem limite de ações. Será executado ao dormir no Dormitório.")}
-        <div class="story-inabikari-section">
-          <div class="sis-head"><strong>1. Área Prioritária do Elenco</strong><span>Ativo: ${escapeHtml(areas.find((a) => a.k === rt.teamFocus)?.t || "Time Todo")}</span></div>
+    if (subLoc === "drill") {
+      const ints = [
+        { k: "light", t: "Leve (-4% Energia)", d: "0.65× XP/Status" },
+        { k: "normal", t: "Padrão (-9% Energia)", d: "1.0× XP/Status" },
+        { k: "heavy", t: "Pesado (-15% Energia)", d: "1.35× XP + 2× Status" }
+      ];
+      return `
+        <div class="story-mgr-pick-wrap">
+          ${backHead("CENTRO DE TREINO", "Foco Coletivo & Intensidade", "Escolha a área e carga para quando o dia virar.", true)}
           <div class="story-mgr-pick-grid">
             ${areas.map((a) => `
               <button type="button" class="story-mgr-pick-card has-ico ${rt.teamFocus === a.k ? "is-selected" : ""}" data-story-ct-focus="${a.k}">
@@ -4669,8 +4781,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
               </button>
             `).join("")}
           </div>
-          <div class="sis-head" style="margin-top:10px;"><strong>2. Intensidade do Treino Diário</strong></div>
-          <div class="story-ct-int-row">
+          <div class="story-ct-int-row" style="margin-top:12px;">
             ${ints.map((it) => `
               <button type="button" class="story-ct-int-btn ${rt.teamIntensity === it.k ? "is-selected" : ""}" data-story-ct-int="${it.k}">
                 <strong>${it.t}</strong>
@@ -4679,9 +4790,18 @@ function buildStoryManagerPickHTML(t = state.tournament) {
             `).join("")}
           </div>
         </div>
-
-        <div class="story-inabikari-section">
-          <div class="sis-head"><strong>3. Sala Tática (Bônus para o Próximo Jogo)</strong><span>${escapeHtml(t.storyNextMatchPrepBonus?.label || "Nenhum definido")}</span></div>
+      `;
+    }
+    if (subLoc === "tactics") {
+      const tactics = [
+        { k: "atq", tag: "ATAQUE", t: "Pressão Ofensiva", d: "+3 ATQ próximo jogo", ico: UI.iconBattleVR || UI.itemShoesLegend || "" },
+        { k: "mei", tag: "MEIO", t: "Controle de Posse", d: "+3 MEI próximo jogo", ico: UI.formation || UI.manualSkill || "" },
+        { k: "def", tag: "DEFESA", t: "Ferrolho Compacto", d: "+3 DEF próximo jogo", ico: UI.steelTowerIcon || UI.itemSpikeBlock || "" },
+        { k: "all", tag: "GERAL", t: "Equilíbrio Total", d: "+1 ATQ/MEI/DEF + Química", ico: UI.captain || UI.ffLogo || "" }
+      ];
+      return `
+        <div class="story-mgr-pick-wrap">
+          ${backHead("SALA TÁTICA", "Plano para o Próximo Jogo", t.storyNextMatchPrepBonus?.label || "Nenhum plano ativo ainda.", true)}
           <div class="story-mgr-pick-grid">
             ${tactics.map((tc) => `
               <button type="button" class="story-mgr-pick-card has-ico" data-story-mgr-tactic="${tc.k}">
@@ -4695,109 +4815,36 @@ function buildStoryManagerPickHTML(t = state.tournament) {
             `).join("")}
           </div>
         </div>
+      `;
+    }
+    return `
+      <div class="story-mgr-pick-wrap">
+        ${backHead("CENTRO DE TREINO", `Dia ${md.day} · Escolha uma Área`, "")}
+        <div class="story-loc-menu-grid">
+          <button type="button" class="story-mgr-pick-card has-ico" data-story-subloc="drill">
+            <img class="smp-card-ico" src="${UI.iconSpecialTrainVR || UI.formation || ""}" alt="" />
+            <div class="smp-card-body">
+              <span class="smc-tag">COLETIVO</span>
+              <strong>Treino do Elenco</strong>
+              <small>Ativo: ${escapeHtml(areas.find((a) => a.k === rt.teamFocus)?.t || "Geral")} (${rt.teamIntensity})</small>
+            </div>
+          </button>
+          <button type="button" class="story-mgr-pick-card has-ico" data-story-subloc="tactics">
+            <img class="smp-card-ico" src="${UI.formation || UI.manualSkill || ""}" alt="" />
+            <div class="smp-card-body">
+              <span class="smc-tag">ANÁLISE</span>
+              <strong>Sala Tática (1 Jogo)</strong>
+              <small>${escapeHtml(t.storyNextMatchPrepBonus?.label || "Definir plano para o próximo rival")}</small>
+            </div>
+          </button>
+        </div>
       </div>
     `;
   }
 
   if (loc === "inabikari") {
-    const editIdx = mgr.secretEditSlotIdx;
-    const renderSecretSlot = (idx) => {
-      const slot = rt.secretSlots[idx];
-      const entry = slot ? resolveStoryRosterRef(slot.playerRef, sr) : null;
-      if (!slot || !entry) {
-        return `
-          <div class="story-secret-slot-card is-empty">
-            <span class="smc-tag">VAGA INDIVIDUAL ${idx + 1}</span>
-            <strong>Livre para Designação</strong>
-            <small>Escolha um jogador para despertar Incorporação (Keshin), aprender Técnica Especial ou focar Status (-17% Energia/dia).</small>
-            <button type="button" class="ie-cmd-btn ie-cmd-blue" data-story-secret-open="${idx}"><span>+ Escalar Atleta</span></button>
-          </div>
-        `;
-      }
-      const p = entry.player;
-      const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100;
-      const pid = String(p.id || p.name);
-      const progVal = slot.kind === "keshin"
-        ? (Number(sr.trainingProgress.keshin[pid]) || 0)
-        : slot.kind === "move"
-        ? (Number(sr.trainingProgress.move[`${pid}:${slot.moveCat}`]) || 0)
-        : 0;
-      const goalTxt = slot.kind === "keshin"
-        ? `Despertar Incorporação (${progVal}%)`
-        : slot.kind === "move"
-        ? `Nova Técnica ${slot.moveCat} (${progVal}%)`
-        : "Treino Intensivo (+2 Status / +75 XP)";
-      return `
-        <div class="story-secret-slot-card ${editIdx === idx ? "is-editing" : ""}">
-          <div class="sssc-top">
-            <img class="sssc-avatar" src="${getPlayerFormSprite(p, entry.role)}" alt="${escapeHtmlAttr(p.name)}" />
-            <div style="min-width:0; flex:1;">
-              <span class="smc-tag">VAGA ${idx + 1} · ${entry.isBench ? "RESERVA" : entry.role}</span>
-              <strong>${escapeHtml(p.name)}</strong>
-              <small>${escapeHtml(goalTxt)} · Energia ${cond}%</small>
-            </div>
-          </div>
-          ${slot.kind !== "stat" ? `<div class="sssc-prog-bar"><span style="width:${Math.min(100, progVal)}%;"></span></div>` : ""}
-          <div class="sssc-actions">
-            <button type="button" class="ie-cmd-btn ie-cmd-blue" data-story-secret-open="${idx}"><span>Ajustar</span></button>
-            <button type="button" class="ie-cmd-btn" style="background:#7f1d1d;" data-story-secret-clear="${idx}"><span>Remover</span></button>
-          </div>
-        </div>
-      `;
-    };
-
-    const editingSlot = Number.isFinite(editIdx) ? rt.secretSlots[editIdx] : null;
-    const editingEntry = editingSlot ? resolveStoryRosterRef(editingSlot.playerRef, sr) : null;
-    const secretEditorHTML = Number.isFinite(editIdx) ? `
-      <div class="story-secret-editor">
-        <div class="sis-head">
-          <strong>Configurando Vaga Individual ${editIdx + 1}</strong>
-          <span>${editingEntry ? escapeHtml(editingEntry.player.name) : "Selecione o atleta abaixo"}</span>
-        </div>
-        ${editingEntry ? `
-          <div class="sse-meta-row">
-            <button type="button" class="story-ct-int-btn ${editingSlot.kind === "keshin" ? "is-selected" : ""}" ${editingEntry.player.keshin ? "disabled" : ""} data-story-secret-goal="keshin">
-              <strong>⚡ Despertar Incorporação</strong>
-              <small>${editingEntry.player.keshin ? `Já possui ${escapeHtml(editingEntry.player.keshin.name)}` : "~2–3 dias em alta intensidade"}</small>
-            </button>
-            <button type="button" class="story-ct-int-btn ${editingSlot.kind === "move" ? "is-selected" : ""}" data-story-secret-goal="move">
-              <strong>✨ Nova Técnica Especial</strong>
-              <small>Escolha o tipo abaixo (~1–2 dias)</small>
-            </button>
-            <button type="button" class="story-ct-int-btn ${editingSlot.kind === "stat" ? "is-selected" : ""}" data-story-secret-goal="stat">
-              <strong>🔥 Foco Intensivo (+Status)</strong>
-              <small>+2 Status + 75 XP diários</small>
-            </button>
-          </div>
-          ${editingSlot.kind === "move" ? `
-            <div class="sse-cat-row">
-              <span>Tipo de Técnica:</span>
-              ${["SH", "OF", "DF", "GK"].map((c) => `
-                <button type="button" class="story-stats-tab ${editingSlot.moveCat === c ? "is-active" : ""}" data-story-secret-cat="${c}">${c}</button>
-              `).join("")}
-            </div>
-          ` : ""}
-        ` : ""}
-        <div class="prep-pick-grid" style="margin-top:8px;">
-          ${allEntries.map((e) => {
-            const p = e.player;
-            const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100;
-            const isPickedHere = editingSlot?.playerRef === e.refKey;
-            return `
-              <button type="button" class="prep-pick-card ${isPickedHere ? "is-selected" : ""}" data-story-secret-player="${escapeHtmlAttr(e.refKey)}">
-                <img class="prep-pick-sprite" src="${getPlayerFormSprite(p, e.role)}" alt="${escapeHtmlAttr(p.name)}" />
-                <div style="text-align:left; min-width:0; flex:1;">
-                  <div style="font-size:0.76rem; font-weight:900; color:#fff;">${e.isBench ? "[RES] " : ""}${e.role} · ${escapeHtml(p.name)}</div>
-                  <div style="font-size:0.66rem; color:#93c5fd;">Energia ${cond}% ${p.keshin ? `· ⚡ ${escapeHtml(p.keshin.name)}` : "· Sem Keshin"}</div>
-                </div>
-              </button>
-            `;
-          }).join("")}
-        </div>
-      </div>
-    ` : "";
-
-    // Bloco 2 separado: Técnica Conjunta (2 ou 3 jogadores + tipo SH/OF/DF/GK)
+    const keshinCount = rt.secretSlots.filter((s) => s.kind === "keshin").length;
+    const moveCount = rt.secretSlots.filter((s) => s.kind === "move").length;
     const coopRefs = rt.coopTraining.playerRefs || [];
     const coopEntries = coopRefs.map((ref) => resolveStoryRosterRef(ref, sr)).filter(Boolean);
     const coopCat = rt.coopTraining.moveCat || "SH";
@@ -4805,49 +4852,92 @@ function buildStoryManagerPickHTML(t = state.tournament) {
     const coopKey = coopEntries.length >= 2 ? getStoryCoopProgressKey(coopEntries, coopCat) : "";
     const coopProg = coopKey ? (Number(sr.trainingProgress.coop[coopKey]) || 0) : 0;
 
-    return `
-      <div class="story-mgr-pick-wrap">
-        ${backHead("CENTRO INABIKARI", "Treino Secreto Individual & Técnica Conjunta", "Alto gasto individual de energia: administre o descanso ou os atletas entram exaustos no jogo!")}
-
-        <div class="story-inabikari-section">
-          <div class="sis-head">
-            <strong>1. Vagas Individuais: Incorporação (Keshin) ou Técnica Especial (${rt.secretSlots.length}/2)</strong>
-            <span>-17% Energia/dia por vaga</span>
+    if (subLoc === "keshin") {
+      return `
+        <div class="story-mgr-pick-wrap">
+          ${backHead("INABIKARI · INCORPORAÇÃO", `Despertar Keshin (${rt.secretSlots.length}/2 Vagas Individuais)`, "Alto desgaste (-17% Energia/dia). Clique para escalar ou remover atleta.", true)}
+          <div class="prep-pick-grid">
+            ${allEntries.map((e) => {
+              const p = e.player;
+              const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100;
+              const pid = String(p.id || p.name);
+              const prog = Number(sr.trainingProgress.keshin[pid]) || 0;
+              const activeSlot = rt.secretSlots.find((s) => s.playerRef === e.refKey && s.kind === "keshin");
+              const hasKeshin = Boolean(p.keshin);
+              return `
+                <button type="button" class="prep-pick-card ${activeSlot ? "is-selected" : ""}" ${hasKeshin ? "disabled" : ""} data-story-secret-assign-keshin="${escapeHtmlAttr(e.refKey)}">
+                  <img class="prep-pick-sprite" src="${getPlayerFormSprite(p, e.role)}" alt="${escapeHtmlAttr(p.name)}" />
+                  <div style="text-align:left; min-width:0; flex:1;">
+                    <div style="font-size:0.76rem; font-weight:900; color:#fff;">${activeSlot ? "✓ " : ""}${e.isBench ? "[RES] " : ""}${e.role} · ${escapeHtml(p.name)}</div>
+                    <div style="font-size:0.66rem; color:${hasKeshin ? "#4ade80" : "#93c5fd"};">${hasKeshin ? `⚡ ${escapeHtml(p.keshin.name)}` : `Energia ${cond}% · Sintonia ${prog}%`}</div>
+                  </div>
+                </button>
+              `;
+            }).join("")}
           </div>
-          <div class="story-secret-slots-grid">
-            ${renderSecretSlot(0)}
-            ${renderSecretSlot(1)}
-          </div>
-          ${secretEditorHTML}
         </div>
+      `;
+    }
 
-        <div class="story-inabikari-section is-coop">
-          <div class="sis-head">
-            <strong>2. Laboratório de Técnica Conjunta (Opção Separada · 2 ou 3 Jogadores)</strong>
-            <span>-15% Energia/dia · Risco de falha se cansados</span>
+    if (subLoc === "move") {
+      const activeCat = mgr.inabikariMoveCat || "SH";
+      return `
+        <div class="story-mgr-pick-wrap">
+          ${backHead("INABIKARI · TÉCNICA ESPECIAL", `Nova Hissatsu (${rt.secretSlots.length}/2 Vagas Individuais)`, "Escolha o tipo da técnica e selecione quem vai treinar (-17% Energia/dia).", true)}
+          <div class="sse-cat-row" style="margin-bottom:10px;">
+            <span>Tipo:</span>
+            ${["SH", "OF", "DF", "GK"].map((c) => `
+              <button type="button" class="story-stats-tab ${activeCat === c ? "is-active" : ""}" data-story-secret-cat="${c}">${c}</button>
+            `).join("")}
           </div>
+          <div class="prep-pick-grid">
+            ${allEntries.map((e) => {
+              const p = e.player;
+              const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100;
+              const pid = String(p.id || p.name);
+              const prog = Number(sr.trainingProgress.move[`${pid}:${activeCat}`]) || 0;
+              const activeSlot = rt.secretSlots.find((s) => s.playerRef === e.refKey && s.kind === "move");
+              return `
+                <button type="button" class="prep-pick-card ${activeSlot ? "is-selected" : ""}" data-story-secret-assign-move="${escapeHtmlAttr(e.refKey)}">
+                  <img class="prep-pick-sprite" src="${getPlayerFormSprite(p, e.role)}" alt="${escapeHtmlAttr(p.name)}" />
+                  <div style="text-align:left; min-width:0; flex:1;">
+                    <div style="font-size:0.76rem; font-weight:900; color:#fff;">${activeSlot ? "✓ " : ""}${e.isBench ? "[RES] " : ""}${e.role} · ${escapeHtml(p.name)}</div>
+                    <div style="font-size:0.66rem; color:#93c5fd;">${activeSlot ? `Treinando ${activeSlot.moveCat} (${Number(sr.trainingProgress.move[`${pid}:${activeSlot.moveCat}`]) || 0}%)` : `Energia ${cond}% · ${activeCat} ${prog}%`}</div>
+                  </div>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    if (subLoc === "coop") {
+      return `
+        <div class="story-mgr-pick-wrap">
+          ${backHead("LABORATÓRIO DE TÉCNICA CONJUNTA", `Dupla ou Trio (${coopRefs.length}/3 Atletas · Separado das 2 Vagas Individuais)`, "Escolha o tipo e selecione 2 ou 3 atletas (-15% Energia/dia, chance real de sucesso ou falha).", true)}
           <div class="sse-cat-row" style="margin-bottom:8px;">
-            <span>Tipo da Conjunta:</span>
+            <span>Tipo:</span>
             ${[
               ["SH", "SH (Chute)"],
-              ["OF", "OF (Drible/Tabela)"],
+              ["OF", "OF (Drible)"],
               ["DF", "DF (Bloqueio)"],
               ["GK", "GK (Defesa)"]
             ].map(([c, lbl]) => `
               <button type="button" class="story-stats-tab ${coopCat === c ? "is-active" : ""}" data-story-coop-cat="${c}">${lbl}</button>
             `).join("")}
-            ${coopRefs.length > 0 ? `<button type="button" class="ie-cmd-btn" style="background:#475569; margin-left:auto; padding:4px 10px; font-size:0.7rem;" data-story-coop-clear="1"><span>Limpar (${coopRefs.length}/3)</span></button>` : ""}
+            ${coopRefs.length > 0 ? `<button type="button" class="ie-cmd-btn" style="background:#475569; margin-left:auto; padding:4px 10px; font-size:0.7rem;" data-story-coop-clear="1"><span>Limpar</span></button>` : ""}
           </div>
 
           ${coopEst ? `
             <div class="story-coop-meter">
               <div>
                 <strong>${coopEntries.map((e) => escapeHtml(e.player.name)).join(" + ")} (${coopEntries.length === 3 ? "Trio" : "Dupla"} · ${coopCat})</strong>
-                <small>Chance de Encaixe Limpo Hoje: <strong>${coopEst.pct}%</strong> · Progresso Atual: <strong>${coopProg}%</strong></small>
+                <small>Chance de Encaixe Limpo Hoje: <strong>${coopEst.pct}%</strong> · Progresso: <strong>${coopProg}%</strong></small>
               </div>
               <div class="sssc-prog-bar"><span style="width:${Math.min(100, coopProg)}%;"></span></div>
             </div>
-          ` : `<div class="story-coop-meter is-empty"><small>Selecione <strong>2 ou 3 atletas</strong> abaixo para treinar uma técnica conjunta do tipo <strong>${coopCat}</strong>.</small></div>`}
+          ` : `<div class="story-coop-meter is-empty"><small>Selecione <strong>2 ou 3 jogadores</strong> abaixo para treinar Conjunta (${coopCat}).</small></div>`}
 
           <div class="prep-pick-grid" style="margin-top:8px;">
             ${allEntries.map((e) => {
@@ -4860,12 +4950,44 @@ function buildStoryManagerPickHTML(t = state.tournament) {
                   <img class="prep-pick-sprite" src="${getPlayerFormSprite(p, e.role)}" alt="${escapeHtmlAttr(p.name)}" />
                   <div style="text-align:left; min-width:0; flex:1;">
                     <div style="font-size:0.76rem; font-weight:900; color:#fff;">${isSelected ? "✓ " : ""}${e.isBench ? "[RES] " : ""}${e.role} · ${escapeHtml(p.name)}</div>
-                    <div style="font-size:0.66rem; color:#93c5fd;">${inSecret ? "Já escalado em Vaga Individual" : `Energia ${cond}% · ${p.element || "Vento"}`}</div>
+                    <div style="font-size:0.66rem; color:#93c5fd;">${inSecret ? "Em vaga individual" : `Energia ${cond}% · ${p.element || "Vento"}`}</div>
                   </div>
                 </button>
               `;
             }).join("")}
           </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="story-mgr-pick-wrap">
+        ${backHead("CENTRO INABIKARI", "Escolha a Modalidade de Treino Secreto", "")}
+        <div class="story-loc-menu-grid">
+          <button type="button" class="story-mgr-pick-card has-ico" data-story-subloc="keshin">
+            <img class="smp-card-ico" src="${UI.keshinPegasus || UI.keshinIcon || UI.iconSecretTrain || ""}" alt="" />
+            <div class="smp-card-body">
+              <span class="smc-tag">INDIVIDUAL · ${rt.secretSlots.length}/2 VAGAS</span>
+              <strong>Despertar Incorporação</strong>
+              <small>${keshinCount > 0 ? `${keshinCount} escalado(s)` : "Treino pesado de Keshin"}</small>
+            </div>
+          </button>
+          <button type="button" class="story-mgr-pick-card has-ico" data-story-subloc="move">
+            <img class="smp-card-ico" src="${UI.manualInazuma || UI.manualSkill || ""}" alt="" />
+            <div class="smp-card-body">
+              <span class="smc-tag">INDIVIDUAL · ${rt.secretSlots.length}/2 VAGAS</span>
+              <strong>Aprender Técnica Especial</strong>
+              <small>${moveCount > 0 ? `${moveCount} escalado(s)` : "Escolha SH, OF, DF ou GK"}</small>
+            </div>
+          </button>
+          <button type="button" class="story-mgr-pick-card has-ico" data-story-subloc="coop">
+            <img class="smp-card-ico" src="${UI.manualSkill || UI.keshinCoin || ""}" alt="" />
+            <div class="smp-card-body">
+              <span class="smc-tag">ATÉ 3 ATLETAS · SEPARADO</span>
+              <strong>Técnica em Dupla / Trio</strong>
+              <small>${coopEntries.length >= 2 ? `${coopEntries.length}J (${coopCat} · ${coopProg}%)` : "Escolha tipo e entrose o grupo"}</small>
+            </div>
+          </button>
         </div>
       </div>
     `;
@@ -4874,14 +4996,14 @@ function buildStoryManagerPickHTML(t = state.tournament) {
   if (loc === "riverbank") {
     return `
       <div class="story-mgr-pick-wrap">
-        ${backHead("CAMPINHO DA MARGEM DO RIO", "Coletivo Interno ou Peneira 5×5", "Ações diretas de campo para dar XP aos reservas ou recrutar Agentes Livres.")}
-        <div class="story-mgr-pick-grid">
+        ${backHead("CAMPINHO 5×5", "Coletivo Interno ou Peneira", "")}
+        <div class="story-loc-menu-grid">
           <button type="button" class="story-mgr-pick-card has-ico ${mgr.scrim5v5DoneToday ? "is-disabled" : ""}" ${mgr.scrim5v5DoneToday ? "disabled" : ""} data-story-mgr-scrim="internal">
             <img class="smp-card-ico" src="${UI.locRiverbank || UI.ffLogo || ""}" alt="" />
             <div class="smp-card-body">
-              <span class="smc-tag">${mgr.scrim5v5DoneToday ? "FEITO HOJE ✓" : "XP DO ELENCO"}</span>
+              <span class="smc-tag">${mgr.scrim5v5DoneToday ? "FEITO HOJE ✓" : "XP + QUÍMICA"}</span>
               <strong>Coletivo 5×5 Interno</strong>
-              <small>+125 XP para reservas, +95 XP para titulares sorteados e +2% Química (-11% Energia)</small>
+              <small>+125/+95 XP e +2% Química (-11% Energia)</small>
             </div>
           </button>
           <button type="button" class="story-mgr-pick-card has-ico ${mgr.freeAgent5v5DoneThisCycle ? "is-disabled" : ""}" ${mgr.freeAgent5v5DoneThisCycle ? "disabled" : ""} data-story-mgr-scrim="freeagent">
@@ -4889,7 +5011,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
             <div class="smp-card-body">
               <span class="smc-tag">${mgr.freeAgent5v5DoneThisCycle ? "JÁ DISPUTADA" : "GOL DE OURO 5×5"}</span>
               <strong>Peneira 5×5 (Agentes Livres)</strong>
-              <small>Abre direto a partida 5×5 no Campinho para recrutar 1 jogador para o Banco (até 5/5)</small>
+              <small>Partida direta para contratar reforço pro Banco</small>
             </div>
           </button>
         </div>
@@ -4900,15 +5022,36 @@ function buildStoryManagerPickHTML(t = state.tournament) {
   if (loc === "shop") {
     const offer = mgr.shopOffer || buildStoryShopPromoOffer(sr);
     const selItem = (offer.items || []).find((x) => x.id === mgr.shopSelectedItemId) || null;
+    if (subLoc === "shop_player" && selItem && !offer.claimed) {
+      return `
+        <div class="story-mgr-pick-wrap">
+          ${backHead("LOJA · EQUIPAR ITEM", selItem.title, selItem.desc, true)}
+          <div class="prep-pick-grid">
+            ${allEntries.map((e) => {
+              const p = e.player;
+              const matchRole = selItem.roles.includes(e.role);
+              return `
+                <button type="button" class="prep-pick-card" data-story-shop-player="${escapeHtmlAttr(e.refKey)}">
+                  <img class="prep-pick-sprite" src="${getPlayerFormSprite(p, e.role)}" alt="${escapeHtmlAttr(p.name)}" />
+                  <div style="text-align:left; min-width:0; flex:1;">
+                    <div style="font-size:0.76rem; font-weight:900; color:#fff;">${e.isBench ? "[RES] " : ""}${e.role} · ${escapeHtml(p.name)}</div>
+                    <div style="font-size:0.66rem; color:${matchRole ? "#4ade80" : "#93c5fd"};">${matchRole ? "✓ Ideal p/ função" : "Compatível"} · Itens: ${(p.equippedItems || []).length}</div>
+                  </div>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }
     return `
       <div class="story-mgr-pick-wrap">
-        ${backHead("LOJA DE INAZUMA", "Vitrine Promocional (1 Equipamento por Ciclo)", offer.claimed ? `Item já equipado neste ciclo: ${offer.claimedItemTitle} em ${offer.claimedBy}.` : "Escolha 1 item da vitrine e selecione quem do seu elenco vai receber os buffs!")}
+        ${backHead("LOJA DE INAZUMA", "Vitrine Promocional (1 Item/Ciclo)", offer.claimed ? `Equipado: ${offer.claimedItemTitle} em ${offer.claimedBy}.` : "")}
         <div class="story-shop-grid">
           ${(offer.items || []).map((eq) => {
             const ico = (eq.iconKey && UI[eq.iconKey]) || UI.itemShoesLegend || "";
-            const isSel = selItem?.id === eq.id;
             return `
-              <button type="button" class="story-mgr-pick-card has-ico ${isSel ? "is-selected" : ""} ${offer.claimed ? "is-disabled" : ""}" ${offer.claimed ? "disabled" : ""} data-story-shop-item="${eq.id}">
+              <button type="button" class="story-mgr-pick-card has-ico ${offer.claimed ? "is-disabled" : ""}" ${offer.claimed ? "disabled" : ""} data-story-shop-item="${eq.id}">
                 ${ico ? `<img class="smp-card-ico" src="${ico}" alt="" />` : ""}
                 <div class="smp-card-body">
                   <span class="smc-tag">PROMO · ${eq.roles.join("/")}</span>
@@ -4919,50 +5062,15 @@ function buildStoryManagerPickHTML(t = state.tournament) {
             `;
           }).join("")}
         </div>
-        ${selItem && !offer.claimed ? `
-          <div class="story-inabikari-section" style="margin-top:12px;">
-            <div class="sis-head"><strong>Escolha quem vai equipar ${escapeHtml(selItem.title)}</strong><span>${escapeHtml(selItem.desc)}</span></div>
-            <div class="prep-pick-grid">
-              ${allEntries.map((e) => {
-                const p = e.player;
-                const matchRole = selItem.roles.includes(e.role);
-                return `
-                  <button type="button" class="prep-pick-card" data-story-shop-player="${escapeHtmlAttr(e.refKey)}">
-                    <img class="prep-pick-sprite" src="${getPlayerFormSprite(p, e.role)}" alt="${escapeHtmlAttr(p.name)}" />
-                    <div style="text-align:left; min-width:0; flex:1;">
-                      <div style="font-size:0.76rem; font-weight:900; color:#fff;">${e.isBench ? "[RES] " : ""}${e.role} · ${escapeHtml(p.name)}</div>
-                      <div style="font-size:0.66rem; color:${matchRole ? "#4ade80" : "#93c5fd"};">${matchRole ? "✓ Ideal p/ função" : "Compatível"} · Equipados: ${(p.equippedItems || []).length}</div>
-                    </div>
-                  </button>
-                `;
-              }).join("")}
-            </div>
-          </div>
-        ` : ""}
       </div>
     `;
   }
 
   if (loc === "hibiki") {
-    return `
-      <div class="story-mgr-pick-wrap">
-        ${backHead("LANCHONETE DO HIBIKI & FISIOTERAPIA", "Recuperação Física e Departamento Médico", "Recupere o grupo inteiro com o Mestre Hibiki ou escale até 2 jogadores cansados/lesionados na Fisioterapia.")}
-        <div class="story-mgr-pick-grid">
-          <button type="button" class="story-mgr-pick-card has-ico ${mgr.hibikiUsedThisCycle ? "is-disabled" : ""}" ${mgr.hibikiUsedThisCycle ? "disabled" : ""} data-story-mgr-action="rairaiken">
-            <img class="smp-card-ico" src="${UI.onigiriIcon || UI.tpPendant || ""}" alt="" />
-            <div class="smp-card-body">
-              <span class="smc-tag">${mgr.hibikiUsedThisCycle ? "SERVIDO ✓" : "LANCHE DA EQUIPE"}</span>
-              <strong>Lanchonete Rairaiken (Hibiki)</strong>
-              <small>+20% Condição no elenco inteiro agora + 15% menos desgaste no próximo jogo</small>
-            </div>
-          </button>
-        </div>
-
-        <div class="story-inabikari-section" style="margin-top:12px;">
-          <div class="sis-head">
-            <strong>Fisioterapia Noturna &amp; DM (${rt.physioRefs.length}/2 Vagas)</strong>
-            <span>+18% Condição extra + -1J DM ao dormir</span>
-          </div>
+    if (subLoc === "physio") {
+      return `
+        <div class="story-mgr-pick-wrap">
+          ${backHead("FISIOTERAPIA & DM", `Recuperação Noturna (${rt.physioRefs.length}/2 Vagas)`, "+18% Condição extra + -1J DM ao dormir.", true)}
           <div class="prep-pick-grid">
             ${allEntries.map((e) => {
               const p = e.player;
@@ -4981,6 +5089,29 @@ function buildStoryManagerPickHTML(t = state.tournament) {
             }).join("")}
           </div>
         </div>
+      `;
+    }
+    return `
+      <div class="story-mgr-pick-wrap">
+        ${backHead("HIBIKI & FISIOTERAPIA", "Recuperação do Elenco", "")}
+        <div class="story-loc-menu-grid">
+          <button type="button" class="story-mgr-pick-card has-ico ${mgr.hibikiUsedThisCycle ? "is-disabled" : ""}" ${mgr.hibikiUsedThisCycle ? "disabled" : ""} data-story-mgr-action="rairaiken">
+            <img class="smp-card-ico" src="${UI.onigiriIcon || UI.tpPendant || ""}" alt="" />
+            <div class="smp-card-body">
+              <span class="smc-tag">${mgr.hibikiUsedThisCycle ? "SERVIDO ✓" : "LANCHE DA EQUIPE"}</span>
+              <strong>Lanchonete Rairaiken</strong>
+              <small>+20% Condição no elenco e -15% desgaste no próximo jogo</small>
+            </div>
+          </button>
+          <button type="button" class="story-mgr-pick-card has-ico" data-story-subloc="physio">
+            <img class="smp-card-ico" src="${UI.tpPendant || UI.sportsDrink || ""}" alt="" />
+            <div class="smp-card-body">
+              <span class="smc-tag">${rt.physioRefs.length}/2 VAGAS</span>
+              <strong>Fisioterapia &amp; DM</strong>
+              <small>Escale até 2 atletas cansados/lesionados</small>
+            </div>
+          </button>
+        </div>
       </div>
     `;
   }
@@ -4989,15 +5120,15 @@ function buildStoryManagerPickHTML(t = state.tournament) {
     const coopCount = rt.coopTraining.playerRefs.length;
     return `
       <div class="story-mgr-pick-wrap">
-        ${backHead("DORMITÓRIO DO CLUBE", `Encerrar Mês ${md.month}, Dia ${md.day}`, "Confira a rotina montada para hoje antes de dormir ou avance direto até o Dia de Jogo.")}
+        ${backHead("DORMITÓRIO DO CLUBE", `Encerrar Dia ${md.day}`, "")}
         <div class="story-inabikari-section">
           <p><strong>CT Coletivo:</strong> ${escapeHtml(rt.teamFocus)} (${escapeHtml(rt.teamIntensity)})</p>
-          <p><strong>Inabikari Individual (${rt.secretSlots.length}/2):</strong> ${rt.secretSlots.length > 0 ? rt.secretSlots.map((s) => `${escapeHtml(resolveStoryRosterRef(s.playerRef, sr)?.player?.name || "")} (${s.kind})`).join(", ") : "Ninguém escalado"}</p>
-          <p><strong>Técnica Conjunta:</strong> ${coopCount >= 2 ? `${coopCount} atletas (${rt.coopTraining.moveCat})` : "Não configurada (precisa 2 ou 3 atletas)"}</p>
-          <p><strong>Fisioterapia (${rt.physioRefs.length}/2):</strong> ${rt.physioRefs.length > 0 ? rt.physioRefs.map((r) => escapeHtml(resolveStoryRosterRef(r, sr)?.player?.name || "")).join(", ") : "Descanso normal"}</p>
+          <p><strong>Inabikari (${rt.secretSlots.length}/2):</strong> ${rt.secretSlots.length > 0 ? rt.secretSlots.map((s) => `${escapeHtml(resolveStoryRosterRef(s.playerRef, sr)?.player?.name || "")} (${s.kind})`).join(", ") : "Livre"}</p>
+          <p><strong>Conjunta:</strong> ${coopCount >= 2 ? `${coopCount} atletas (${rt.coopTraining.moveCat})` : "Desligada"}</p>
+          <p><strong>Fisio (${rt.physioRefs.length}/2):</strong> ${rt.physioRefs.length > 0 ? rt.physioRefs.map((r) => escapeHtml(resolveStoryRosterRef(r, sr)?.player?.name || "")).join(", ") : "Ninguém"}</p>
           <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
-            <button type="button" class="ie-cmd-btn ie-cmd-gold" data-story-mgr-action="sleep"><span>Encerrar Dia ${md.day} e Dormir 🌙</span></button>
-            <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-story-mgr-skip-matchday"><span>Simular até o Dia de Jogo ⏭</span></button>
+            <button type="button" class="ie-cmd-btn ie-cmd-gold" data-story-mgr-action="sleep"><span>🌙 Encerrar Dia ${md.day} e Dormir</span></button>
+            <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-story-mgr-skip-matchday"><span>⏭ Simular até o Jogo</span></button>
           </div>
         </div>
       </div>
@@ -5141,24 +5272,22 @@ function syncAndAnnounceStoryMatchDay(stageIdx, sr = state.storyRun, t = state.t
   const opp = stageObj?.oppTeam || null;
   const targetAbs = getStoryStageTargetAbsDay(stageObj, sr);
   const curAbs = getStoryCurrentCalendarDay(sr);
-  // Ao avançar após uma partida oficial, entra nos dias de treino entre jogos (se houver janela), ou direto no dia do próximo jogo
-  if (stageIdx === 0 && (sr.league?.roundIndex || 0) === 0 && curAbs <= 6) {
-    setStoryCalendarAbsDay(targetAbs, sr);
+  // Ao iniciar a temporada ou avançar após partida oficial, abre os dias do mapa até a data do próximo jogo
+  let startAbs = targetAbs;
+  if (stageIdx === 0 && (sr.league?.roundIndex || 0) === 0 && curAbs < targetAbs) {
+    // Início de temporada unificado: permanece no Dia 1 (ou dia atual) até o Dia 4 da Rodada 1
+    startAbs = Math.max(1, curAbs);
+  } else if (curAbs >= targetAbs && stageIdx === 0 && (sr.league?.roundIndex || 0) === 0) {
+    startAbs = targetAbs;
   } else {
-    const startAbs = Math.max(curAbs + 1, Math.min(targetAbs, Math.max(4, targetAbs - 3)));
-    setStoryCalendarAbsDay(startAbs, sr);
-    if (t?.prep) {
-      t.prep.storyMgr = {
-        dayMatchTargetAbs: targetAbs,
-        actionsLeft: 2,
-        maxActions: 2,
-        pickMode: null,
-        targetPlayerRef: null,
-        lastResultMsg: null,
-        log: []
-      };
-      t.prep.restUsedThisRound = startAbs >= targetAbs;
-    }
+    startAbs = Math.max(curAbs + 1, Math.min(targetAbs, Math.max(4, targetAbs - 3)));
+  }
+  setStoryCalendarAbsDay(startAbs, sr);
+  if (t?.prep) {
+    t.prep.storyMgr = null;
+    ensureStoryManagerDayState(t, sr);
+    if (t.prep.storyMgr) t.prep.storyMgr.dayMatchTargetAbs = targetAbs;
+    t.prep.restUsedThisRound = startAbs >= targetAbs;
   }
   const day = getStoryCurrentCalendarDay(sr);
   const divLbl = getStoryActiveDivisionLabel(sr);
@@ -5235,18 +5364,12 @@ function beginStorySerieAFromPreseason() {
   const sr = state.storyRun;
   const t = state.tournament;
   if (!sr || !t) return;
-  const pre = sr.preseason;
-  // Garante paridade caso o jogador pule direto da pré-temporada sem virar os 3 dias
-  while ((Number(pre?.rivalsSimulatedDays) || 0) < 2) {
-    simulateStoryRivalsPreseasonDay(sr);
-  }
   t.stages = (t.stages || []).filter((s) => !s.isStoryFriendly);
   t.stageIndex = 0;
   sr.phase = "SERIE_A";
   const r1Abs = getStoryStageTargetAbsDay(t.stages?.[0], sr);
   setStoryCalendarAbsDay(r1Abs, sr);
   openBetweenMatchPrep(0);
-  // Estreia entra direto em Dia de Jogo (sem ganhar +3 treinos grátis antes da Rodada 1!)
   if (t.prep) {
     t.prep.eventsRemaining = 0;
     t.prep.restUsedThisRound = true;
@@ -6045,15 +6168,8 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
   };
 }
 
-function ensureStoryPreseasonDayChat(day, sr = state.storyRun, t = state.tournament) {
-  const pre = sr?.preseason;
-  if (!pre) return null;
-  ensurePreseasonDayFields(pre);
-  const safeDay = Math.max(1, Math.min(pre.maxDays || 3, Number(day) || 1));
-  const threadId = `pre_day_${safeDay}`;
-  const existing = pre.teamChats.find((c) => c && c.id === threadId);
-  if (existing) return existing;
-
+function buildStoryDayInaZapChat(day, sr = state.storyRun, t = state.tournament, threadId = null, alreadyResolved = false) {
+  const safeDay = Math.max(1, Number(day) || 1);
   const dlg = buildStoryPreseasonDayDialogue(safeDay, sr, t);
   if (!dlg) return null;
   const baseMin = Number(dlg.baseTimeMin) || (545 + (safeDay - 1) * 90);
@@ -6086,10 +6202,8 @@ function ensureStoryPreseasonDayChat(day, sr = state.storyRun, t = state.tournam
       });
     }
   });
-
-  const alreadySeenLegacy = Boolean(pre.dayDialogueSeen?.[safeDay]);
-  const chatObj = {
-    id: threadId,
+  return {
+    id: threadId || `story_day_${safeDay}`,
     day: safeDay,
     topicTag: dlg.topicTag,
     topicTitle: dlg.topicTitle,
@@ -6097,20 +6211,34 @@ function ensureStoryPreseasonDayChat(day, sr = state.storyRun, t = state.tournam
     categoryIcon: dlg.categoryIcon || "⚡",
     categoryLabel: dlg.topicTag,
     badgeClass: dlg.badgeClass || "is-neutral",
-    oppName: dlg.oppName || "Série A",
+    oppName: dlg.oppName || "Série B",
     baseTimeMin: baseMin,
     participants,
     selectedIds,
     messages,
     choices: dlg.choices || [],
-    resolved: alreadySeenLegacy,
-    effectAppliedText: alreadySeenLegacy ? "Conversa concluída na pré-temporada ✓" : null,
-    outcomeSummary: alreadySeenLegacy ? "Conversa concluída na pré-temporada ✓" : null,
+    resolved: Boolean(alreadyResolved),
+    effectAppliedText: alreadyResolved ? "Conversa concluída ✓" : null,
+    outcomeSummary: alreadyResolved ? "Conversa concluída ✓" : null,
     outcomeQuality: "GREAT",
-    _openedOnce: alreadySeenLegacy,
-    _animFromIdx: alreadySeenLegacy ? -1 : 0,
-    _animMode: alreadySeenLegacy ? "" : "OPEN"
+    _openedOnce: Boolean(alreadyResolved),
+    _animFromIdx: alreadyResolved ? -1 : 0,
+    _animMode: alreadyResolved ? "" : "OPEN"
   };
+}
+
+function ensureStoryPreseasonDayChat(day, sr = state.storyRun, t = state.tournament) {
+  const pre = sr?.preseason;
+  if (!pre) return null;
+  ensurePreseasonDayFields(pre);
+  const safeDay = Math.max(1, Math.min(pre.maxDays || 3, Number(day) || 1));
+  const threadId = `pre_day_${safeDay}`;
+  const existing = pre.teamChats.find((c) => c && c.id === threadId);
+  if (existing) return existing;
+
+  const alreadySeenLegacy = Boolean(pre.dayDialogueSeen?.[safeDay]);
+  const chatObj = buildStoryDayInaZapChat(safeDay, sr, t, threadId, alreadySeenLegacy);
+  if (!chatObj) return null;
   pre.teamChats.unshift(chatObj);
   if (!pre.inazapOpen || !pre.activeChatId) {
     pre.activeChatId = chatObj.id;
@@ -9161,7 +9289,7 @@ function startNextStorySeason(sr = state.storyRun) {
   sr.seasonNumber = prevYear + 1;
   sr.division = nextDivision;
   sr.activeTableTab = nextDivision;
-  sr.phase = "PRESEASON";
+  sr.phase = "SERIE_A";
   sr.cwc = null;
   sr.playoffs = null;
   sr.cup = buildStoryInazumaCup(sr);
@@ -9170,6 +9298,7 @@ function startNextStorySeason(sr = state.storyRun) {
   sr.lastAnnouncedDayKey = null;
   sr._lastCwcAnnouncedStageIdx = -1;
   sr.seasonEndTab = "awards";
+  sr.preseason = null;
 
   const nextDivLabel = getStoryActiveDivisionLabel(sr);
   const nextStages = buildStoryLeagueStagesFromSchedule(
@@ -9178,24 +9307,6 @@ function startNextStorySeason(sr = state.storyRun) {
     nextDivLabel,
     nextDivision
   );
-
-  if (sr.preseason) {
-    sr.preseason.dayIndex = 0;
-    sr.preseason.actionsLeft = sr.preseason.maxActionsPerDay || 3;
-    sr.preseason.friendlyPlayedToday = false;
-    sr.preseason.lastFriendlySummary = null;
-    sr.preseason.dayDialogueSeen = {};
-    sr.preseason.lastDialogueReaction = null;
-    sr.preseason.completedDays = 0;
-    sr.preseason.viewPhase = "MAP";
-    sr.preseason.pickingFriendly = false;
-    sr.preseason.lastReport = null;
-    sr.preseason.teamChats = [];
-    sr.preseason.inazapOpen = false;
-    sr.preseason.activeChatId = null;
-    sr.preseason.rivalsSimulatedDays = 0;
-    sr.preseason.log = [`Início do Ano ${sr.seasonNumber} (${nextDivLabel})!`];
-  }
 
   const prevPairAff = state.tournament?.pairAffinity || {};
   state.phase = "tournament";
@@ -9208,8 +9319,9 @@ function startNextStorySeason(sr = state.storyRun) {
     stages: nextStages
   };
 
-  if (typeof ensureStoryPreseasonDayChat === "function") {
-    ensureStoryPreseasonDayChat(1, sr, state.tournament);
+  if (typeof openBetweenMatchPrep === "function") {
+    openBetweenMatchPrep(0);
+    if (state.tournament?.prep) state.tournament.prep.restUsedThisRound = false;
   }
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
   renderMainScreen();
@@ -9916,12 +10028,10 @@ function deserializeStoryRunFromSave(raw) {
   const newsIssues = Array.isArray(raw.newsIssues) ? JSON.parse(JSON.stringify(raw.newsIssues)) : [];
   migrateSavedStoryClubNames(league, preseason, cwc, newsIssues);
 
-  const restoredPhase = raw.phase || "SERIE_A";
-  const fallbackCalDay = restoredPhase === "PRESEASON" && preseason
-    ? (Number(preseason.dayIndex) || 0) + 1
-    : restoredPhase === "CWC"
+  const restoredPhase = raw.phase === "PRESEASON" ? "SERIE_A" : (raw.phase || "SERIE_A");
+  const fallbackCalDay = restoredPhase === "CWC"
     ? 68
-    : 6 + (Number(league?.roundIndex) || 0) * 4;
+    : 1 + (Number(league?.roundIndex) || 0) * 4;
   const calDay = Number.isFinite(Number(raw.calendarDay)) && Number(raw.calendarDay) >= 1 ? Math.round(Number(raw.calendarDay)) : fallbackCalDay;
   const out = {
     schemaVersion: 2,

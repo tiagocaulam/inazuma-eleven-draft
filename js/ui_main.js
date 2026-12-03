@@ -531,16 +531,12 @@ function renderTournamentScreen() {
   const t = state.tournament;
   document.body.classList.toggle("phase-prep", Boolean(t?.prep));
   const st = t.stages[t.stageIndex];
-  if (
-    typeof isStoryMode === "function" &&
-    isStoryMode() &&
-    state.storyRun?.phase === "PRESEASON" &&
-    !t.prep &&
-    (!st || !st.isStoryFriendly) &&
-    typeof renderStoryPreseasonScreen === "function"
-  ) {
-    renderStoryPreseasonScreen();
-    return;
+  if (typeof isStoryMode === "function" && isStoryMode() && state.storyRun?.phase === "PRESEASON") {
+    state.storyRun.phase = "SERIE_A";
+    if (!t.prep && typeof openBetweenMatchPrep === "function") {
+      openBetweenMatchPrep(0);
+      return;
+    }
   }
   const stats = calcSquadStats();
   const focusIdx = t.prep ? t.prep.nextStageIdx : t.stageIndex;
@@ -787,6 +783,8 @@ function renderTournamentScreen() {
           t.prep.phase = "CHOOSE_LOC";
           if (t.prep.storyMgr) {
             t.prep.storyMgr.activeLoc = null;
+            t.prep.storyMgr.subLoc = null;
+            t.prep.storyMgr.lastActionResult = null;
             t.prep.storyMgr.pickMode = null;
             t.prep.storyMgr.targetPlayerRef = null;
             t.prep.storyMgr.secretEditSlotIdx = null;
@@ -806,7 +804,19 @@ function renderTournamentScreen() {
           });
         });
       };
+      const backSubBtn = document.getElementById("btn-story-subloc-back");
+      if (backSubBtn) {
+        backSubBtn.addEventListener("click", () => {
+          if (typeof executeStoryManagerAction === "function") {
+            executeStoryManagerAction("back_subloc", "1");
+          }
+        });
+      }
       bindMgrAttr("data-story-mgr-loc", "open_loc");
+      bindMgrAttr("data-story-subloc", "open_subloc");
+      bindMgrAttr("data-story-secret-assign-keshin", "secret_assign_keshin");
+      bindMgrAttr("data-story-secret-assign-move", "secret_assign_move");
+      bindMgrAttr("data-story-action-result-close", "action_result_close");
       bindMgrAttr("data-story-ct-focus", "ct_focus");
       bindMgrAttr("data-story-ct-int", "ct_int");
       bindMgrAttr("data-story-secret-open", "secret_open");

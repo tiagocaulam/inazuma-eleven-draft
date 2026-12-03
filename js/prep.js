@@ -12203,11 +12203,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
         ${buildPrepMatchDayCardHTML(t, nextStage, stats, { isStory, showBetaChatFab, unreadBetaChats })}
       `
         : isStory && typeof buildStoryManagerCityHTML === "function"
-        ? `
-        ${topBannerHTML}
-        ${storyCalendarHTML}
-        ${buildStoryManagerCityHTML(t, stats)}
-      `
+        ? buildStoryManagerCityHTML(t, stats)
         : `
         ${topBannerHTML}
         ${mapStageHTML}

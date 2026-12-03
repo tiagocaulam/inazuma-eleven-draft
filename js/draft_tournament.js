@@ -242,8 +242,11 @@ function renderDraftWheelAndRoster(animateWheel = false) {
     );
   }
 
+  if (typeof document !== "undefined" && document.body?.classList) {
+    document.body.classList.toggle("phase-draft", state.phase === "draft" || state.phase === "placing");
+  }
+  const draftTabsHTML = buildDraftTopTabsHTML(pickedCount);
   const draftCoreHTML = `
-    ${buildDraftTopTabsHTML(pickedCount)}
     <div class="ie-section-bar">
       <div class="ie-section-title">
         ${formationIconHTML()} <span>SCOUTING • RODADA ${pickedCount + 1} DE 11</span>
@@ -286,10 +289,10 @@ function renderDraftWheelAndRoster(animateWheel = false) {
     </div>
   `;
 
-  container.innerHTML =
-    typeof wrapStoryClipboardHTML === "function"
-      ? wrapStoryClipboardHTML(draftCoreHTML, `PRANCHETA TÁTICA • CONVOCAÇÃO ${pickedCount + 1}/11 · MODO HISTÓRIA (WIP)`)
-      : draftCoreHTML;
+  const wrappedDraft = typeof wrapStoryClipboardHTML === "function"
+    ? wrapStoryClipboardHTML(draftCoreHTML, `PRANCHETA TÁTICA • CONVOCAÇÃO ${pickedCount + 1}/11 · MODO HISTÓRIA`)
+    : draftCoreHTML;
+  container.innerHTML = `${draftTabsHTML}${wrappedDraft}`;
 
   container.querySelectorAll("[data-game-tab]").forEach((tabBtn) => {
     tabBtn.addEventListener("click", () => {
