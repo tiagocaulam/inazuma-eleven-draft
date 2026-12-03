@@ -3044,7 +3044,12 @@ function computeGroupChatClimate(selectedIds, t = state.tournament) {
       }
       const arcA = pA.archetype || "";
       const arcB = pB.archetype || "";
-      if (arcA === "INDIVIDUALISTA" && arcB === "INDIVIDUALISTA" && (ent?.points || 0) < 35) {
+      const vA = typeof resolveInazumaPersona === "function" ? resolveInazumaPersona(pA)?.voice : "";
+      const vB = typeof resolveInazumaPersona === "function" ? resolveInazumaPersona(pB)?.voice : "";
+      const egoVoices = new Set(["EGO_STRIKER", "DIVINE_PRIDE", "REBEL_TROLL", "HOTHEAD", "COLD_ACE"]);
+      const isEgoA = arcA === "INDIVIDUALISTA" || egoVoices.has(vA);
+      const isEgoB = arcB === "INDIVIDUALISTA" || egoVoices.has(vB);
+      if (isEgoA && isEgoB && (ent?.points || 0) < 35) {
         egoClash += 12;
       }
     }
@@ -9960,32 +9965,52 @@ function generateInitialRoundTeamChats(t = state.tournament) {
         t._lastPostMatchKind = "POST_MATCH_BLOWOUT_LOSS";
       }
     }
-    if (created.length === 0) {
+    if (created.length === 0 && typeof spawnProceduralBetaChat === "function") {
+      let procKind = null;
       let matchTrigger = null;
       let prefIds = [];
       if (lm.disobediences > 0 && Math.random() < 0.80) {
         matchTrigger = "POST_MATCH_DISOBEY";
-      } else if (lm.viaPenalties && lm.won && Math.random() < 0.72) {
-        matchTrigger = "POST_MATCH_PENALTIES";
+      } else if (lm.viaPenalties && lm.won) {
+        if (Math.random() < 0.68) procKind = "POST_MATCH_PENALTIES_PROC";
+        else matchTrigger = "POST_MATCH_PENALTIES";
         if (lm.gkHeroId) prefIds.push(lm.gkHeroId);
-      } else if (!lm.won && !lm.isDraw && ((lastWasBlowoutLoss && goalDiff <= -3) || Math.random() < 0.65)) {
-        matchTrigger = "POST_MATCH_LOSS";
+      } else if (lm.isDraw) {
+        procKind = "POST_MATCH_DRAW";
+      } else if (!lm.won && !lm.isDraw) {
+        if (Math.random() < 0.72) procKind = "POST_MATCH_LOSS_NORMAL";
+        else matchTrigger = "POST_MATCH_LOSS";
       } else if (shouldAltFromBlowout) {
         if (heroEligible && (!gkWallEligible || Math.random() < 0.62)) {
-          matchTrigger = "POST_MATCH_HERO";
+          if (Math.random() < 0.65) procKind = "POST_MATCH_HERO_PROC";
+          else matchTrigger = "POST_MATCH_HERO";
           if (lm.topScorerId) prefIds.push(lm.topScorerId);
         } else if (gkWallEligible) {
-          matchTrigger = "POST_MATCH_GK_WALL";
+          if (Math.random() < 0.65) procKind = "POST_MATCH_GK_WALL_PROC";
+          else matchTrigger = "POST_MATCH_GK_WALL";
           if (lm.gkHeroId) prefIds.push(lm.gkHeroId);
         }
-      } else if (heroEligible && Math.random() < 0.60) {
-        matchTrigger = "POST_MATCH_HERO";
+      } else if (heroEligible && t._lastPostMatchKind !== "POST_MATCH_HERO" && Math.random() < 0.45) {
+        procKind = "POST_MATCH_HERO_PROC";
         if (lm.topScorerId) prefIds.push(lm.topScorerId);
-      } else if (gkWallEligible && Math.random() < 0.45) {
-        matchTrigger = "POST_MATCH_GK_WALL";
+      } else if (gkWallEligible && t._lastPostMatchKind !== "POST_MATCH_GK_WALL" && Math.random() < 0.35) {
+        procKind = "POST_MATCH_GK_WALL_PROC";
         if (lm.gkHeroId) prefIds.push(lm.gkHeroId);
+      } else if (lm.won) {
+        procKind = "POST_MATCH_WIN_NORMAL";
       }
-      if (matchTrigger) {
+
+      if (procKind) {
+        const ch = spawnProceduralBetaChat(t, procKind, {
+          preferredPlayerIds: prefIds,
+          extraCtx: { lastMatch: lm }
+        });
+        if (ch) {
+          created.push(ch);
+          t._lastPostMatchKind = procKind;
+        }
+      }
+      if (created.length === 0 && matchTrigger) {
         const ch = spawnContextualBetaChat(t, matchTrigger, {
           preferredPlayerIds: prefIds,
           extraCtx: { lastMatch: lm }
@@ -11510,6 +11535,10 @@ function buildOpponentScoutCardHTML(nextStage, stageIdx) {
     tac.markedOppId = null;
     markedId = null;
   }
+  const rivInfo = isStory && typeof getStoryRivalryInfo === "function" ? getStoryRivalryInfo(oppTeam.id) : null;
+  const rivBadgeHTML = rivInfo && (rivInfo.heat > 0 || rivInfo.meetings > 0)
+    ? `<span class="story-rivalry-badge ${rivInfo.heat >= 45 ? "is-hot" : ""}">⚔️ Rixa Ativa · ${rivInfo.tierLabel} (${rivInfo.heat}/100)</span>`
+    : "";
   return `
     <div class="opp-scout-card">
       <div class="opp-scout-head">
@@ -11518,6 +11547,7 @@ function buildOpponentScoutCardHTML(nextStage, stageIdx) {
           <div>
             <div class="opp-scout-eyebrow">Scout do Adversário • Nv. ${oppStats.oppLevel || 1}</div>
             <div class="opp-scout-team-name">${oppTeam.name}</div>
+            ${rivBadgeHTML}
           </div>
         </div>
         <div class="opp-scout-stats-row">

@@ -1783,6 +1783,7 @@ function saveActiveRunProgress() {
           ...(Array.isArray(t._usedLearnableMoves) ? { _usedLearnableMoves: [...t._usedLearnableMoves] } : {}),
           ...(Array.isArray(t._usedSecretMoves) ? { _usedSecretMoves: [...t._usedSecretMoves] } : {}),
           ...(Array.isArray(t._usedBlowoutIds) ? { _usedBlowoutIds: [...t._usedBlowoutIds] } : {}),
+          ...(t._usedPostMatchIds && typeof t._usedPostMatchIds === "object" ? { _usedPostMatchIds: JSON.parse(JSON.stringify(t._usedPostMatchIds)) } : {}),
           tactics: { ...(t.tactics || { lane: "balanced", posture: "balanced", intensity: "medium" }) },
           playerSuggestedFormation: t.playerSuggestedFormation || null,
           prepBonuses: {
@@ -1998,6 +1999,7 @@ function resumeSavedRunProgress() {
       ...(Array.isArray(rt._usedLearnableMoves) ? { _usedLearnableMoves: [...rt._usedLearnableMoves] } : {}),
       ...(Array.isArray(rt._usedSecretMoves) ? { _usedSecretMoves: [...rt._usedSecretMoves] } : {}),
       ...(Array.isArray(rt._usedBlowoutIds) ? { _usedBlowoutIds: [...rt._usedBlowoutIds] } : {}),
+      ...(rt._usedPostMatchIds && typeof rt._usedPostMatchIds === "object" ? { _usedPostMatchIds: JSON.parse(JSON.stringify(rt._usedPostMatchIds)) } : {}),
       tactics: {
         lane: ["wings", "balanced", "center"].includes(rt.tactics?.lane) ? rt.tactics.lane : "balanced",
         posture: ["defensive", "balanced", "offensive"].includes(rt.tactics?.posture) ? rt.tactics.posture : "balanced",

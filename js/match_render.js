@@ -371,6 +371,21 @@ function showRefereeWhistleModal(st, type, onProceed) {
             )
             .join("")}
         </div>
+        ${halftimeData.rivalTaunt ? `
+          <div class="ht-rival-taunt ${halftimeData.rivalTaunt.isHotRivalry ? "is-hot" : ""}">
+            <div class="ht-speech-avatar-wrap">
+              ${halftimeData.rivalTaunt.speakerSprite ? `<img src="${halftimeData.rivalTaunt.speakerSprite}" alt="" />` : ""}
+              <span class="ht-role-badge">${escapeHtml(halftimeData.rivalTaunt.speakerRole || "RIV")}</span>
+            </div>
+            <div class="ht-speech-content">
+              <div class="ht-speech-meta">
+                <strong>⚔️ ${escapeHtml(halftimeData.rivalTaunt.speakerName)}</strong>
+                <span class="ht-voice-tag is-rival">${escapeHtml(halftimeData.rivalTaunt.clubName)} · ${escapeHtml(halftimeData.rivalTaunt.voiceLabel || "Rival")}${halftimeData.rivalTaunt.heat >= 25 ? ` · Calor ${halftimeData.rivalTaunt.heat}` : ""}</span>
+              </div>
+              <div class="ht-speech-text">"${escapeHtml(halftimeData.rivalTaunt.text)}"</div>
+            </div>
+          </div>
+        ` : ""}
       </div>
     `
     : "";

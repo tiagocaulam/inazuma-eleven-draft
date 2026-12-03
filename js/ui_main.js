@@ -828,6 +828,13 @@ function renderTournamentScreen() {
           }
         });
       });
+      container.querySelectorAll("[data-story-mgr-rival-resp]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof executeStoryManagerAction === "function") {
+            executeStoryManagerAction("rival_resp", btn.getAttribute("data-story-mgr-rival-resp"));
+          }
+        });
+      });
       container.querySelectorAll("[data-story-cal-month]").forEach((mBtn) => {
         mBtn.addEventListener("click", () => {
           const dir = mBtn.getAttribute("data-story-cal-month");

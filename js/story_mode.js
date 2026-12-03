@@ -1613,6 +1613,179 @@ function simulateAiLeagueDivisionRound(divLeague, rIdx) {
   }
 }
 
+function findStoryRivalStarPlayer(oppTeam) {
+  const rawList = Array.isArray(oppTeam?.players) && oppTeam.players.length > 0
+    ? oppTeam.players
+    : Array.isArray(oppTeam?.roster) ? oppTeam.roster : [];
+  if (rawList.length === 0) return null;
+  let best = null;
+  let bestScore = -1;
+  rawList.forEach((p, idx) => {
+    if (!p) return;
+    const role = p.role || (idx === 0 ? "GK" : "FW");
+    const ovr = typeof getEffectiveOvr === "function" ? getEffectiveOvr(p, role, true) : (Number(p.ovr) || 75);
+    const nonGkBonus = role === "GK" ? 0 : 14;
+    const keshinBonus = p.keshin ? 8 : 0;
+    const sc = ovr + nonGkBonus + keshinBonus;
+    if (sc > bestScore) {
+      bestScore = sc;
+      best = { player: p, role, ovr };
+    }
+  });
+  return best;
+}
+
+function getStoryRivalryInfo(oppId, sr = state.storyRun) {
+  if (!oppId || !sr) return null;
+  if (!sr.rivalries || typeof sr.rivalries !== "object") return null;
+  const rec = sr.rivalries[oppId];
+  if (!rec) return null;
+  const heat = Math.max(0, Math.min(100, Math.round(Number(rec.heat) || 0)));
+  const tierLabel = heat >= 70
+    ? "Rixa Explosiva"
+    : heat >= 45
+    ? "Rivalidade Quente"
+    : heat >= 20
+    ? "Clima Tenso"
+    : "Primeiro Contato";
+  return {
+    clubId: rec.clubId || oppId,
+    clubName: rec.clubName || "Rival",
+    heat,
+    tierLabel,
+    meetings: Number(rec.meetings) || 0,
+    wins: Number(rec.wins) || 0,
+    draws: Number(rec.draws) || 0,
+    losses: Number(rec.losses) || 0,
+    lastScore: rec.lastScore || "",
+    reasons: Array.isArray(rec.reasons) ? rec.reasons.slice(0, 3) : [],
+    starOppName: rec.starOppName || ""
+  };
+}
+
+function updateStoryRivalryAfterMatch(st, sr = state.storyRun) {
+  if (!st || !sr || !st.oppTeam?.id) return null;
+  if (!sr.rivalries || typeof sr.rivalries !== "object") sr.rivalries = {};
+  const opp = st.oppTeam;
+  const oppId = String(opp.id);
+  const uGF = Math.max(0, Number(st.userScore) || 0);
+  const uGA = Math.max(0, Number(st.oppScore) || 0);
+  const diff = uGF - uGA;
+  const isDraw = diff === 0 && !st.won && !st.isStoryCup && !st.isStoryPlayoff;
+  const userWon = Boolean(st.won || diff > 0);
+  const knockout = Boolean(st.isStoryCup || st.isStoryPlayoff || st.isStoryCwc);
+
+  const prev = sr.rivalries[oppId] || {
+    clubId: oppId,
+    clubName: opp.name || "Rival",
+    heat: 0,
+    meetings: 0,
+    wins: 0,
+    draws: 0,
+    losses: 0,
+    lastScore: "",
+    reasons: [],
+    starOppName: ""
+  };
+
+  let delta = 10;
+  let reason = `Confronto em ${st.stageName || "temporada"} (${uGF}×${uGA})`;
+  if (knockout) {
+    delta = 28;
+    reason = `Mata-mata tenso (${uGF}×${uGA})`;
+  } else if (Math.abs(diff) >= 3) {
+    delta = 28;
+    reason = userWon ? `Goleada aplicada (${uGF}×${uGA})` : `Derrota pesada (${uGF}×${uGA})`;
+  } else if (!userWon && !isDraw) {
+    delta = 22;
+    reason = `Revés doído para ${opp.name} (${uGF}×${uGA})`;
+  } else if (Math.abs(diff) <= 1 || isDraw) {
+    delta = 14;
+    reason = isDraw ? `Empate brigado (${uGF}×${uGA})` : `Jogo decidido no detalhe (${uGF}×${uGA})`;
+  }
+
+  const star = findStoryRivalStarPlayer(opp);
+  const nextRec = {
+    clubId: oppId,
+    clubName: opp.name || prev.clubName || "Rival",
+    heat: Math.min(100, Math.max(0, (Number(prev.heat) || 0) + delta)),
+    meetings: (Number(prev.meetings) || 0) + 1,
+    wins: (Number(prev.wins) || 0) + (userWon ? 1 : 0),
+    draws: (Number(prev.draws) || 0) + (isDraw ? 1 : 0),
+    losses: (Number(prev.losses) || 0) + (!userWon && !isDraw ? 1 : 0),
+    lastScore: `${uGF}×${uGA}`,
+    reasons: [reason, ...(Array.isArray(prev.reasons) ? prev.reasons : [])].slice(0, 3),
+    starOppName: star?.player?.name || prev.starOppName || ""
+  };
+  sr.rivalries[oppId] = nextRec;
+  return nextRec;
+}
+
+function shouldShowStoryCityRivalEncounter(nextStage, mgr, sr = state.storyRun) {
+  if (!nextStage?.oppTeam || !mgr || mgr.encounterDone || !sr) return false;
+  const riv = getStoryRivalryInfo(nextStage.oppTeam.id, sr);
+  const heat = riv?.heat || 0;
+  return Boolean(
+    heat >= 25
+    || nextStage.oppTeam.tier === "TITLE"
+    || nextStage.isStoryCup
+    || nextStage.isStoryPlayoff
+    || nextStage.isStoryCwc
+    || (sr.seasonNumber || 1) >= 2
+  );
+}
+
+function buildStoryCityRivalEncounterData(nextStage, sr = state.storyRun) {
+  const opp = nextStage?.oppTeam;
+  if (!opp) return null;
+  const starInfo = findStoryRivalStarPlayer(opp);
+  const star = starInfo?.player || { id: opp.id, name: `Capitão de ${opp.name}`, element: "Fogo" };
+  const role = starInfo?.role || "FW";
+  const persona = typeof resolveInazumaPersona === "function"
+    ? resolveInazumaPersona(star)
+    : { voice: "HOTHEAD", meta: { label: "Sangue Quente" } };
+  const voice = persona?.voice || "HOTHEAD";
+  const voiceLabel = persona?.meta?.label || persona?.label || "Rival";
+  const userTeamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "seu clube";
+  const riv = getStoryRivalryInfo(opp.id, sr);
+  const heat = riv?.heat || 0;
+  const rematchTxt = riv?.meetings > 0 ? `Depois daquele ${riv.lastScore}, ` : "";
+  const compCtx = nextStage.isStoryCwc
+    ? "no Mundial"
+    : nextStage.isStoryCup
+    ? "na Copa Inazuma"
+    : nextStage.isStoryPlayoff
+    ? "no Playoff"
+    : "no campeonato";
+
+  const quoteByVoice = {
+    CAPTAIN_FIRE: `${rematchTxt}que bom cruzar com o ${userTeamDisp} pela cidade! No jogo ${compCtx}, o ${opp.name} vai entregar o coração em cada dividida!`,
+    COLD_ACE: `${rematchTxt}não desperdice energia fora de campo, ${userTeamDisp}. Contra o ${opp.name} ${compCtx}, só importa quem balança a rede primeiro.`,
+    TACTICIAN: `${rematchTxt}já mapeamos as saídas do ${userTeamDisp} antes mesmo de chegar ao estádio. Quero ver como vocês respondem ${compCtx}.`,
+    HOTHEAD: `${rematchTxt}${userTeamDisp}? Estava esperando esse reencontro! Quando a bola rolar contra o ${opp.name}, ninguém vai tirar o pé!`,
+    REBEL_TROLL: `${rematchTxt}olha só quem tá andando tranquilo pela cidade! Aproveita o passeio, porque contra o ${opp.name} o clima fecha rapidinho.`,
+    DIVINE_PRIDE: `${rematchTxt}curioso encontrar o ${userTeamDisp} antes da hora. O palco ${compCtx} já tem dono e veste as cores do ${opp.name}.`,
+    CHILL_JOKER: `${rematchTxt}opa, olha a galera do ${userTeamDisp}! Relaxa enquanto pode antes do jogo, porque dentro de campo o ${opp.name} não alivia não!`,
+    STOIC_WALL: `${rematchTxt}podem treinar finalização a semana toda se quiserem. Na hora do apito contra o ${opp.name}, nossa área vai estar trancada.`,
+    SPEED_SPARK: `${rematchTxt}espero que as pernas de vocês estejam em dia! O ${opp.name} vai acelerar tanto ${compCtx} que vai parecer relâmpago.`,
+    HEART_TEAM: `${rematchTxt}respeitamos a campanha do ${userTeamDisp}, mas o ${opp.name} também precisa dessa vitória ${compCtx}. Vai ser jogão!`
+  };
+
+  return {
+    oppId: opp.id,
+    oppName: opp.name || "Rival",
+    oppEmblem: opp.emblem || "",
+    starName: star.name,
+    starRole: role,
+    starSprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(star, role) : (star.sprite || ""),
+    voice,
+    voiceLabel,
+    heat,
+    tierLabel: riv?.tierLabel || (nextStage.oppTeam.tier === "TITLE" ? "Clube de Elite" : "Confronto Direto"),
+    quote: quoteByVoice[voice] || quoteByVoice.HOTHEAD
+  };
+}
+
 function finalizeStoryLeagueRound(st) {
   if (!st || !st.isStoryLeague || st._storyRecorded) return;
   const sr = state.storyRun;
@@ -1755,6 +1928,7 @@ function finalizeStoryLeagueRound(st) {
   if (typeof tickStoryInjuriesAfterMatch === "function") {
     tickStoryInjuriesAfterMatch(st);
   }
+  updateStoryRivalryAfterMatch(st, sr);
   const divLabel = getStoryActiveDivisionLabel(sr);
   if (typeof generateStoryInaNewsIssue === "function") {
     generateStoryInaNewsIssue(sr, {
@@ -2236,11 +2410,57 @@ function pickBestXIFromRatings(ratingsList) {
   return [...gks, ...dfs, ...mfs, ...fws];
 }
 
+function analyzeStorySquadNarrativeContext(sr = state.storyRun) {
+  const slots = typeof getSlots === "function" ? getSlots() : [];
+  const entries = slots.map((s) => ({ slot: s, player: state.squad?.[s.id] })).filter((e) => Boolean(e.player));
+  const bonds = [];
+  const reunions = [];
+  const elemCounts = {};
+  entries.forEach((e) => {
+    const el = e.player.element || "Vento";
+    elemCounts[el] = (elemCounts[el] || 0) + 1;
+  });
+  for (let i = 0; i < entries.length; i++) {
+    for (let j = i + 1; j < entries.length; j++) {
+      const a = entries[i].player;
+      const b = entries[j].player;
+      if (typeof hasFriendshipLinkBetween === "function" && hasFriendshipLinkBetween(a, b)) {
+        bonds.push({ a, b, label: `${a.name} & ${b.name}` });
+      }
+      if (a.teamId && b.teamId && a.teamId === b.teamId && a.teamId !== "free_agent") {
+        const tmName = typeof findTeamById === "function" ? (findTeamById(a.teamId)?.name || "antigo clube") : "antigo clube";
+        reunions.push({ a, b, clubName: tmName });
+      }
+    }
+  }
+  const domElemEntry = Object.entries(elemCounts).sort((a, b) => b[1] - a[1])[0] || ["Vento", 0];
+  const divLabel = getStoryActiveDivisionLabel(sr);
+  const yearNum = Math.max(1, Number(sr?.seasonNumber) || 1);
+  const lastHistory = Array.isArray(sr?.careerHistory) && sr.careerHistory.length > 0
+    ? sr.careerHistory[sr.careerHistory.length - 1]
+    : null;
+  const stats = typeof calcSquadStats === "function" ? calcSquadStats() : { ovr: 82, chem: 45 };
+  return {
+    entries,
+    bond: bonds[0] || null,
+    bondCount: bonds.length,
+    reunion: reunions[0] || null,
+    reunionCount: reunions.length,
+    domElem: domElemEntry[0],
+    domElemCount: domElemEntry[1],
+    divLabel,
+    yearNum,
+    lastHistory,
+    stats
+  };
+}
+
 function generateStoryIntroInaNews(sr) {
   if (!sr) return;
   const teamName = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
   const topRivalTeams = (sr.league?.teams || []).filter((tm) => !tm.isUser && tm.tier === "TITLE").slice(0, 3);
   const topRivals = topRivalTeams.map((tm) => tm.name);
+  const ctx = analyzeStorySquadNarrativeContext(sr);
 
   const slots = typeof getSlots === "function" ? getSlots() : [];
   const capObj = typeof getActiveTeamCaptain === "function" ? getActiveTeamCaptain() : null;
@@ -2255,16 +2475,31 @@ function generateStoryIntroInaNews(sr) {
         role: firstEntry.role || "MF",
         teamId: "story_user",
         teamName,
-        statText: `Status ${getPlayerAttrAvg(firstEntry.player, firstEntry.role)} · Pronto p/ Série A`,
+        statText: `Status ${getPlayerAttrAvg(firstEntry.player, firstEntry.role)} · Pronto p/ ${ctx.divLabel}`,
         rating: null
       }
     : null;
 
+  let narrativeAngle = `Novo projeto aposta em Status Puros e núcleo de ${ctx.domElem} (${ctx.domElemCount} atletas) na ${ctx.divLabel}.`;
+  if (ctx.lastHistory?.promoted) {
+    narrativeAngle = `Recém-promovido à elite, ${teamName} chega embalado no Ano ${ctx.yearNum} após subir da ${ctx.lastHistory.divisionLabel}!`;
+  } else if (ctx.lastHistory?.cupWon) {
+    narrativeAngle = `Campeão da Copa Inazuma no ano passado, ${teamName} inicia o Ano ${ctx.yearNum} sob forte expectativa na ${ctx.divLabel}.`;
+  } else if (ctx.bond && ctx.reunion) {
+    narrativeAngle = `O reencontro de ${ctx.bond.a.name} e ${ctx.bond.b.name} (laço de ${ctx.reunion.clubName}) promete acelerar o entrosamento de ${teamName}!`;
+  } else if (ctx.bond) {
+    narrativeAngle = `A sintonia natural entre ${ctx.bond.a.name} e ${ctx.bond.b.name} é apontada como trunfo do elenco na ${ctx.divLabel}.`;
+  } else if (ctx.reunion) {
+    narrativeAngle = `Velhos conhecidos de ${ctx.reunion.clubName} (${ctx.reunion.a.name} e ${ctx.reunion.b.name}) lideram a adaptação do elenco.`;
+  }
+
   const issue = {
     id: `news_pre_${Date.now()}`,
-    edition: "Edição Especial · Pré-Temporada",
-    headline: `${teamName} abre pré-temporada visando a Série A Inazuma!`,
-    subhead: `Favoritos ao título apontam ${topRivals.join(", ") || "rivais tradicionais"}, mas olheiros veem o novo clube com ótimo potencial em Status Puros.`,
+    edition: `Ano ${ctx.yearNum} · Pré-Temporada (${ctx.divLabel})`,
+    headline: ctx.yearNum > 1
+      ? `${teamName} inicia pré-temporada do Ano ${ctx.yearNum} mirando o topo da ${ctx.divLabel}!`
+      : `${teamName} abre trabalhos na ${ctx.divLabel} com elenco inédito!`,
+    subhead: `${narrativeAngle} Principais rivais da chave: ${topRivals.join(", ") || "adversários tradicionais"}.`,
     featuredMatch: null,
     scores: [],
     spotlight,
@@ -2277,7 +2512,7 @@ function generateStoryIntroInaNews(sr) {
         playerId: star ? String(star.id) : "",
         playerName: star ? star.name : "Elenco Principal",
         role: star?.pos || "FW",
-        detail: "chega forte na briga pelo título e Mundial de Clubes",
+        detail: `chega forte na briga da ${ctx.divLabel} e Copa Inazuma`,
         keshinIconKey: null
       };
     }),
@@ -2865,6 +3100,7 @@ function finalizeStoryCupMatch(st) {
   }).sort((a, b) => b.rating - a.rating);
   st.storyPlayerRatings = ratings;
   tickStoryInjuriesAfterMatch(st);
+  updateStoryRivalryAfterMatch(st, sr);
 
   const rIdx = typeof st.cupRoundIdx === "number" ? st.cupRoundIdx : (cup.roundIdx || 0);
   const matches = cup.rounds?.[rIdx] || [];
@@ -3043,6 +3279,7 @@ function finalizeStoryPlayoffMatch(st) {
     })
   })).sort((a, b) => b.rating - a.rating);
   tickStoryInjuriesAfterMatch(st);
+  updateStoryRivalryAfterMatch(st, sr);
 
   if (st.playoffRoundIdx === 0) {
     (po.semis || []).forEach((m) => {
@@ -3222,6 +3459,87 @@ function executeStoryManagerAction(actionKey, subKey = null) {
   if (actionKey === "tactics_menu") {
     mgr.pickMode = "TACTICS_ROOM";
     t.prep.phase = "STORY_MGR_PICK";
+    renderTournamentScreen();
+    return;
+  }
+  if (actionKey === "rival_encounter") {
+    const nextStage = t.stages?.[t.prep?.nextStageIdx ?? t.stageIndex ?? 0];
+    if (!nextStage?.oppTeam || mgr.encounterDone) {
+      mgr.pickMode = null;
+      t.prep.phase = "CHOOSE_LOC";
+      renderTournamentScreen();
+      return;
+    }
+    mgr.encounterData = buildStoryCityRivalEncounterData(nextStage, sr);
+    mgr.pickMode = "RIVAL_ENCOUNTER";
+    t.prep.phase = "STORY_MGR_PICK";
+    renderTournamentScreen();
+    return;
+  }
+  if (actionKey === "rival_resp") {
+    const enc = mgr.encounterData;
+    const oppId = enc?.oppId || t.stages?.[t.prep?.nextStageIdx ?? t.stageIndex ?? 0]?.oppTeam?.id;
+    const oppName = enc?.oppName || "Rival";
+    const starName = enc?.starName || "Capitão rival";
+    if (!sr.rivalries || typeof sr.rivalries !== "object") sr.rivalries = {};
+    if (oppId && !sr.rivalries[oppId]) {
+      sr.rivalries[oppId] = {
+        clubId: oppId,
+        clubName: oppName,
+        heat: 10,
+        meetings: 0,
+        wins: 0,
+        draws: 0,
+        losses: 0,
+        lastScore: "",
+        reasons: [],
+        starOppName: starName
+      };
+    }
+    const rec = oppId ? sr.rivalries[oppId] : null;
+    const resp = subKey || "fire";
+    let msg = "";
+    if (resp === "fire") {
+      if (rec) {
+        rec.heat = Math.min(100, (Number(rec.heat) || 0) + 12);
+        rec.reasons = [`Farpas na cidade com ${starName}`, ...(rec.reasons || [])].slice(0, 3);
+      }
+      t.prepBonuses.chem = Math.min(25, (t.prepBonuses.chem || 0) + 3);
+      msg = `Encontro na Cidade (${oppName}): Você respondeu à altura! Vestiário pilhado (+3% Química · Rixa +12 Calor).`;
+    } else if (resp === "cold") {
+      if (rec) {
+        rec.heat = Math.min(100, (Number(rec.heat) || 0) + 6);
+        rec.reasons = [`Leitura fria contra ${starName}`, ...(rec.reasons || [])].slice(0, 3);
+      }
+      const focusList = getAllStoryRosterEntries(sr)
+        .filter((e) => !e.isBench && (e.role === "MF" || e.role === "FW"))
+        .slice(0, 2);
+      focusList.forEach((e) => {
+        if (typeof applyStoryTargetedAttrGain === "function") applyStoryTargetedAttrGain(e.player, { tec: 1 });
+        if (typeof gainPlayerXp === "function") gainPlayerXp(e.player, 20, e.role);
+      });
+      const whoNames = focusList.map((e) => e.player.name).join(" & ") || "o setor ofensivo";
+      msg = `Encontro na Cidade (${oppName}): Foco tático frio! ${whoNames} ganharam +1 TEC (+20 XP · Rixa +6 Calor).`;
+    } else {
+      if (rec) {
+        rec.heat = Math.min(100, (Number(rec.heat) || 0) + 4);
+        rec.reasons = [`Respeito mútuo com ${starName}`, ...(rec.reasons || [])].slice(0, 3);
+      }
+      getAllStoryRosterEntries(sr).forEach((e) => {
+        if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(e.player, 6);
+      });
+      if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
+      msg = `Encontro na Cidade (${oppName}): Clima leve antes da bola rolar (+6% Energia no elenco · Rixa +4 Calor).`;
+    }
+    mgr.encounterDone = true;
+    mgr.encounterData = null;
+    mgr.pickMode = null;
+    t.prep.phase = "CHOOSE_LOC";
+    mgr.lastResultMsg = msg;
+    mgr.log.unshift(msg);
+    if (mgr.log.length > 8) mgr.log = mgr.log.slice(0, 8);
+    if (typeof playSfx === "function") playSfx("prep_reward");
+    if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
     renderTournamentScreen();
     return;
   }
@@ -3450,6 +3768,16 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
   const injCnt = typeof countStoryInjuredPlayers === "function" ? countStoryInjuredPlayers() : 0;
   const mgrChats = Array.isArray(t.prep?.teamChats) ? t.prep.teamChats : [];
   const unreadMgrChats = mgrChats.filter((c) => c && !c.resolved).length;
+  const showRivalEncounter = shouldShowStoryCityRivalEncounter(nextStage, mgr, sr);
+  const encStar = showRivalEncounter ? findStoryRivalStarPlayer(nextStage?.oppTeam) : null;
+  const encRiv = showRivalEncounter ? getStoryRivalryInfo(nextStage?.oppTeam?.id, sr) : null;
+  const rivalEncounterCardHTML = showRivalEncounter ? `
+    <button type="button" class="story-mgr-card is-rival" data-story-mgr-action="rival_encounter">
+      <span class="smc-tag">⚔️ RIXA · ${encRiv && encRiv.heat > 0 ? `CALOR ${encRiv.heat}/100` : "0 AÇÕES"}</span>
+      <strong>Encontro na Cidade: ${escapeHtml(encStar?.player?.name || nextStage.oppTeam.name)}</strong>
+      <small>Evento livre antes de enfrentar ${escapeHtml(nextStage.oppTeam.name)} (não gasta ação do dia)</small>
+    </button>
+  ` : "";
 
   return `
     <div class="story-mgr-hub">
@@ -3471,6 +3799,7 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
       ${mgr?.lastResultMsg ? `<div class="story-mgr-notice">📋 ${escapeHtml(mgr.lastResultMsg)}</div>` : ""}
 
       <div class="story-mgr-grid">
+        ${rivalEncounterCardHTML}
         <button type="button" class="story-mgr-card ${noActions ? "is-disabled" : ""}" data-story-mgr-action="sector_menu" ${noActions ? "disabled" : ""}>
           <span class="smc-tag">SETOR</span>
           <strong>Treino por Área</strong>
@@ -3627,6 +3956,53 @@ function buildStoryManagerPickHTML(t = state.tournament) {
             <strong>Peneira 5x5 (Agentes Livres)</strong>
             <small>Dispute gol de ouro no Campinho para recrutar 1 novo jogador para o Banco (até 5/5)</small>
           </button>
+        </div>
+      </div>
+    `;
+  }
+
+  if (mode === "RIVAL_ENCOUNTER") {
+    const nextStage = t.stages?.[t.prep?.nextStageIdx ?? t.stageIndex ?? 0];
+    const enc = mgr.encounterData || buildStoryCityRivalEncounterData(nextStage, sr);
+    if (!enc) {
+      return `<div class="story-mgr-pick-wrap">${backHead("CIDADE", "Sem Encontro Ativo", "Volte ao Centro Técnico.")}</div>`;
+    }
+    const isHot = (enc.heat || 0) >= 45;
+    return `
+      <div class="story-mgr-pick-wrap">
+        ${backHead("ENCONTRO NA CIDADE", `${enc.starName} (${enc.oppName})`, "Escolha como responder antes do confronto (não consome ação do dia).")}
+        <div class="story-rival-encounter-box ${isHot ? "is-hot" : ""}">
+          <div class="sre-header">
+            <div class="sre-avatar-stack">
+              ${enc.starSprite ? `<img class="sre-star-img" src="${enc.starSprite}" alt="${escapeHtmlAttr(enc.starName)}" />` : ""}
+              ${enc.oppEmblem ? `<img class="sre-club-crest" src="${enc.oppEmblem}" alt="" />` : ""}
+            </div>
+            <div class="sre-meta">
+              <div class="sre-tags-row">
+                <span class="story-rivalry-badge ${isHot ? "is-hot" : ""}">⚔️ ${escapeHtml(enc.tierLabel)} · Calor ${enc.heat}/100</span>
+                <span class="sre-voice-pill">${escapeHtml(enc.voiceLabel)}</span>
+              </div>
+              <strong>${escapeHtml(enc.starName)}</strong> · <small>${escapeHtml(enc.oppName)}</small>
+              <p class="sre-quote">"${escapeHtml(enc.quote)}"</p>
+            </div>
+          </div>
+          <div class="story-mgr-pick-grid sre-choices">
+            <button type="button" class="story-mgr-pick-card sre-btn-fire" data-story-mgr-rival-resp="fire">
+              <span class="smc-tag">FOGO NO JOGO</span>
+              <strong>Responder à Altura</strong>
+              <small>Incendeia o vestiário: +3% Química e +12 Calor na rixa</small>
+            </button>
+            <button type="button" class="story-mgr-pick-card sre-btn-cold" data-story-mgr-rival-resp="cold">
+              <span class="smc-tag">FRIEZA TÁTICA</span>
+              <strong>Análise Fria em Campo</strong>
+              <small>Estuda o rival sem cair na pilha: +1 TEC em 2 titulares (MF/FW) e +6 Calor</small>
+            </button>
+            <button type="button" class="story-mgr-pick-card sre-btn-respect" data-story-mgr-rival-resp="respect">
+              <span class="smc-tag">RESPEITO</span>
+              <strong>Manter Clima Leve</strong>
+              <small>Preserva o grupo antes da partida: +6% Energia no elenco e +4 Calor</small>
+            </button>
+          </div>
         </div>
       </div>
     `;
@@ -4391,6 +4767,7 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
   const [cap, fw, mf] = trio;
   const teamName = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Nosso Clube";
   const nextRival = t?.stages?.[0]?.oppTeam?.name || "o primeiro rival";
+  const ctx = analyzeStorySquadNarrativeContext(sr);
   const fwMove = (fw.player && typeof getPrimaryMoveForRole === "function" && getPrimaryMoveForRole(fw.player, fw.slot.role))
     || fw.player?.hissatsu
     || "minha melhor técnica";
@@ -4398,6 +4775,12 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
     || mf.player?.hissatsu
     || "nossa saída de bola";
   const lastFr = sr?.preseason?.lastFriendlySummary;
+
+  const personaLine = (p, opts = {}) => {
+    const voice = typeof resolveInazumaPersona === "function" ? (resolveInazumaPersona(p)?.voice || "CAPTAIN_FIRE") : "CAPTAIN_FIRE";
+    if (opts[voice]) return opts[voice];
+    return opts.default || "";
+  };
 
   const mkSpeaker = (entry) => ({
     slotId: entry.slot.id,
@@ -4411,20 +4794,45 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
   const s2 = mkSpeaker(mf);
 
   if (day === 1) {
+    const capIntro = ctx.yearNum > 1
+      ? (ctx.lastHistory?.promoted
+          ? `Ano ${ctx.yearNum}, galera! Subimos para a ${ctx.divLabel} e ninguém aqui vai passear: hora de ajustar o ritmo de ${teamName}!`
+          : `Mais uma temporada de ${teamName} na ${ctx.divLabel}! Todo mundo já conhece o peso dessa camisa.`)
+      : personaLine(cap.player, {
+          COLD_ACE: `${teamName} acabou de sair do papel. Não importa de qual escola cada um veio, em campo respondemos com futebol.`,
+          TACTICIAN: `Analisando nosso onze inicial em ${teamName}: estilos distintos, núcleo de ${ctx.domElem} forte. Precisamos sincronizar as linhas rápido.`,
+          REBEL_TROLL: `Haha olha essa mistura no vestiário de ${teamName}! Se todo mundo correr certo na ${ctx.divLabel}, vai dar caldo bom.`,
+          STOIC_WALL: `Cada um carrega a história de um clube, mas aqui no vestiário de ${teamName} defendemos o mesmo escudo desde o Dia 1.`,
+          HOTHEAD: `Tô pilhado desde já! Chega de papo no papel, ${teamName} precisa mostrar raça logo no começo da ${ctx.divLabel}!`,
+          DIVINE_PRIDE: `Se a bola chegar limpa em mim lá na frente, ${teamName} já larga na frente na ${ctx.divLabel}. Só não atrapalhem a linha de chute.`,
+          default: `Pessoal, acabamos de formar ${teamName} na ${ctx.divLabel}! Cada um veio de um canto, precisamos virar um time de verdade desde hoje.`
+        });
+    const secondLine = ctx.bond
+      ? `${ctx.bond.a.name} e ${ctx.bond.b.name} já se conhecem de longa data: essa conexão facilita encaixar ${fwMove} perto da área!`
+      : ctx.reunion
+      ? `Reencontrar gente de ${ctx.reunion.clubName} aqui no CT ajuda demais! Com espaço na área eu garanto perigo usando ${fwMove}.`
+      : personaLine(fw.player, {
+          COLD_ACE: `Se o passe vier no tempo certo pra ${fwMove}, eu resolvo na área.`,
+          HOTHEAD: `Passa essa bola pra frente logo que com ${fwMove} a rede vai balançar!`,
+          DIVINE_PRIDE: `Manda a bola no meu pé que com ${fwMove} o goleiro nem vê a cor!`,
+          SPEED_SPARK: `Com espaço nas costas da zaga eu acelero fácil e fecho com ${fwMove}!`,
+          default: `Se a tabela entrar limpa perto da área pra encaixar ${fwMove}, ninguém segura nosso ataque!`
+        });
+    const thirdLine = `Ainda estamos calibrando ${mfMove} na transição (${ctx.stats.chem}% Química). Um Amistoso ou treino setorial já vai mostrar o caminho!`;
     return {
-      topicTag: "Entrosamento",
-      topicTitle: "Dia 1 • Primeiro Encontro no CT",
-      title: "Dia 1 • Primeiro Encontro no CT",
-      subtitle: "Jogadores de times diferentes se reunindo pela 1ª vez",
+      topicTag: ctx.yearNum > 1 ? `Ano ${ctx.yearNum} · CT` : "Entrosamento",
+      topicTitle: ctx.bond ? `Dia 1 • Conexão no Vestiário (${ctx.divLabel})` : `Dia 1 • Primeiro Encontro no CT (${ctx.divLabel})`,
+      title: `Dia 1 • Abertura da ${ctx.divLabel}`,
+      subtitle: ctx.reunion ? `Reencontro de ${ctx.reunion.clubName} e adaptação do grupo` : "Jogadores de clubes distintos formando química",
       categoryIcon: "⚡",
       badgeClass: "is-hype",
       oppName: nextRival,
       baseTimeMin: 545,
       speakers: [s0, s1, s2],
       lines: [
-        { senderIdx: 0, ...s0, tone: "hype", text: `Pessoal, acabamos de montar o elenco de ${teamName}! Cada um veio de um canto — precisamos nos entrosar rápido.` },
-        { senderIdx: 1, ...s1, tone: "idea", text: `Se o passe entrar limpo perto da área pra encaixar ${fwMove}, eu garanto o perigo lá na frente!` },
-        { senderIdx: 2, ...s2, tone: "calm", text: `Ainda não pegamos ritmo juntos com ${mfMove}. Um Amistoso hoje ou treino no mapa vai dizer onde precisamos ajustar!` }
+        { senderIdx: 0, ...s0, tone: "hype", text: capIntro },
+        { senderIdx: 1, ...s1, tone: "idea", text: secondLine },
+        { senderIdx: 2, ...s2, tone: "calm", text: thirdLine }
       ],
       choices: [
         {
@@ -4470,21 +4878,32 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
     };
   }
   if (day === 2) {
+    const mfMsg = lastFr
+      ? (lastFr.userScore > lastFr.oppScore
+          ? `Aquela vitória de ${lastFr.userScore}×${lastFr.oppScore} sobre ${lastFr.oppName} deu moral, mas percebi brechas quando subimos demais com ${mfMove}!`
+          : `O ${lastFr.userScore}×${lastFr.oppScore} contra ${lastFr.oppName} foi um alerta ótimo: precisamos compactar melhor com ${mfMove}.`)
+      : ctx.domElemCount >= 4
+      ? `Nosso núcleo de ${ctx.domElem} (${ctx.domElemCount} jogadores) já começa a ditar a velocidade do meio! Só falta testar contra adversário real.`
+      : `Dia 1 rendeu bem no CT — agora falta calibrar o passe final pra enfrentar ${nextRival} na ${ctx.divLabel}!`;
+    const fwMsg = personaLine(fw.player, {
+      TACTICIAN: `Se encurtarmos a distância entre os setores, ${nextRival} não consegue fechar nossa infiltração.`,
+      CHILL_JOKER: `Pessoal já até zoa na mesa do Rairaiken haha! Mais um treino firme e ${nextRival} vai suar.`,
+      COLD_ACE: `O tempo da enfiada já melhorou bastante. Mais um acerto hoje e entro pronto contra ${nextRival}.`,
+      default: `Começando a entender o timing das jogadas! Mais um ajuste hoje e damos trabalho para ${nextRival}!`
+    });
     return {
       topicTag: lastFr ? "Pós-Amistoso" : "Engrenagem",
       topicTitle: "Dia 2 • Ajustando a Engrenagem",
       title: "Dia 2 • Ajustando a Engrenagem",
-      subtitle: lastFr ? `Pós-Amistoso vs ${lastFr.oppName}` : "Segundo dia de entrosamento",
+      subtitle: lastFr ? `Pós-Amistoso vs ${lastFr.oppName}` : `Segundo dia de preparação para a ${ctx.divLabel}`,
       categoryIcon: "⚽",
       badgeClass: "is-idea",
       oppName: nextRival,
       baseTimeMin: 630,
       speakers: [s2, s1, s0],
       lines: [
-        { senderIdx: 0, ...s2, tone: "idea", text: lastFr
-          ? `Depois daquele ${lastFr.userScore}×${lastFr.oppScore} contra ${lastFr.oppName}, já deu pra ler onde a bola corre melhor no meio!`
-          : `Dia 1 passou e a conversa no vestiário tá solta — só falta afiar essa tabela contra alguém de fora!` },
-        { senderIdx: 1, ...s1, tone: "hype", text: `Começando a entender o tempo da sua bola. Mais um ajuste hoje e vamos incomodar muito ${nextRival}!` },
+        { senderIdx: 0, ...s2, tone: "idea", text: mfMsg },
+        { senderIdx: 1, ...s1, tone: "hype", text: fwMsg },
         { senderIdx: 2, ...s0, tone: "calm", text: `Temos 3 ações hoje antes de descansar. Qual a prioridade do Dia 2, técnico?` }
       ],
       choices: [
@@ -4497,7 +4916,7 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
           effect: { type: "chem", val: 4, chemBonus: 4, aff: 20, bonusType: "xp", bonusVal: 25 },
           reactions: [
             { senderIdx: 0, ...s2, tone: "hype", text: `Demorou! Vou enfiar cada bola redonda pro ataque.` },
-            { senderIdx: 1, ...s1, tone: "hype", text: `Essa dupla vai dar muito trabalho na Série A!` }
+            { senderIdx: 1, ...s1, tone: "hype", text: `Essa dupla vai dar muito trabalho na ${ctx.divLabel}!` }
           ],
           reaction: "+4% Entrosamento, +Sintonia e +25 XP — Conexão meio-ataque afiada!"
         },
@@ -4510,7 +4929,7 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
           effect: { type: "attr", val: 1, chemBonus: 3, aff: 15, bonusType: "attr", bonusVal: 1 },
           reactions: [
             { senderIdx: 1, ...s1, tone: "idea", text: `Pode deixar, vou treinar precisão até cansar.` },
-            { senderIdx: 2, ...s0, tone: "calm", text: `Elenco respondendo bem ao ritmo de Série A!` }
+            { senderIdx: 2, ...s0, tone: "calm", text: `Elenco respondendo bem ao ritmo de ${ctx.divLabel}!` }
           ],
           reaction: "+3% Entrosamento, +Sintonia e +1 Status em campo!"
         },
@@ -4530,10 +4949,15 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
       ]
     };
   }
+  const capDay3 = personaLine(cap.player, {
+    COLD_ACE: `Véspera de estreia na ${ctx.divLabel} contra ${nextRival}. Chegamos sem desculpas — hora de impor respeito em campo.`,
+    REBEL_TROLL: `Quem diria que esse bando de estranhos do Dia 1 ia fechar um time desses pra pegar ${nextRival} amanhã!`,
+    default: `Último dia da pré-temporada! ${ctx.bond ? `Liderados pela conexão de ${ctx.bond.label}, ` : ""}já viramos um time de verdade pra estrear na ${ctx.divLabel} contra ${nextRival}.`
+  });
   return {
     topicTag: "Véspera da Liga",
-    topicTitle: `Dia 3 • Véspera da Série A vs ${nextRival}`,
-    title: `Dia 3 • Véspera da Série A vs ${nextRival}`,
+    topicTitle: `Dia 3 • Véspera da ${ctx.divLabel} vs ${nextRival}`,
+    title: `Dia 3 • Véspera da ${ctx.divLabel} vs ${nextRival}`,
     subtitle: "Últimos acertos antes da estreia oficial",
     categoryIcon: "🏆",
     badgeClass: "is-hype",
@@ -4541,7 +4965,7 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
     baseTimeMin: 940,
     speakers: [s0, s1, s2],
     lines: [
-      { senderIdx: 0, ...s0, tone: "hype", text: `Último dia da pré-temporada! Aquele grupo estranho do Dia 1 já virou um time de verdade pra enfrentar ${nextRival}.` },
+      { senderIdx: 0, ...s0, tone: "hype", text: capDay3 },
       { senderIdx: 1, ...s1, tone: "hype", text: `Se fecharmos o dia inteiros, entro amanhã pronto pra soltar ${fwMove} no primeiro espaço que abrir!` },
       { senderIdx: 2, ...s2, tone: "calm", text: `Formação, capitão e última olhada na tabela — comando é seu antes da rodada 1, professor!` }
     ],
@@ -5999,6 +6423,7 @@ function finalizeStoryCwcMatch(st) {
   st.storyPlayerRatings = userCwcRatings;
 
   tickStoryInjuriesAfterMatch(st);
+  updateStoryRivalryAfterMatch(st, sr);
   const phase = st.cwcPhase;
 
   if (phase === "PLAY_IN") {
@@ -6879,6 +7304,11 @@ function buildStoryNewsModalBodyHTML(sr) {
   const featuredHTML = featRaw && !featRaw.rawText ? (() => {
     const hCrest = resolveStoryClubCrest(featRaw.homeId, featRaw.homeName, sr);
     const aCrest = resolveStoryClubCrest(featRaw.awayId, featRaw.awayName, sr);
+    const oppRivId = featRaw.homeId === "story_user" ? featRaw.awayId : featRaw.awayId === "story_user" ? featRaw.homeId : null;
+    const featRiv = oppRivId && typeof getStoryRivalryInfo === "function" ? getStoryRivalryInfo(oppRivId, sr) : null;
+    const featRivPill = featRiv && featRiv.heat >= 25
+      ? `<span class="story-rivalry-badge ${featRiv.heat >= 45 ? "is-hot" : ""}">⚔️ Rixa ${featRiv.heat}/100</span>`
+      : "";
     return `
       <div class="inanews-v2-hero-match ${featRaw.involvesUser ? "is-user" : ""}">
         <div class="inanews-v2-hm-side">
@@ -6888,6 +7318,7 @@ function buildStoryNewsModalBodyHTML(sr) {
         <div class="inanews-v2-hm-center">
           <span class="inanews-v2-hm-tag">${featRaw.involvesUser ? "SEU CONFRONTO" : "PLACAR EM DESTAQUE"}</span>
           <div class="inanews-v2-hm-score">${featRaw.scoreH} × ${featRaw.scoreA}</div>
+          ${featRivPill}
         </div>
         <div class="inanews-v2-hm-side is-away">
           <span class="inanews-v2-hm-name">${escapeHtml(featRaw.awayName)}</span>
@@ -7359,12 +7790,18 @@ function buildStoryFullScoutBodyHTML(t) {
     `;
   }).join("");
 
+  const rivInfo = typeof getStoryRivalryInfo === "function" ? getStoryRivalryInfo(oppTeam.id) : null;
+  const rivScoutBadge = rivInfo && (rivInfo.heat > 0 || rivInfo.meetings > 0)
+    ? `<div class="story-rivalry-badge ${rivInfo.heat >= 45 ? "is-hot" : ""}">⚔️ Rixa Ativa · ${escapeHtml(rivInfo.tierLabel)} (${rivInfo.heat}/100 · ${rivInfo.wins}V ${rivInfo.draws}E ${rivInfo.losses}D)</div>`
+    : "";
+
   return `
     <div class="story-scout-modal-head">
       ${oppTeam.emblem ? `<img src="${oppTeam.emblem}" alt="" />` : ""}
       <div class="story-scout-head-info">
         <div class="story-scout-head-meta">${escapeHtml(nextStage.stageName)} • Nv.${oppStats.oppLevel || 1} • Formação ${escapeHtml(oppTeam.formation || "4-3-3")}</div>
         <strong class="story-scout-head-name">${escapeHtml(oppTeam.name)}</strong>
+        ${rivScoutBadge}
         <div class="story-scout-head-stats">ATQ ${oppStats.atk} · MEI ${oppStats.mid} · DEF ${oppStats.def} · Status ${oppStats.avgAttr || oppStats.ovr}</div>
       </div>
     </div>
