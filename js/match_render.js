@@ -572,7 +572,8 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
     st.halftimeHandled = true;
     st.running = false;
     clearTournamentTimers(false);
-    const rec = applyIntervalStaminaRecharge(st, 35, 45);
+    const isStoryHt = typeof isStoryMode === "function" && isStoryMode();
+    const rec = applyIntervalStaminaRecharge(st, isStoryHt ? 18 : 35, isStoryHt ? 24 : 45);
     const restNote = rec.restBonus > 0 ? ` (+${rec.restBonus}% Descanso)` : "";
     if (st.pitch) {
       st.pitch.minuteFloat = 45;
@@ -892,8 +893,14 @@ function getElementEdge(atkElem, defElem) {
 
 function calcNodeDuelScore(node, teamSupportBonus, opponentElem = null, actionKind = null) {
   if (!node) return 75;
-  // Penalidade de cansaço quando a energia cai na zona vermelha (< 45%)
-  const fatiguePenalty = node.stamina < 45 ? Math.min(5.0, 1.4 + (45 - node.stamina) * 0.09) : 0;
+  // Penalidade progressiva de cansaço (amarela < 70%, severa na zona vermelha < 45%)
+  const curStam = typeof node.stamina === "number" ? node.stamina : 100;
+  const fatiguePenalty =
+    curStam >= 70
+      ? 0
+      : curStam >= 45
+      ? Number((((70 - curStam) / 25) * 1.2).toFixed(2))
+      : Math.min(6.2, 1.8 + (45 - curStam) * 0.11);
   // Keshin agora é ativada dinamicamente 1x por partida: grande surto de poder (~+10% chance) durante a aura!
   const keshinBonus = node.keshinState === "ACTIVE" ? 3.4 : 0;
   const evoBonus = node.player?.moveEvoCount ? Math.min(1.4, node.player.moveEvoCount * 0.7) : 0;
@@ -923,7 +930,8 @@ function calcNodeDuelScore(node, teamSupportBonus, opponentElem = null, actionKi
     } else {
       actAttr = ((attrs.for || 75) + (attrs.tec || 75) + (attrs.def || 75) + (attrs.vel || 75) + (attrs.fis || 75)) / 5;
     }
-    powerScore = 54 + (actAttr - 82) * 0.62;
+    // Curva com retornos decrescentes suaves para evitar goleadas fáceis, mantendo força real por atributos
+    powerScore = 54 + Math.tanh((actAttr - 82) / 26) * 14.8;
   } else {
     let statSpecBonus = 0;
     if (roleOrAction === "SH" || roleOrAction === "FW") {
@@ -1192,7 +1200,10 @@ function initMatchPitchState(st, stageIdx) {
     const baseY = Math.max(12, Math.min(88, slot.x));
     const tacticalRole = getTacticalRole(slot.label);
     const spd = attrs.vel;
-    const startStam = getTeamEnergyBand().startStamina || 100;
+    const isStoryStart = typeof isStoryMode === "function" && isStoryMode();
+    const startStam = isStoryStart && typeof getPlayerCondition === "function"
+      ? getPlayerCondition(player)
+      : (getTeamEnergyBand().startStamina || 100);
     return {
       uid: `u_${slot.id}`,
       side: "user",

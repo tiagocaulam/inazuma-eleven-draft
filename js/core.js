@@ -988,7 +988,17 @@ const COOP_LEARNABLE_MOVES = {
     "Lenda Suprema (Prime Legend)",
     "Alvorecer Negro",
     "Zero Magnum",
-    "Tempestade do Tigre"
+    "Tempestade do Tigre",
+    "Tormenta Gêmea",
+    "Bomba Relâmpago",
+    "Explosão Glacial",
+    "Disparo Estelar Duplo",
+    "Impacto Solar Gêmeo",
+    "Chute Furacão Duplo",
+    "Fúria do Trovão",
+    "Meteoro Cruzado",
+    "Sombra Gêmea",
+    "Cometa Dual"
   ],
   TRIO_SH: [
     "Tempestade Relâmpago (Inazuma Break)",
@@ -1000,17 +1010,45 @@ const COOP_LEARNABLE_MOVES = {
     "Grande Fogo",
     "Big Bang",
     "A Terra (The Earth)",
-    "Corrente de Jato (Jet Stream)"
+    "Corrente de Jato (Jet Stream)",
+    "Trindade Cósmica",
+    "Triângulo Mortal",
+    "Pinguins Imperiais Nº 3",
+    "Supernova Tripla",
+    "Chama do Sol Nascente",
+    "Lança da Tempestade",
+    "Alvorada Absoluta",
+    "Coroa Celestial"
   ],
   DUO_OF: [
     "Campo Assassino",
     "Corrida em Dupla",
     "Passe Duplo",
     "Cruz Britânica",
-    "Harmonia Olímpica"
+    "Harmonia Olímpica",
+    "Tabela Relâmpago",
+    "Espiral Cruzada",
+    "Corte Sincronizado",
+    "Miragem em Dupla",
+    "Finta Celestial",
+    "Dança de Dois Ventos",
+    "Rota Fantasma",
+    "Passo do Trovão",
+    "Slalom Sônico"
   ],
   TRIO_OF: [
-    "Disparada Tripla"
+    "Disparada Tripla",
+    "Roda da Tempestade",
+    "Triângulo Dourado",
+    "Carrossel Relâmpago",
+    "Órbita Sincronizada",
+    "Vórtice em Trio",
+    "Sinfonia de Passes",
+    "Avanço Dimensional",
+    "Flecha em Formação",
+    "Labirinto Ilusório",
+    "Brisa Cortante Tripla",
+    "Maré Crescente"
   ],
   DUO_DF: [
     "Ciclone Duplo",
@@ -1018,12 +1056,27 @@ const COOP_LEARNABLE_MOVES = {
     "Ponte Relâmpago",
     "Muralha de Ferro",
     "Jogada Ensaiada",
-    "Equação Defensiva"
+    "Equação Defensiva",
+    "Pressão Gêmea",
+    "Cadeado Tático",
+    "Escudo Cruzado",
+    "Cerco da Montanha",
+    "Pinça de Aço",
+    "Corte em Tesoura",
+    "Barreira Dupla",
+    "Redemoinho Protetor"
   ],
   TRIO_DF: [
     "Selva Profunda",
     "Zona Sigma",
-    "Zona do Pentagrama"
+    "Zona do Pentagrama",
+    "Muralha Tripla",
+    "Fortaleza de Ferro",
+    "Triângulo Defensivo",
+    "Círculo Sagrado",
+    "Rede Absoluta",
+    "Blindagem Sonora",
+    "Prisão da Tempestade"
   ]
 };
 
@@ -1089,12 +1142,24 @@ function teachCoopMoveToGroup(groupEntries, minAffinityLvl = 1, preferredCat = n
     ? (minAffinityLvl >= 1 ? ["TRIO", "DUO"] : ["DUO", "TRIO"])
     : ["DUO"];
 
+  const usedCoopSet = new Set(
+    (Array.isArray(state.tournament?._usedCoopMoves) ? state.tournament._usedCoopMoves : []).map((x) => normalizeLearnableCoopName(x))
+  );
+  const squadOwnedMoves = new Set();
+  Object.values(state.squad || {}).forEach((sp) => {
+    if (!sp?.moves) return;
+    ["SH", "OF", "DF", "GK"].forEach((c) => {
+      (sp.moves[c] || []).forEach((m) => squadOwnedMoves.add(normalizeLearnableCoopName(m)));
+    });
+  });
+
   let chosen = null;
   for (const prefix of tierPrefixes) {
     for (const cat of catOrder) {
       const pool = COOP_LEARNABLE_MOVES[`${prefix}_${cat}`] || [];
       if (!pool.length) continue;
 
+      const neverUsedRun = [];
       const fullyUnknown = [];
       const partiallyUnknown = [];
       pool.forEach((mv) => {
@@ -1104,11 +1169,18 @@ function teachCoopMoveToGroup(groupEntries, minAffinityLvl = 1, preferredCat = n
           const hasIt = list.some((m) => normalizeLearnableCoopName(m) === mvKey);
           return acc + (hasIt ? 0 : 1);
         }, 0);
-        if (missingCount === valid.length) fullyUnknown.push(mv);
-        else if (missingCount > 0) partiallyUnknown.push(mv);
+        if (missingCount === valid.length && !usedCoopSet.has(mvKey) && !squadOwnedMoves.has(mvKey)) {
+          neverUsedRun.push(mv);
+        } else if (missingCount === valid.length && !usedCoopSet.has(mvKey)) {
+          fullyUnknown.push(mv);
+        } else if (missingCount === valid.length) {
+          partiallyUnknown.push(mv);
+        } else if (missingCount > 0) {
+          partiallyUnknown.push(mv);
+        }
       });
 
-      const candidates = fullyUnknown.length > 0 ? fullyUnknown : partiallyUnknown;
+      const candidates = neverUsedRun.length > 0 ? neverUsedRun : fullyUnknown.length > 0 ? fullyUnknown : partiallyUnknown;
       if (candidates.length > 0) {
         chosen = {
           move: candidates[Math.floor(Math.random() * candidates.length)],
@@ -1126,6 +1198,12 @@ function teachCoopMoveToGroup(groupEntries, minAffinityLvl = 1, preferredCat = n
   }
 
   const chosenKey = normalizeLearnableCoopName(chosen.move);
+  if (state.tournament) {
+    if (!Array.isArray(state.tournament._usedCoopMoves)) state.tournament._usedCoopMoves = [];
+    if (!state.tournament._usedCoopMoves.includes(chosenKey)) {
+      state.tournament._usedCoopMoves.push(chosenKey);
+    }
+  }
   const newlyAddedNames = [];
   valid.forEach(({ player }) => {
     if (!player.moves || typeof player.moves !== "object") {
@@ -1170,6 +1248,9 @@ function cloneFreshPlayerForSquad(player, teamInfo = null, forcedLevel = 1) {
     moves: clonedMoves,
     level: forcedLevel,
     xp: 0,
+    condition: typeof player.condition === "number" ? Math.max(0, Math.min(100, player.condition)) : 100,
+    fatigueLoad: Number(player.fatigueLoad) || 0,
+    canonicalMoveTree: Array.isArray(player.canonicalMoveTree) ? player.canonicalMoveTree.map((x) => ({ ...x })) : null,
     bonusStats: { for: 0, tec: 0, def: 0, vel: 0, fis: 0 },
     bonusPower: 0,
     bonusSpd: 0,
@@ -1182,6 +1263,175 @@ function cloneFreshPlayerForSquad(player, teamInfo = null, forcedLevel = 1) {
     teamName: teamInfo?.name ?? player.teamName,
     teamEmblem: teamInfo?.emblem ?? player.teamEmblem
   };
+}
+
+let _cachedGlobalElemMoves = null;
+function buildGlobalElementalMoveIndex() {
+  if (_cachedGlobalElemMoves) return _cachedGlobalElemMoves;
+  const cats = ["SH", "OF", "DF", "GK"];
+  const elems = ["Fogo", "Vento", "Floresta", "Montanha"];
+  const out = {};
+  cats.forEach((c) => {
+    out[c] = { all: [] };
+    elems.forEach((e) => { out[c][e] = { basic: [], heavy: [] }; });
+  });
+  const seenPerBucket = new Set();
+  (typeof DB !== "undefined" && Array.isArray(DB?.teams) ? DB.teams : []).forEach((tm) => {
+    (tm.players || []).forEach((pl) => {
+      const el = elems.includes(pl.element) ? pl.element : "Vento";
+      cats.forEach((cat) => {
+        (pl.moves?.[cat] || []).forEach((mv) => {
+          const clean = String(mv || "").trim();
+          if (!clean) return;
+          const bKey = `${cat}::${el}::${clean.toLowerCase()}`;
+          if (seenPerBucket.has(bKey)) return;
+          seenPerBucket.add(bKey);
+          const heavy = typeof isHeavyHissatsu === "function" ? isHeavyHissatsu(clean, [clean], 0) : false;
+          out[cat][el][heavy ? "heavy" : "basic"].push(clean);
+          out[cat].all.push({ move: clean, element: el, heavy });
+        });
+      });
+    });
+  });
+  _cachedGlobalElemMoves = out;
+  return out;
+}
+
+function buildPlayerCanonicalMoveTree(player, role = null) {
+  if (!player) return [];
+  if (Array.isArray(player.canonicalMoveTree) && player.canonicalMoveTree.length > 0) {
+    return player.canonicalMoveTree;
+  }
+  const r = role || player.pos || "MF";
+  const order =
+    r === "GK"
+      ? ["GK", "DF", "OF", "SH"]
+      : r === "DF"
+      ? ["DF", "OF", "SH", "GK"]
+      : r === "MF"
+      ? ["OF", "SH", "DF", "GK"]
+      : ["SH", "OF", "DF", "GK"];
+  const srcMoves = player._baseMovesSnapshot || player.moves || {};
+  const list = [];
+  const seen = new Set();
+  order.forEach((cat) => {
+    const arr = Array.isArray(srcMoves[cat]) ? [...srcMoves[cat]] : [];
+    // Ordena do básico pro pesado/supremo dentro de cada categoria
+    arr.sort((a, b) => {
+      const ha = typeof isHeavyHissatsu === "function" && isHeavyHissatsu(a, arr, arr.indexOf(a)) ? 1 : 0;
+      const hb = typeof isHeavyHissatsu === "function" && isHeavyHissatsu(b, arr, arr.indexOf(b)) ? 1 : 0;
+      return ha - hb;
+    });
+    arr.forEach((mv, idx) => {
+      const norm = String(mv || "").trim().toLowerCase();
+      if (!norm || seen.has(norm)) return;
+      seen.add(norm);
+      const isHeavy = typeof isHeavyHissatsu === "function" ? isHeavyHissatsu(mv, arr, idx) : false;
+      list.push({ move: mv, cat, heavy: isHeavy, isPrimaryCat: cat === order[0] });
+    });
+  });
+  // Completa até 6 técnicas na árvore usando o mesmo elemento caso o jogador tenha poucas técnicas no data.js
+  if (list.length < 5) {
+    const gIdx = buildGlobalElementalMoveIndex();
+    const el = ["Fogo", "Vento", "Floresta", "Montanha"].includes(player.element) ? player.element : "Vento";
+    const fillCats = [order[0], order[1], order[0], order[2] || order[0]];
+    for (const fc of fillCats) {
+      if (list.length >= 6) break;
+      const bucket = gIdx[fc]?.[el];
+      const cands = [...(bucket?.basic || []), ...(bucket?.heavy || [])].filter((m) => !seen.has(m.toLowerCase()));
+      if (cands.length > 0) {
+        const pick = cands[Math.floor(Math.random() * Math.min(cands.length, 8))];
+        seen.add(pick.toLowerCase());
+        const isHeavy = typeof isHeavyHissatsu === "function" ? isHeavyHissatsu(pick, [pick], 0) : false;
+        list.push({ move: pick, cat: fc, heavy: isHeavy, isPrimaryCat: fc === order[0] });
+      }
+    }
+  }
+  return list;
+}
+
+function applyStoryStarterMoveProgression(player, role = null, startLevel = 1) {
+  if (!player) return player;
+  const r = role || player.pos || "MF";
+  const primaryCat = r === "GK" ? "GK" : r === "DF" ? "DF" : r === "MF" ? "OF" : "SH";
+  const secondaryCat = r === "GK" ? "DF" : r === "DF" ? "OF" : r === "MF" ? "SH" : "OF";
+  if (!player._baseMovesSnapshot) {
+    player._baseMovesSnapshot = JSON.parse(JSON.stringify(player.moves || { SH: [], OF: [], DF: [], GK: [] }));
+  }
+  if (player._baseHissatsuSnapshot === undefined) {
+    player._baseHissatsuSnapshot = player.hissatsu || "";
+  }
+  const tree = buildPlayerCanonicalMoveTree(player, r);
+  player.canonicalMoveTree = tree;
+
+  // Começa apenas com 1 técnica básica da função + no máximo 1 técnica básica secundária
+  const nextMoves = { SH: [], OF: [], DF: [], GK: [] };
+  const primaryBasic = tree.find((x) => x.cat === primaryCat && !x.heavy) || tree.find((x) => x.cat === primaryCat) || tree[0];
+  if (primaryBasic) {
+    nextMoves[primaryBasic.cat].push(primaryBasic.move);
+  } else {
+    const gIdx = buildGlobalElementalMoveIndex();
+    const el = ["Fogo", "Vento", "Floresta", "Montanha"].includes(player.element) ? player.element : "Vento";
+    const fb = gIdx[primaryCat]?.[el]?.basic?.[0];
+    if (fb) nextMoves[primaryCat].push(fb);
+  }
+  const secBasic = tree.find((x) => x.cat === secondaryCat && !x.heavy && x.move !== primaryBasic?.move);
+  if (secBasic && r !== "GK") {
+    nextMoves[secBasic.cat].push(secBasic.move);
+  }
+
+  player.moves = nextMoves;
+  player.learnedLvlMilestones = [];
+  player.hissatsu = [
+    ...(player.moves[primaryCat] || []),
+    ...(player.moves[secondaryCat] || [])
+  ].slice(0, 2).join(" / ");
+
+  if (startLevel > 1 && typeof checkAndLearnLevelMoves === "function") {
+    player.level = startLevel;
+    checkAndLearnLevelMoves(player, r);
+  }
+  return player;
+}
+
+function getPlayerCondition(player) {
+  if (!player) return 100;
+  if (typeof player.condition === "number" && !Number.isNaN(player.condition)) {
+    return Math.max(0, Math.min(100, Math.round(player.condition)));
+  }
+  return 100;
+}
+
+function adjustPlayerCondition(player, delta = 0) {
+  if (!player) return 100;
+  const cur = getPlayerCondition(player);
+  const next = Math.max(0, Math.min(100, Math.round((cur + Number(delta || 0)) * 10) / 10));
+  player.condition = next;
+  return next;
+}
+
+function syncTeamEnergyFromConditions() {
+  if (!state.tournament || typeof getSlots !== "function") return 100;
+  const starters = getSlots().map((s) => state.squad?.[s.id]).filter(Boolean);
+  if (starters.length === 0) return getTeamEnergy();
+  const avg = starters.reduce((acc, p) => acc + getPlayerCondition(p), 0) / starters.length;
+  const rounded = Math.max(0, Math.min(100, Math.round(avg)));
+  state.tournament.teamEnergy = rounded;
+  return rounded;
+}
+
+function getPlayerInjuryRiskInfo(player, intensity = null) {
+  if (!player) return { key: "LOW", label: "Seguro", color: "#4ade80" };
+  if (player.injury && Number(player.injury.gamesLeft) > 0) {
+    return { key: "DM", label: `DM (${player.injury.gamesLeft}J)`, color: "#f87171" };
+  }
+  const cond = getPlayerCondition(player);
+  const load = Number(player.fatigueLoad) || 0;
+  const highBonus = (intensity || (typeof getTactics === "function" ? getTactics()?.intensity : "medium")) === "high" ? 18 : 0;
+  const score = (100 - cond) * 0.75 + load * 0.6 + highBonus;
+  if (cond < 45 || score >= 62) return { key: "HIGH", label: "Risco Alto", color: "#ef4444" };
+  if (cond < 68 || score >= 36) return { key: "MED", label: "Atenção", color: "#facc15" };
+  return { key: "LOW", label: "Ok", color: "#4ade80" };
 }
 
 const state = {
@@ -1959,12 +2209,12 @@ function pickStaminaGatedMove(node, category) {
   const hasKeshinCharm = typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(node?.player, "keshin_charm");
   const hasTowerGloves = category === "GK" && typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(node?.player, "raimon_keeper_gloves");
 
-  // Técnica exclusiva de Keshin (quando invocada e compatível com a ação)
+  // Técnica exclusiva de Keshin (quando invocada, exige pelo menos 35% de fôlego para sustentar a aura)
   const keshin = node?.player?.keshin;
   if (
     node?.keshinState === "ACTIVE" &&
     keshin?.move &&
-    stamina >= 28 &&
+    stamina >= 35 &&
     (keshin.moveCat === category || (!keshin.moveCat && (category === "SH" || category === "GK")))
   ) {
     const kSurgeDuel = [0, 0.6, 1.2, 1.8][keshinSurgeLvl] || 0;
@@ -1988,7 +2238,7 @@ function pickStaminaGatedMove(node, category) {
       exhausted: true,
       gatedReason: "RED",
       cost: 5,
-      duelBonus: -2.2
+      duelBonus: -2.4
     };
   }
 
@@ -2355,6 +2605,7 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
   });
 
   if (isOpponent) {
+    const isStoryOpp = typeof isStoryMode === "function" && isStoryMode();
     if (count > 0 && correctPosCount < count) {
       const improvisedOpp = count - correctPosCount;
       activeBonds.push({
@@ -2364,7 +2615,7 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
     }
 
     if (activeElemPairs.length > 0) {
-      const linkChem = Math.min(35, activeElemPairs.length * 5);
+      const linkChem = isStoryOpp ? Math.min(20, activeElemPairs.length * 3) : Math.min(35, activeElemPairs.length * 5);
       const rawLinkPwr =
         activeElemPairs.length <= 4
           ? activeElemPairs.length * 16
@@ -2377,32 +2628,36 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
         .join(" ");
       activeBonds.push({
         type: "element",
-        label: `${activeElemPairs.length}x Links Elementais <span class="bond-nowrap">(${summaryParts})</span> (+${linkChem}% • +${linkPwr} Poder)`
+        label: `${activeElemPairs.length}x Links Elementais <span class="bond-nowrap">(${summaryParts})</span> ${isStoryOpp ? `(+${linkChem}% Quím)` : `(+${linkChem}% • +${linkPwr} Poder)`}`
       });
     }
 
     const maxClub = Math.max(0, ...Object.values(teamsCount));
     if (maxClub >= 2) {
-      const clubChem = Math.min(28, Math.round(12 + maxClub * 1.5));
+      const clubChem = isStoryOpp ? Math.min(18, Math.round(8 + maxClub * 1.5)) : Math.min(28, Math.round(12 + maxClub * 1.5));
       const clubPwr = Math.round(Math.min(86, maxClub * 7.6) * tierScale);
       chem += clubChem;
       bondsPower += clubPwr;
       activeBonds.push({
         type: "team",
-        label: `${ffLogoIconHTML("inline-ui-icon")} Entrosamento de Elenco (+${clubChem}% • +${clubPwr} Poder)`
+        label: `${ffLogoIconHTML("inline-ui-icon")} Entrosamento de Elenco ${isStoryOpp ? `(+${clubChem}% Quím)` : `(+${clubChem}% • +${clubPwr} Poder)`}`
       });
     }
 
     const skipStageFlatBoost = Boolean(
       isFriendly ||
-      (oppStageIdx >= 9 && typeof isStoryMode === "function" && isStoryMode() && state.storyRun?.phase === "PRESEASON")
+      (oppStageIdx >= 9 && isStoryOpp && state.storyRun?.phase === "PRESEASON")
     );
     if (oppLevel > 1 || (!skipStageFlatBoost && oppStageIdx > 0)) {
       const stagePwrBoost = skipStageFlatBoost ? 0 : Math.max(0, oppStageIdx) * 30;
       bondsPower += Math.round(Math.max(0, oppLevel - 1) * 20 + stagePwrBoost);
       if (!skipStageFlatBoost) {
-        chem += Math.min(34, Math.round(Math.max(0, oppStageIdx) * 3.2));
+        chem += isStoryOpp
+          ? Math.min(54, 18 + Math.round(oppStageIdx * 4.2 + oppLevel * 2.6))
+          : Math.min(34, Math.round(Math.max(0, oppStageIdx) * 3.2));
       }
+    } else if (isStoryOpp && !isFriendly) {
+      chem += 20;
     }
 
     chem = Math.min(100, Math.max(0, chem));
@@ -2453,7 +2708,7 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
   const prepB = (!isOpponent && state.phase === "tournament") ? (state.tournament?.prepBonuses || null) : null;
   const elemResonanceActive = Boolean(prepB?.elemResonance);
   if (activeElemPairs.length > 0) {
-    const linkChem = Math.min(35, activeElemPairs.length * 5);
+    const linkChem = isStory ? Math.min(20, activeElemPairs.length * 3) : Math.min(35, activeElemPairs.length * 5);
     const perLinkBase = elemResonanceActive ? 35 : 21;
     const rawLinkPwr =
       activeElemPairs.length <= 6
@@ -2484,7 +2739,9 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
   Object.keys(teamsCount).forEach((tId) => {
     const c = teamsCount[tId];
     if (c >= 2) {
-      const chemBonus = c <= 4 ? (c - 1) * 9 : Math.min(38, 27 + Math.round((c - 4) * 2));
+      const chemBonus = isStory
+        ? Math.min(18, (c - 1) * 5)
+        : (c <= 4 ? (c - 1) * 9 : Math.min(38, 27 + Math.round((c - 4) * 2)));
       const rawPwr = c <= 4 ? (c - 1) * 26 : Math.min(110, 78 + (c - 4) * 4);
       const pwrBonus = Math.round(rawPwr * tierScale);
       chem += chemBonus;
@@ -2521,10 +2778,16 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
   let friendChemTotal = 0;
   let friendPwrTotal = 0;
   const maxFriendPwr = Math.round(145 * tierScale);
+  const maxFriendChem = isStory ? 18 : 999;
 
   matchedBonds.forEach((entry, idx) => {
     const w = decayWeights[Math.min(idx, decayWeights.length - 1)];
-    const chemBonus = Math.max(2, Math.round(entry.rawChem * w));
+    let chemBonus = isStory
+      ? Math.max(1, Math.round(entry.rawChem * w * 0.52))
+      : Math.max(2, Math.round(entry.rawChem * w));
+    if (friendChemTotal + chemBonus > maxFriendChem) {
+      chemBonus = Math.max(0, maxFriendChem - friendChemTotal);
+    }
     let pwrBonus = Math.round(entry.rawPwr * w * tierScale);
     if (friendPwrTotal + pwrBonus > maxFriendPwr) {
       pwrBonus = Math.max(0, maxFriendPwr - friendPwrTotal);
@@ -2533,7 +2796,7 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
     friendPwrTotal += pwrBonus;
     chem += chemBonus;
     bondsPower += pwrBonus;
-    if (pwrBonus > 0 || idx < 3) {
+    if (chemBonus > 0 || (!isStory && (pwrBonus > 0 || idx < 3))) {
       activeBonds.push({
         type: "friendship",
         label: `${entry.matchedCount}x ${entry.bond.name} ${fmtBondStat(chemBonus, pwrBonus)}`,
@@ -2565,10 +2828,10 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
       let rawSynChem = 0;
       let rawSynPwr = 0;
       activePairs.forEach((ap) => {
-        rawSynChem += [0, 2, 4, 7][ap.level] || 7;
+        rawSynChem += isStory ? ([0, 1, 2, 4][ap.level] || 4) : ([0, 2, 4, 7][ap.level] || 7);
         rawSynPwr += [0, 10, 22, 38][ap.level] || 38;
       });
-      const synChem = Math.min(20, rawSynChem);
+      const synChem = Math.min(isStory ? 15 : 20, rawSynChem);
       const synPwr = Math.min(Math.round(115 * tierScale), Math.round(rawSynPwr * tierScale));
       chem += synChem;
       bondsPower += synPwr;
@@ -2581,9 +2844,10 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
     }
   }
 
-  // 4. COMBOS DE ITENS & SINERGIAS DE TREINO (Novos Combos!)
+  // 4. COMBOS DE ITENS & SINERGIAS DE TREINO (exclusivos do Modo Relâmpago)
   const activeCombos = [];
   const mergeUnique = (...lists) => [...new Set(lists.flat().filter(Boolean))];
+  if (!isStory) {
   // Combo 1: Conjunto Lendário da Raimon (Luvas Lendárias + Chuteiras Lendárias)
   if (equippedItemIds.has("glove_legend") && equippedItemIds.has("shoes_legend")) {
     const cPwr = 65;
@@ -2663,7 +2927,7 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
     });
   }
   // Combo 8: Vínculo Inazuma (Pulseira da Amizade + Talismã da Fortuna)
-  if (equippedItemIds.has("misanga_friend") && equippedItemIds.has("lucky_amulet")) {
+  if (!isStory && equippedItemIds.has("misanga_friend") && equippedItemIds.has("lucky_amulet")) {
     const cPwr = 50;
     chem += 8;
     bondsPower += cPwr;
@@ -2671,6 +2935,7 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
       label: `${uiAssetIconHTML("itemMisangaFriend", "", "inline-ui-icon")} Vínculo Inazuma (+${cPwr} • +8%)`,
       players: mergeUnique(itemHoldersMap["misanga_friend"], itemHoldersMap["lucky_amulet"])
     });
+  }
   }
 
   activeCombos.forEach((cb) => {
@@ -2682,17 +2947,20 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
   });
 
   if (prepB && (prepB.chem > 0 || prepB.power > 0 || (prepB.log && prepB.log.length > 0))) {
-    chem += prepB.chem || 0;
-    bondsPower += prepB.power || 0;
+    const prepChemAdd = isStory ? Math.min(25, prepB.chem || 0) : (prepB.chem || 0);
+    chem += prepChemAdd;
+    if (!isStory) bondsPower += prepB.power || 0;
     const evtCnt = prepB.log ? prepB.log.length : 0;
     const prepIcon = UI.steelTowerIcon
       ? `<img class="inline-ui-icon" src="${UI.steelTowerIcon}" alt="" />`
       : "";
-    activeBonds.push({
-      type: "friendship",
-      label: `${prepIcon} Treinos &amp; Itens (${evtCnt}x) ${isStory ? `(+${prepB.chem || 0}% Quím)` : `(+${prepB.chem || 0}% • +${prepB.power || 0})`}`,
-      players: trainedPlayersList.length > 0 ? mergeUnique(trainedPlayersList) : ["Elenco completo"]
-    });
+    if (prepChemAdd > 0 || !isStory) {
+      activeBonds.push({
+        type: "friendship",
+        label: `${prepIcon} Treinos &amp; Itens (${evtCnt}x) ${isStory ? `(+${prepChemAdd}% Quím)` : `(+${prepChemAdd}% • +${prepB.power || 0})`}`,
+        players: trainedPlayersList.length > 0 ? mergeUnique(trainedPlayersList) : ["Elenco completo"]
+      });
+    }
   }
 
   chem = Math.min(100, Math.max(0, chem));

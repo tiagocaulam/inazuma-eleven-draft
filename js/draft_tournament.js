@@ -499,10 +499,14 @@ function buildPitchHTML(isComplete = false, liveStaminaByPlayerId = null) {
       const pStam =
         liveStaminaByPlayerId && p?.id != null && typeof liveStaminaByPlayerId[p.id] === "number"
           ? liveStaminaByPlayerId[p.id]
+          : isStoryPitch && typeof getPlayerCondition === "function"
+          ? getPlayerCondition(p)
           : null;
+      const riskInfo = isStoryPitch && typeof getPlayerInjuryRiskInfo === "function" ? getPlayerInjuryRiskInfo(p) : null;
+      const riskTag = riskInfo && riskInfo.key !== "LOW" ? ` • ⚠️ ${riskInfo.label}` : "";
       const stamCol = pStam === null ? "" : pStam >= 70 ? "#4ade80" : pStam >= 45 ? "#facc15" : "#ef4444";
       const nodeTooltip = isStoryPitch
-        ? `OVR ${effOvr} • Nv.${pLvl} • Média ${pAttrAvg}${pStam !== null ? ` • Condição ${pStam}%` : ""} | FOR ${attrs.for} · TEC ${attrs.tec} · DEF ${attrs.def} · VEL ${attrs.vel} · FIS ${attrs.fis}`
+        ? `OVR ${effOvr} • Nv.${pLvl} • Média ${pAttrAvg}${pStam !== null ? ` • Condição ${pStam}%${riskTag}` : ""} | FOR ${attrs.for} · TEC ${attrs.tec} · DEF ${attrs.def} · VEL ${attrs.vel} · FIS ${attrs.fis}`
         : `OVR ${effOvr} • Nv.${pLvl} • Poder ${pPwr}${pStam !== null ? ` • Fôlego ${pStam}%` : ""} | FOR ${attrs.for} · TEC ${attrs.tec} · DEF ${attrs.def} · VEL ${attrs.vel} · FIS ${attrs.fis}`;
       const nodeBadgeTxt = isStoryPitch
         ? `OVR ${effOvr}`

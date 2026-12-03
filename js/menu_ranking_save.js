@@ -1198,6 +1198,9 @@ function serializeSquadForSave(squadObj) {
       teamId: p.teamId ?? null,
       level: getPlayerLevel(p),
       xp: p.xp || 0,
+      condition: typeof p.condition === "number" ? Math.max(0, Math.min(100, Math.round(p.condition))) : 100,
+      fatigueLoad: Number(p.fatigueLoad) || 0,
+      canonicalMoveTree: Array.isArray(p.canonicalMoveTree) ? p.canonicalMoveTree.map((x) => ({ ...x })) : null,
       bonusStats: p.bonusStats ? { ...p.bonusStats } : { for: 0, tec: 0, def: 0, vel: 0, fis: 0 },
       bonusPower: p.bonusPower || 0,
       bonusSpd: p.bonusSpd || 0,
@@ -1231,6 +1234,9 @@ function deserializeSquadFromSave(rawSquad) {
     const p = cloneFreshPlayerForSquad(baseP, baseT, Math.max(1, Number(rawP.level) || 1));
     if (!p) return;
     p.xp = Number(rawP.xp) || 0;
+    p.condition = typeof rawP.condition === "number" ? Math.max(0, Math.min(100, Math.round(rawP.condition))) : 100;
+    p.fatigueLoad = Number(rawP.fatigueLoad) || 0;
+    p.canonicalMoveTree = Array.isArray(rawP.canonicalMoveTree) ? rawP.canonicalMoveTree.map((x) => ({ ...x })) : null;
     p.bonusStats = {
       for: Number(rawP.bonusStats?.for) || 0,
       tec: Number(rawP.bonusStats?.tec) || 0,
@@ -1764,6 +1770,9 @@ function saveActiveRunProgress() {
           activeCityPlots: Array.isArray(t.activeCityPlots) ? JSON.parse(JSON.stringify(t.activeCityPlots)) : [],
           _usedInaZapLineKeys: Array.isArray(t._usedInaZapLineKeys) ? [...t._usedInaZapLineKeys] : [],
           _usedProcKinds: Array.isArray(t._usedProcKinds) ? [...t._usedProcKinds] : [],
+          ...(Array.isArray(t._usedCoopMoves) ? { _usedCoopMoves: [...t._usedCoopMoves] } : {}),
+          ...(Array.isArray(t._usedLearnableMoves) ? { _usedLearnableMoves: [...t._usedLearnableMoves] } : {}),
+          ...(Array.isArray(t._usedSecretMoves) ? { _usedSecretMoves: [...t._usedSecretMoves] } : {}),
           ...(Array.isArray(t._usedBlowoutIds) ? { _usedBlowoutIds: [...t._usedBlowoutIds] } : {}),
           tactics: { ...(t.tactics || { lane: "balanced", posture: "balanced", intensity: "medium" }) },
           playerSuggestedFormation: t.playerSuggestedFormation || null,
@@ -1969,6 +1978,9 @@ function resumeSavedRunProgress() {
       activeCityPlots: Array.isArray(rt.activeCityPlots) ? JSON.parse(JSON.stringify(rt.activeCityPlots)) : [],
       _usedInaZapLineKeys: Array.isArray(rt._usedInaZapLineKeys) ? [...rt._usedInaZapLineKeys] : [],
       _usedProcKinds: Array.isArray(rt._usedProcKinds) ? [...rt._usedProcKinds] : [],
+      ...(Array.isArray(rt._usedCoopMoves) ? { _usedCoopMoves: [...rt._usedCoopMoves] } : {}),
+      ...(Array.isArray(rt._usedLearnableMoves) ? { _usedLearnableMoves: [...rt._usedLearnableMoves] } : {}),
+      ...(Array.isArray(rt._usedSecretMoves) ? { _usedSecretMoves: [...rt._usedSecretMoves] } : {}),
       ...(Array.isArray(rt._usedBlowoutIds) ? { _usedBlowoutIds: [...rt._usedBlowoutIds] } : {}),
       tactics: {
         lane: ["wings", "balanced", "center"].includes(rt.tactics?.lane) ? rt.tactics.lane : "balanced",

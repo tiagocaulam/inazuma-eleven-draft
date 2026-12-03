@@ -3578,8 +3578,12 @@ function stepContinuousPhysics(st, pitch, dt) {
         node.stamina >= 70
           ? 1.0
           : node.stamina >= 45
-          ? 0.96
-          : Math.max(0.76, 0.90 - ((45 - node.stamina) / 40) * 0.14);
+          ? 0.87 + ((node.stamina - 45) / 25) * 0.10
+          : Math.max(0.56, 0.82 - ((45 - node.stamina) / 40) * 0.26);
+      if (node.keshinState === "ACTIVE" && node.stamina < 35) {
+        node.keshinState = "EXHAUSTED";
+        node.keshinTimer = 0;
+      }
       const staggerFactor = node.staggerTimer > 0 ? 0.42 : 1.0;
       const keshinSpdFactor = node.keshinState === "ACTIVE" ? 1.12 : 1.0;
       let tacticSpdFactor = 1.0;

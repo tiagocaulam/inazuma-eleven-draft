@@ -1478,10 +1478,30 @@
   }
 
   const LEARNABLE_SIGNATURE_MOVES = {
-    SH: ["Furacão de Fogo EX", "Tornado Dragão", "Lâmina Celestial", "Estrela Cadente", "Zona Mortal X", "Disparo Meteoro", "Pinguins Imperiais X", "Tiro Sônico"],
-    OF: ["Dança do Vento", "Drible Fantasma", "Corte Estelar", "Finta Relâmpago", "Espiral Celeste", "Bola Ilusão EX", "Ziguezague Flamejante"],
-    DF: ["A Muralha Suprema", "Torre Inabalável", "Corte Vulcaniano", "Barreira da Montanha", "Giro Defensivo", "Rede de Caça"],
-    GK: ["Mão Invencível", "Punho da Justiça G2", "Defesa Cósmica", "Mão Demoníaca", "Mão Fantasma V", "Escudo Celestial"]
+    SH: {
+      Fogo: ["Furacão de Fogo EX", "Tormenta de Fogo", "Chute Infernal", "Impacto Solar", "Explosão Carmesim", "Bomba Vulcânica"],
+      Vento: ["Tornado Dragão", "Lâmina Celestial", "Tiro Sônico", "Vendaval Estelar", "Furacão Supremo", "Flecha de Prata"],
+      Floresta: ["Estrela Cadente", "Zona Mortal X", "Pinguins Imperiais X", "Tiro Fantasma", "Disparo Meteoro", "Lança Astral"],
+      Montanha: ["Impacto Meteoro", "Canhão de Rocha", "Martelo Sísmico", "Bomba Tectônica", "Cometa Dourado", "Chute Titânico"]
+    },
+    OF: {
+      Fogo: ["Ziguezague Flamejante", "Corrida Ardente", "Corte Vulcânico OF", "Impulso Solar", "Passada Meteoro", "Finta Brasa"],
+      Vento: ["Dança do Vento", "Espiral Celeste", "Finta Relâmpago", "Vendaval Veloz", "Brisa Cortante", "Slalom Sônico"],
+      Floresta: ["Drible Fantasma", "Bola Ilusão EX", "Corte Estelar", "Miragem Noturna", "Dança Astral", "Sombra Enganosa"],
+      Montanha: ["Arrancada Brutal", "Trator de Campo", "Quebra-Linhas", "Giro Tectônico", "Impulso Colosso", "Choque de Pedra"]
+    },
+    DF: {
+      Fogo: ["Corte Vulcaniano", "Barreira Magma", "Pressão Ardente", "Desarme Explosivo", "Escudo de Brasas", "Bloqueio Solar"],
+      Vento: ["Giro Defensivo", "Vórtice Guardião", "Corte Ciclone", "Interceptação Relâmpago", "Asa Protetora", "Tornado de Marcação"],
+      Floresta: ["Rede de Caça", "Prisão de Espinhos", "Corte Sombrio", "Armadilha Dimensional", "Manto Astral", "Trava Ilusória"],
+      Montanha: ["A Muralha Suprema", "Torre Inabalável", "Barreira da Montanha", "Pilar de Ferro", "Bloqueio Sísmico", "Escudo Atlante"]
+    },
+    GK: {
+      Fogo: ["Punho da Justiça G2", "Martelo de Fogo", "Mão Solar", "Chama do Guardião", "Bloqueio Incandescente", "Mão Vulcânica"],
+      Vento: ["Mão Invencível", "Mão Fantasma V", "Escudo Celestial", "Vórtice do Guardião", "Mão Dimensional", "Defesa Relâmpago"],
+      Floresta: ["Defesa Cósmica", "Mão Demoníaca", "Captura Astral", "Escudo das Sombras", "Mão Infinita", "Véu Protetor"],
+      Montanha: ["Muralha de Pedra GK", "Mão de Titã", "Defesa Colosso", "Escudo da Montanha", "Captura Sísmica", "Bloqueio Ômega"]
+    }
   };
 
   function resolvePlayerLatentKeshin(actor = {}, realPlayer = null, usedKeshinNames = null) {
@@ -1510,10 +1530,44 @@
     else if (role === "DF") cat = "DF";
     else if (role === "MF") cat = actor.hasRealOfMove === false ? "OF" : Math.random() < 0.62 ? "OF" : "SH";
     else cat = "SH";
-    const pool = LEARNABLE_SIGNATURE_MOVES[cat] || LEARNABLE_SIGNATURE_MOVES.SH;
     const owned = Array.isArray(realPlayer?.moves?.[cat]) ? realPlayer.moves[cat] : [];
-    const fresh = pool.filter((m) => !owned.includes(m));
-    const chosen = fresh.length > 0 ? fresh[Math.floor(Math.random() * fresh.length)] : pool[Math.floor(Math.random() * pool.length)];
+    const ownedLow = new Set(owned.map((m) => String(m).toLowerCase()));
+    const usedRun = new Set(
+      (Array.isArray(state?.tournament?._usedLearnableMoves) ? state.tournament._usedLearnableMoves : []).map((m) => String(m).toLowerCase())
+    );
+    const squadOwned = new Set();
+    Object.values(state?.squad || {}).forEach((sp) => {
+      if (!sp?.moves?.[cat]) return;
+      sp.moves[cat].forEach((m) => squadOwned.add(String(m).toLowerCase()));
+    });
+
+    // 1) Se tiver técnica canônica trancada na árvore do próprio jogador, prioriza aprendê-la!
+    let chosen = null;
+    if (Array.isArray(realPlayer?.canonicalMoveTree)) {
+      const canonCand = realPlayer.canonicalMoveTree.find((x) => x.cat === cat && !ownedLow.has(String(x.move).toLowerCase()));
+      if (canonCand) chosen = canonCand.move;
+    }
+
+    // 2) Catálogo elemental amplo sem repetir no elenco ou na run
+    if (!chosen) {
+      const el = ["Fogo", "Vento", "Floresta", "Montanha"].includes(actor.element || realPlayer?.element)
+        ? (actor.element || realPlayer?.element)
+        : "Vento";
+      const elemPool = LEARNABLE_SIGNATURE_MOVES[cat]?.[el] || [];
+      const fullCatPool = Object.values(LEARNABLE_SIGNATURE_MOVES[cat] || {}).flat();
+      const freshElem = elemPool.filter((m) => !ownedLow.has(m.toLowerCase()) && !usedRun.has(m.toLowerCase()) && !squadOwned.has(m.toLowerCase()));
+      const freshCat = fullCatPool.filter((m) => !ownedLow.has(m.toLowerCase()) && !usedRun.has(m.toLowerCase()) && !squadOwned.has(m.toLowerCase()));
+      const unownedPool = fullCatPool.filter((m) => !ownedLow.has(m.toLowerCase()));
+      const pickPool = freshElem.length > 0 ? freshElem : freshCat.length > 0 ? freshCat : unownedPool.length > 0 ? unownedPool : elemPool;
+      chosen = pickPool[Math.floor(Math.random() * pickPool.length)];
+    }
+
+    if (chosen && state?.tournament) {
+      if (!Array.isArray(state.tournament._usedLearnableMoves)) state.tournament._usedLearnableMoves = [];
+      if (!state.tournament._usedLearnableMoves.includes(chosen)) {
+        state.tournament._usedLearnableMoves.push(chosen);
+      }
+    }
     return { cat, moveName: chosen };
   }
 

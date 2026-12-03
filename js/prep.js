@@ -1064,6 +1064,33 @@ function evolvePlayerPrimaryMove(player, slotRole) {
   return null;
 }
 
+const SECRET_SUPREME_MOVES = {
+  FW: {
+    Fogo: ["Fogo Máximo ★", "Tornado de Fogo DD ★", "Big Bang Flame ★"],
+    Vento: ["Prime Legend ★", "Corrente de Jato ★", "Lobo Lendário ★"],
+    Floresta: ["A Terra (The Earth) ★", "Espiral da Aurora ★", "Big Bang ★"],
+    Montanha: ["A Terra ★", "Meteoro Destruidor ★", "Canhão Tectônico ★"]
+  },
+  MF: {
+    Fogo: ["Sobrecarga Solar ★", "Chama Celestial ★", "Fênix Dourada ★"],
+    Vento: ["Campo Relâmpago ★", "Domínio Celestial ★", "Tempestade Cósmica ★"],
+    Floresta: ["Ilusão Suprema ★", "Orquestra Astral ★", "Jardim Dimensional ★"],
+    Montanha: ["Força Tectônica ★", "Impulso Gravítico ★", "Colosso em Campo ★"]
+  },
+  DF: {
+    Fogo: ["Escudo Vulcânico ★", "Barreira Magma ★", "Chamas Protetoras ★"],
+    Vento: ["Tempestade Defensiva ★", "Furacão Guardião ★", "Asas da Muralha ★"],
+    Floresta: ["Prisão da Floresta ★", "Selva Profunda ★", "Zona Sigma ★"],
+    Montanha: ["A Montanha ★", "Torre Inexpugnável ★", "Muralha Atlante ★"]
+  },
+  GK: {
+    Fogo: ["Mão Ômega ★", "Martelo da Ira ★", "Punho Solar ★"],
+    Vento: ["Mão Celestial W ★", "Mão Dimensional V ★", "Vórtice Sagrado ★"],
+    Floresta: ["Alma Suprema ★", "Rei Demônio (Maou) ★", "Escudo Astral ★"],
+    Montanha: ["Captura Ômega ★", "Mão de Titã ★", "Muralha Eterna ★"]
+  }
+};
+
 function applySecretManualMastery(player, slotRole) {
   if (!player) return null;
   if (!player.moves) player.moves = { SH: [], OF: [], DF: [], GK: [] };
@@ -1075,23 +1102,58 @@ function applySecretManualMastery(player, slotRole) {
   }
   player.learnedSecretManual = true;
   player.moveEvoCount = (player.moveEvoCount || 0) + 1;
-  const secretCatalog = {
-    GK: { cat: "GK", move: "Mão Ômega ★" },
-    DF: { cat: "DF", move: "A Montanha ★" },
-    MF: { cat: "OF", move: "Campo Relâmpago ★" },
-    FW: { cat: "SH", move: "A Terra ★" }
-  };
-  const spec = secretCatalog[slotRole] || secretCatalog.FW;
-  if (!Array.isArray(player.moves[spec.cat])) player.moves[spec.cat] = [];
-  if (!player.moves[spec.cat].includes(spec.move)) {
-    player.moves[spec.cat].unshift(spec.move);
+
+  const role = ["GK", "DF", "MF", "FW"].includes(slotRole) ? slotRole : (player.pos || "FW");
+  const cat = role === "GK" ? "GK" : role === "DF" ? "DF" : role === "MF" ? "OF" : "SH";
+  const elem = ["Fogo", "Vento", "Floresta", "Montanha"].includes(player.element) ? player.element : "Vento";
+
+  const usedSecret = new Set(Array.isArray(state.tournament?._usedSecretMoves) ? state.tournament._usedSecretMoves : []);
+  const squadOwned = new Set();
+  Object.values(state.squad || {}).forEach((sp) => {
+    if (!sp?.moves?.[cat]) return;
+    sp.moves[cat].forEach((m) => squadOwned.add(String(m).toLowerCase()));
+  });
+  const ownMovesLow = new Set((player.moves[cat] || []).map((m) => String(m).toLowerCase()));
+
+  // 1) Tenta primeiro uma técnica assinatura pesada ainda trancada da árvore canônica do próprio jogador
+  let chosenMove = null;
+  if (Array.isArray(player.canonicalMoveTree)) {
+    const heavyCanon = player.canonicalMoveTree
+      .slice()
+      .reverse()
+      .find((entry) => entry.cat === cat && entry.heavy && !ownMovesLow.has(String(entry.move).toLowerCase()));
+    if (heavyCanon) {
+      chosenMove = heavyCanon.move.includes("★") ? heavyCanon.move : `${heavyCanon.move} ★`;
+    }
+  }
+
+  // 2) Catálogo massivo por Posição × Elemento com anti-repetição global no elenco
+  if (!chosenMove) {
+    const elemPool = SECRET_SUPREME_MOVES[role]?.[elem] || SECRET_SUPREME_MOVES.FW.Fogo;
+    const allRolePool = Object.values(SECRET_SUPREME_MOVES[role] || {}).flat();
+    const freshElem = elemPool.filter((m) => !usedSecret.has(m) && !squadOwned.has(m.toLowerCase()) && !ownMovesLow.has(m.toLowerCase()));
+    const freshRole = allRolePool.filter((m) => !usedSecret.has(m) && !squadOwned.has(m.toLowerCase()) && !ownMovesLow.has(m.toLowerCase()));
+    const fallbackUnowned = allRolePool.filter((m) => !ownMovesLow.has(m.toLowerCase()));
+    const pickPool = freshElem.length > 0 ? freshElem : freshRole.length > 0 ? freshRole : fallbackUnowned.length > 0 ? fallbackUnowned : elemPool;
+    chosenMove = pickPool[Math.floor(Math.random() * pickPool.length)];
+  }
+
+  if (state.tournament) {
+    if (!Array.isArray(state.tournament._usedSecretMoves)) state.tournament._usedSecretMoves = [];
+    if (!state.tournament._usedSecretMoves.includes(chosenMove)) {
+      state.tournament._usedSecretMoves.push(chosenMove);
+    }
+  }
+  if (!Array.isArray(player.moves[cat])) player.moves[cat] = [];
+  if (!player.moves[cat].includes(chosenMove)) {
+    player.moves[cat].unshift(chosenMove);
   }
   const order =
-    slotRole === "GK"
+    role === "GK"
       ? ["GK", "DF", "SH", "OF"]
-      : slotRole === "DF"
+      : role === "DF"
       ? ["DF", "OF", "SH", "GK"]
-      : slotRole === "MF"
+      : role === "MF"
       ? ["OF", "SH", "DF", "GK"]
       : ["SH", "OF", "DF", "GK"];
   player.hissatsu = [
@@ -1100,7 +1162,7 @@ function applySecretManualMastery(player, slotRole) {
   ]
     .slice(0, 2)
     .join(" / ");
-  return spec.move;
+  return chosenMove;
 }
 
 function getEligibleSlotsForPrepEvent(ev) {
@@ -1212,26 +1274,76 @@ function checkAndLearnLevelMoves(player, slotRole = null) {
   }
 
   const learned = [];
-  const milestones = [3, 6, 10, 15];
-  milestones.forEach((mLvl) => {
-    if (curLvl >= mLvl && !player.learnedLvlMilestones.includes(mLvl)) {
-      player.learnedLvlMilestones.push(mLvl);
-      const spec = LEVEL_MOVE_CATALOG[mLvl]?.[role] || LEVEL_MOVE_CATALOG[mLvl]?.MF;
-      if (!spec) return;
-      const cat = spec.cat;
-      let moveName = spec[elem] || spec.Fogo;
-      if (!Array.isArray(player.moves[cat])) player.moves[cat] = [];
-      if (player.moves[cat].includes(moveName)) {
-        moveName = `${moveName} G2`;
-      }
-      if (!player.moves[cat].includes(moveName)) {
-        // Coloca técnica mais forte na frente para ser priorizada
-        if (mLvl >= 10) player.moves[cat].unshift(moveName);
-        else player.moves[cat].push(moveName);
-        learned.push({ move: moveName, cat, level: mLvl });
-      }
+  const isStory = typeof isStoryMode === "function" && isStoryMode();
+  if (isStory) {
+    if (!Array.isArray(player.canonicalMoveTree) && typeof buildPlayerCanonicalMoveTree === "function") {
+      player.canonicalMoveTree = buildPlayerCanonicalMoveTree(player, role);
     }
-  });
+    const milestones = [3, 6, 10, 14, 18, 22];
+    const squadOwned = new Set();
+    if (!player._isOpponent) {
+      Object.values(state.squad || {}).forEach((sp) => {
+        if (!sp?.moves) return;
+        ["SH", "OF", "DF", "GK"].forEach((c) => (sp.moves[c] || []).forEach((m) => squadOwned.add(String(m).toLowerCase())));
+      });
+    }
+    const gIdx = typeof buildGlobalElementalMoveIndex === "function" ? buildGlobalElementalMoveIndex() : null;
+    milestones.forEach((mLvl) => {
+      if (curLvl < mLvl || player.learnedLvlMilestones.includes(mLvl)) return;
+      player.learnedLvlMilestones.push(mLvl);
+      const allowHeavy = mLvl >= 6;
+      let picked = null;
+      const ownHas = (mv, cat) => (player.moves[cat] || []).some((m) => String(m).toLowerCase() === String(mv).toLowerCase());
+      if (Array.isArray(player.canonicalMoveTree)) {
+        const canonCand =
+          player.canonicalMoveTree.find((x) => !ownHas(x.move, x.cat) && (allowHeavy || !x.heavy) && x.isPrimaryCat) ||
+          player.canonicalMoveTree.find((x) => !ownHas(x.move, x.cat) && (allowHeavy || !x.heavy)) ||
+          player.canonicalMoveTree.find((x) => !ownHas(x.move, x.cat));
+        if (canonCand) picked = { move: canonCand.move, cat: canonCand.cat };
+      }
+      if (!picked && gIdx) {
+        const primaryCat = role === "GK" ? "GK" : role === "DF" ? "DF" : role === "MF" ? "OF" : "SH";
+        const elBucket = gIdx[primaryCat]?.[elem] || gIdx[primaryCat]?.Vento;
+        const pool = allowHeavy
+          ? [...(elBucket?.heavy || []), ...(elBucket?.basic || [])]
+          : (elBucket?.basic || []);
+        const fresh = pool.filter((m) => !ownHas(m, primaryCat) && !squadOwned.has(String(m).toLowerCase()));
+        const fallback = pool.filter((m) => !ownHas(m, primaryCat));
+        const finalPool = fresh.length > 0 ? fresh : fallback;
+        if (finalPool.length > 0) {
+          picked = { move: finalPool[Math.floor(Math.random() * Math.min(finalPool.length, 6))], cat: primaryCat };
+        }
+      }
+      if (picked) {
+        if (!Array.isArray(player.moves[picked.cat])) player.moves[picked.cat] = [];
+        if (mLvl >= 10) player.moves[picked.cat].unshift(picked.move);
+        else player.moves[picked.cat].push(picked.move);
+        squadOwned.add(String(picked.move).toLowerCase());
+        learned.push({ move: picked.move, cat: picked.cat, level: mLvl });
+      }
+    });
+  } else {
+    const milestones = [3, 6, 10, 15];
+    milestones.forEach((mLvl) => {
+      if (curLvl >= mLvl && !player.learnedLvlMilestones.includes(mLvl)) {
+        player.learnedLvlMilestones.push(mLvl);
+        const spec = LEVEL_MOVE_CATALOG[mLvl]?.[role] || LEVEL_MOVE_CATALOG[mLvl]?.MF;
+        if (!spec) return;
+        const cat = spec.cat;
+        let moveName = spec[elem] || spec.Fogo;
+        if (!Array.isArray(player.moves[cat])) player.moves[cat] = [];
+        if (player.moves[cat].includes(moveName)) {
+          moveName = `${moveName} G2`;
+        }
+        if (!player.moves[cat].includes(moveName)) {
+          // Coloca técnica mais forte na frente para ser priorizada
+          if (mLvl >= 10) player.moves[cat].unshift(moveName);
+          else player.moves[cat].push(moveName);
+          learned.push({ move: moveName, cat, level: mLvl });
+        }
+      }
+    });
+  }
 
   if (learned.length > 0) {
     const order =
@@ -1254,6 +1366,9 @@ function checkAndLearnLevelMoves(player, slotRole = null) {
 
 function getXpForNextLevel(lvl) {
   const l = Math.max(1, Math.round(lvl || 1));
+  if (typeof isStoryMode === "function" && isStoryMode()) {
+    return Math.round(185 + (l - 1) * 44 + Math.pow(Math.max(0, l - 1), 1.60) * 12);
+  }
   return Math.round(115 + (l - 1) * 24 + Math.pow(Math.max(0, l - 1), 1.55) * 6);
 }
 

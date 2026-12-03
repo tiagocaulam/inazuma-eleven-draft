@@ -111,16 +111,16 @@ function applyStoryAttrGain(player, role = null, amount = 2) {
   if (!player.bonusStats) player.bonusStats = { for: 0, tec: 0, def: 0, vel: 0, fis: 0 };
   const r = role || player.pos || "MF";
   const mainGain = Math.max(1, Math.round(amount));
-  const secGain = Math.max(1, Math.floor(amount * 0.7));
+  const secGain = amount >= 2 ? Math.floor(amount * 0.6) : 0;
   if (r === "FW") {
     player.bonusStats.for = (player.bonusStats.for || 0) + mainGain;
-    player.bonusStats.vel = (player.bonusStats.vel || 0) + secGain;
+    if (secGain > 0) player.bonusStats.vel = (player.bonusStats.vel || 0) + secGain;
   } else if (r === "MF") {
     player.bonusStats.tec = (player.bonusStats.tec || 0) + mainGain;
-    player.bonusStats.vel = (player.bonusStats.vel || 0) + secGain;
+    if (secGain > 0) player.bonusStats.vel = (player.bonusStats.vel || 0) + secGain;
   } else {
     player.bonusStats.def = (player.bonusStats.def || 0) + mainGain;
-    player.bonusStats.fis = (player.bonusStats.fis || 0) + secGain;
+    if (secGain > 0) player.bonusStats.fis = (player.bonusStats.fis || 0) + secGain;
   }
 }
 
@@ -747,10 +747,11 @@ const STORY_TIER_ARCHETYPES = {
 
 function createLivingStoryRivalPlayer(rawPlayer, role = "MF") {
   const m = rawPlayer?.moves || {};
-  return {
+  const obj = {
     ...rawPlayer,
     pos: rawPlayer.pos || role,
     _storyLiving: true,
+    _isOpponent: true,
     moves: {
       SH: Array.isArray(m.SH) ? [...m.SH] : [],
       OF: Array.isArray(m.OF) ? [...m.OF] : [],
@@ -758,6 +759,9 @@ function createLivingStoryRivalPlayer(rawPlayer, role = "MF") {
       GK: Array.isArray(m.GK) ? [...m.GK] : []
     },
     level: Math.max(1, Number(rawPlayer.level) || 1),
+    condition: typeof rawPlayer.condition === "number" ? rawPlayer.condition : 100,
+    fatigueLoad: Number(rawPlayer.fatigueLoad) || 0,
+    canonicalMoveTree: Array.isArray(rawPlayer.canonicalMoveTree) ? rawPlayer.canonicalMoveTree.map((x) => ({ ...x })) : null,
     bonusStats: { for: 0, tec: 0, def: 0, vel: 0, fis: 0, ...(rawPlayer.bonusStats || {}) },
     bonusPower: 0,
     moveEvoCount: Number(rawPlayer.moveEvoCount) || 0,
@@ -765,6 +769,10 @@ function createLivingStoryRivalPlayer(rawPlayer, role = "MF") {
     learnedSecretManual: Boolean(rawPlayer.learnedSecretManual),
     learnedLvlMilestones: Array.isArray(rawPlayer.learnedLvlMilestones) ? [...rawPlayer.learnedLvlMilestones] : []
   };
+  if (!rawPlayer._storyLiving && typeof applyStoryStarterMoveProgression === "function") {
+    applyStoryStarterMoveProgression(obj, role, obj.level);
+  }
+  return obj;
 }
 
 function pickTieredUniquePlayersForClub(buckets, formKey, usedKeys, tier = "CONTENDER", baseCenterOvr = 85, maxCapOvr = null) {
@@ -985,9 +993,16 @@ function startStorySerieACampaign() {
     : "Dream Team";
 
   const usedKeys = new Set();
-  Object.values(state.squad || {}).forEach((p) => {
+  const draftSlots = typeof getSlots === "function" ? getSlots() : [];
+  Object.entries(state.squad || {}).forEach(([slotId, p]) => {
     if (!p) return;
     p.injury = null;
+    p.condition = 100;
+    p.fatigueLoad = 0;
+    const slRole = draftSlots.find((s) => s.id === slotId)?.role || p.pos || "MF";
+    if (!Array.isArray(p.canonicalMoveTree) && typeof applyStoryStarterMoveProgression === "function") {
+      applyStoryStarterMoveProgression(p, slRole, Math.max(1, Number(p.level) || 1));
+    }
     const key = normalizeStoryPlayerKey(p);
     if (key) usedKeys.add(key);
   });
@@ -1715,27 +1730,86 @@ function ensureHealthyStoryStartingXI() {
   return autoSwapped;
 }
 
+function syncStoryConditionsAfterMatch(st) {
+  if (typeof isStoryMode !== "function" || !isStoryMode() || !state.storyRun) return;
+  const sr = state.storyRun;
+  const bench = Array.isArray(sr.bench) ? sr.bench : [];
+  const intensity = typeof getTactics === "function" ? (getTactics()?.intensity || "medium") : "medium";
+  const userNodes = st?.pitch?.userNodes || [];
+  const subbedInIds = new Set();
+
+  userNodes.forEach((n) => {
+    if (!n?.player) return;
+    subbedInIds.add(String(n.player.id));
+    const endStam = Math.max(0, Math.min(100, Number(n.stamina ?? 75)));
+    const preCond = typeof getPlayerCondition === "function" ? getPlayerCondition(n.player) : 100;
+    const drainMul = intensity === "high" ? 1.15 : intensity === "low" ? 0.85 : 1.0;
+    // Jogadores que terminam exaustos (<50) acumulam carga e entram mais cansados no jogo seguinte se não descansarem
+    const nextCond = Math.max(22, Math.min(100, Math.round((endStam * 0.72 + preCond * 0.20) / drainMul + 8)));
+    n.player.condition = nextCond;
+    const curLoad = Number(n.player.fatigueLoad) || 0;
+    const loadDelta = intensity === "high" ? (endStam < 50 ? 32 : 18) : endStam < 45 ? 20 : intensity === "low" ? -10 : 6;
+    n.player.fatigueLoad = Math.max(0, Math.min(100, curLoad + loadDelta));
+    n.player._lastEndStamina = Math.round(endStam);
+    n.player._lastPreCondition = Math.round(preCond);
+  });
+
+  // Reservas que não jogaram recuperam condição e aliviam sobrecarga!
+  bench.forEach((bp) => {
+    if (!bp || subbedInIds.has(String(bp.id))) return;
+    if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(bp, 28);
+    bp.fatigueLoad = Math.max(0, (Number(bp.fatigueLoad) || 0) - 25);
+  });
+
+  if (typeof syncTeamEnergyFromConditions === "function") {
+    syncTeamEnergyFromConditions();
+  }
+}
+
 function tickStoryInjuriesAfterMatch(st) {
   if (typeof isStoryMode !== "function" || !isStoryMode() || !state.storyRun) return;
+  syncStoryConditionsAfterMatch(st);
   const healed = healStoryInjuriesBy(1);
   const newlyInjured = [];
-  const preEnergy = Number(state.tournament?.preMatchTeamEnergy ?? 100);
+  const intensity = typeof getTactics === "function" ? (getTactics()?.intensity || "medium") : "medium";
   const userNodes = st?.pitch?.userNodes || [];
 
-  // Lesão rara somente se jogou com energia baixa ou terminou exausto em campo (nunca > 2 lesionados no clube)
-  if (countStoryInjuredPlayers() < 2) {
-    const tiredStarters = userNodes
-      .filter((n) => n && n.role !== "GK" && !n.sentOff && n.player && !n.player.injury && (preEnergy < 45 || n.stamina < 32))
-      .sort((a, b) => (a.stamina || 100) - (b.stamina || 100));
-    if (tiredStarters.length > 0) {
-      const cand = tiredStarters[0];
-      const risk = preEnergy < 35 ? 0.28 : 0.16;
-      if (Math.random() < risk) {
-        const games = cand.stamina < 22 ? 2 : 1;
-        const reason = preEnergy < 45 ? "Sobrecarga por baixa energia" : "Estiramento no final da partida";
-        if (applyStoryInjury(cand.player, games, reason)) {
-          newlyInjured.push({ name: cand.player.name, games, reason });
-        }
+  // Avalia CADA jogador individualmente (condição prévia, fôlego final, carga acumulada e atributo FIS)
+  const candidates = userNodes
+    .filter((n) => n && !n.sentOff && n.player && !n.player.injury)
+    .map((n) => {
+      const p = n.player;
+      const preCond = n.player._lastPreCondition ?? (typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100);
+      const endStam = Math.max(0, Math.min(100, Number(n.stamina ?? 100)));
+      const load = Number(p.fatigueLoad) || 0;
+      const fisStat = n.attrs?.fis || 75;
+      const fisResist = Math.max(0.65, Math.min(1.25, 1.0 - (fisStat - 80) * 0.01));
+      let risk = 0;
+      if (preCond < 45 || endStam < 32 || load >= 55) {
+        risk = 0.08;
+        if (preCond < 45) risk += 0.14;
+        if (endStam < 32) risk += 0.12;
+        if (endStam < 20) risk += 0.12;
+        if (load >= 55) risk += 0.10;
+        if (intensity === "high") risk += 0.06;
+        if (n.role === "GK") risk *= 0.45;
+        risk *= fisResist;
+      }
+      return { node: n, risk };
+    })
+    .filter((x) => x.risk > 0)
+    .sort((a, b) => b.risk - a.risk);
+
+  for (const cand of candidates) {
+    if (countStoryInjuredPlayers() >= 2) break;
+    if (Math.random() < cand.risk) {
+      const p = cand.node.player;
+      const games = cand.node.stamina < 20 || (Number(p.fatigueLoad) || 0) >= 75 ? 2 : 1;
+      const reason = (p._lastPreCondition || 100) < 45
+        ? "Sobrecarga individual (entrou desgastado)"
+        : "Estiramento muscular em campo";
+      if (applyStoryInjury(p, games, reason)) {
+        newlyInjured.push({ name: p.name, games, reason });
       }
     }
   }
@@ -1800,7 +1874,8 @@ function performStoryInMatchSub(st, slotId, benchIdx) {
   node.attrs = calcPlayerAttributes(benchP, node.role, node.level);
   node.spd = node.attrs.vel;
   node.maxSpeed = calcNodeBaseSpeed(node.tacticalRole, node.effOvr, benchP);
-  node.stamina = Math.max(85, Math.min(100, (typeof getTeamEnergyBand === "function" ? getTeamEnergyBand().startStamina : 100) || 100));
+  const benchCond = typeof getPlayerCondition === "function" ? getPlayerCondition(benchP) : 100;
+  node.stamina = Math.max(40, Math.min(100, benchCond));
   node.keshinUsed = false;
   node.keshinState = null;
   node.keshinTimer = 0;
@@ -1956,7 +2031,7 @@ function evolveStoryLivingLeagueRivals(league, rIdx) {
 
     tm.players.forEach((p, idx) => {
       p._storyLiving = true;
-      p.level = Math.min(12, (Number(p.level) || 1) + 1);
+      p.level = Math.min(30, (Number(p.level) || 1) + 1);
       if (typeof checkAndLearnLevelMoves === "function") {
         checkAndLearnLevelMoves(p, p.pos || "MF");
       }
@@ -2442,15 +2517,58 @@ function syncAndAnnounceStoryMatchDay(stageIdx, sr = state.storyRun, t = state.t
 // ============================================================================
 // PRÉ-TEMPORADA DE 3 DIAS (TREINO vs AMISTOSO vs DESCANSO) + INAZAP
 // ============================================================================
+function simulateStoryRivalsPreseasonDay(sr = state.storyRun) {
+  if (!sr) return;
+  const targets = [
+    ...(sr.league?.teams || []),
+    ...(sr.divisions?.serieA?.teams || []),
+    ...(sr.divisions?.serieB?.teams || [])
+  ];
+  const seen = new Set();
+  targets.forEach((tm) => {
+    if (!tm || tm.isUser || seen.has(tm.id) || !Array.isArray(tm.players)) return;
+    seen.add(tm.id);
+    tm._storyLivingRoster = true;
+    const isTop = tm.tier === "TITLE";
+    const isMid = tm.tier === "CONTENDER";
+    const gainCount = isTop ? 7 : isMid ? 5 : 4;
+    const lvlTarget = isTop ? 3 : 2;
+    const shuffled = shuffleStoryCopy(tm.players);
+    tm.players.forEach((p) => {
+      p._storyLiving = true;
+      if ((Number(p.level) || 1) < lvlTarget && Math.random() < (isTop ? 0.65 : 0.45)) {
+        p.level = (Number(p.level) || 1) + 1;
+        if (typeof checkAndLearnLevelMoves === "function") checkAndLearnLevelMoves(p, p.pos || "MF");
+      }
+    });
+    shuffled.slice(0, gainCount).forEach((p) => {
+      applyStoryAttrGain(p, p.pos || "MF", isTop && Math.random() < 0.35 ? 2 : 1);
+    });
+  });
+  if (sr.preseason) {
+    sr.preseason.rivalsSimulatedDays = (Number(sr.preseason.rivalsSimulatedDays) || 0) + 1;
+  }
+}
+
 function beginStorySerieAFromPreseason() {
   const sr = state.storyRun;
   const t = state.tournament;
   if (!sr || !t) return;
+  const pre = sr.preseason;
+  // Garante paridade caso o jogador pule direto da pré-temporada sem virar os 3 dias
+  while ((Number(pre?.rivalsSimulatedDays) || 0) < 2) {
+    simulateStoryRivalsPreseasonDay(sr);
+  }
   t.stages = (t.stages || []).filter((s) => !s.isStoryFriendly);
   t.stageIndex = 0;
   sr.phase = "SERIE_A";
   sr.calendarDay = 4;
   openBetweenMatchPrep(0);
+  // Se completou a pré-temporada, estreia entra direto em Dia de Jogo (sem ganhar +3 treinos grátis antes da Rodada 1!)
+  if (pre && pre.dayIndex >= pre.maxDays && t.prep) {
+    t.prep.eventsRemaining = 0;
+    t.prep.restUsedThisRound = true;
+  }
 }
 
 function ensurePreseasonDayFields(pre) {
@@ -2517,17 +2635,17 @@ const STORY_PRESEASON_DRILLS = [
     rarityCls: "rarity-nv3",
     scope: "FOCO: ATAQUE (FW)",
     title: "Treino de Ataque & Finalização",
-    buffPill: "+3 FOR · +2 VEL · +1 TEC · +110 XP (FW)",
-    summary: "Prioriza seus atacantes (FW) em chutes, arranques e finalizações. MFs ganham +1 TEC (+45 XP), GKs +1 DEF (+40 XP) e DFs +30 XP.",
+    buffPill: "+2 FOR · +1 VEL · +75 XP (FW)",
+    summary: "Prioriza seus atacantes (FW) em chutes e arranques. MFs ganham +1 TEC (+30 XP), GKs +1 DEF (+25 XP) e DFs +20 XP.",
     focusSectorLabel: "Ataque (FW)",
     focusRoles: ["FW"],
     energyCost: 14,
     chemGain: 0,
     byRole: {
-      FW: { attrs: { for: 3, vel: 2, tec: 1 }, xp: 110 },
-      MF: { attrs: { tec: 1 }, xp: 45 },
-      GK: { attrs: { def: 1 }, xp: 40 },
-      DF: { attrs: {}, xp: 30 }
+      FW: { attrs: { for: 2, vel: 1 }, xp: 75 },
+      MF: { attrs: { tec: 1 }, xp: 30 },
+      GK: { attrs: { def: 1 }, xp: 25 },
+      DF: { attrs: {}, xp: 20 }
     }
   },
   {
@@ -2536,17 +2654,17 @@ const STORY_PRESEASON_DRILLS = [
     rarityCls: "rarity-nv2",
     scope: "FOCO: MEIO (MF)",
     title: "Treino de Meio-Campo & Armação",
-    buffPill: "+3 TEC · +2 VEL · +1 FOR · +110 XP (MF) · +4% Quím",
-    summary: "Prioriza os meias (MF) em tabelas, visão e ritmo, com jogo-treino tático (+4% Química). FW e DF ganham +1 TEC (+40 XP), GKs +30 XP.",
+    buffPill: "+2 TEC · +1 VEL · +75 XP (MF) · +2% Quím",
+    summary: "Prioriza os meias (MF) em tabelas, visão e ritmo (+2% Química). FW e DF ganham +1 TEC (+28 XP), GKs +20 XP.",
     focusSectorLabel: "Meio-Campo (MF)",
     focusRoles: ["MF"],
     energyCost: 14,
-    chemGain: 4,
+    chemGain: 2,
     byRole: {
-      MF: { attrs: { tec: 3, vel: 2, for: 1 }, xp: 110 },
-      FW: { attrs: { tec: 1 }, xp: 40 },
-      DF: { attrs: { tec: 1 }, xp: 40 },
-      GK: { attrs: {}, xp: 30 }
+      MF: { attrs: { tec: 2, vel: 1 }, xp: 75 },
+      FW: { attrs: { tec: 1 }, xp: 28 },
+      DF: { attrs: { tec: 1 }, xp: 28 },
+      GK: { attrs: {}, xp: 20 }
     }
   },
   {
@@ -2555,17 +2673,17 @@ const STORY_PRESEASON_DRILLS = [
     rarityCls: "rarity-nv1",
     scope: "FOCO: DEF & GOL",
     title: "Treino de Defesa & Goleiro",
-    buffPill: "+3 DEF · +2 FIS · +1 TEC · +110 XP (DF/GK)",
-    summary: "Prioriza defensores e goleiro em desarmes, bolas aéreas e reflexo no gol. MFs ganham +1 FIS (+45 XP) e FWs +30 XP.",
+    buffPill: "+2 DEF · +1 FIS · +75 XP (DF/GK)",
+    summary: "Prioriza defensores e goleiro em desarmes, bolas aéreas e reflexo no gol. MFs ganham +1 FIS (+30 XP) e FWs +20 XP.",
     focusSectorLabel: "Defesa & Goleiro (DF/GK)",
     focusRoles: ["DF", "GK"],
     energyCost: 14,
     chemGain: 0,
     byRole: {
-      DF: { attrs: { def: 3, fis: 2, tec: 1 }, xp: 110 },
-      GK: { attrs: { def: 3, fis: 2, tec: 1 }, xp: 110 },
-      MF: { attrs: { fis: 1 }, xp: 45 },
-      FW: { attrs: {}, xp: 30 }
+      DF: { attrs: { def: 2, fis: 1 }, xp: 75 },
+      GK: { attrs: { def: 2, fis: 1 }, xp: 75 },
+      MF: { attrs: { fis: 1 }, xp: 30 },
+      FW: { attrs: {}, xp: 20 }
     }
   }
 ];
@@ -2626,16 +2744,29 @@ function executeStoryPreseasonDrill(focusKey = "attack") {
   if (drill.chemGain > 0 && state.tournament?.prepBonuses) {
     state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + drill.chemGain;
   }
-  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(-drill.energyCost);
+  slots.forEach((s) => {
+    const p = state.squad?.[s.id];
+    if (!p) return;
+    const isFocus = drill.focusRoles.includes(s.role);
+    const pCost = isFocus ? (drill.energyCost + 4) : Math.max(8, drill.energyCost - 5);
+    if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(p, -pCost);
+  });
+  if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
+  else if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(-drill.energyCost);
   const energyAfter = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : Math.max(0, curE - drill.energyCost));
   const chemAfter = Math.round(typeof calcSquadStats === "function" ? (calcSquadStats()?.chem || chemBefore) : chemBefore);
   const sectorAfter = computeStorySectorAvg(drill.focusRoles);
 
   let injuryMsg = "";
-  if (lowEnergy && countStoryInjuredPlayers() < 2 && Math.random() < 0.24) {
-    const fieldCands = slots.filter((s) => s.role !== "GK" && state.squad?.[s.id] && !state.squad[s.id].injury);
-    const chSlot = fieldCands[Math.floor(Math.random() * fieldCands.length)];
-    if (chSlot && applyStoryInjury(state.squad[chSlot.id], 1, "Excesso de treino em baixa energia")) {
+  const tiredFieldCands = slots.filter((s) => {
+    const p = state.squad?.[s.id];
+    if (!p || s.role === "GK" || p.injury) return false;
+    const pCond = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : curE;
+    return pCond < 42 || lowEnergy;
+  });
+  if (tiredFieldCands.length > 0 && countStoryInjuredPlayers() < 2 && Math.random() < 0.24) {
+    const chSlot = tiredFieldCands[Math.floor(Math.random() * tiredFieldCands.length)];
+    if (chSlot && applyStoryInjury(state.squad[chSlot.id], 1, "Excesso de treino com condição baixa")) {
       injuryMsg = `${state.squad[chSlot.id].name} sentiu fadiga muscular (1 jogo no DM).`;
     }
   }
@@ -2700,8 +2831,13 @@ function executeStoryPreseasonRestOption(restKey = "sleep") {
     if (pre.actionsLeft <= 0 || (curE >= 95 && injCnt === 0)) return;
     const isPhysio = restKey === "physio";
     const eGain = isPhysio ? 14 : 20;
-    const cGain = isPhysio ? 3 : 0;
-    if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(eGain);
+    const cGain = isPhysio ? 2 : 0;
+    [...Object.values(state.squad || {}), ...(sr.bench || [])].filter(Boolean).forEach((pl) => {
+      if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(pl, eGain);
+      pl.fatigueLoad = Math.max(0, (Number(pl.fatigueLoad) || 0) - (isPhysio ? 30 : 12));
+    });
+    if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
+    else if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(eGain);
     if (cGain > 0 && state.tournament?.prepBonuses) {
       state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + cGain;
     }
@@ -2739,12 +2875,18 @@ function executeStoryPreseasonRestOption(restKey = "sleep") {
     return;
   }
 
-  // Dormir e virar o dia
+  // Dormir e virar o dia (rivais também treinam na pré-temporada!)
   if (pre.actionsLeft > 0 && curE >= 95 && injCnt === 0) return;
-  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(30);
+  [...Object.values(state.squad || {}), ...(sr.bench || [])].filter(Boolean).forEach((pl) => {
+    if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(pl, 30);
+    pl.fatigueLoad = Math.max(0, (Number(pl.fatigueLoad) || 0) - 35);
+  });
+  if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
+  else if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(30);
   if (state.tournament?.prepBonuses) {
-    state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 3;
+    state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 1;
   }
+  simulateStoryRivalsPreseasonDay(sr);
   const healed = healStoryInjuriesBy(1);
   const dmTxt = healed.length > 0 ? ` DM liberou: ${healed.join(", ")}.` : "";
   const energyAfter = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : Math.min(100, curE + 30));
@@ -2869,7 +3011,7 @@ function finalizeStoryFriendlyMatch(st) {
   let levelUpCount = 0;
 
   if (state.tournament?.prepBonuses) {
-    state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 5;
+    state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 2;
   }
   (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
     const p = state.squad?.[s.id];
@@ -5069,13 +5211,15 @@ function buildStoryBenchSectionHTML() {
       const pLvl = typeof getPlayerLevel === "function" ? getPlayerLevel(bp) : 1;
       const isSelected = state.swapBenchIdx === i;
       const moveName = typeof getPrimaryMoveForRole === "function" ? getPrimaryMoveForRole(bp, bp.pos || "MF") : (bp.hissatsu || "");
+      const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(bp) : 100;
+      const condColor = cond >= 70 ? "#4ade80" : cond >= 45 ? "#facc15" : "#ef4444";
       const injTag = bp.injury && Number(bp.injury.gamesLeft) > 0 ? ` · 🏥 DM (${bp.injury.gamesLeft}J)` : "";
       slotsCards.push(`
         <button type="button" class="story-bench-card ${isSelected ? "is-swap-selected" : ""} ${injTag ? "is-injured" : ""}" data-story-bench-idx="${i}">
           <img class="story-bench-avatar" src="${getPlayerFormSprite(bp, bp.pos || "MF")}" alt="${escapeHtml(bp.name)}" />
           <div class="story-bench-info">
             <div class="story-bench-name">${posIconHTML(bp.pos || "MF", true)} <span>${escapeHtml(bp.name)}</span></div>
-            <div class="story-bench-meta">OVR ${bp.ovr} • Nv.${pLvl} • Status ${getPlayerAttrAvg(bp, bp.pos || "MF")}${bp.keshin ? ` • ⚡ ${escapeHtml(bp.keshin.name)}` : ""}${injTag}</div>
+            <div class="story-bench-meta">OVR ${bp.ovr} • Nv.${pLvl} • <span style="color:${condColor}; font-weight:900;">⚡${cond}%</span>${bp.keshin ? ` • ${escapeHtml(bp.keshin.name)}` : ""}${injTag}</div>
             ${moveName ? `<div class="story-bench-move">${escapeHtml(moveName)}</div>` : ""}
           </div>
         </button>
@@ -6275,7 +6419,9 @@ function serializeLivingTeamForSave(tm) {
           moveEvoCount: Number(pl.moveEvoCount) || 0,
           keshin: pl.keshin ? { name: pl.keshin.name, iconKey: pl.keshin.iconKey, move: pl.keshin.move, moveCat: pl.keshin.moveCat } : null,
           learnedSecretManual: Boolean(pl.learnedSecretManual),
-          learnedLvlMilestones: Array.isArray(pl.learnedLvlMilestones) ? [...pl.learnedLvlMilestones] : []
+          learnedLvlMilestones: Array.isArray(pl.learnedLvlMilestones) ? [...pl.learnedLvlMilestones] : [],
+          canonicalMoveTree: Array.isArray(pl.canonicalMoveTree) ? pl.canonicalMoveTree.map((x) => ({ ...x })) : null,
+          condition: typeof pl.condition === "number" ? pl.condition : 100
         }))
       : null
   };
@@ -6292,10 +6438,17 @@ function deserializeLivingTeamFromSave(tm, idxMap) {
       if (!base) return null;
       const hydrated = createLivingStoryRivalPlayer(base, sp.pos || base.pos);
       hydrated.level = Number(sp.level) || 1;
+      hydrated.condition = typeof sp.condition === "number" ? sp.condition : 100;
+      if (Array.isArray(sp.canonicalMoveTree)) {
+        hydrated.canonicalMoveTree = sp.canonicalMoveTree.map((x) => ({ ...x }));
+      }
       hydrated.bonusStats = sp.bonusStats ? { ...hydrated.bonusStats, ...sp.bonusStats } : hydrated.bonusStats;
       hydrated.moveEvoCount = Number(sp.moveEvoCount) || 0;
       hydrated.learnedSecretManual = Boolean(sp.learnedSecretManual);
       hydrated.learnedLvlMilestones = Array.isArray(sp.learnedLvlMilestones) ? [...sp.learnedLvlMilestones] : [];
+      if (typeof applyStoryStarterMoveProgression === "function") {
+        applyStoryStarterMoveProgression(hydrated, hydrated.pos, hydrated.level);
+      }
       if (sp.keshin) {
         hydrated.keshin = {
           ...sp.keshin,
