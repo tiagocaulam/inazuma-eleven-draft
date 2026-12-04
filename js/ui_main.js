@@ -812,8 +812,18 @@ function renderTournamentScreen() {
           }
         });
       }
-      bindMgrAttr("data-story-mgr-loc", "open_loc");
+      container.querySelectorAll("[data-story-mgr-loc]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (btn.getAttribute("data-pin-disabled") === "1") return;
+          if (typeof executeStoryManagerAction === "function") {
+            executeStoryManagerAction("open_loc", btn.getAttribute("data-story-mgr-loc"));
+          }
+        });
+      });
       bindMgrAttr("data-story-subloc", "open_subloc");
+      bindMgrAttr("data-story-pick-slot", "pick_slot");
+      bindMgrAttr("data-story-slot-clear", "slot_clear");
+      bindMgrAttr("data-story-close-pick-slot", "close_pick_slot");
       bindMgrAttr("data-story-secret-assign-keshin", "secret_assign_keshin");
       bindMgrAttr("data-story-secret-assign-move", "secret_assign_move");
       bindMgrAttr("data-story-action-result-close", "action_result_close");
