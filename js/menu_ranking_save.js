@@ -317,7 +317,7 @@ function renderStartMenuScreen() {
         </button>
         <div class="start-hero-content">
           ${UI.ieLogo ? `<img class="start-ie-logo" src="${UI.ieLogo}" alt="Inazuma Eleven" />` : `<h2>INAZUMA ELEVEN</h2>`}
-          <div class="start-title-ribbon ${isStorySelected ? "is-story" : ""}">DREAM TEAM • ${isStorySelected ? "MODO HISTÓRIA (WIP)" : "MODO RELÂMPAGO"}</div>
+          <div class="start-title-ribbon ${isStorySelected ? "is-story" : ""}">DREAM TEAM • ${isStorySelected ? "MODO HISTÓRIA" : "MODO RELÂMPAGO"}</div>
         </div>
         <div class="start-hero-lightning-bar" aria-hidden="true"></div>
       </div>
@@ -349,10 +349,10 @@ function renderStartMenuScreen() {
                   ${uiAssetIconHTML("itemShoesThunder", "", "mode-card-ie-icon") || elemIconHTML("Vento")}
                   <strong>Modo Relâmpago</strong>
                 </div>
-                <span class="mode-badge is-active">LIBERADO</span>
+                <span class="mode-badge is-active">RÁPIDO</span>
               </div>
               <span class="mode-card-desc">
-                Roleta entre <strong>57 times</strong>, <strong>Simulação 2.5D</strong>, <strong>InaZap &amp; Sintonia Dinâmica</strong>, <strong>Respeito Técnico</strong>, <strong>Vestiário no Intervalo</strong>, <strong>Futebol Fronteira</strong>, <strong>Mundial (FFI)</strong> e <strong>Ranking Oficial</strong>!
+                Monte seu Dream Team na roleta e dispute o Futebol Fronteira e o Mundial em uma campanha rápida valendo Ranking.
               </span>
             </div>
 
@@ -362,10 +362,10 @@ function renderStartMenuScreen() {
                   ${uiAssetIconHTML("raimonEmblem", "", "mode-card-ie-icon") || buildInazumaBoltSVG("inline-svg-icon")}
                   <strong>Modo História</strong>
                 </div>
-                <span class="mode-badge is-story-wip">WIP • BETA</span>
+                <span class="mode-badge is-story-wip">CARREIRA</span>
               </div>
               <span class="mode-card-desc">
-                <strong>Em desenvolvimento (Fase 1):</strong> Prancheta Tática (11 titulares + 5 reservas no 5x5), <strong>Série A com 10 clubes sem clones</strong>, Notas 0–10 e Estatísticas!
+                Assuma um clube da Série B à Série A, gerencie treinos, elenco e calendário temporada após temporada até o Mundial.
               </span>
             </div>
           </div>
@@ -376,11 +376,11 @@ function renderStartMenuScreen() {
           <div class="difficulty-grid">
             <div class="diff-card ${!state.hideOvrBeforePick ? "selected" : ""}" data-diff="visible">
               <strong>${uiAssetIconHTML("moveOF", "", "diff-card-ie-icon") || elemIconHTML("Vento")} Modo Fácil (Com Overall)</strong>
-              <span>Mostra o Overall dos jogadores do time sorteado antes de você escolher.</span>
+              <span>Mostra o Overall dos jogadores na hora do sorteio.</span>
             </div>
             <div class="diff-card ${state.hideOvrBeforePick ? "selected" : ""}" data-diff="hidden">
               <strong>${uiAssetIconHTML("keshinIcon", "", "diff-card-ie-icon") || elemIconHTML("Fogo")} Modo Difícil (Sem Overall)</strong>
-              <span>O Overall fica oculto na lista e não é permitido roletar outro time!</span>
+              <span>Oculta o Overall na lista e bloqueia trocas na roleta.</span>
             </div>
           </div>
         </div>
@@ -404,7 +404,7 @@ function renderStartMenuScreen() {
           const isStory = isStorySelected;
           const ctaCls = isStory ? "is-story" : "";
           const ctaLabel = isStory
-            ? "COMEÇAR MODO HISTÓRIA (WIP)!"
+            ? "COMEÇAR MODO HISTÓRIA!"
             : "COMEÇAR MODO RELÂMPAGO E GIRAR ROLETA!";
           return `
         <button class="start-big-btn ${ctaCls}" id="btn-start-game-now">
