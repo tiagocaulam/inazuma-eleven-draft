@@ -3781,6 +3781,8 @@ function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
       freeAgent5v5DoneThisCycle: false,
       hibikiUsedThisCycle: false,
       hibikiPickedRefs: [],
+      inabikariMoveCat: "SH",
+      inabikariMoveCats: ["SH", "OF"],
       tacticChemGranted: false,
       encounterDone: false,
       encounterData: null,
@@ -3796,6 +3798,10 @@ function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
     if (m.subLoc === undefined) m.subLoc = null;
     if (m.activePickSlot === undefined) m.activePickSlot = null;
     if (!Array.isArray(m.hibikiPickedRefs)) m.hibikiPickedRefs = [];
+    if (!Array.isArray(m.inabikariMoveCats) || m.inabikariMoveCats.length < 2) {
+      const def0 = ["SH", "OF", "DF", "GK"].includes(m.inabikariMoveCat) ? m.inabikariMoveCat : "SH";
+      m.inabikariMoveCats = [m.inabikariMoveCats?.[0] || def0, m.inabikariMoveCats?.[1] || (def0 === "OF" ? "SH" : "OF")];
+    }
   }
   return t.prep.storyMgr;
 }
@@ -4262,7 +4268,6 @@ function executeStoryManagerAction(actionKey, subKey = null) {
   if (actionKey === "secret_assign_keshin" || actionKey === "secret_assign_move") {
     const ref = subKey;
     const targetKind = actionKey === "secret_assign_keshin" ? "keshin" : "move";
-    const moveCat = mgr.inabikariMoveCat || "SH";
     const resolved = resolveStoryRosterRef(ref, sr);
     if (!resolved) return;
 
@@ -4277,6 +4282,12 @@ function executeStoryManagerAction(actionKey, subKey = null) {
     const sameKindRawIndices = [];
     rt.secretSlots.forEach((s, rawI) => { if (s?.kind === targetKind) sameKindRawIndices.push(rawI); });
     const existingKindSlotPos = sameKindRawIndices.findIndex((rawI) => rt.secretSlots[rawI]?.playerRef === ref);
+    const slotIdxForCat = pickSlotIdx !== null
+      ? Math.max(0, Math.min(1, Number(pickSlotIdx) || 0))
+      : Math.min(1, sameKindRawIndices.length);
+    const moveCat = (Array.isArray(mgr.inabikariMoveCats) && ["SH", "OF", "DF", "GK"].includes(mgr.inabikariMoveCats[slotIdxForCat]))
+      ? mgr.inabikariMoveCats[slotIdxForCat]
+      : (mgr.inabikariMoveCat || (slotIdxForCat === 1 ? "OF" : "SH"));
 
     if (targetKind === "keshin") {
       if (pickSlotIdx !== null) {
@@ -4395,18 +4406,45 @@ function executeStoryManagerAction(actionKey, subKey = null) {
     return;
   }
 
+  if (actionKey === "move_slot_cat") {
+    const [idxRaw, cat] = String(subKey || "").split(":");
+    const slotIdx = Math.max(0, Math.min(1, Number(idxRaw) || 0));
+    if (["SH", "OF", "DF", "GK"].includes(cat)) {
+      if (!Array.isArray(mgr.inabikariMoveCats) || mgr.inabikariMoveCats.length < 2) {
+        mgr.inabikariMoveCats = ["SH", "OF"];
+      }
+      mgr.inabikariMoveCats[slotIdx] = cat;
+      mgr.inabikariMoveCat = cat;
+      const moveSlotsOnly = rt.secretSlots.filter((sl) => sl?.kind === "move");
+      if (moveSlotsOnly[slotIdx]) {
+        moveSlotsOnly[slotIdx].moveCat = cat;
+      }
+    }
+    if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+    renderTournamentScreen();
+    return;
+  }
+
   if (actionKey === "secret_cat") {
     if (["SH", "OF", "DF", "GK"].includes(subKey)) {
+      if (!Array.isArray(mgr.inabikariMoveCats) || mgr.inabikariMoveCats.length < 2) {
+        mgr.inabikariMoveCats = ["SH", "OF"];
+      }
+      const targetMoveIdx = mgr.activePickSlot?.bucket === "move"
+        ? Math.max(0, Math.min(1, Number(mgr.activePickSlot.slotIdx) || 0))
+        : 0;
+      mgr.inabikariMoveCats[targetMoveIdx] = subKey;
       mgr.inabikariMoveCat = subKey;
-      const idx = Math.max(0, Math.min(1, Number(mgr.secretEditSlotIdx ?? 0)));
-      const slot = rt.secretSlots[idx];
-      if (slot && mgr.subLoc !== "move") {
-        slot.moveCat = subKey;
-        slot.kind = "move";
+      if (mgr.subLoc === "move") {
+        const moveSlotsOnly = rt.secretSlots.filter((sl) => sl?.kind === "move");
+        if (moveSlotsOnly[targetMoveIdx]) moveSlotsOnly[targetMoveIdx].moveCat = subKey;
       } else {
-        rt.secretSlots.forEach((sl) => {
-          if (sl.kind === "move" && mgr.subLoc === "move") sl.moveCat = sl.moveCat || subKey;
-        });
+        const idx = Math.max(0, Math.min(1, Number(mgr.secretEditSlotIdx ?? 0)));
+        const slot = rt.secretSlots[idx];
+        if (slot) {
+          slot.moveCat = subKey;
+          slot.kind = "move";
+        }
       }
     }
     if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
@@ -5686,40 +5724,69 @@ function buildStoryManagerPickHTML(t = state.tournament) {
     }
 
     if (subLoc === "move") {
-      const activeCat = mgr.inabikariMoveCat || "SH";
+      const catChoices = [
+        { c: "SH", lbl: "Chute", cls: "is-sh" },
+        { c: "OF", lbl: "Drible", cls: "is-of" },
+        { c: "DF", lbl: "Bloq.", cls: "is-df" },
+        { c: "GK", lbl: "Defesa", cls: "is-gk" }
+      ];
+      const getSlotCat = (idx) => {
+        const cur = moveSlots[idx]?.moveCat;
+        if (["SH", "OF", "DF", "GK"].includes(cur)) return cur;
+        const saved = Array.isArray(mgr.inabikariMoveCats) ? mgr.inabikariMoveCats[idx] : null;
+        if (["SH", "OF", "DF", "GK"].includes(saved)) return saved;
+        return idx === 0 ? "SH" : "OF";
+      };
+      const renderSlotCatBar = (idx, activeSlotCat) => `
+        <div class="ssc-cat-bar" role="group" aria-label="Tipo da Vaga ${idx + 1}">
+          ${catChoices.map((it) => `
+            <button type="button" class="ssc-cat-btn ${it.cls} ${activeSlotCat === it.c ? "is-active" : ""}" data-story-move-slot-cat="${idx}:${it.c}" title="${it.c} · ${it.lbl}">
+              <strong>${it.c}</strong>
+              <span>${it.lbl}</span>
+            </button>
+          `).join("")}
+        </div>
+      `;
       const pickingIdx = mgr.activePickSlot?.bucket === "move" ? mgr.activePickSlot.slotIdx : -1;
       const slotsHTML = [0, 1].map((slotIdx) => {
         const sl = moveSlots[slotIdx] || null;
+        const slotCat = getSlotCat(slotIdx);
         const isPick = pickingIdx === slotIdx;
         if (!sl) {
           return `
-            <div class="story-slot-card is-empty ${isPick ? "is-picking" : ""}" data-story-pick-slot="move:${slotIdx}">
-              <div class="ssc-empty-ico">+</div>
-              <strong>Técnica Especial ${slotIdx + 1} (${activeCat})</strong>
-              <small>Clique para selecionar jogador</small>
+            <div class="story-slot-card is-empty ${isPick ? "is-picking" : ""}">
+              <div class="ssc-head">
+                <span class="ssc-badge">⚡ Vaga ${slotIdx + 1} · ${escapeHtml(slotCat)}</span>
+              </div>
+              ${renderSlotCatBar(slotIdx, slotCat)}
+              <button type="button" class="ssc-empty-hit" data-story-pick-slot="move:${slotIdx}">
+                <span class="ssc-empty-ico">+</span>
+                <strong>Selecionar Atleta (${escapeHtml(slotCat)})</strong>
+                <small>Clique para escolher quem treina nesta vaga</small>
+              </button>
             </div>
           `;
         }
         const entry = resolveStoryRosterRef(sl.playerRef, sr);
         const pl = entry?.player;
         const pid = String(pl?.id || pl?.name || "");
-        const cat = sl.moveCat || "SH";
-        const prog = Number(sr.trainingProgress.move[`${pid}:${cat}`]) || 0;
+        const prog = Number(sr.trainingProgress.move[`${pid}:${slotCat}`]) || 0;
         const cond = pl && typeof getPlayerCondition === "function" ? getPlayerCondition(pl) : 100;
         return `
           <div class="story-slot-card is-filled ${isPick ? "is-picking" : ""}">
             <div class="ssc-head">
-              <span class="ssc-badge">⚡ ${escapeHtml(cat)} · Vaga ${slotIdx + 1}</span>
+              <span class="ssc-badge">⚡ ${escapeHtml(slotCat)} · Vaga ${slotIdx + 1}</span>
               <div class="ssc-actions">
                 <button type="button" class="ssc-swap-btn" data-story-pick-slot="move:${slotIdx}">Trocar</button>
                 <button type="button" class="ssc-clear-btn" data-story-slot-clear="move:${slotIdx}">✕</button>
               </div>
             </div>
+            ${renderSlotCatBar(slotIdx, slotCat)}
             <div class="ssc-body">
               ${pl ? `<img class="ssc-avatar" src="${getPlayerFormSprite(pl, entry.role)}" alt="" />` : ""}
               <div class="ssc-info">
                 <strong>${entry?.isBench ? "[RES] " : ""}${escapeHtml(entry?.role || "")} · ${escapeHtml(pl?.name || "")}</strong>
-                <small>Energia ${cond}% · ${escapeHtml(cat)} ${prog}%</small>
+                <small>Energia ${cond}% · ${escapeHtml(slotCat)} ${prog}%</small>
                 <div class="sssc-prog-bar"><span style="width:${Math.min(100, prog)}%;"></span></div>
               </div>
             </div>
@@ -5727,28 +5794,34 @@ function buildStoryManagerPickHTML(t = state.tournament) {
         `;
       }).join("");
 
+      const pickCat = pickingIdx >= 0 ? getSlotCat(pickingIdx) : getSlotCat(0);
       const drawerHTML = pickingIdx >= 0
-        ? buildStorySlotPickerDrawerHTML({
+        ? `
+          <div class="story-move-drawer-cats">
+            <small class="smdc-lbl">Tipo de Técnica da Vaga ${pickingIdx + 1}:</small>
+            ${buildStoryMoveCatGridHTML(pickCat, "data-story-secret-cat")}
+          </div>
+          ${buildStorySlotPickerDrawerHTML({
             bucket: "move",
             slotIdx: pickingIdx,
-            title: `Técnica ${activeCat}`,
+            title: `Técnica ${pickCat}`,
             entries: allEntries,
             actionAttr: "data-story-secret-assign-move",
             sr,
             getSubText: (e) => {
               const pid = String(e.player.id || e.player.name);
-              const prog = Number(sr.trainingProgress.move[`${pid}:${activeCat}`]) || 0;
+              const prog = Number(sr.trainingProgress.move[`${pid}:${pickCat}`]) || 0;
               const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(e.player) : 100;
-              return `Energia ${cond}% · ${activeCat} ${prog}%`;
+              return `Energia ${cond}% · ${pickCat} ${prog}%`;
             }
-          })
+          })}
+        `
         : "";
 
       return `
         <div class="story-mgr-pick-wrap">
-          ${backHead("INABIKARI · TÉCNICA ESPECIAL", `Nova Hissatsu (${moveCount}/2 Vagas Individuais)`, "Escolha o tipo e clique em uma das 2 vagas para escalar o atleta (-17% Energia/dia).", true)}
-          ${buildStoryMoveCatGridHTML(activeCat, "data-story-secret-cat")}
-          <div class="story-slot-strip" style="margin-top:10px;">${slotsHTML}</div>
+          ${backHead("INABIKARI · TÉCNICA ESPECIAL", `Nova Hissatsu (${moveCount}/2 Vagas Individuais)`, "Escolha o tipo de técnica de cada vaga de forma independente e selecione o atleta (-17% Energia/dia).", true)}
+          <div class="story-slot-strip">${slotsHTML}</div>
           ${drawerHTML}
         </div>
       `;

@@ -844,6 +844,14 @@ function renderTournamentScreen() {
       bindMgrAttr("data-story-secret-player", "secret_player");
       bindMgrAttr("data-story-secret-goal", "secret_goal");
       bindMgrAttr("data-story-secret-cat", "secret_cat");
+      container.querySelectorAll("[data-story-move-slot-cat]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (typeof executeStoryManagerAction === "function") {
+            executeStoryManagerAction("move_slot_cat", btn.getAttribute("data-story-move-slot-cat"), btn);
+          }
+        });
+      });
       bindMgrAttr("data-story-secret-clear", "secret_clear");
       bindMgrAttr("data-story-coop-player", "coop_player");
       bindMgrAttr("data-story-coop-cat", "coop_cat");

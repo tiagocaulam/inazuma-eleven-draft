@@ -17456,3 +17456,100 @@ body.phase-menu .screen-card,
   color: #fef08a;
   border: 1px solid rgba(250, 204, 21, 0.45);
 }
+
+
+/* Seletores individuais por vaga no treino de Técnica Especial */
+.ssc-cat-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
+  margin: 4px 0 6px;
+}
+.ssc-cat-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 5px 3px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.78);
+  color: #cbd5e1;
+  cursor: pointer;
+  line-height: 1.05;
+  transition: transform 0.1s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.ssc-cat-btn strong {
+  font-size: 0.7rem;
+  font-weight: 900;
+}
+.ssc-cat-btn span {
+  font-size: 0.56rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+.ssc-cat-btn:hover {
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #fff;
+}
+.ssc-cat-btn.is-active {
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+.ssc-cat-btn.is-sh.is-active {
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.78), rgba(153, 27, 27, 0.85));
+  border-color: #f87171;
+}
+.ssc-cat-btn.is-of.is-active {
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.78), rgba(3, 105, 161, 0.85));
+  border-color: #38bdf8;
+}
+.ssc-cat-btn.is-df.is-active {
+  background: linear-gradient(135deg, rgba(22, 163, 74, 0.78), rgba(21, 128, 61, 0.85));
+  border-color: #4ade80;
+}
+.ssc-cat-btn.is-gk.is-active {
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.82), rgba(180, 83, 9, 0.88));
+  border-color: #facc15;
+}
+.ssc-empty-hit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  padding: 10px 8px;
+  border-radius: 9px;
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.45);
+  color: #e2e8f0;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.ssc-empty-hit:hover {
+  border-color: rgba(250, 204, 21, 0.6);
+  background: rgba(30, 41, 59, 0.65);
+}
+.ssc-empty-hit strong {
+  font-size: 0.78rem;
+}
+.ssc-empty-hit small {
+  font-size: 0.68rem;
+  color: #94a3b8;
+}
+.story-move-drawer-cats {
+  margin-top: 10px;
+}
+.story-move-drawer-cats .smdc-lbl {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #fde047;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
