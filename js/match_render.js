@@ -588,7 +588,7 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
     st.running = false;
     clearTournamentTimers(false);
     const isStoryHt = typeof isStoryMode === "function" && isStoryMode();
-    const rec = applyIntervalStaminaRecharge(st, isStoryHt ? 18 : 35, isStoryHt ? 24 : 45);
+    const rec = applyIntervalStaminaRecharge(st, isStoryHt ? 10 : 15, isStoryHt ? 14 : 20);
     const restNote = rec.restBonus > 0 ? ` (+${rec.restBonus}% Descanso)` : "";
     if (st.pitch) {
       st.pitch.minuteFloat = 45;

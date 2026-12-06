@@ -3491,22 +3491,23 @@ function stepContinuousPhysics(st, pitch, dt) {
       const activeMarking = !pitch.is5v5 ? (getTactics().marking || "medium") : "medium";
       const userCapAuraType = getSideCaptainAuraType(pitch, "user");
       const oppCapAuraType = getSideCaptainAuraType(pitch, "opp");
+      const hasLateRes = Boolean(getStorySafePrepBonus("lateMatchNoStaminaLoss", false) && st.minute >= 75);
+      const lateDrainMul = hasLateRes ? 0.5 : 1;
       allNodes.forEach((n) => {
-        if (n.uid !== pitch.carrierUid) {
-          const sideInt = n.side === "user" && !pitch.is5v5 ? activeInt : "medium";
-          const sideMark = n.side === "user" && !pitch.is5v5 ? activeMarking : "medium";
-          const sideCapType = n.side === "opp" ? oppCapAuraType : userCapAuraType;
-          const capRegen = sideCapType === "COLLECTIVE" ? 0.14 : 0;
-          const postKeshinPenalty = n.keshinState === "EXHAUSTED" ? 0.72 : 1.0;
-          const markDrain = n.role === "GK"
-            ? 0
-            : sideMark === "high" ? 0.34 : sideMark === "low" ? -0.14 : 0.08;
-          const regen =
-            ((n.role === "GK"
-              ? sideInt === "low" ? 0.95 : sideInt === "high" ? 0.55 : 0.75
-              : sideInt === "low" ? 0.68 : sideInt === "high" ? 0.30 : 0.48) + capRegen - markDrain) * postKeshinPenalty;
-          n.stamina = Math.max(8, Math.min(100, n.stamina + regen));
-        }
+        if (n.sentOff) return;
+        const sideInt = n.side === "user" && !pitch.is5v5 ? activeInt : "medium";
+        const sideMark = n.side === "user" && !pitch.is5v5 ? activeMarking : "medium";
+        const sideCapType = n.side === "opp" ? oppCapAuraType : userCapAuraType;
+        const capSave = sideCapType === "COLLECTIVE" ? 0.06 : 0;
+        const postKeshinMul = n.keshinState === "EXHAUSTED" ? 1.35 : 1.0;
+        const baseDrain = n.role === "GK"
+          ? (sideInt === "low" ? 0.12 : sideInt === "high" ? 0.24 : 0.18)
+          : (sideInt === "low" ? 0.30 : sideInt === "high" ? 0.56 : 0.42);
+        const markDrain = n.role === "GK"
+          ? 0
+          : (sideMark === "high" ? 0.16 : sideMark === "low" ? -0.06 : 0.04);
+        const drain = Math.max(0.06, (baseDrain + markDrain - capSave) * postKeshinMul * lateDrainMul);
+        n.stamina = Math.max(8, Math.min(100, n.stamina - drain));
       });
       if (!pitch.is5v5 && !(typeof isStoryMode === "function" && isStoryMode())) {
         const tac = getTactics();
@@ -4546,16 +4547,6 @@ function stepContinuousPhysics(st, pitch, dt) {
     if (attIsUser && !playMeta.isGkOutlet) {
       pitch.stats.userPassesOk++;
       if (playMeta.passerNode) recordUserPlayerStat(pitch, playMeta.passerNode, "passesOk", 1);
-    }
-    if (!playMeta.isGkOutlet) {
-      const teamList = attIsUser ? pitch.userNodes : pitch.oppNodes;
-      (teamList || []).forEach((n) => {
-        if (n.uid === catcher.uid) {
-          n.stamina = Math.min(100, n.stamina + 1.0);
-        } else {
-          n.stamina = Math.min(100, n.stamina + 0.25);
-        }
-      });
     }
     const isBetaCatch = true;
     pitch.lastAssistCandidate = playMeta.isGkOutlet
