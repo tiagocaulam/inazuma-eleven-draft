@@ -1029,6 +1029,14 @@ function buildPlayerLookupIndex() {
       if (fnm && !byName.has(fnm)) byName.set(fnm, pl);
     });
   });
+  (typeof STORY_GAME_SCOUTS !== "undefined" ? STORY_GAME_SCOUTS : []).forEach((pl) => {
+    if (!pl) return;
+    if (pl.id != null) byId.set(String(pl.id), pl);
+    const nm = String(pl.name || "").trim().toLowerCase();
+    if (nm && !byName.has(nm)) byName.set(nm, pl);
+    const fnm = String(pl.fullName || "").trim().toLowerCase();
+    if (fnm && !byName.has(fnm)) byName.set(fnm, pl);
+  });
   _playerLookupIndexCache = { byId, byName };
   return _playerLookupIndexCache;
 }
@@ -1697,6 +1705,9 @@ function saveActiveRunProgress() {
         storyDivision: s.storyDivision || null,
         isStoryCup: Boolean(s.isStoryCup),
         cupRoundIdx: typeof s.cupRoundIdx === "number" ? s.cupRoundIdx : null,
+        cupPhase: s.cupPhase || null,
+        cupGroupIdx: typeof s.cupGroupIdx === "number" ? s.cupGroupIdx : null,
+        cupGroupRoundIdx: typeof s.cupGroupRoundIdx === "number" ? s.cupGroupRoundIdx : null,
         cupTieId: s.cupTieId || null,
         isStoryPlayoff: Boolean(s.isStoryPlayoff),
         playoffRoundIdx: typeof s.playoffRoundIdx === "number" ? s.playoffRoundIdx : null,
@@ -1794,6 +1805,8 @@ function saveActiveRunProgress() {
           },
           pairAffinity: t.pairAffinity && typeof t.pairAffinity === "object" ? JSON.parse(JSON.stringify(t.pairAffinity)) : {},
           prep: serializePrepForSave(t.prep),
+          _savedPrepBeforeFriendly: t._savedPrepBeforeFriendly ? serializePrepForSave(t._savedPrepBeforeFriendly) : null,
+          _savedStageIdxBeforeFriendly: typeof t._savedStageIdxBeforeFriendly === "number" ? t._savedStageIdxBeforeFriendly : null,
           championChats: Array.isArray(t.championChats) ? JSON.parse(JSON.stringify(t.championChats)) : null,
           championChatActiveId: t.championChatActiveId || null,
           championInaZapOpen: Boolean(t.championInaZapOpen),
@@ -1891,6 +1904,7 @@ function resumeSavedRunProgress() {
       ...(state.storyRun?.league?.teams || []),
       ...(state.storyRun?.divisions?.serieA?.teams || []),
       ...(state.storyRun?.divisions?.serieB?.teams || []),
+      ...(state.storyRun?.friendlyClubs || []),
       ...(state.storyRun?.preseason?.friendlyClubs || []),
       ...((state.storyRun?.cwc?.groups || []).flatMap((g) => g.teams || [])),
       state.storyRun?.cwc?.playInOpp
@@ -1914,6 +1928,9 @@ function resumeSavedRunProgress() {
         storyDivision: rs.storyDivision || null,
         isStoryCup: Boolean(rs.isStoryCup),
         cupRoundIdx: typeof rs.cupRoundIdx === "number" ? rs.cupRoundIdx : null,
+        cupPhase: rs.cupPhase || null,
+        cupGroupIdx: typeof rs.cupGroupIdx === "number" ? rs.cupGroupIdx : null,
+        cupGroupRoundIdx: typeof rs.cupGroupRoundIdx === "number" ? rs.cupGroupRoundIdx : null,
         cupTieId: rs.cupTieId || null,
         isStoryPlayoff: Boolean(rs.isStoryPlayoff),
         playoffRoundIdx: typeof rs.playoffRoundIdx === "number" ? rs.playoffRoundIdx : null,
@@ -2023,14 +2040,29 @@ function resumeSavedRunProgress() {
       championChatActiveId: rt.championChatActiveId || null,
       championInaZapOpen: Boolean(rt.championInaZapOpen),
       _championChatsWorld: Boolean(rt._championChatsWorld),
-      showRunSummary: Boolean(rt.showRunSummary)
+      showRunSummary: Boolean(rt.showRunSummary),
+      _savedStageIdxBeforeFriendly: typeof rt._savedStageIdxBeforeFriendly === "number" ? rt._savedStageIdxBeforeFriendly : null
     };
 
     state.phase = "tournament";
     state.tournament = restoredT;
     restoredT.prep = deserializePrepFromSave(rt.prep, restoredT);
+    restoredT._savedPrepBeforeFriendly = rt._savedPrepBeforeFriendly ? deserializePrepFromSave(rt._savedPrepBeforeFriendly, restoredT) : null;
 
-    const curSt = restoredT.stages[restoredT.stageIndex];
+    let curSt = restoredT.stages[restoredT.stageIndex];
+    if (curSt && curSt.isStoryFriendly && !curSt.finished && !state.storyRun?.preseason) {
+      restoredT.stages = (restoredT.stages || []).filter((s) => !s.isStoryFriendly);
+      if (typeof restoredT._savedStageIdxBeforeFriendly === "number") {
+        restoredT.stageIndex = restoredT._savedStageIdxBeforeFriendly;
+      }
+      if (!restoredT.prep && restoredT._savedPrepBeforeFriendly) {
+        restoredT.prep = restoredT._savedPrepBeforeFriendly;
+      }
+      restoredT._savedPrepBeforeFriendly = null;
+      restoredT._savedStageIdxBeforeFriendly = null;
+      curSt = restoredT.stages[restoredT.stageIndex];
+    }
+
     if (
       restoredT.prep ||
       (curSt && curSt.finished) ||

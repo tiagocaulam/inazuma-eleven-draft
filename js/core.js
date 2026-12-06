@@ -1865,7 +1865,7 @@ function getPlayerFormSprite(player, roleOrMode) {
       return fs.FIELD;
     }
   }
-  return player.sprite || "";
+  return player.sprite || player.spriteUrl || "";
 }
 
 function hasHalfOutOfPosPenalty(player, isOpponent = false) {

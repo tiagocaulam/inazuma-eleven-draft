@@ -3523,7 +3523,8 @@ function stepContinuousPhysics(st, pitch, dt) {
           const postKeshinMul = n.keshinState === "EXHAUSTED" ? 1.25 : 1.0;
           const pressTacMul = isUserNode && pressActive ? 1.20 : 1.0;
           const snackMul = isUserNode ? (state.tournament?.nextMatchEnergyMul || 1) : 1;
-          const drain = Math.max(0.05, roleBase * intMul * markMul * styleMul * fisMul * capMul * postKeshinMul * pressTacMul * etMul * snackMul);
+          const towerGloveMul = n.role === "GK" && typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(n.player, "raimon_keeper_gloves") ? 0.85 : 1.0;
+          const drain = Math.max(0.05, roleBase * intMul * markMul * styleMul * fisMul * capMul * postKeshinMul * pressTacMul * etMul * snackMul * towerGloveMul);
           n.stamina = Math.max(5, Math.min(100, n.stamina - drain));
         });
       } else {

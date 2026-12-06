@@ -1090,6 +1090,9 @@ function calcNodeDuelScore(node, teamSupportBonus, opponentElem = null, actionKi
     if (roleOrAction === "SH" && hasPlayerEquippedItem(node.player, "shoes_legend")) {
       tacticalAndEnergyAdj += 0.5;
     }
+    if (roleOrAction === "OF" && hasPlayerEquippedItem(node.player, "shoes_thunder")) {
+      tacticalAndEnergyAdj += 0.5;
+    }
     if (roleOrAction === "GK" && hasPlayerEquippedItem(node.player, "glove_legend")) {
       tacticalAndEnergyAdj += 0.6;
     }

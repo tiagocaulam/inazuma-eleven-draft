@@ -11,6 +11,50 @@ const STORY_CANONICAL_ALIAS_MAP = {
   "ichihoshi mitsuru": "ichihoshi_hikaru_mitsuru"
 };
 
+const STORY_GAME_SCOUTS = [
+  {"id":"scout_hibiki_seigou","name":"Seigou Hibiki","fullName":"Hibiki Seigou","pos":"GK","altPositions":[],"element":"Montanha","ovr":90,"hissatsu":"Mão Fantasma (God Hand) / Mão Demoníaca","moves":{"SH":["Tempestade Relâmpago (Inazuma Break)"],"OF":[],"DF":[],"GK":["Mão Fantasma (God Hand)","Soco Explosivo","Mão Demoníaca (Majin The Hand)","Mão Fantasma Tripla"]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/3/3a/(YI)_Hibiki_Seigou_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_master_dragon","name":"Master Dragon","fullName":"Master Dragon","pos":"GK","altPositions":["DF"],"element":"Vento","ovr":91,"hissatsu":"Muralha do Dragão / Sopro Celestial","moves":{"SH":["Sopro do Dragão"],"OF":[],"DF":["A Montanha (The Mountain)"],"GK":["Muralha Infinita","Mão Celestial V","Rei Demônio (Maou)"]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/1/11/Master_Dragon_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_kino_aki","name":"Aki Kino","fullName":"Kino Aki","pos":"GK","altPositions":["MF"],"element":"Montanha","ovr":87,"hissatsu":"Mão Fantasma / Escudo Acolhedor","moves":{"SH":[],"OF":["Passo Suave"],"DF":["O Muro (The Wall)"],"GK":["Mão Fantasma (God Hand)","Mão Demoníaca (Majin The Hand)","Mão Celestial"]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/0/0d/(R)_Kino_Aki_sprite_(GO).png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_sorano_aoi","name":"Aoi Sorano","fullName":"Sorano Aoi","pos":"GK","altPositions":["MF"],"element":"Floresta","ovr":84,"hissatsu":"Defesa Musical / Passo da Brisa","moves":{"SH":["A Fênix"],"OF":["Passo da Brisa (Soyokaze Step)"],"DF":[],"GK":["Mão Fantasma (God Hand)","Defesa Espiral","Mão Celestial"]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/d/d9/(SR)_Sorano_Aoi_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_tetsukabe_ken","name":"Ken Tetsukabe","fullName":"Tetsukabe Ken","pos":"GK","altPositions":["DF"],"element":"Montanha","ovr":86,"hissatsu":"Muralha de Ferro / Parede Gigante","moves":{"SH":[],"OF":[],"DF":["O Muro (The Wall)"],"GK":["Muralha de Ferro","Parede Gigante","Punho Foguete"]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/3/3c/(SPF)_Tetsukabe_Ken_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_tamakura_geki","name":"Geki Tamakura","fullName":"Tamakura Geki","pos":"GK","altPositions":["DF"],"element":"Montanha","ovr":83,"hissatsu":"Punho Foguete / Duplo Foguete","moves":{"SH":[],"OF":[],"DF":["Giro Gigante"],"GK":["Punho Foguete","Lâmina Mortal","Muralha de Aço"]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/c/c9/(SPF)_Tamakura_Geki_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_kira_hitomiko","name":"Hitomiko Kira","fullName":"Kira Hitomiko","pos":"DF","altPositions":["FW","MF"],"element":"Floresta","ovr":87,"hissatsu":"Pinguins Espaciais / Cinturão de Asteroides","moves":{"SH":["Pinguins Espaciais","Tiro Astral"],"OF":["Dobra Espacial"],"DF":["Cinturão de Asteroides","Zona Sigma"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/c/c5/Kira_Hitomiko_sprite_(casual)_(GO).png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_kudou_michiya","name":"Michiya Kudou","fullName":"Kudou Michiya","pos":"DF","altPositions":["MF"],"element":"Floresta","ovr":86,"hissatsu":"Zona Mortal 2 / Rede de Caça","moves":{"SH":["Zona Mortal 2"],"OF":["Bola Ilusória (Illusion Ball)"],"DF":["Rede de Caça (Hunter's Net)","Corte Giratório"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/2/28/(SG)_Kudou_Michiya_sprite_(coach).png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_maeda_toshiie","name":"Toshiie Maeda","fullName":"Maeda Toshiie","pos":"DF","altPositions":["MF"],"element":"Fogo","ovr":86,"hissatsu":"Corte Vulcânico / Fogo Cruzado","moves":{"SH":["Tempestade Explosiva"],"OF":["Choque Ardente"],"DF":["Corte Vulcânico","Escudo Vulcânico","Ignite Steal"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/9/94/Maeda_Toshiie_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_kudou_fuyuka","name":"Fuyuka Kudou","fullName":"Kudou Fuyuka","pos":"DF","altPositions":["MF"],"element":"Floresta","ovr":85,"hissatsu":"Brilho Angelical / Rede Protetora","moves":{"SH":["Borboleta dos Sonhos"],"OF":["Passo Celestial"],"DF":["A Névoa (The Mist)","Dança da Neve"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/3/34/(R)_Kudou_Fuyuka_sprite_(GO).png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_hayate_hayato","name":"Hayato Hayate","fullName":"Hayate Hayato","pos":"DF","altPositions":["MF"],"element":"Vento","ovr":85,"hissatsu":"Deus do Vento / Roda do Inferno","moves":{"SH":[],"OF":["Deus do Vento (Shippuu Dash)","Finta Transparente"],"DF":["Defesa de Clones","Roda do Inferno","Zona Tática"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/0/0a/(SPF)_Hayate_Hayato_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_miyasaka_ryou","name":"Ryou Miyasaka","fullName":"Miyasaka Ryou","pos":"DF","altPositions":["MF"],"element":"Vento","ovr":84,"hissatsu":"Vendaval Eterno / Ciclone","moves":{"SH":["Vendaval Eterno"],"OF":["Deus do Vento (Shippuu Dash)","Finta Elétrica"],"DF":["Ciclone","Redemoinho"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/4/44/(R_IE2-IE3)_Miyasaka_Ryou_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_niwa_nagahide","name":"Nagahide Niwa","fullName":"Niwa Nagahide","pos":"DF","altPositions":["GK"],"element":"Montanha","ovr":84,"hissatsu":"A Montanha / Tremor de Pedra","moves":{"SH":[],"OF":["Giro do Tatu"],"DF":["A Montanha (The Mountain)","Terremoto Mega","Prisão de Pedra"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/4/47/Niwa_Nagahide_sprite_(uniform).png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_goyou_takeshi","name":"Takeshi Goyou","fullName":"Goyou Takeshi","pos":"DF","altPositions":["MF"],"element":"Vento","ovr":84,"hissatsu":"Zona Tática / Super Varredura","moves":{"SH":[],"OF":["Super Varredura"],"DF":["Zona Tática","Zona Sigma","Martelo do Juízo"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/c/cf/(SPF)_Goyou_Takeshi_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_hiichi_mira","name":"Chura","fullName":"Hiichi Mira","pos":"DF","altPositions":["MF"],"element":"Fogo","ovr":83,"hissatsu":"Dança das Chamas / Corte Vulcânico","moves":{"SH":[],"OF":["Véu de Chamas"],"DF":["Corte Vulcânico","Ignite Steal","Bloqueio Ardente"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/9/92/Chura_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_hazekura_utsuki","name":"Hazekura","fullName":"Hazekura Utsuki","pos":"DF","altPositions":["MF"],"element":"Vento","ovr":83,"hissatsu":"Ponte Espiral / Vento Cortante","moves":{"SH":[],"OF":["Dança do Deus do Vento"],"DF":["Redemoinho","Ciclone Duplo","Espiral Cortante"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/5/5a/Hazekura_sprite_(GO).png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_sakura_tamon","name":"Tamon Sakura","fullName":"Sakura Tamon","pos":"DF","altPositions":[],"element":"Floresta","ovr":82,"hissatsu":"Escudo Corporal / Circo de Bloqueio","moves":{"SH":["Cabeçada Brutal"],"OF":[],"DF":["Escudo Corporal","Circo de Bloqueio","Zona Tática"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/4/47/(SPF)_Sakura_Tamon_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_sumisu_eiji","name":"Eiji Smith","fullName":"Sumisu Eiji","pos":"DF","altPositions":[],"element":"Floresta","ovr":82,"hissatsu":"Bloqueio Tenaz / Proteção Segura","moves":{"SH":[],"OF":[],"DF":["Escudo Corporal","Super Varredura","Barragem de Pedra"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/e/eb/(SPF)_Sumisu_Eiji_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_zaizen_touko","name":"Touko Zaizen","fullName":"Zaizen Touko","pos":"MF","altPositions":["DF"],"element":"Vento","ovr":89,"hissatsu":"A Torre (The Tower) / Torre Perfeita","moves":{"SH":["A Fênix"],"OF":["Aikido","Ciclo Arco-Íris"],"DF":["A Torre (The Tower)","Torre Perfeita","Muralha de Atlântida"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/a/aa/(R)_Zaizen_Touko_sprite_(GO).png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_otonashi_haruna","name":"Haruna Otonashi","fullName":"Otonashi Haruna","pos":"MF","altPositions":["FW"],"element":"Vento","ovr":86,"hissatsu":"Bola Ilusória / Campos Assassinos / Zona Mortal 2","moves":{"SH":["Zona Mortal 2"],"OF":["Bola Ilusória (Illusion Ball)","Campos Assassinos (Killer Fields)","Dobra Espacial"],"DF":["Corte Giratório"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/3/35/(R)_Otonashi_Haruna_sprite_(GO).png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_ootani_tsukushi","name":"Tsukushi Ootani","fullName":"Ootani Tsukushi","pos":"MF","altPositions":["DF"],"element":"Floresta","ovr":85,"hissatsu":"Passe Estratégico / Dança das Flores","moves":{"SH":["Fortíssimo"],"OF":["Finta de Clones","Chuva de Fitas"],"DF":["Corte Giratório"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/b/b7/(R)_Ootani_Tsukushi_sprite_(GO).png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_tateno_mai","name":"Mai Tateno","fullName":"Tateno Mai","pos":"MF","altPositions":["FW"],"element":"Vento","ovr":84,"hissatsu":"Aikido / Revolução V","moves":{"SH":["Revolução V"],"OF":["Aikido","Dança do Deus do Vento"],"DF":["A Torre (The Tower)"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/b/b8/(SPF)_Tateno_Mai_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_yamana_akane","name":"Akane Yamana","fullName":"Yamana Akane","pos":"MF","altPositions":[],"element":"Vento","ovr":83,"hissatsu":"Sopro da Primavera / Passo Ágil","moves":{"SH":[],"OF":["Finta Ilusória","Brisa Estrelada"],"DF":["Rede de Caça (Hunter's Net)"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/9/9a/(SR)_Yamana_Akane_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_gokuhi_tsutomu","name":"Tsutomu Gokuhi","fullName":"Gokuhi Tsutomu","pos":"MF","altPositions":["FW"],"element":"Vento","ovr":83,"hissatsu":"Tiro Patriota / Dança das Chamas","moves":{"SH":["Chute de Assalto"],"OF":["Aikido","Dança das Chamas"],"DF":[],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/f/ff/(SPF)_Gokuhi_Tsutomu_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_inomata_kouji","name":"Iroha","fullName":"Inomata Kouji","pos":"MF","altPositions":["DF"],"element":"Floresta","ovr":82,"hissatsu":"Finta da Aranha / Neblina Profunda","moves":{"SH":[],"OF":["Finta Miragem","Finta Lateral"],"DF":["Névoa Profunda","Corte Giratório"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/7/7b/Iroha_sprite_(GO).png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_sakite_masaru","name":"Masaru Sakite","fullName":"Sakite Masaru","pos":"MF","altPositions":["DF"],"element":"Floresta","ovr":82,"hissatsu":"Bomba Falsa / Lua Ultra","moves":{"SH":[],"OF":["Super Varredura","Lua Ultra"],"DF":["Zona Tática","Defesa de Clones"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/6/66/(SPF)_Sakite_Masaru_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_fran","name":"Fran","fullName":"Fran Destructcher","pos":"FW","altPositions":["MF"],"element":"Vento","ovr":93,"hissatsu":"Meteoro do Caos / Desespero Floral / Tudo ao Zero","moves":{"SH":["Meteoro do Caos","Desespero Floral","Explosão do Caos"],"OF":["Dobra Espacial","Olhar Dimensional"],"DF":["Bala de Ar"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/4/45/Fran_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_vampheny_vamp","name":"Vampheny Vamp","fullName":"Vampheny Vamp","pos":"FW","altPositions":["MF"],"element":"Floresta","ovr":92,"hissatsu":"Lorde Vampiro / Os Monstros / Presa Noturna","moves":{"SH":["Lorde Vampiro","Os Monstros","Lança das Trevas (Death Spear)"],"OF":["Dobra Sombria","Passo Fantasma"],"DF":[],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/c/c1/(V)_Vampheny_Vamp_sprite_(MM)_(VR).png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_asta","name":"Asta","fullName":"Asta Destructcher","pos":"FW","altPositions":["DF"],"element":"Fogo","ovr":91,"hissatsu":"Tempestade Dimensional / Rocha Asterisco","moves":{"SH":["Tempestade Dimensional","Tempestade Solar","Triângulo ZZ"],"OF":["Investida Flamejante"],"DF":["Rocha Asterisco","Corte Dimensional"],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/9/95/Asta_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_tsurugi_yuuichi","name":"Yuuichi Tsurugi","fullName":"Tsurugi Yuuichi","pos":"FW","altPositions":["MF"],"element":"Fogo","ovr":91,"hissatsu":"Espada da Morte / Grande Explosão / Caos Duplo","moves":{"SH":["Espada da Morte (Death Sword)","Grande Explosão","Queda Mortal (Death Drop)"],"OF":["Drible Veloz"],"DF":[],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/7/73/Tsurugi_Yuuichi_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_gouenji_masato","name":"Masato Gouenji","fullName":"Gouenji Masato","pos":"FW","altPositions":["MF"],"element":"Fogo","ovr":89,"hissatsu":"Furacão de Fogo / Tempestade Explosiva / Grande Fogo","moves":{"SH":["Furacão de Fogo (Fire Tornado)","Tempestade Explosiva","Grande Fogo"],"OF":["Investida Vendaval"],"DF":[],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/d/db/(R)_Gouenji_Masato_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_raimon_natsumi","name":"Natsumi Raimon","fullName":"Raimon Natsumi","pos":"FW","altPositions":["MF"],"element":"Fogo","ovr":87,"hissatsu":"A Terra (The Earth) / Chute Balista","moves":{"SH":["A Terra (The Earth)","Chute Balista","Flecha de Amor"],"OF":["Passo Elegante"],"DF":[],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/e/e7/(R)_Raimon_Natsumi_sprite_(GO).png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_urabe_rica","name":"Rica Urabe","fullName":"Urabe Rica","pos":"FW","altPositions":["MF"],"element":"Floresta","ovr":86,"hissatsu":"Borboleta dos Sonhos / Chute Torre de Osaka","moves":{"SH":["Borboleta dos Sonhos","Chute Torre de Osaka","Chute Bolha Arco-Íris"],"OF":["Respingo de Rosa"],"DF":[],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/c/cd/(R)_Urabe_Rica_sprite_(GO).png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_seto_midori","name":"Midori Seto","fullName":"Seto Midori","pos":"FW","altPositions":["MF"],"element":"Fogo","ovr":85,"hissatsu":"Furacão de Fogo / Carga de Tigre","moves":{"SH":["Furacão de Fogo (Fire Tornado)","Bomba Explosiva"],"OF":["Finta Veloz"],"DF":[],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/7/7c/(SR)_Seto_Midori_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_kisaragi_mako","name":"Mako Kisaragi","fullName":"Kisaragi Mako","pos":"FW","altPositions":["MF"],"element":"Floresta","ovr":84,"hissatsu":"Chute Relâmpago Infantil / Drible Saltitante","moves":{"SH":["Chute Espiral","Borboleta dos Sonhos"],"OF":["Passo da Brisa (Soyokaze Step)"],"DF":[],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/3/3e/(IKFC_(GO))_Kisaragi_Mako_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_kagami_houko","name":"Houko Kagami","fullName":"Kagami Houko","pos":"FW","altPositions":["MF"],"element":"Fogo","ovr":84,"hissatsu":"Chute Espiral / Revolução V","moves":{"SH":["Chute Espiral","Revolução V","Tiro Seguro"],"OF":["Finta Elétrica"],"DF":[],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/8/8f/(SPF)_Kagami_Houko_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_opera_utako","name":"Opera","fullName":"Opera Utako","pos":"FW","altPositions":["MF"],"element":"Montanha","ovr":83,"hissatsu":"Ária de Impacto / Chute Sônico","moves":{"SH":["Melodia Dissonante","Bomba Sônica"],"OF":["Finta Melódica"],"DF":[],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/c/cc/Opera_sprite_(GO).png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_kisoku_jun","name":"Jun Kisoku","fullName":"Kisoku Jun","pos":"FW","altPositions":[],"element":"Floresta","ovr":83,"hissatsu":"Disparo de Canhão / Bomba Tática","moves":{"SH":["Disparo de Canhão","Bomba Dinamite"],"OF":["Bomba Falsa"],"DF":[],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/9/90/(SPF)_Kisoku_Jun_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_megane_kazuto","name":"Kazuto Megane","fullName":"Megane Kazuto","pos":"FW","altPositions":["MF"],"element":"Floresta","ovr":82,"hissatsu":"Colisão Óculos / Tiro Calculado","moves":{"SH":["Colisão Óculos","Tiro Duplo"],"OF":["Bola Ilusória (Illusion Ball)"],"DF":[],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/7/71/(IJ-A)_Megane_Kazuto_sprite.png&w=64&output=webp","_isGameScout":true},
+  {"id":"scout_hikage_linda","name":"Linda Hikage","fullName":"Hikage Linda","pos":"FW","altPositions":[],"element":"Vento","ovr":82,"hissatsu":"Tufão Giratório / Borboleta dos Sonhos","moves":{"SH":["Chute Giratório","Borboleta dos Sonhos"],"OF":["Tufão Giratório","Aikido"],"DF":[],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/b/b5/(SPF)_Hikage_Linda_sprite.png&w=64&output=webp","_isGameScout":true}
+];
+window.STORY_GAME_SCOUTS = STORY_GAME_SCOUTS;
+
 function normalizeStoryPlayerKey(p) {
   const raw = typeof p === "string" ? p : (p?.fullName || p?.name || "");
   const norm = typeof normalizePlayerFullName === "function"
@@ -57,6 +101,7 @@ function getAllOccupiedStoryPlayerKeys(sr = state.storyRun) {
   addTeamsPlayers(sr.league?.teams);
   addTeamsPlayers(sr.divisions?.serieA?.teams);
   addTeamsPlayers(sr.divisions?.serieB?.teams);
+  addTeamsPlayers(sr.friendlyClubs);
   addTeamsPlayers(sr.preseason?.friendlyClubs);
   (sr.cwc?.groups || []).forEach((g) => addTeamsPlayers(g?.teams));
   if (sr.cwc?.playInOpp) addTeamsPlayers([sr.cwc.playInOpp]);
@@ -254,7 +299,7 @@ function renderStoryIntroScreen() {
       chapter: "ATO I · REGULAMENTO DA TEMPORADA",
       speakerIcon: ffSrc,
       speaker: "DIRETOR DA FEDERAÇÃO",
-      text: "Cada divisão tem 10 clubes em 9 rodadas — sem jogadores repetidos no país! A Copa Inazuma mistura Série A e B, e na Série A o Top 2 vai ao Mundial (3º–4º ao Play-In).",
+      text: "Cada divisão tem 10 clubes em 9 rodadas — sem jogadores repetidos no país! A Copa Inazuma reúne todos os 20 clubes (Série A + B) em Fase de Grupos e mata-mata, e na Série A o Top 2 vai ao Mundial (3º–4º ao Play-In).",
       visualHTML: `
         <div class="story-vn-visual-head">
           <div class="story-vn-eyebrow">REGRAS DO CAMPEONATO</div>
@@ -271,7 +316,7 @@ function renderStoryIntroScreen() {
           </div>
           <div class="story-vn-rule-tile">
             <span class="story-vn-rule-kpi">COPA &amp; MUNDIAL</span>
-            <span class="story-vn-rule-desc">Copa Inazuma (A+B) e Mundial Top 4</span>
+            <span class="story-vn-rule-desc">Copa Inazuma (20 clubes) e Mundial Top 4</span>
           </div>
         </div>
       `
@@ -281,11 +326,11 @@ function renderStoryIntroScreen() {
       chapter: "ATO I · PRANCHETA & STATUS PUROS",
       speakerIcon: raimonSrc,
       speaker: "COMISSÃO TÉCNICA",
-      text: "Na Prancheta Tática você monta seus 11 titulares na roleta (sem rerolls!). Os jogos usam Status Puros (FOR/TEC/DEF/VEL/FIS), Pré-Temporada de 3 dias, Liga Viva e o jornal InaNews!",
+      text: "Na Prancheta Tática você monta seus 11 titulares na roleta (sem rerolls!). Os jogos usam Status Puros (FOR/TEC/DEF/VEL/FIS), Centro Técnico com rotina diária, Amistosos, Liga Viva e o jornal InaNews!",
       visualHTML: `
         <div class="story-vn-visual-head">
           <div class="story-vn-eyebrow">SEUS INSTRUMENTOS DE TREINADOR</div>
-          <h3 class="story-vn-stage-title">Prancheta, Scout &amp; InaNews</h3>
+          <h3 class="story-vn-stage-title">Prancheta, Centro Técnico &amp; InaNews</h3>
         </div>
         <div class="story-vn-rules-strip">
           <div class="story-vn-rule-tile">
@@ -298,7 +343,7 @@ function renderStoryIntroScreen() {
           </div>
           <div class="story-vn-rule-tile">
             <span class="story-vn-rule-kpi">LIGA VIVA</span>
-            <span class="story-vn-rule-desc">Pré-Temporada, InaNews &amp; Mundial</span>
+            <span class="story-vn-rule-desc">Centro Técnico, Mercado &amp; InaNews</span>
           </div>
         </div>
       `
@@ -308,7 +353,7 @@ function renderStoryIntroScreen() {
       chapter: "ATO I · PENEIRAS NO CAMPINHO",
       speakerIcon: raimonSrc,
       speaker: "COMISSÃO TÉCNICA",
-      text: "Seu elenco começa sem reservas — mas craques sem clube disputam rachões 5x5 no Campinho! Vença esses duelos para contratar até 5 reservas.",
+      text: "Seu elenco começa sem reservas — mas scouts e agentes livres 80+ disputam rachões 5x5 no Campinho! Vença esses duelos para contratar até 5 reservas — e fique de olho, pois outros clubes também contratam sem clube no InaNews.",
       visualHTML: `
         <div class="story-vn-bench-preview">
           <div class="story-vn-bench-head">
@@ -994,6 +1039,73 @@ function buildStoryFriendlyClubs(buckets, baseUsedKeys, freeAgentKeys, usedClubI
   });
 }
 
+function buildStoryRemainingBuckets(occupiedKeys = new Set()) {
+  const dedupMap = new Map();
+  (DB.teams || []).forEach((tm) => {
+    (tm.players || []).forEach((pl) => {
+      const key = normalizeStoryPlayerKey(pl);
+      if (!key || occupiedKeys.has(key)) return;
+      const existing = dedupMap.get(key);
+      if (!existing || (pl.ovr || 0) > (existing.player.ovr || 0)) {
+        dedupMap.set(key, {
+          key,
+          player: pl,
+          sourceTeamId: tm.id,
+          sourceTeamName: tm.name,
+          emblem: tm.emblem
+        });
+      }
+    });
+  });
+  const buckets = { GK: [], DF: [], MF: [], FW: [] };
+  shuffleStoryCopy([...dedupMap.values()]).forEach((entry) => {
+    const pos = ["GK", "DF", "MF", "FW"].includes(entry.player.pos) ? entry.player.pos : "MF";
+    buckets[pos].push(entry);
+  });
+  return buckets;
+}
+
+function ensureStoryFriendlyClubs(sr = state.storyRun) {
+  if (!sr) return [];
+  if (Array.isArray(sr.friendlyClubs) && sr.friendlyClubs.length >= 3) {
+    return sr.friendlyClubs;
+  }
+  if (Array.isArray(sr.preseason?.friendlyClubs) && sr.preseason.friendlyClubs.length >= 3) {
+    sr.friendlyClubs = sr.preseason.friendlyClubs;
+    return sr.friendlyClubs;
+  }
+  const occupied = getAllOccupiedStoryPlayerKeys(sr);
+  const freeKeys = new Set((sr.freeAgentPool || []).map((f) => f?.key).filter(Boolean));
+  const usedClubIds = new Set();
+  const usedClubNames = new Set();
+  [
+    ...(sr.league?.teams || []),
+    ...(sr.divisions?.serieA?.teams || []),
+    ...(sr.divisions?.serieB?.teams || [])
+  ].forEach((tm) => {
+    if (!tm) return;
+    if (tm.sourceTeamId) usedClubIds.add(tm.sourceTeamId);
+    if (tm.id) usedClubIds.add(tm.id);
+    if (tm.name) usedClubNames.add(String(tm.name).toLowerCase());
+  });
+  const buckets = buildStoryRemainingBuckets(occupied);
+  const clubs = buildStoryFriendlyClubs(buckets, occupied, freeKeys, usedClubIds, usedClubNames);
+  sr.friendlyClubs = clubs;
+  if (!Array.isArray(sr.usedFullNames)) sr.usedFullNames = [];
+  if (!Array.isArray(sr.usedEmblemFamilies)) sr.usedEmblemFamilies = [];
+  clubs.forEach((fc) => {
+    if (fc.sourceTeamId) {
+      const fam = getEmblemFamilyKey(fc.sourceTeamId);
+      if (fam && !sr.usedEmblemFamilies.includes(fam)) sr.usedEmblemFamilies.push(fam);
+    }
+    (fc.players || []).forEach((fp) => {
+      const fk = normalizeStoryPlayerKey(fp);
+      if (fk && !sr.usedFullNames.includes(fk)) sr.usedFullNames.push(fk);
+    });
+  });
+  return clubs;
+}
+
 function getStoryActiveDivisionLabel(sr = state.storyRun) {
   return sr?.division === "SERIE_B" ? "Série B" : "Série A";
 }
@@ -1156,7 +1268,7 @@ function startStorySerieACampaign() {
     makeAiClubRow(club, idx, rivalClubNames[10 + idx], serieBTierPlan[idx] || "UNDERDOG", "SERIE_B")
   );
 
-  // Agentes Livres reservados para peneiras 5x5 (totalmente disjuntos dos 20 clubes!)
+  // Agentes Livres reservados para peneiras 5x5 (80+ do DB + Scouts dos jogos, totalmente disjuntos dos 20 clubes!)
   const remainingEntries = ["GK", "DF", "MF", "FW"]
     .flatMap((r) => buckets[r])
     .filter((e) => !usedKeys.has(e.key));
@@ -1164,10 +1276,12 @@ function startStorySerieACampaign() {
   const freeAgents = [];
   const freeAgentKeys = new Set();
   const pickFreeAgentsByPos = (pos, maxCount) => {
-    const pool = remainingEntries
+    const posPool = remainingEntries
       .filter((e) => (e.player.pos || "MF") === pos && !usedKeys.has(e.key) && !freeAgentKeys.has(e.key))
       .sort((a, b) => (b.player.ovr || 80) - (a.player.ovr || 80));
-    const slice = shuffleStoryCopy(pool.slice(0, maxCount * 2)).slice(0, maxCount);
+    const elitePool = posPool.filter((e) => (e.player.ovr || 0) >= 80);
+    const chosenPool = elitePool.length >= maxCount ? elitePool : posPool;
+    const slice = shuffleStoryCopy(chosenPool.slice(0, Math.max(maxCount * 2, elitePool.length))).slice(0, maxCount);
     slice.forEach((e) => {
       freeAgentKeys.add(e.key);
       freeAgents.push({
@@ -1179,12 +1293,26 @@ function startStorySerieACampaign() {
       });
     });
   };
-  pickFreeAgentsByPos("GK", 6);
-  pickFreeAgentsByPos("DF", 14);
-  pickFreeAgentsByPos("MF", 16);
-  pickFreeAgentsByPos("FW", 12);
+  pickFreeAgentsByPos("GK", 10);
+  pickFreeAgentsByPos("DF", 24);
+  pickFreeAgentsByPos("MF", 26);
+  pickFreeAgentsByPos("FW", 22);
+  (typeof STORY_GAME_SCOUTS !== "undefined" ? STORY_GAME_SCOUTS : []).forEach((sc) => {
+    if (!sc || (sc.ovr || 0) < 80) return;
+    const key = normalizeStoryPlayerKey(sc);
+    if (!key || usedKeys.has(key) || freeAgentKeys.has(key)) return;
+    freeAgentKeys.add(key);
+    freeAgents.push({
+      id: String(sc.id),
+      key,
+      role: sc.pos || "MF",
+      isGameScout: true,
+      sourceTeamId: "game_scout",
+      sourceTeamName: "Scout Livre (Inazuma)"
+    });
+  });
 
-  // 3 clubes convidados para Amistosos de Pré-Temporada (nomes inventados + emblemas reais + jogadores OVR < 80 fora das ligas)
+  // 3 clubes convidados para Amistosos 11x11 (nomes inventados + emblemas reais + jogadores OVR < 80 fora das ligas)
   const usedLeagueClubIds = new Set(clubIdentities.map((c) => c.id));
   const friendlyClubs = buildStoryFriendlyClubs(buckets, usedKeys, freeAgentKeys, usedLeagueClubIds, usedClubNames);
   const usedEmblemFamilies = new Set(["fam_raimon"]);
@@ -1237,6 +1365,7 @@ function startStorySerieACampaign() {
   state.storyRun.leagueFullNames = [...usedKeys];
   state.storyRun.usedEmblemFamilies = [...usedEmblemFamilies];
   state.storyRun.freeAgentPool = freeAgents;
+  state.storyRun.friendlyClubs = friendlyClubs;
   state.storyRun.calendarDay = 1;
   state.storyRun.lastAnnouncedDayKey = null;
   state.storyRun._lastCwcAnnouncedStageIdx = -1;
@@ -1679,9 +1808,11 @@ function updateStoryRivalryAfterMatch(st, sr = state.storyRun) {
   const uGF = Math.max(0, Number(st.userScore) || 0);
   const uGA = Math.max(0, Number(st.oppScore) || 0);
   const diff = uGF - uGA;
-  const isDraw = diff === 0 && !st.won && !st.isStoryCup && !st.isStoryPlayoff;
+  const isGroupCup = Boolean(st.isStoryCup && st.cupPhase === "GROUPS");
+  const isGroupCwc = Boolean(st.isStoryCwc && st.cwcPhase === "GROUPS");
+  const knockout = Boolean((st.isStoryCup && !isGroupCup) || st.isStoryPlayoff || (st.isStoryCwc && !isGroupCwc));
+  const isDraw = diff === 0 && !st.won && !knockout;
   const userWon = Boolean(st.won || diff > 0);
-  const knockout = Boolean(st.isStoryCup || st.isStoryPlayoff || st.isStoryCwc);
 
   const prev = sr.rivalries[oppId] || {
     clubId: oppId,
@@ -2046,6 +2177,9 @@ function finalizeStoryLeagueRound(st) {
   const otherDiv = sr.division === "SERIE_B" ? sr.divisions?.serieA : sr.divisions?.serieB;
   if (otherDiv && otherDiv !== league) {
     simulateAiLeagueDivisionRound(otherDiv, rIdx);
+    if (typeof evolveStoryLivingLeagueRivals === "function") {
+      evolveStoryLivingLeagueRivals(otherDiv, rIdx);
+    }
   }
 
   // Registra notas individuais desta rodada para o Jornal InaNews (Seleção da Rodada)
@@ -2059,6 +2193,10 @@ function finalizeStoryLeagueRound(st) {
   const rivalHighlights = typeof evolveStoryLivingLeagueRivals === "function"
     ? evolveStoryLivingLeagueRivals(league, rIdx)
     : [];
+  const marketHighlights = typeof simulateStoryAiFreeAgentMarket === "function"
+    ? simulateStoryAiFreeAgentMarket(sr, rIdx)
+    : [];
+  const combinedHighlights = [...marketHighlights, ...rivalHighlights];
 
   if (typeof tickStoryInjuriesAfterMatch === "function") {
     tickStoryInjuriesAfterMatch(st);
@@ -2069,14 +2207,15 @@ function finalizeStoryLeagueRound(st) {
     generateStoryInaNewsIssue(sr, {
       editionLabel: `Rodada ${rIdx + 1} · ${divLabel}`,
       roundResults,
-      rivalHighlights,
+      rivalHighlights: combinedHighlights,
       roundRatings,
       league
     });
   }
 
-  // Intercala rodadas da Copa Inazuma (Oitavas após R2, Quartas após R4, Semifinal após R6, Final após R8)
-  if ((rIdx === 1 || rIdx === 3 || rIdx === 5 || rIdx === 7) && typeof maybeScheduleOrSimulateCopaRound === "function") {
+  // Intercala rodadas da Copa Inazuma (Grupo R1/R2/R3 + Quartas/Semi/Final no formato 20 clubes)
+  const cupTriggers = sr.cup?.hasGroupStage ? [0, 1, 3, 4, 6, 7] : [1, 3, 5, 7];
+  if (cupTriggers.includes(rIdx) && typeof maybeScheduleOrSimulateCopaRound === "function") {
     maybeScheduleOrSimulateCopaRound(sr, state.tournament);
   }
 
@@ -2547,6 +2686,118 @@ function evolveStoryLivingLeagueRivals(league, rIdx) {
   return highlights.slice(0, 6);
 }
 
+function simulateStoryAiFreeAgentMarket(sr, roundIdx) {
+  if (!sr || !sr.divisions || typeof roundIdx !== "number" || roundIdx < 0 || roundIdx > 7) return [];
+  const allAiClubs = [
+    ...(sr.divisions.serieA?.teams || []),
+    ...(sr.divisions.serieB?.teams || [])
+  ].filter((tm) => tm && !tm.isUser && Array.isArray(tm.players) && tm.players.length > 0);
+  if (allAiClubs.length === 0) return [];
+
+  const occupiedKeys = getAllOccupiedStoryPlayerKeys(sr);
+  const candidateMap = new Map();
+  const pushCandidate = (rawPlayer, sourceLabel) => {
+    if (!rawPlayer || (Number(rawPlayer.ovr) || 0) < 80) return;
+    const key = normalizeStoryPlayerKey(rawPlayer);
+    if (!key || occupiedKeys.has(key)) return;
+    const prev = candidateMap.get(key);
+    if (!prev || (rawPlayer.ovr || 0) > (prev.player.ovr || 0)) {
+      candidateMap.set(key, { key, player: rawPlayer, sourceLabel });
+    }
+  };
+  (typeof STORY_GAME_SCOUTS !== "undefined" ? STORY_GAME_SCOUTS : []).forEach((sc) => pushCandidate(sc, "Scout Livre"));
+  (DB.teams || []).forEach((tm) => {
+    (tm?.players || []).forEach((pl) => pushCandidate(pl, "Agente Livre"));
+  });
+
+  const available = [...candidateMap.values()];
+  if (available.length === 0) return [];
+
+  const targetSignings = roundIdx === 0 || roundIdx % 2 === 0 ? 2 : 1;
+  const pickedClubs = shuffleStoryCopy(allAiClubs).slice(0, targetSignings);
+  const highlights = [];
+
+  pickedClubs.forEach((club) => {
+    const isSerieA = club.division === "SERIE_A";
+    const capOvr = isSerieA ? 94 : 90;
+    const avgLvl = Math.max(
+      1,
+      Math.round(club.players.reduce((sum, p) => sum + (Number(p?.level) || 1), 0) / Math.max(1, club.players.length))
+    );
+    const rankedSlots = club.players
+      .map((p, idx) => ({ p, idx }))
+      .filter((x) => Boolean(x.p))
+      .sort((a, b) => (a.p.ovr || 75) - (b.p.ovr || 75));
+
+    for (const slot of rankedSlots) {
+      const slotRole = slot.p.pos || "MF";
+      const curOvr = Number(slot.p.ovr) || 75;
+      const matches = available
+        .filter((cand) => {
+          if (occupiedKeys.has(cand.key)) return false;
+          const covr = Number(cand.player.ovr) || 0;
+          if (covr < 80 || covr < curOvr + 1 || covr > capOvr) return false;
+          const alts = Array.isArray(cand.player.altPositions) ? cand.player.altPositions : [];
+          return cand.player.pos === slotRole || alts.includes(slotRole);
+        })
+        .sort((a, b) => (b.player.ovr || 80) - (a.player.ovr || 80));
+
+      if (matches.length === 0) continue;
+      const chosen = matches[Math.floor(Math.random() * Math.min(3, matches.length))];
+      const oldPlayer = slot.p;
+      const signed = createLivingStoryRivalPlayer({ ...chosen.player, level: avgLvl }, slotRole);
+      signed._storyLiving = true;
+      signed._isOpponent = true;
+      club.players[slot.idx] = signed;
+
+      const avgAfter = Math.round(
+        club.players.reduce((sum, pl) => sum + (Number(pl?.ovr) || 80), 0) / Math.max(1, club.players.length)
+      );
+      club.baseOvr = avgAfter;
+      club._storyLivingRoster = true;
+
+      occupiedKeys.add(chosen.key);
+      if (!Array.isArray(sr.usedFullNames)) sr.usedFullNames = [];
+      if (!Array.isArray(sr.leagueFullNames)) sr.leagueFullNames = [];
+      if (!sr.usedFullNames.some((fn) => normalizeStoryPlayerKey(fn) === chosen.key)) {
+        sr.usedFullNames.push(chosen.key);
+      }
+      if (!sr.leagueFullNames.some((fn) => normalizeStoryPlayerKey(fn) === chosen.key)) {
+        sr.leagueFullNames.push(chosen.key);
+      }
+      if (Array.isArray(sr.freeAgentPool)) {
+        sr.freeAgentPool = sr.freeAgentPool.filter(
+          (fa) => fa && fa.key !== chosen.key && String(fa.id) !== String(chosen.player.id)
+        );
+      }
+      const oldKey = normalizeStoryPlayerKey(oldPlayer);
+      if (oldKey) {
+        sr.usedFullNames = sr.usedFullNames.filter((fn) => normalizeStoryPlayerKey(fn) !== oldKey);
+        sr.leagueFullNames = sr.leagueFullNames.filter((fn) => normalizeStoryPlayerKey(fn) !== oldKey);
+      }
+
+      const spriteUrl = typeof getPlayerFormSprite === "function"
+        ? getPlayerFormSprite(signed, slotRole)
+        : (signed.sprite || signed.spriteUrl || "");
+
+      highlights.push({
+        kind: "TRANSFER",
+        clubId: club.id,
+        clubName: club.name,
+        playerId: String(signed.id || ""),
+        playerName: signed.name,
+        role: slotRole,
+        playerSprite: spriteUrl,
+        detail: `assinou sem clube (OVR ${signed.ovr} · ${slotRole}) e reforça a ${isSerieA ? "Série A" : "Série B"}!`,
+        keshinIconKey: null
+      });
+      break;
+    }
+  });
+
+  return highlights;
+}
+
 function pickBestXIFromRatings(ratingsList) {
   const list = Array.isArray(ratingsList) ? ratingsList.slice().sort((a, b) => (b.rating || 6) - (a.rating || 6)) : [];
   const used = new Set();
@@ -2660,11 +2911,11 @@ function generateStoryIntroInaNews(sr) {
 
   const issue = {
     id: `news_pre_${Date.now()}`,
-    edition: `Ano ${ctx.yearNum} · Pré-Temporada (${ctx.divLabel})`,
+    edition: `Ano ${ctx.yearNum} · Abertura (${ctx.divLabel})`,
     headline: ctx.yearNum > 1
-      ? `${teamName} inicia pré-temporada do Ano ${ctx.yearNum} mirando o topo da ${ctx.divLabel}!`
-      : `${teamName} abre trabalhos na ${ctx.divLabel} com elenco inédito!`,
-    subhead: `${narrativeAngle} Principais rivais da chave: ${topRivals.join(", ") || "adversários tradicionais"}.`,
+      ? `${teamName} abre o Ano ${ctx.yearNum} mirando o topo da ${ctx.divLabel} e a Copa de 20 clubes!`
+      : `${teamName} inicia a temporada na ${ctx.divLabel} com elenco inédito!`,
+    subhead: `${narrativeAngle} Rivais tradicionais e mercado aberto para agentes livres 80+ aquecem a janela; destaques iniciais: ${topRivals.join(", ") || "adversários da divisão"}.`,
     featuredMatch: null,
     scores: [],
     spotlight,
@@ -2677,7 +2928,7 @@ function generateStoryIntroInaNews(sr) {
         playerId: star ? String(star.id) : "",
         playerName: star ? star.name : "Elenco Principal",
         role: star?.pos || "FW",
-        detail: `chega forte na briga da ${ctx.divLabel} e Copa Inazuma`,
+        detail: `chega forte na briga da ${ctx.divLabel} e da Copa Inazuma (20 clubes)`,
         keshinIconKey: null
       };
     }),
@@ -2763,15 +3014,17 @@ function generateStoryInaNewsIssue(sr, { editionLabel = "Série A", roundResults
 
   const subhead = leaderGoal && leaderGoal.goals > 0
     ? `Artilheiro do momento: ${leaderGoal.name} (${leaderGoal.teamName}) com ${leaderGoal.goals} gols.`
-    : "Confira os destaques da Seleção da Rodada e a evolução dos clubes rivais!";
+    : "Confira os destaques da Seleção da Rodada e a movimentação dos clubes no mercado!";
 
-  const lightRadar = (rivalHighlights || []).slice(0, 5).map((r) => ({
-    kind: r.kind || (String(r.detail || "").includes("Incorpora") ? "KESHIN" : String(r.detail || "").includes("evoluiu") ? "EVO" : "CONTENDER"),
+  const orderedHighlights = (rivalHighlights || []).slice().sort((a, b) => (a?.kind === "TRANSFER" ? -1 : 0) - (b?.kind === "TRANSFER" ? -1 : 0));
+  const lightRadar = orderedHighlights.slice(0, 7).map((r) => ({
+    kind: r.kind || (String(r.detail || "").includes("Incorpora") ? "KESHIN" : String(r.detail || "").includes("evoluiu") ? "EVO" : String(r.detail || "").includes("assinou") ? "TRANSFER" : "CONTENDER"),
     clubId: r.clubId || "",
     clubName: r.clubName || "",
     playerId: r.playerId ? String(r.playerId) : "",
     playerName: r.playerName || "",
     role: r.role || "MF",
+    playerSprite: r.playerSprite || "",
     detail: r.detail || "",
     keshinIconKey: r.keshinIconKey || null
   }));
@@ -2822,32 +3075,62 @@ function storyMonthDayToAbsDay(month, day) {
 
 function buildStorySeasonCalendarSchedule(sr = state.storyRun) {
   const divLabel = getStoryActiveDivisionLabel(sr);
-  const events = [
-    { absDay: 4, month: 1, day: 4, kind: "LEAGUE", roundIdx: 0, label: `R1 · ${divLabel}`, badge: "LIGA" },
-    { absDay: 8, month: 1, day: 8, kind: "LEAGUE", roundIdx: 1, label: `R2 · ${divLabel}`, badge: "LIGA" },
-    { absDay: 14, month: 1, day: 14, kind: "CUP", cupRoundIdx: 0, label: "Copa · Oitavas", badge: "COPA" },
-    { absDay: 18, month: 1, day: 18, kind: "LEAGUE", roundIdx: 2, label: `R3 · ${divLabel}`, badge: "LIGA" },
-    { absDay: 22, month: 1, day: 22, kind: "LEAGUE", roundIdx: 3, label: `R4 · ${divLabel}`, badge: "LIGA" },
-    { absDay: 26, month: 1, day: 26, kind: "CUP", cupRoundIdx: 1, label: "Copa · Quartas", badge: "COPA" },
-    { absDay: 30, month: 1, day: 30, kind: "LEAGUE", roundIdx: 4, label: `R5 · ${divLabel}`, badge: "LIGA" },
-    { absDay: 34, month: 2, day: 4, kind: "LEAGUE", roundIdx: 5, label: `R6 · ${divLabel}`, badge: "LIGA" },
-    { absDay: 38, month: 2, day: 8, kind: "CUP", cupRoundIdx: 2, label: "Copa · Semifinal", badge: "COPA" },
-    { absDay: 42, month: 2, day: 12, kind: "LEAGUE", roundIdx: 6, label: `R7 · ${divLabel}`, badge: "LIGA" },
-    { absDay: 46, month: 2, day: 16, kind: "LEAGUE", roundIdx: 7, label: `R8 · ${divLabel}`, badge: "LIGA" },
-    { absDay: 50, month: 2, day: 20, kind: "CUP", cupRoundIdx: 3, label: "Copa · Final", badge: "FINAL" },
-    { absDay: 54, month: 2, day: 24, kind: "LEAGUE", roundIdx: 8, label: `R9 · ${divLabel}`, badge: "LIGA" },
-    { absDay: 58, month: 2, day: 28, kind: "PLAYOFF", poRoundIdx: 0, label: "Playoff · Semi", badge: "PLAYOFF" },
-    { absDay: 62, month: 3, day: 2, kind: "PLAYOFF", poRoundIdx: 1, label: "Playoff · Final", badge: "PLAYOFF" },
-    { absDay: 68, month: 3, day: 8, kind: "CWC", cwcStage: "PLAY_IN", label: "Mundial Play-In", badge: "MUNDIAL" },
-    { absDay: 72, month: 3, day: 12, kind: "CWC", cwcStage: "GROUPS_0", label: "Mundial · Gr. 1", badge: "MUNDIAL" },
-    { absDay: 76, month: 3, day: 16, kind: "CWC", cwcStage: "GROUPS_1", label: "Mundial · Gr. 2", badge: "MUNDIAL" },
-    { absDay: 80, month: 3, day: 20, kind: "CWC", cwcStage: "GROUPS_2", label: "Mundial · Gr. 3", badge: "MUNDIAL" },
-    { absDay: 84, month: 3, day: 24, kind: "CWC", cwcStage: "QF_0", label: "Mundial · QFs Ida", badge: "MUNDIAL" },
-    { absDay: 88, month: 3, day: 28, kind: "CWC", cwcStage: "QF_1", label: "Mundial · QFs Volta", badge: "MUNDIAL" },
-    { absDay: 92, month: 4, day: 2, kind: "CWC", cwcStage: "SF_0", label: "Mundial · Semi Ida", badge: "MUNDIAL" },
-    { absDay: 96, month: 4, day: 6, kind: "CWC", cwcStage: "SF_1", label: "Mundial · Semi Volta", badge: "MUNDIAL" },
-    { absDay: 102, month: 4, day: 12, kind: "CWC", cwcStage: "FINAL", label: "Mundial · Final", badge: "FINAL" }
-  ];
+  const useLegacy4DateCup = Boolean(sr?.cup && !sr.cup.hasGroupStage);
+  const events = useLegacy4DateCup
+    ? [
+        { absDay: 4, month: 1, day: 4, kind: "LEAGUE", roundIdx: 0, label: `R1 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 8, month: 1, day: 8, kind: "LEAGUE", roundIdx: 1, label: `R2 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 14, month: 1, day: 14, kind: "CUP", cupRoundIdx: 0, label: "Copa · Oitavas", badge: "COPA" },
+        { absDay: 18, month: 1, day: 18, kind: "LEAGUE", roundIdx: 2, label: `R3 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 22, month: 1, day: 22, kind: "LEAGUE", roundIdx: 3, label: `R4 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 26, month: 1, day: 26, kind: "CUP", cupRoundIdx: 1, label: "Copa · Quartas", badge: "COPA" },
+        { absDay: 30, month: 1, day: 30, kind: "LEAGUE", roundIdx: 4, label: `R5 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 34, month: 2, day: 4, kind: "LEAGUE", roundIdx: 5, label: `R6 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 38, month: 2, day: 8, kind: "CUP", cupRoundIdx: 2, label: "Copa · Semifinal", badge: "COPA" },
+        { absDay: 42, month: 2, day: 12, kind: "LEAGUE", roundIdx: 6, label: `R7 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 46, month: 2, day: 16, kind: "LEAGUE", roundIdx: 7, label: `R8 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 50, month: 2, day: 20, kind: "CUP", cupRoundIdx: 3, label: "Copa · Final", badge: "FINAL" },
+        { absDay: 54, month: 2, day: 24, kind: "LEAGUE", roundIdx: 8, label: `R9 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 58, month: 2, day: 28, kind: "PLAYOFF", poRoundIdx: 0, label: "Playoff · Semi", badge: "PLAYOFF" },
+        { absDay: 62, month: 3, day: 2, kind: "PLAYOFF", poRoundIdx: 1, label: "Playoff · Final", badge: "PLAYOFF" },
+        { absDay: 68, month: 3, day: 8, kind: "CWC", cwcStage: "PLAY_IN", label: "Mundial Play-In", badge: "MUNDIAL" },
+        { absDay: 72, month: 3, day: 12, kind: "CWC", cwcStage: "GROUPS_0", label: "Mundial · Gr. 1", badge: "MUNDIAL" },
+        { absDay: 76, month: 3, day: 16, kind: "CWC", cwcStage: "GROUPS_1", label: "Mundial · Gr. 2", badge: "MUNDIAL" },
+        { absDay: 80, month: 3, day: 20, kind: "CWC", cwcStage: "GROUPS_2", label: "Mundial · Gr. 3", badge: "MUNDIAL" },
+        { absDay: 84, month: 3, day: 24, kind: "CWC", cwcStage: "QF_0", label: "Mundial · QFs Ida", badge: "MUNDIAL" },
+        { absDay: 88, month: 3, day: 28, kind: "CWC", cwcStage: "QF_1", label: "Mundial · QFs Volta", badge: "MUNDIAL" },
+        { absDay: 92, month: 4, day: 2, kind: "CWC", cwcStage: "SF_0", label: "Mundial · Semi Ida", badge: "MUNDIAL" },
+        { absDay: 96, month: 4, day: 6, kind: "CWC", cwcStage: "SF_1", label: "Mundial · Semi Volta", badge: "MUNDIAL" },
+        { absDay: 102, month: 4, day: 12, kind: "CWC", cwcStage: "FINAL", label: "Mundial · Final", badge: "FINAL" }
+      ]
+    : [
+        { absDay: 4, month: 1, day: 4, kind: "LEAGUE", roundIdx: 0, label: `R1 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 8, month: 1, day: 8, kind: "CUP", cupRoundIdx: 0, label: "Copa · Gr. 1", badge: "COPA" },
+        { absDay: 12, month: 1, day: 12, kind: "LEAGUE", roundIdx: 1, label: `R2 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 16, month: 1, day: 16, kind: "CUP", cupRoundIdx: 1, label: "Copa · Gr. 2", badge: "COPA" },
+        { absDay: 20, month: 1, day: 20, kind: "LEAGUE", roundIdx: 2, label: `R3 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 24, month: 1, day: 24, kind: "LEAGUE", roundIdx: 3, label: `R4 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 28, month: 1, day: 28, kind: "CUP", cupRoundIdx: 2, label: "Copa · Gr. 3", badge: "COPA" },
+        { absDay: 32, month: 2, day: 2, kind: "LEAGUE", roundIdx: 4, label: `R5 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 36, month: 2, day: 6, kind: "CUP", cupRoundIdx: 3, label: "Copa · Quartas", badge: "COPA" },
+        { absDay: 40, month: 2, day: 10, kind: "LEAGUE", roundIdx: 5, label: `R6 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 44, month: 2, day: 14, kind: "LEAGUE", roundIdx: 6, label: `R7 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 48, month: 2, day: 18, kind: "CUP", cupRoundIdx: 4, label: "Copa · Semifinal", badge: "COPA" },
+        { absDay: 52, month: 2, day: 22, kind: "LEAGUE", roundIdx: 7, label: `R8 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 56, month: 2, day: 26, kind: "CUP", cupRoundIdx: 5, label: "Copa · Final", badge: "FINAL" },
+        { absDay: 60, month: 2, day: 30, kind: "LEAGUE", roundIdx: 8, label: `R9 · ${divLabel}`, badge: "LIGA" },
+        { absDay: 64, month: 3, day: 4, kind: "PLAYOFF", poRoundIdx: 0, label: "Playoff · Semi", badge: "PLAYOFF" },
+        { absDay: 68, month: 3, day: 8, kind: "PLAYOFF", poRoundIdx: 1, label: "Playoff · Final", badge: "PLAYOFF" },
+        { absDay: 74, month: 3, day: 14, kind: "CWC", cwcStage: "PLAY_IN", label: "Mundial Play-In", badge: "MUNDIAL" },
+        { absDay: 78, month: 3, day: 18, kind: "CWC", cwcStage: "GROUPS_0", label: "Mundial · Gr. 1", badge: "MUNDIAL" },
+        { absDay: 82, month: 3, day: 22, kind: "CWC", cwcStage: "GROUPS_1", label: "Mundial · Gr. 2", badge: "MUNDIAL" },
+        { absDay: 86, month: 3, day: 26, kind: "CWC", cwcStage: "GROUPS_2", label: "Mundial · Gr. 3", badge: "MUNDIAL" },
+        { absDay: 90, month: 3, day: 30, kind: "CWC", cwcStage: "QF_0", label: "Mundial · QFs Ida", badge: "MUNDIAL" },
+        { absDay: 94, month: 4, day: 4, kind: "CWC", cwcStage: "QF_1", label: "Mundial · QFs Volta", badge: "MUNDIAL" },
+        { absDay: 98, month: 4, day: 8, kind: "CWC", cwcStage: "SF_0", label: "Mundial · Semi Ida", badge: "MUNDIAL" },
+        { absDay: 102, month: 4, day: 12, kind: "CWC", cwcStage: "SF_1", label: "Mundial · Semi Volta", badge: "MUNDIAL" },
+        { absDay: 108, month: 4, day: 18, kind: "CWC", cwcStage: "FINAL", label: "Mundial · Final", badge: "FINAL" }
+      ];
   return {
     daysPerMonth: 30,
     totalMonths: 7,
@@ -3081,50 +3364,81 @@ function buildStoryCalendarTabHTML(sr = state.storyRun, t = state.tournament) {
 }
 
 // ============================================================================
-// COPA INAZUMA (16 CLUBES: 10 SÉRIE A + 6 SÉRIE B) & PLAYOFFS DE ACESSO
+// COPA INAZUMA (20 CLUBES: 10 SÉRIE A + 10 SÉRIE B — GRUPOS + MATA-MATA)
 // ============================================================================
 function buildStoryInazumaCup(sr = state.storyRun) {
-  const serieA = (sr?.divisions?.serieA?.teams || []).filter(Boolean);
-  const serieB = (sr?.divisions?.serieB?.teams || []).filter(Boolean);
-  const userRow = [...serieA, ...serieB].find((tm) => tm.isUser);
-  const nonUserA = shuffleStoryCopy(serieA.filter((tm) => !tm.isUser));
-  const nonUserB = shuffleStoryCopy(serieB.filter((tm) => !tm.isUser));
+  const serieA = shuffleStoryCopy((sr?.divisions?.serieA?.teams || []).filter(Boolean));
+  const serieB = shuffleStoryCopy((sr?.divisions?.serieB?.teams || []).filter(Boolean));
+  const toGroupRow = (tm) => tm ? {
+    id: tm.id,
+    name: tm.name,
+    emblem: tm.emblem || "",
+    isUser: Boolean(tm.isUser),
+    division: tm.division || (tm.isUser ? (sr?.division || "SERIE_B") : "SERIE_A"),
+    pts: 0,
+    p: 0,
+    w: 0,
+    d: 0,
+    l: 0,
+    gf: 0,
+    ga: 0,
+    gd: 0
+  } : null;
 
-  const picked = [];
-  if (userRow) picked.push(userRow);
-  nonUserA.forEach((tm) => {
-    if (picked.length < 16 && !picked.some((x) => x.id === tm.id)) picked.push(tm);
-  });
-  nonUserB.forEach((tm) => {
-    if (picked.length < 16 && !picked.some((x) => x.id === tm.id)) picked.push(tm);
-  });
-  // Se houver menos que 16 (edge), completa com os restantes
-  [...nonUserA, ...nonUserB].forEach((tm) => {
-    if (picked.length < 16 && !picked.some((x) => x.id === tm.id)) picked.push(tm);
+  const groupNames = ["A", "B", "C", "D", "E"];
+  const rawBuckets = [[], [], [], [], []];
+  serieA.forEach((tm, idx) => rawBuckets[idx % 5].push(tm));
+  serieB.forEach((tm, idx) => rawBuckets[(idx + 2) % 5].push(tm));
+
+  // Se houver menos clubes que 20 (fallback), garante distribuição equilibrada sem duplicatas
+  const seenIds = new Set();
+  rawBuckets.forEach((b) => b.forEach((tm) => { if (tm?.id) seenIds.add(String(tm.id)); }));
+  [...serieA, ...serieB].forEach((tm) => {
+    if (!tm?.id || seenIds.has(String(tm.id))) return;
+    seenIds.add(String(tm.id));
+    const smallest = rawBuckets.slice().sort((a, b) => a.length - b.length)[0];
+    smallest.push(tm);
   });
 
-  const shuffled = shuffleStoryCopy(picked.slice(0, 16));
-  const toCupRef = (tm) => tm ? { id: tm.id, name: tm.name, emblem: tm.emblem || "", isUser: Boolean(tm.isUser), division: tm.division || "" } : null;
-  const r16 = [];
-  for (let i = 0; i + 1 < shuffled.length; i += 2) {
-    r16.push({
-      tieId: `cup_r16_${i / 2}`,
-      a: toCupRef(shuffled[i]),
-      b: toCupRef(shuffled[i + 1]),
-      played: false,
-      scoreA: 0,
-      scoreB: 0,
-      penText: null,
-      winner: null
+  const rrPairs = [
+    [[0, 1], [2, 3]],
+    [[0, 2], [1, 3]],
+    [[0, 3], [1, 2]]
+  ];
+
+  const groups = groupNames.map((gName, gIdx) => {
+    const teams = shuffleStoryCopy(rawBuckets[gIdx]).map(toGroupRow).filter(Boolean);
+    const schedule = rrPairs.map((roundPairs, rIdx) => {
+      const roundMatches = [];
+      roundPairs.forEach(([ia, ib], mIdx) => {
+        const ta = teams[ia];
+        const tb = teams[ib];
+        if (!ta || !tb) return;
+        roundMatches.push({
+          tieId: `cup_g${gIdx}_r${rIdx}_m${mIdx}`,
+          aId: ta.id,
+          bId: tb.id,
+          played: false,
+          scoreA: 0,
+          scoreB: 0
+        });
+      });
+      return roundMatches;
     });
-  }
+    return { name: gName, teams, schedule };
+  });
+
   return {
+    hasGroupStage: true,
+    phase: "GROUPS",
     active: true,
     userEliminated: false,
     userChampion: false,
-    roundIdx: 0, // 0: Oitavas, 1: Quartas, 2: Semi, 3: Final
-    roundNames: ["Oitavas de Final", "Quartas de Final", "Semifinal", "Grande Final"],
-    rounds: [r16, [], [], []],
+    roundIdx: 0, // 0..2: Fase de Grupos, 3: Quartas, 4: Semifinal, 5: Grande Final
+    roundNames: ["Grupos · Rodada 1", "Grupos · Rodada 2", "Grupos · Rodada 3", "Quartas de Final", "Semifinal", "Grande Final"],
+    groups,
+    rounds: [[], [], []], // [Quartas (4), Semifinal (2), Final (1)]
+    qualifiedIds: [],
     playerStats: {},
     _lastAiRatingsForRound: [],
     champion: null
@@ -3142,6 +3456,127 @@ function findFullStoryClubById(sr, clubId) {
     ...(sr.divisions?.serieB?.teams || [])
   ];
   return all.find((x) => x && String(x.id) === String(clubId)) || null;
+}
+
+function sortStoryCupGroupRows(teams = []) {
+  return teams.slice().sort(
+    (a, b) =>
+      (Number(b?.pts) || 0) - (Number(a?.pts) || 0) ||
+      (Number(b?.gd) || 0) - (Number(a?.gd) || 0) ||
+      (Number(b?.gf) || 0) - (Number(a?.gf) || 0) ||
+      (Number(b?.w) || 0) - (Number(a?.w) || 0) ||
+      String(a?.name || "").localeCompare(String(b?.name || ""))
+  );
+}
+
+function applyStoryCupGroupScore(rowA, rowB, scoreA, scoreB) {
+  const applyOne = (row, gf, ga) => {
+    if (!row) return;
+    row.p = (Number(row.p) || 0) + 1;
+    row.gf = (Number(row.gf) || 0) + gf;
+    row.ga = (Number(row.ga) || 0) + ga;
+    row.gd = row.gf - row.ga;
+    if (gf > ga) {
+      row.w = (Number(row.w) || 0) + 1;
+      row.pts = (Number(row.pts) || 0) + 3;
+    } else if (gf === ga) {
+      row.d = (Number(row.d) || 0) + 1;
+      row.pts = (Number(row.pts) || 0) + 1;
+    } else {
+      row.l = (Number(row.l) || 0) + 1;
+    }
+  };
+  applyOne(rowA, scoreA, scoreB);
+  applyOne(rowB, scoreB, scoreA);
+}
+
+function computeStoryCupBestRunnersUp(cup) {
+  const runners = [];
+  (cup?.groups || []).forEach((g) => {
+    const sorted = sortStoryCupGroupRows(g?.teams || []);
+    if (sorted[1]) {
+      runners.push({ ...sorted[1], _groupName: g.name });
+    }
+  });
+  const sortedRunners = sortStoryCupGroupRows(runners);
+  const top3Ids = new Set(sortedRunners.slice(0, 3).map((r) => String(r.id)));
+  return { allRunners: sortedRunners, top3Ids };
+}
+
+function simulateCupGroupAiMatch(sr, group, m) {
+  if (!m || m.played || !group) return null;
+  const rowA = (group.teams || []).find((t) => String(t.id) === String(m.aId));
+  const rowB = (group.teams || []).find((t) => String(t.id) === String(m.bId));
+  if (!rowA || !rowB) return null;
+  const clubA = findFullStoryClubById(sr, rowA.id) || rowA;
+  const clubB = findFullStoryClubById(sr, rowB.id) || rowB;
+  const sim = simulateStoryAiMatchScore(clubA, clubB, { isKnockout: false, neutralVenue: true });
+  m.scoreA = sim.scoreH;
+  m.scoreB = sim.scoreA;
+  m.played = true;
+  applyStoryCupGroupScore(rowA, rowB, m.scoreA, m.scoreB);
+  if (sr?.cup) {
+    if (!sr.cup.playerStats) sr.cup.playerStats = {};
+    if (!Array.isArray(sr.cup._lastAiRatingsForRound)) sr.cup._lastAiRatingsForRound = [];
+    simulateClubPlayerStatsForAiTeam(sr.cup, clubA, m.scoreA, m.scoreB);
+    simulateClubPlayerStatsForAiTeam(sr.cup, clubB, m.scoreB, m.scoreA);
+  }
+  return { rowA, rowB, scoreH: m.scoreA, scoreA: m.scoreB };
+}
+
+function buildStoryCupQuarterfinalsFromGroups(cup, sr) {
+  if (!cup || !Array.isArray(cup.groups)) return;
+  const winners = [];
+  const runners = [];
+  cup.groups.forEach((g) => {
+    const sorted = sortStoryCupGroupRows(g?.teams || []);
+    if (sorted[0]) winners.push({ ...sorted[0], _groupName: g.name });
+    if (sorted[1]) runners.push({ ...sorted[1], _groupName: g.name });
+  });
+  const sortedWinners = sortStoryCupGroupRows(winners).slice(0, 5);
+  const sortedRunners = sortStoryCupGroupRows(runners).slice(0, 3);
+  const seeds = [...sortedWinners, ...sortedRunners];
+  cup.qualifiedIds = seeds.map((q) => String(q.id));
+  cup.userEliminated = !cup.qualifiedIds.includes("story_user");
+
+  // Evita confronto do mesmo grupo já nas Quartas quando possível
+  if (seeds.length >= 8) {
+    if (seeds[0]._groupName && seeds[0]._groupName === seeds[7]._groupName && seeds[6]) {
+      const tmp = seeds[7]; seeds[7] = seeds[6]; seeds[6] = tmp;
+    }
+    if (seeds[1]._groupName && seeds[1]._groupName === seeds[6]._groupName && seeds[5]) {
+      const tmp = seeds[6]; seeds[6] = seeds[5]; seeds[5] = tmp;
+    }
+  }
+
+  const userDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
+  const toCupRef = (tm) => tm ? {
+    id: tm.id,
+    name: tm.isUser ? userDisp : tm.name,
+    emblem: tm.isUser ? (sr?.userEmblem || UI.raimonEmblem || "") : (tm.emblem || ""),
+    isUser: Boolean(tm.isUser),
+    division: tm.division || ""
+  } : null;
+
+  const qfPairs = [[0, 7], [1, 6], [2, 5], [3, 4]];
+  const qfTies = [];
+  qfPairs.forEach(([ia, ib], idx) => {
+    if (!seeds[ia] || !seeds[ib]) return;
+    qfTies.push({
+      tieId: `cup_qf_${idx}`,
+      a: toCupRef(seeds[ia]),
+      b: toCupRef(seeds[ib]),
+      played: false,
+      scoreA: 0,
+      scoreB: 0,
+      penText: null,
+      winner: null
+    });
+  });
+
+  cup.rounds = [qfTies, [], []];
+  cup.phase = "KNOCKOUT";
+  cup.roundIdx = 3;
 }
 
 function simulateCupAiTie(sr, tie, recordIntoCup = false) {
@@ -3171,6 +3606,35 @@ function simulateCupAiTie(sr, tie, recordIntoCup = false) {
 
 function advanceCupRoundWinners(cup, roundIdx) {
   if (!cup) return;
+  if (cup.hasGroupStage) {
+    const koIdx = Math.max(0, roundIdx - 3);
+    const curMatches = cup.rounds?.[koIdx] || [];
+    const winners = curMatches.map((m) => m.winner).filter(Boolean);
+    if (koIdx >= 2) {
+      cup.champion = winners[0] || curMatches[0]?.winner || null;
+      cup.active = false;
+      cup.userChampion = Boolean(cup.champion?.isUser);
+      return;
+    }
+    const nextMatches = [];
+    for (let i = 0; i + 1 < winners.length; i += 2) {
+      nextMatches.push({
+        tieId: `cup_ko${koIdx + 1}_${i / 2}`,
+        a: { ...winners[i] },
+        b: { ...winners[i + 1] },
+        played: false,
+        scoreA: 0,
+        scoreB: 0,
+        penText: null,
+        winner: null
+      });
+    }
+    cup.rounds[koIdx + 1] = nextMatches;
+    cup.roundIdx = roundIdx + 1;
+    return;
+  }
+
+  // Fallback legado 16 clubes (4 rodadas mata-mata direto)
   const curMatches = cup.rounds?.[roundIdx] || [];
   const winners = curMatches.map((m) => m.winner).filter(Boolean);
   if (roundIdx >= 3) {
@@ -3200,6 +3664,100 @@ function maybeScheduleOrSimulateCopaRound(sr = state.storyRun, t = state.tournam
   const cup = sr?.cup;
   if (!cup || !cup.active) return false;
   const rIdx = cup.roundIdx || 0;
+
+  if (cup.hasGroupStage) {
+    if (rIdx < 3) {
+      const groups = cup.groups || [];
+      let userGroupIdx = -1;
+      let userMatch = null;
+      if (!cup.userEliminated) {
+        groups.forEach((g, gi) => {
+          if (userMatch) return;
+          const rnd = g?.schedule?.[rIdx] || [];
+          const hit = rnd.find((m) => m && !m.played && (m.aId === "story_user" || m.bId === "story_user"));
+          if (hit) {
+            userGroupIdx = gi;
+            userMatch = hit;
+          }
+        });
+      }
+      if (userMatch && t) {
+        const alreadyQueued = (t.stages || []).some((s) => s && s.isStoryCup && s.cupPhase === "GROUPS" && s.cupGroupRoundIdx === rIdx);
+        if (!alreadyQueued) {
+          const oppId = userMatch.aId === "story_user" ? userMatch.bId : userMatch.aId;
+          const oppRow = (groups[userGroupIdx]?.teams || []).find((tm) => String(tm.id) === String(oppId));
+          const oppFull = findFullStoryClubById(sr, oppId) || oppRow;
+          const cupStage = createTournamentStage({
+            stageName: `Copa Inazuma · Grupo ${groups[userGroupIdx]?.name || "A"} (R${rIdx + 1}/3)`,
+            oppTeam: oppFull,
+            competition: "CUP",
+            ovrBoost: 0,
+            oppBuffPct: 0,
+            oppLevel: Math.round(oppFull?.players?.[0]?.level || 2),
+            isStoryCup: true,
+            allowDraw: true,
+            cupRoundIdx: rIdx,
+            cupPhase: "GROUPS",
+            cupGroupIdx: userGroupIdx,
+            cupGroupRoundIdx: rIdx,
+            cupTieId: userMatch.tieId
+          });
+          const insertAt = Math.min((t.stages || []).length, (t.stageIndex || 0) + 1);
+          t.stages.splice(insertAt, 0, cupStage);
+          return true;
+        }
+        return false;
+      }
+
+      // Simulação silenciosa se o usuário não jogar a rodada de grupos
+      if (!cup.playerStats) cup.playerStats = {};
+      cup._lastAiRatingsForRound = [];
+      groups.forEach((g) => {
+        (g?.schedule?.[rIdx] || []).forEach((m) => simulateCupGroupAiMatch(sr, g, m));
+      });
+      if (rIdx < 2) cup.roundIdx = rIdx + 1;
+      else buildStoryCupQuarterfinalsFromGroups(cup, sr);
+      return false;
+    }
+
+    const koIdx = rIdx - 3;
+    const matches = cup.rounds?.[koIdx] || [];
+    if (matches.length === 0) return false;
+    const userTie = !cup.userEliminated ? matches.find((m) => m && (m.a?.isUser || m.b?.isUser)) : null;
+    if (userTie && !userTie.played && t) {
+      const alreadyQueued = (t.stages || []).some((s) => s && s.isStoryCup && s.cupPhase !== "GROUPS" && s.cupRoundIdx === rIdx);
+      if (!alreadyQueued) {
+        const oppRef = userTie.a?.isUser ? userTie.b : userTie.a;
+        const oppFull = findFullStoryClubById(sr, oppRef?.id) || oppRef;
+        const rName = cup.roundNames?.[rIdx] || "Mata-Mata";
+        const cupStage = createTournamentStage({
+          stageName: `Copa Inazuma · ${rName}`,
+          oppTeam: oppFull,
+          competition: "CUP",
+          ovrBoost: 0,
+          oppBuffPct: 0,
+          oppLevel: Math.round(oppFull?.players?.[0]?.level || 2),
+          isStoryCup: true,
+          allowDraw: false,
+          cupRoundIdx: rIdx,
+          cupPhase: "KNOCKOUT",
+          cupTieId: userTie.tieId
+        });
+        const insertAt = Math.min((t.stages || []).length, (t.stageIndex || 0) + 1);
+        t.stages.splice(insertAt, 0, cupStage);
+        return true;
+      }
+      return false;
+    }
+
+    if (!cup.playerStats) cup.playerStats = {};
+    cup._lastAiRatingsForRound = [];
+    matches.forEach((m) => simulateCupAiTie(sr, m, true));
+    advanceCupRoundWinners(cup, rIdx);
+    return false;
+  }
+
+  // Fallback legado 16 clubes
   const matches = cup.rounds?.[rIdx] || [];
   if (matches.length === 0) return false;
 
@@ -3229,11 +3787,8 @@ function maybeScheduleOrSimulateCopaRound(sr = state.storyRun, t = state.tournam
     return false;
   }
 
-  // Se o usuário já foi eliminado da Copa, simula a rodada inteira em segundo plano
-  if (cup) {
-    if (!cup.playerStats) cup.playerStats = {};
-    cup._lastAiRatingsForRound = [];
-  }
+  if (!cup.playerStats) cup.playerStats = {};
+  cup._lastAiRatingsForRound = [];
   matches.forEach((m) => simulateCupAiTie(sr, m, true));
   advanceCupRoundWinners(cup, rIdx);
   return false;
@@ -3287,14 +3842,82 @@ function finalizeStoryCupMatch(st) {
   tickStoryInjuriesAfterMatch(st);
   updateStoryRivalryAfterMatch(st, sr);
 
-  // Registra notas e estatísticas do adversário do usuário na Copa
   const userOppFull = findFullStoryClubById(sr, st.oppTeam?.id) || st.oppTeam;
   if (userOppFull) {
     simulateClubPlayerStatsForAiTeam(cup, userOppFull, uGA, uGF);
   }
 
+  if (cup.hasGroupStage && st.cupPhase === "GROUPS") {
+    const gRoundIdx = typeof st.cupGroupRoundIdx === "number" ? st.cupGroupRoundIdx : (cup.roundIdx || 0);
+    const groupResults = [];
+    (cup.groups || []).forEach((g) => {
+      (g?.schedule?.[gRoundIdx] || []).forEach((m) => {
+        if (!m || m.played) return;
+        const involvesUser = m.aId === "story_user" || m.bId === "story_user";
+        if (involvesUser) {
+          const userIsA = m.aId === "story_user";
+          m.scoreA = userIsA ? uGF : uGA;
+          m.scoreB = userIsA ? uGA : uGF;
+          m.played = true;
+          const rowA = (g.teams || []).find((t) => String(t.id) === String(m.aId));
+          const rowB = (g.teams || []).find((t) => String(t.id) === String(m.bId));
+          if (rowA && rowA.isUser) rowA.name = userTeamDisp;
+          if (rowB && rowB.isUser) rowB.name = userTeamDisp;
+          applyStoryCupGroupScore(rowA, rowB, m.scoreA, m.scoreB);
+          groupResults.unshift({
+            homeId: rowA?.id || "",
+            homeName: rowA?.isUser ? userTeamDisp : (rowA?.name || "Clube"),
+            homeEmblem: rowA?.emblem || "",
+            awayId: rowB?.id || "",
+            awayName: rowB?.isUser ? userTeamDisp : (rowB?.name || "Clube"),
+            awayEmblem: rowB?.emblem || "",
+            scoreH: m.scoreA,
+            scoreA: m.scoreB,
+            involvesUser: true
+          });
+        } else {
+          const simRes = simulateCupGroupAiMatch(sr, g, m);
+          if (simRes) {
+            groupResults.push({
+              homeId: simRes.rowA?.id || "",
+              homeName: simRes.rowA?.name || "Clube",
+              homeEmblem: simRes.rowA?.emblem || "",
+              awayId: simRes.rowB?.id || "",
+              awayName: simRes.rowB?.name || "Clube",
+              awayEmblem: simRes.rowB?.emblem || "",
+              scoreH: simRes.scoreH,
+              scoreA: simRes.scoreA,
+              involvesUser: false
+            });
+          }
+        }
+      });
+    });
+
+    const allCupRoundRatings = [...ratings, ...(cup._lastAiRatingsForRound || [])];
+    cup._lastAiRatingsForRound = [];
+    if (typeof generateStoryInaNewsIssue === "function") {
+      generateStoryInaNewsIssue(sr, {
+        editionLabel: `Copa Inazuma · Grupos (R${gRoundIdx + 1}/3)`,
+        roundResults: groupResults.slice(0, 6),
+        rivalHighlights: [],
+        roundRatings: allCupRoundRatings,
+        league: sr.league
+      });
+    }
+
+    if (gRoundIdx < 2) {
+      cup.roundIdx = gRoundIdx + 1;
+    } else {
+      buildStoryCupQuarterfinalsFromGroups(cup, sr);
+      st._cupQualified = !cup.userEliminated;
+    }
+    return;
+  }
+
   const rIdx = typeof st.cupRoundIdx === "number" ? st.cupRoundIdx : (cup.roundIdx || 0);
-  const matches = cup.rounds?.[rIdx] || [];
+  const arrIdx = cup.hasGroupStage ? Math.max(0, rIdx - 3) : rIdx;
+  const matches = cup.rounds?.[arrIdx] || [];
   const roundResults = [];
   matches.forEach((m) => {
     if (m.a?.isUser || m.b?.isUser) {
@@ -3343,8 +3966,103 @@ function buildStoryCupBracketHTML(sr = state.storyRun) {
   const cup = sr?.cup;
   if (!cup) return `<div class="story-empty-stats">Copa Inazuma ainda não iniciada.</div>`;
   const userDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Seu Clube";
-  const roundCols = (cup.rounds || []).map((matches, rIdx) => {
-    const title = cup.roundNames?.[rIdx] || `Fase ${rIdx + 1}`;
+
+  if (!cup.hasGroupStage) {
+    const roundCols = (cup.rounds || []).map((matches, rIdx) => {
+      const title = cup.roundNames?.[rIdx] || `Fase ${rIdx + 1}`;
+      const cards = (matches || []).map((m) => {
+        const aName = m.a?.isUser ? userDisp : (m.a?.name || "A definir");
+        const bName = m.b?.isUser ? userDisp : (m.b?.name || "A definir");
+        return `
+          <div class="scb-match ${(m.a?.isUser || m.b?.isUser) ? "is-user" : ""}">
+            <div class="scb-row ${m.winner?.id === m.a?.id ? "is-win" : ""}">
+              <span>${m.a?.emblem ? `<img src="${m.a.emblem}" alt="" />` : ""}${escapeHtml(aName)}</span>
+              <strong>${m.played ? m.scoreA : "—"}</strong>
+            </div>
+            <div class="scb-row ${m.winner?.id === m.b?.id ? "is-win" : ""}">
+              <span>${m.b?.emblem ? `<img src="${m.b.emblem}" alt="" />` : ""}${escapeHtml(bName)}</span>
+              <strong>${m.played ? m.scoreB : "—"}</strong>
+            </div>
+            ${m.penText ? `<small class="scb-pen">${escapeHtml(m.penText)}</small>` : ""}
+          </div>
+        `;
+      }).join("");
+      return `
+        <div class="scb-col">
+          <div class="scb-col-head">${escapeHtml(title)}</div>
+          ${cards || `<div class="scb-empty">Aguardando chave anterior</div>`}
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="story-cup-wrap">
+        <div class="story-zone-legend">
+          <span><strong>Copa Inazuma (16 Clubes: 10 Série A + 6 Série B)</strong></span>
+          ${cup.champion ? `<span>🏆 Campeão: <strong>${escapeHtml(cup.champion.isUser ? userDisp : cup.champion.name)}</strong></span>` : `<span>Campeão garante vaga no Play-In do Mundial!</span>`}
+        </div>
+        <div class="story-cup-bracket">${roundCols}</div>
+      </div>
+    `;
+  }
+
+  const { top3Ids } = computeStoryCupBestRunnersUp(cup);
+  const groupsHTML = (cup.groups || []).map((g) => {
+    const sorted = sortStoryCupGroupRows(g?.teams || []);
+    const hasUser = sorted.some((tm) => tm.isUser);
+    const playedAny = sorted.some((tm) => (tm.p || 0) > 0);
+    const rowsHTML = sorted.map((tm, idx) => {
+      const disp = tm.isUser ? userDisp : tm.name;
+      const isQual = idx === 0 || (idx === 1 && top3Ids.has(String(tm.id)));
+      const cls = [
+        "scg-row",
+        idx === 0 && playedAny ? "is-qual" : (idx === 1 && top3Ids.has(String(tm.id)) && playedAny ? "is-playoff-2nd" : ""),
+        tm.isUser ? "is-user" : ""
+      ].filter(Boolean).join(" ");
+      const divLbl = tm.division === "SERIE_B" ? "B" : "A";
+      const divCls = tm.division === "SERIE_B" ? "is-b" : "is-a";
+      const sg = Number(tm.gd) || 0;
+      return `
+        <tr class="${cls}">
+          <td class="is-team">
+            <div class="scg-team-cell" title="${escapeHtmlAttr(disp)}">
+              ${tm.emblem ? `<img src="${tm.emblem}" alt="" />` : ""}
+              <span>${escapeHtml(disp)}</span>
+              <span class="scg-div-pill ${divCls}">${divLbl}</span>
+              ${playedAny && isQual ? `<span style="color:#4ade80;font-size:0.6rem;font-weight:900;">✓</span>` : ""}
+            </div>
+          </td>
+          <td>${tm.p || 0}</td>
+          <td><strong>${tm.pts || 0}</strong></td>
+          <td>${sg > 0 ? `+${sg}` : sg}</td>
+        </tr>
+      `;
+    }).join("");
+
+    return `
+      <div class="story-cup-group-card ${hasUser ? "has-user" : ""}">
+        <div class="scg-head">
+          <span>Grupo ${escapeHtml(g.name)}</span>
+          <span class="scg-sub">${hasUser ? "Seu Grupo" : "2 Série A · 2 Série B"}</span>
+        </div>
+        <table class="scg-table">
+          <thead>
+            <tr>
+              <th class="is-team">Clube</th>
+              <th>J</th>
+              <th>P</th>
+              <th>SG</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHTML}</tbody>
+        </table>
+      </div>
+    `;
+  }).join("");
+
+  const koNames = (cup.roundNames || []).slice(3);
+  const koCols = (cup.rounds || []).map((matches, kIdx) => {
+    const title = koNames[kIdx] || ["Quartas de Final", "Semifinal", "Grande Final"][kIdx] || `Fase ${kIdx + 1}`;
     const cards = (matches || []).map((m) => {
       const aName = m.a?.isUser ? userDisp : (m.a?.name || "A definir");
       const bName = m.b?.isUser ? userDisp : (m.b?.name || "A definir");
@@ -3365,7 +4083,7 @@ function buildStoryCupBracketHTML(sr = state.storyRun) {
     return `
       <div class="scb-col">
         <div class="scb-col-head">${escapeHtml(title)}</div>
-        ${cards || `<div class="scb-empty">Aguardando chave anterior</div>`}
+        ${cards || `<div class="scb-empty">Classificados após R3 dos grupos</div>`}
       </div>
     `;
   }).join("");
@@ -3373,10 +4091,19 @@ function buildStoryCupBracketHTML(sr = state.storyRun) {
   return `
     <div class="story-cup-wrap">
       <div class="story-zone-legend">
-        <span><strong>Copa Inazuma (16 Clubes: 10 Série A + 6 Série B)</strong></span>
-        ${cup.champion ? `<span>🏆 Campeão: <strong>${escapeHtml(cup.champion.isUser ? userDisp : cup.champion.name)}</strong></span>` : `<span>Campeão garante vaga no Play-In do Mundial!</span>`}
+        <span><strong>Copa Inazuma (20 Clubes: 10 Série A + 10 Série B)</strong></span>
+        ${cup.champion ? `<span>🏆 Campeão: <strong>${escapeHtml(cup.champion.isUser ? userDisp : cup.champion.name)}</strong></span>` : `<span>5 Grupos de 4 → 5 líderes + 3 melhores 2ºs avançam às Quartas!</span>`}
       </div>
-      <div class="story-cup-bracket">${roundCols}</div>
+      <div class="story-cup-phase-title">
+        <span>Fase de Grupos (✓ Zona de Classificação)</span>
+        <span>${cup.phase === "GROUPS" ? `Rodada ${Math.min(3, (cup.roundIdx || 0) + 1)}/3` : "Grupos Concluídos"}</span>
+      </div>
+      <div class="story-cup-groups-grid">${groupsHTML}</div>
+      <div class="story-cup-phase-title">
+        <span>Mata-Mata (Quartas · Semifinal · Grande Final)</span>
+        <span>Campeão vai ao Play-In do Mundial</span>
+      </div>
+      <div class="story-cup-bracket">${koCols}</div>
     </div>
   `;
 }
@@ -3564,14 +4291,14 @@ function buildStoryPlayoffBracketHTML(sr = state.storyRun) {
 // CENTRO DE TREINO DO TÉCNICO ENTRE JOGOS (SEM COMBOS / COM CALENDÁRIO REAL)
 // ============================================================================
 const STORY_MGR_EQUIPMENT = [
-  { id: "shoes_legend", title: "Chuteiras Lendárias", desc: "+FOR/+VEL em chutes e arranques", roles: ["FW", "MF"], iconKey: "itemShoesLegend" },
-  { id: "shoes_thunder", title: "Chuteiras do Trovão", desc: "+VEL e condução de bola", roles: ["FW", "MF", "DF"], iconKey: "itemShoesThunder" },
-  { id: "tactical_visor", title: "Óculos Táticos", desc: "-16% interceptação de passe +6 TEC", roles: ["MF", "DF"], iconKey: "manualSkill" },
-  { id: "spike_block", title: "Travas de Bloqueio", desc: "+DEF/+FIS para desarmes e bloqueios", roles: ["DF"], iconKey: "itemSpikeBlock" },
-  { id: "glove_legend", title: "Luvas Lendárias", desc: "+DEF e fôlego de Goleiro", roles: ["GK"], iconKey: "itemGloveLegend" },
-  { id: "raimon_keeper_gloves", title: "Luvas Torre de Aço", desc: "-15% desgaste de fôlego no gol", roles: ["GK"], iconKey: "itemGloveRaimon" },
-  { id: "keshin_charm", title: "Amuleto Keshin", desc: "-20% custo Keshin + garra nos duelos", roles: ["GK", "DF", "MF", "FW"], iconKey: "keshinCoin" },
-  { id: "captain_armband", title: "Braçadeira do Líder", desc: "+Liderança e +Química do elenco", roles: ["GK", "DF", "MF", "FW"], iconKey: "captain" }
+  { id: "shoes_legend", title: "Chuteiras Lendárias", desc: "+1 FOR e +2 VEL permanentes para chutes e arranques", roles: ["FW", "MF"], iconKey: "itemShoesLegend" },
+  { id: "shoes_thunder", title: "Chuteiras do Trovão", desc: "+2 VEL e +1 TEC permanentes + bônus de drible em campo", roles: ["FW", "MF", "DF"], iconKey: "itemShoesThunder" },
+  { id: "tactical_visor", title: "Óculos Táticos", desc: "+2 TEC e +1 DEF permanentes para leitura de passe e precisão", roles: ["MF", "DF"], iconKey: "manualSkill" },
+  { id: "spike_block", title: "Travas de Bloqueio", desc: "+2 DEF e +1 FIS permanentes para desarmes e bloqueios", roles: ["DF"], iconKey: "itemSpikeBlock" },
+  { id: "glove_legend", title: "Luvas Lendárias", desc: "+2 DEF e +1 FIS permanentes sob as traves", roles: ["GK"], iconKey: "itemGloveLegend" },
+  { id: "raimon_keeper_gloves", title: "Luvas Torre de Aço", desc: "+2 DEF e +1 FIS permanentes + 15% menos desgaste de fôlego no gol", roles: ["GK"], iconKey: "itemGloveRaimon" },
+  { id: "keshin_charm", title: "Amuleto Keshin", desc: "+1 FOR/+1 TEC/+1 FIS + -20% custo Keshin em campo", roles: ["GK", "DF", "MF", "FW"], iconKey: "keshinCoin" },
+  { id: "captain_armband", title: "Braçadeira do Líder", desc: "+1 TEC/+2 FIS permanentes e +2% Química do elenco", roles: ["GK", "DF", "MF", "FW"], iconKey: "captain" }
 ];
 
 function getStoryRoutineMoveCatRole(cat) {
@@ -3667,17 +4394,22 @@ function buildStoryShopPromoOffer(sr = state.storyRun) {
 }
 
 function applyStoryEquipmentItem(player, itemDef) {
-  if (!player || !itemDef) return;
+  if (!player || !itemDef) return false;
   if (!Array.isArray(player.equippedItems)) player.equippedItems = [];
+  if (player.equippedItems.some((it) => it && it.id === itemDef.id)) {
+    return false;
+  }
   player.equippedItems.push({
     id: itemDef.id,
     title: itemDef.title,
     icon: (itemDef.iconKey && UI[itemDef.iconKey]) || UI.itemShoesLegend || ""
   });
-  if (itemDef.id === "shoes_legend" || itemDef.id === "shoes_thunder") {
+  if (itemDef.id === "shoes_legend") {
     applyStoryTargetedAttrGain(player, { for: 1, vel: 2 });
+  } else if (itemDef.id === "shoes_thunder") {
+    applyStoryTargetedAttrGain(player, { tec: 1, vel: 2 });
   } else if (itemDef.id === "tactical_visor") {
-    applyStoryTargetedAttrGain(player, { tec: 3 });
+    applyStoryTargetedAttrGain(player, { tec: 2, def: 1 });
   } else if (itemDef.id === "spike_block" || itemDef.id === "glove_legend" || itemDef.id === "raimon_keeper_gloves") {
     applyStoryTargetedAttrGain(player, { def: 2, fis: 1 });
   } else if (itemDef.id === "captain_armband") {
@@ -3688,6 +4420,7 @@ function applyStoryEquipmentItem(player, itemDef) {
   } else {
     applyStoryTargetedAttrGain(player, { for: 1, tec: 1, fis: 1 });
   }
+  return true;
 }
 
 function pickStoryMoveForCategory(player, cat = "SH", role = "MF") {
@@ -3794,6 +4527,7 @@ function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
       shopOffer: buildStoryShopPromoOffer(sr),
       scrim5v5DoneToday: false,
       freeAgent5v5DoneThisCycle: false,
+      friendlyDoneThisCycle: false,
       hibikiUsedThisCycle: false,
       hibikiPickedRefs: [],
       inabikariMoveCat: "SH",
@@ -3812,6 +4546,7 @@ function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
     if (m.activeLoc === undefined) m.activeLoc = null;
     if (m.subLoc === undefined) m.subLoc = null;
     if (m.activePickSlot === undefined) m.activePickSlot = null;
+    if (typeof m.friendlyDoneThisCycle !== "boolean") m.friendlyDoneThisCycle = false;
     if (!Array.isArray(m.hibikiPickedRefs)) m.hibikiPickedRefs = [];
     if (!Array.isArray(m.inabikariMoveCats) || m.inabikariMoveCats.length < 2) {
       const def0 = ["SH", "OF", "DF", "GK"].includes(m.inabikariMoveCat) ? m.inabikariMoveCat : "SH";
@@ -4050,7 +4785,7 @@ function getStoryNarrativeContextVars(t, sr, extra = {}) {
   const stage = nextStage?.stageName || div;
   const rank = sr?.league && typeof getUserStoryRank === "function" ? getUserStoryRank(sr.league) : 4;
   let rankLine = `disputando ${stage}`;
-  if (nextStage?.isStoryCup) rankLine = "no mata-mata da Copa Inazuma";
+  if (nextStage?.isStoryCup) rankLine = nextStage?.cupPhase === "GROUPS" ? "na fase de grupos da Copa Inazuma" : "no mata-mata da Copa Inazuma";
   else if (nextStage?.isStoryCwc) rankLine = "contra a elite do Mundial de Clubes";
   else if (nextStage?.isStoryPlayoff) rankLine = "valendo acesso na decisão de Playoff";
   else if (rank === 1) rankLine = `defendendo a liderança da ${div}`;
@@ -4702,7 +5437,7 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
                     `Se perdermos {hero} por lesão contra {opp}, vai pesar muito mais depois.`
                   ],
                   TACTICIAN: [
-                    `Jogador abaixo de 55% perde ritmo nos duelos e não sustenta técnica especial. Vale rodar ou poupar.`,
+                    `Jogador abaixo de 60% trava técnicas pesadas e abaixo de 30% só faz jogadas normais. Vale rodar ou poupar no Centro Técnico.`,
                     `Fisio ou um lámen no Hibiki recupera {hero} a tempo de {stage}.`
                   ],
                   CHILL_JOKER: [
@@ -5032,7 +5767,7 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
 
     // D) Provocação / Clima de Rixa real (heat >= 24, mata-mata, ou ~25% chance)
     const rivEntry = oppTeam?.id ? sr.rivalries?.[oppTeam.id] : null;
-    const isKnockout = Boolean(nextStage?.isStoryCup || nextStage?.isStoryPlayoff || nextStage?.isStoryCwc);
+    const isKnockout = Boolean((nextStage?.isStoryCup && nextStage?.cupPhase !== "GROUPS") || nextStage?.isStoryPlayoff || (nextStage?.isStoryCwc && nextStage?.cwcPhase !== "GROUPS"));
     if (oppTeam && !firedCycle.has("RIVAL_TAUNT") && ((rivEntry?.heat || 0) >= 24 || isKnockout || Math.random() < 0.25)) {
       candidates.push({
         weight: (rivEntry?.heat || 0) >= 40 ? 2.9 : 1.7,
@@ -5565,8 +6300,8 @@ function executeStoryManagerAction(actionKey, subKey = null) {
       renderTournamentScreen();
       return;
     }
-    if (loc === "riverbank" && mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle) {
-      mgr.lastResultMsg = "Campinho 5×5 concluído por hoje!";
+    if (loc === "riverbank" && mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle && mgr.friendlyDoneThisCycle) {
+      mgr.lastResultMsg = "Campinho concluído por hoje!";
       renderTournamentScreen();
       return;
     }
@@ -5969,7 +6704,12 @@ function executeStoryManagerAction(actionKey, subKey = null) {
       || STORY_MGR_EQUIPMENT.find((x) => x.id === mgr.shopSelectedItemId);
     const target = resolveStoryRosterRef(subKey, sr);
     if (!itemDef || !target) return;
-    applyStoryEquipmentItem(target.player, itemDef);
+    const applied = applyStoryEquipmentItem(target.player, itemDef);
+    if (!applied) {
+      mgr.lastResultMsg = `${target.player.name} já possui ${itemDef.title} equipado!`;
+      renderTournamentScreen();
+      return;
+    }
     mgr.shopOffer.claimed = true;
     mgr.shopOffer.claimedBy = target.player.name;
     mgr.shopOffer.claimedItemTitle = itemDef.title;
@@ -6606,19 +7346,19 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
       mapY: 73,
       badgeIcon: UI.locRiverbank || UI.ffLogo || "",
       subIcon: UI.iconBattleVR || "",
-      tag: (mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle)
+      tag: (mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle && mgr.friendlyDoneThisCycle)
         ? "Feito ✓"
+        : !mgr.friendlyDoneThisCycle
+        ? "Amistoso · 5×5"
         : mgr.scrim5v5DoneToday
         ? "Peneira"
-        : mgr.freeAgent5v5DoneThisCycle
-        ? "Coletivo"
-        : "5×5",
-      tagCls: (mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle) ? "is-done" : "is-gain",
-      disabled: Boolean(mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle),
-      extraCls: (mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle) ? "is-disabled" : "",
-      title: (mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle)
+        : "Coletivo",
+      tagCls: (mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle && mgr.friendlyDoneThisCycle) ? "is-done" : "is-gain",
+      disabled: Boolean(mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle && mgr.friendlyDoneThisCycle),
+      extraCls: (mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle && mgr.friendlyDoneThisCycle) ? "is-disabled" : "",
+      title: (mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle && mgr.friendlyDoneThisCycle)
         ? "Campinho concluído por hoje"
-        : "Coletivo 5×5 Interno e Peneira de Agentes Livres"
+        : "Coletivo 5×5 Interno, Peneira 5×5 (Scouts 80+) e Amistoso 11×11"
     },
     {
       id: "shop",
@@ -7377,9 +8117,29 @@ function buildStoryManagerPickHTML(t = state.tournament) {
   }
 
   if (loc === "riverbank") {
+    if (subLoc === "friendly_pick") {
+      const fClubs = typeof ensureStoryFriendlyClubs === "function" ? ensureStoryFriendlyClubs(sr) : [];
+      return `
+        <div class="story-mgr-pick-wrap">
+          ${backHead("CAMPINHO · AMISTOSO 11×11", "Escolha um Clube Convidado (1 por rodada)", "Partida completa 11×11 · +1 Status em campo, +2% Química e XP (consome fôlego de jogo)", true)}
+          <div class="story-loc-menu-grid">
+            ${fClubs.map((fc, idx) => `
+              <button type="button" class="story-mgr-pick-card has-ico ${mgr.friendlyDoneThisCycle ? "is-disabled" : ""}" ${mgr.friendlyDoneThisCycle ? "disabled" : ""} data-story-mgr-friendly="${idx}">
+                <img class="smp-card-ico" src="${fc.emblem || UI.ffLogo || ""}" alt="${escapeHtmlAttr(fc.name)}" />
+                <div class="smp-card-body">
+                  <span class="smc-tag">${escapeHtml(fc.diffLabel || fc.difficulty || "Amistoso")} · ${escapeHtml(fc.formation || "4-3-3")}</span>
+                  <strong>${escapeHtml(fc.name)} (OVR ${escapeHtml(fc.ovrRange || String(fc.baseOvr || 78))})</strong>
+                  <small>${escapeHtml(fc.desc || "Teste tático completo 11×11")} · +${fc.xpReward || 85} XP</small>
+                </div>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
     return `
       <div class="story-mgr-pick-wrap">
-        ${backHead("CAMPINHO 5×5", "Coletivo Interno ou Peneira", "")}
+        ${backHead("CAMPINHO", "5×5 Interno, Peneira de Scouts ou Amistoso 11×11", "")}
         <div class="story-loc-menu-grid">
           <button type="button" class="story-mgr-pick-card has-ico ${mgr.scrim5v5DoneToday ? "is-disabled" : ""}" ${mgr.scrim5v5DoneToday ? "disabled" : ""} data-story-mgr-scrim="internal">
             <img class="smp-card-ico" src="${UI.locRiverbank || UI.ffLogo || ""}" alt="" />
@@ -7392,9 +8152,17 @@ function buildStoryManagerPickHTML(t = state.tournament) {
           <button type="button" class="story-mgr-pick-card has-ico ${mgr.freeAgent5v5DoneThisCycle ? "is-disabled" : ""}" ${mgr.freeAgent5v5DoneThisCycle ? "disabled" : ""} data-story-mgr-scrim="freeagent">
             <img class="smp-card-ico" src="${UI.iconBattleVR || UI.ffLogo || ""}" alt="" />
             <div class="smp-card-body">
-              <span class="smc-tag">${mgr.freeAgent5v5DoneThisCycle ? "JÁ DISPUTADA" : "GOL DE OURO 5×5"}</span>
-              <strong>Peneira 5×5 (Agentes Livres)</strong>
-              <small>Partida direta para contratar reforço pro Banco</small>
+              <span class="smc-tag">${mgr.freeAgent5v5DoneThisCycle ? "JÁ DISPUTADA" : "GOL DE OURO 5×5 · 80+"}</span>
+              <strong>Peneira 5×5 (Scouts &amp; Agentes Livres)</strong>
+              <small>Enfrente scouts 80+ e agentes livres para contratar pro Banco</small>
+            </div>
+          </button>
+          <button type="button" class="story-mgr-pick-card has-ico ${mgr.friendlyDoneThisCycle ? "is-disabled" : ""}" ${mgr.friendlyDoneThisCycle ? "disabled" : ""} data-story-subloc="friendly_pick">
+            <img class="smp-card-ico" src="${UI.stadiumBg || UI.ffLogo || ""}" alt="" />
+            <div class="smp-card-body">
+              <span class="smc-tag">${mgr.friendlyDoneThisCycle ? "JOGADO NA RODADA ✓" : "1 POR RODADA · 11×11"}</span>
+              <strong>Amistoso 11×11 (Clubes Convidados)</strong>
+              <small>Ganhe +1 Status em campo, +2% Química e XP (gasta energia de jogo)</small>
             </div>
           </button>
         </div>
@@ -7413,12 +8181,13 @@ function buildStoryManagerPickHTML(t = state.tournament) {
             ${allEntries.map((e) => {
               const p = e.player;
               const matchRole = selItem.roles.includes(e.role);
+              const alreadyHas = Array.isArray(p.equippedItems) && p.equippedItems.some((it) => it && it.id === selItem.id);
               return `
-                <button type="button" class="prep-pick-card" data-story-shop-player="${escapeHtmlAttr(e.refKey)}">
+                <button type="button" class="prep-pick-card ${alreadyHas ? "is-disabled" : ""}" ${alreadyHas ? "disabled" : ""} data-story-shop-player="${escapeHtmlAttr(e.refKey)}">
                   <img class="prep-pick-sprite" src="${getPlayerFormSprite(p, e.role)}" alt="${escapeHtmlAttr(p.name)}" />
                   <div style="text-align:left; min-width:0; flex:1;">
                     <div style="font-size:0.76rem; font-weight:900; color:#fff;">${e.isBench ? "[RES] " : ""}${e.role} · ${escapeHtml(p.name)}</div>
-                    <div style="font-size:0.66rem; color:${matchRole ? "#4ade80" : "#93c5fd"};">${matchRole ? "✓ Ideal p/ função" : "Compatível"} · Itens: ${(p.equippedItems || []).length}</div>
+                    <div style="font-size:0.66rem; color:${alreadyHas ? "#facc15" : matchRole ? "#4ade80" : "#93c5fd"};">${alreadyHas ? "Já equipado ✓" : matchRole ? "✓ Ideal p/ função" : "Compatível"} · Itens: ${(p.equippedItems || []).length}</div>
                   </div>
                 </button>
               `;
@@ -7470,7 +8239,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
                   <img src="${getPlayerFormSprite(e.player, e.role)}" alt="" />
                   <div class="sdp-meta">
                     <strong>${picked ? "✓ " : ""}${e.isBench ? "[RES] " : ""}${escapeHtml(e.role)} · ${escapeHtml(e.player.name)}</strong>
-                    <small style="color:${cond < 55 ? "#fca5a5" : "#93c5fd"};">Energia ${cond}%${inj ? " · DM" : ""}</small>
+                    <small style="color:${cond < 60 ? "#fca5a5" : "#93c5fd"};">Energia ${cond}%${inj ? " · DM" : ""}</small>
                   </div>
                 </button>
               `;
@@ -7515,7 +8284,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
               <img class="ssc-avatar" src="${getPlayerFormSprite(pl, entry.role)}" alt="" />
               <div class="ssc-info">
                 <strong>${entry.isBench ? "[RES] " : ""}${escapeHtml(entry.role)} · ${escapeHtml(pl.name)}</strong>
-                <small style="color:${cond < 55 || inj ? "#fca5a5" : "#93c5fd"};">Energia ${cond}%${inj}</small>
+                <small style="color:${cond < 60 || inj ? "#fca5a5" : "#93c5fd"};">Energia ${cond}%${inj}</small>
               </div>
             </div>
           </div>
@@ -8317,12 +9086,47 @@ function startStoryPreseasonFriendly(clubIdx) {
   runLiveMatchSimulation(friendlyIdx);
 }
 
+function startStoryInSeasonFriendly(clubIdx) {
+  const sr = state.storyRun;
+  const t = state.tournament;
+  if (!sr || !t || !t.prep) return;
+  const mgr = ensureStoryManagerDayState(t, sr);
+  if (!mgr || mgr.friendlyDoneThisCycle) return;
+  const clubs = typeof ensureStoryFriendlyClubs === "function" ? ensureStoryFriendlyClubs(sr) : [];
+  const club = clubs[Number(clubIdx)];
+  if (!club) return;
+  if (typeof ensureHealthyStoryStartingXI === "function") ensureHealthyStoryStartingXI();
+
+  mgr.friendlyDoneThisCycle = true;
+  mgr.activeLoc = null;
+  mgr.subLoc = null;
+  mgr.lastActionResult = null;
+  t._savedPrepBeforeFriendly = t.prep;
+  t._savedStageIdxBeforeFriendly = typeof t.stageIndex === "number" ? t.stageIndex : 0;
+
+  t.stages = (t.stages || []).filter((s) => !s.isStoryFriendly);
+  const oppLvl = Math.max(1, Math.round((sr.league?.roundIndex || 0) / 2) + 1);
+  const friendlyStage = createTournamentStage({
+    stageName: `Amistoso 11×11 vs ${club.name}`,
+    oppTeam: club,
+    competition: "FRIENDLY",
+    oppBuffPct: 0,
+    oppLevel: oppLvl,
+    isStoryFriendly: true,
+    allowDraw: true
+  });
+  t.stages.push(friendlyStage);
+  const friendlyIdx = t.stages.length - 1;
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  runLiveMatchSimulation(friendlyIdx);
+}
+
 function finalizeStoryFriendlyMatch(st) {
   if (!st || !st.isStoryFriendly || st._friendlyRecorded) return;
   st._friendlyRecorded = true;
-  if (state.tournament) state.tournament.storyNextMatchPrepBonus = null;
   const sr = state.storyRun;
   const pre = sr?.preseason;
+  if (pre && state.tournament) state.tournament.storyNextMatchPrepBonus = null;
   const rawPlayerStats = Object.values(st.pitch?.stats?.playerStats || {});
   const gkSavesFallback = Number(st.pitch?.stats?.userSaves) || 0;
   const ratings = rawPlayerStats.map((ps) => {
@@ -8380,8 +9184,8 @@ function finalizeStoryFriendlyMatch(st) {
     if (bp && typeof gainPlayerXp === "function") gainPlayerXp(bp, Math.round(bonusXp * 0.5), bp.pos || "MF");
   });
   tickStoryInjuriesAfterMatch(st);
-  if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(-24);
-  const energyAfter = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : Math.max(0, energyBefore - 24));
+  if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
+  const energyAfter = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : energyBefore);
   const chemAfter = Math.round(typeof calcSquadStats === "function" ? (calcSquadStats()?.chem || chemBefore) : chemBefore);
   const sectorAfter = computeStorySectorAvg(null);
 
@@ -8401,7 +9205,7 @@ function finalizeStoryFriendlyMatch(st) {
       day,
       badge: `AMISTOSO · ${st.userScore || 0}×${st.oppScore || 0}`,
       title: `Amistoso vs ${st.oppTeam?.name || "Convidado"} (${st.userScore || 0}×${st.oppScore || 0})`,
-      subtitle: `+1 Status em todo o XI, +5% Química e +${bonusXp} XP (${Math.round(bonusXp * 0.5)} XP para reservas).${levelUpCount > 0 ? ` ${levelUpCount} jogador(es) subiram de nível!` : ""}`,
+      subtitle: `+1 Status em todo o XI, +2% Química e +${bonusXp} XP (${Math.round(bonusXp * 0.5)} XP para reservas).${levelUpCount > 0 ? ` ${levelUpCount} jogador(es) subiram de nível!` : ""}`,
       focusSectorLabel: "Média Geral do XI",
       sectorBefore,
       sectorAfter,
@@ -8418,9 +9222,19 @@ function finalizeStoryFriendlyMatch(st) {
     pre.viewPhase = "REPORT";
     pre.pickingFriendly = false;
     pre.log.unshift(
-      `Dia ${day}: Amistoso ${st.userScore}×${st.oppScore} ${st.oppTeam?.name} (+1 Status geral, +5% Quím, +${bonusXp} XP, -24% Energia).`
+      `Dia ${day}: Amistoso ${st.userScore}×${st.oppScore} ${st.oppTeam?.name} (+1 Status geral, +2% Quím, +${bonusXp} XP).`
     );
     if (pre.log.length > 12) pre.log = pre.log.slice(0, 12);
+  } else {
+    const mgrSaved = state.tournament?._savedPrepBeforeFriendly?.storyMgr;
+    if (mgrSaved) {
+      const resMsg = `Amistoso 11×11: ${st.userScore || 0}×${st.oppScore || 0} ${st.oppTeam?.name || "Convidado"} (+1 Status em campo, +2% Quím, +${bonusXp} XP${levelUpCount > 0 ? `, ${levelUpCount} lvl up` : ""}).`;
+      mgrSaved.lastResultMsg = resMsg;
+      if (Array.isArray(mgrSaved.log)) {
+        mgrSaved.log.unshift(resMsg);
+        if (mgrSaved.log.length > 8) mgrSaved.log = mgrSaved.log.slice(0, 8);
+      }
+    }
   }
 }
 
@@ -10484,29 +11298,47 @@ function getStoryFreeAgent5v5Candidates() {
   if (!idx) return null;
 
   const takenKeys = getAllOccupiedStoryPlayerKeys(sr);
-
-  const hydrated = [];
-  (sr.freeAgentPool || []).forEach((fa) => {
-    const p = idx.byId.get(String(fa.id));
-    if (!p) return;
+  const candMap = new Map();
+  const pushCand = (p, sourceLabel, isScout = false) => {
+    if (!p || (Number(p.ovr) || 0) < 80) return;
     const key = normalizeStoryPlayerKey(p);
     if (!key || takenKeys.has(key)) return;
-    hydrated.push({
-      player: p,
-      role: p.pos || fa.role || "MF",
-      teamId: "free_agent",
-      teamName: "Agente Livre (Sem Clube)",
-      emblem: UI.campinhoBg || UI.ffLogo || ""
+    const prev = candMap.get(key);
+    if (!prev || (Number(p.ovr) || 0) > (Number(prev.player?.ovr) || 0) || (isScout && !prev.player?._isGameScout)) {
+      const playerCopy = isScout && !p._isGameScout ? { ...p, _isGameScout: true } : p;
+      candMap.set(key, {
+        player: playerCopy,
+        role: playerCopy.pos || "MF",
+        teamId: "free_agent",
+        teamName: isScout || playerCopy._isGameScout ? "Scout Livre (Inazuma)" : (sourceLabel || "Agente Livre (Sem Clube)"),
+        emblem: UI.campinhoBg || UI.ffLogo || ""
+      });
+    }
+  };
+
+  (typeof STORY_GAME_SCOUTS !== "undefined" ? STORY_GAME_SCOUTS : []).forEach((sc) => {
+    pushCand(sc, "Scout Livre (Inazuma)", true);
+  });
+
+  (sr.freeAgentPool || []).forEach((fa) => {
+    const p = idx.byId.get(String(fa.id)) || (typeof STORY_GAME_SCOUTS !== "undefined" ? STORY_GAME_SCOUTS.find((x) => String(x.id) === String(fa.id)) : null);
+    if (p) pushCand(p, fa.sourceTeamName || "Agente Livre (Sem Clube)", Boolean(fa.isGameScout || p._isGameScout));
+  });
+
+  (DB.teams || []).forEach((tm) => {
+    (tm?.players || []).forEach((p) => {
+      pushCand(p, "Agente Livre (Sem Clube)", false);
     });
   });
 
-  if (hydrated.length >= 10) return hydrated;
+  const hydrated = [...candMap.values()];
+  if (hydrated.length >= 8) return hydrated;
 
-  // Fallback seguro sem repetir ninguém de nenhum clube nem dispensados
+  // Fallback seguro apenas se restarem pouquíssimos atletas 80+ livres
   (DB.teams || []).forEach((tm) => {
     (tm.players || []).forEach((p) => {
       const key = normalizeStoryPlayerKey(p);
-      if (key && !takenKeys.has(key)) {
+      if (key && !takenKeys.has(key) && !candMap.has(key)) {
         takenKeys.add(key);
         hydrated.push({
           player: p,
@@ -10834,8 +11666,10 @@ function ensureStoryInaNewsStyles() {
     }
     .inanews-v2-radar-tag.is-keshin { background:rgba(120,53,15,0.55); border-color:rgba(250,204,21,0.65); color:#fef08a; }
     .inanews-v2-radar-tag.is-evo { background:rgba(20,83,45,0.55); border-color:rgba(74,222,128,0.6); color:#bbf7d0; }
+    .inanews-v2-radar-tag.is-transfer { background:rgba(14,116,144,0.58); border-color:rgba(56,189,248,0.7); color:#e0f2fe; }
     .inanews-v2-radar-tag img { width:13px; height:13px; object-fit:contain; }
     .inanews-v2-radar-crest { width:18px; height:18px; object-fit:contain; flex-shrink:0; }
+    .inanews-v2-radar-avatar { width:24px; height:24px; border-radius:6px; object-fit:cover; object-position:top center; flex-shrink:0; border:1px solid rgba(56,189,248,0.45); background:rgba(15,23,42,0.85); }
     .inanews-v2-bestxi-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(145px, 1fr)); gap:7px; }
     .inanews-v2-xi-card {
       display:flex; align-items:center; gap:7px; padding:7px 8px; border-radius:9px;
@@ -10931,8 +11765,11 @@ function resolveStoryPlayerPortrait(playerId, playerName, role, sr, playerIdx) {
   if (!found && playerIdx?.byName && pNorm) {
     found = playerIdx.byName.get(pNorm) || null;
   }
+  if (!found && typeof STORY_GAME_SCOUTS !== "undefined") {
+    found = STORY_GAME_SCOUTS.find((sc) => (pid && String(sc.id) === pid) || (pNorm && String(sc.name || "").trim().toLowerCase() === pNorm)) || null;
+  }
   if (found) {
-    return typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(found, role || found.pos || "MF") : (found.sprite || "");
+    return typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(found, role || found.pos || "MF") : (found.sprite || found.spriteUrl || "");
   }
   return UI.captain || UI.ffLogo || "";
 }
@@ -11101,19 +11938,24 @@ function buildStoryNewsModalBodyHTML(sr) {
     <div>
       <div class="inanews-v2-section-title">
         ${UI.manualSkill ? `<img src="${UI.manualSkill}" alt="" />` : ""}
-        <span>Radar da Liga Viva</span>
+        <span>Radar &amp; Mercado da Liga Viva</span>
       </div>
       <div class="inanews-v2-radar-list">
         ${iss.radar.map((r) => {
-          const kind = r.kind || (String(r.detail || "").includes("Incorpora") ? "KESHIN" : String(r.detail || "").includes("evoluiu") ? "EVO" : "CONTENDER");
-          const badgeCls = kind === "KESHIN" ? "is-keshin" : kind === "EVO" ? "is-evo" : "";
+          const kind = r.kind || (String(r.detail || "").includes("Incorpora") ? "KESHIN" : String(r.detail || "").includes("evoluiu") ? "EVO" : String(r.detail || "").includes("assinou") ? "TRANSFER" : "CONTENDER");
+          const badgeCls = kind === "KESHIN" ? "is-keshin" : kind === "EVO" ? "is-evo" : kind === "TRANSFER" ? "is-transfer" : "";
           const badgeIco = kind === "KESHIN"
             ? ((r.keshinIconKey && UI[r.keshinIconKey]) || UI.keshinIcon || "")
             : kind === "EVO"
             ? (UI.manualSkill || UI.iconSpecialTrainVR || "")
+            : kind === "TRANSFER"
+            ? (UI.iconBattleVR || UI.captain || UI.ffLogo || "")
             : (UI.captain || UI.ffLogo || "");
-          const badgeLbl = kind === "KESHIN" ? "KESHIN" : kind === "EVO" ? "EVO" : "DESTAQUE";
+          const badgeLbl = kind === "KESHIN" ? "KESHIN" : kind === "EVO" ? "EVO" : kind === "TRANSFER" ? "MERCADO" : "DESTAQUE";
           const cCrest = resolveStoryClubCrest(r.clubId, r.clubName, sr);
+          const pSpr = kind === "TRANSFER"
+            ? (r.playerSprite || resolveStoryPlayerPortrait(r.playerId, r.playerName, r.role, sr, playerIdx))
+            : "";
           return `
             <div class="inanews-v2-radar-row">
               <span class="inanews-v2-radar-tag ${badgeCls}">
@@ -11121,6 +11963,7 @@ function buildStoryNewsModalBodyHTML(sr) {
                 <span>${badgeLbl}</span>
               </span>
               ${cCrest ? `<img class="inanews-v2-radar-crest" src="${cCrest}" alt="" />` : ""}
+              ${pSpr ? `<img class="inanews-v2-radar-avatar" src="${pSpr}" alt="${escapeHtmlAttr(r.playerName || "")}" />` : ""}
               <div style="min-width:0; flex:1; line-height:1.35;">
                 <strong>${escapeHtml(r.clubName || "Clube")}</strong> · <strong>${escapeHtml(r.playerName || "Elenco")}</strong> ${escapeHtml(r.detail || "")}
               </div>
@@ -11896,6 +12739,7 @@ function startNextStorySeason(sr = state.storyRun) {
   sr.phase = "SERIE_A";
   sr.cwc = null;
   sr.playoffs = null;
+  if (typeof ensureStoryFriendlyClubs === "function") ensureStoryFriendlyClubs(sr);
   sr.cup = buildStoryInazumaCup(sr);
   sr.calendar = buildStorySeasonCalendarSchedule(sr);
   sr.calendarDay = 1;
@@ -12259,6 +13103,7 @@ function serializeStoryRunForSave(sr) {
     leagueFullNames: Array.isArray(sr.leagueFullNames) ? [...sr.leagueFullNames] : [],
     usedEmblemFamilies: Array.isArray(sr.usedEmblemFamilies) ? [...sr.usedEmblemFamilies] : [],
     freeAgentPool: Array.isArray(sr.freeAgentPool) ? [...sr.freeAgentPool] : [],
+    friendlyClubs: Array.isArray(sr.friendlyClubs) ? sr.friendlyClubs.map(serializeLivingTeamForSave) : [],
     bench: serializedBench,
     newsIssues: Array.isArray(sr.newsIssues) ? sr.newsIssues.slice(0, 12) : [],
     unreadNews: Number(sr.unreadNews) || 0,
@@ -12266,12 +13111,35 @@ function serializeStoryRunForSave(sr) {
     preseason: serializePreseasonForSave(sr.preseason),
     cup: sr.cup
       ? {
+          hasGroupStage: Boolean(sr.cup.hasGroupStage),
+          phase: sr.cup.phase || (sr.cup.hasGroupStage ? ((sr.cup.roundIdx || 0) < 3 ? "GROUPS" : "KNOCKOUT") : "KNOCKOUT"),
           active: Boolean(sr.cup.active),
           userEliminated: Boolean(sr.cup.userEliminated),
           userChampion: Boolean(sr.cup.userChampion),
           roundIdx: Number(sr.cup.roundIdx) || 0,
           roundNames: Array.isArray(sr.cup.roundNames) ? [...sr.cup.roundNames] : [],
+          groups: Array.isArray(sr.cup.groups)
+            ? sr.cup.groups.map((g) => ({
+                name: g?.name || "",
+                teams: (g?.teams || []).map((tm) => ({
+                  id: tm.id,
+                  name: tm.name,
+                  isUser: Boolean(tm.isUser),
+                  division: tm.division || "",
+                  pts: Number(tm.pts) || 0,
+                  p: Number(tm.p) || 0,
+                  w: Number(tm.w) || 0,
+                  d: Number(tm.d) || 0,
+                  l: Number(tm.l) || 0,
+                  gf: Number(tm.gf) || 0,
+                  ga: Number(tm.ga) || 0,
+                  gd: Number(tm.gd) || 0
+                })),
+                schedule: (g?.schedule || []).map((rnd) => (rnd || []).map((m) => ({ ...m })))
+              }))
+            : [],
           rounds: (sr.cup.rounds || []).map((rnd) => (rnd || []).map(serializeTie)),
+          qualifiedIds: Array.isArray(sr.cup.qualifiedIds) ? [...sr.cup.qualifiedIds] : [],
           champion: serializeTeamRef(sr.cup.champion)
         }
       : null,
@@ -12572,6 +13440,9 @@ function deserializeStoryRunFromSave(raw) {
     serieB: division === "SERIE_B" ? league : divSerieB
   };
 
+  const friendlyClubs = Array.isArray(raw.friendlyClubs)
+    ? raw.friendlyClubs.map((fc) => deserializeLivingTeamFromSave(fc, idxMap)).filter(Boolean)
+    : [];
   const preseason = raw.preseason
     ? {
         ...raw.preseason,
@@ -12649,6 +13520,7 @@ function deserializeStoryRunFromSave(raw) {
     leagueFullNames: Array.isArray(raw.leagueFullNames) ? [...raw.leagueFullNames] : [],
     usedEmblemFamilies: Array.isArray(raw.usedEmblemFamilies) ? [...raw.usedEmblemFamilies] : [],
     freeAgentPool: Array.isArray(raw.freeAgentPool) ? [...raw.freeAgentPool] : [],
+    friendlyClubs,
     bench,
     newsIssues,
     unreadNews: Number(raw.unreadNews) || 0,
@@ -12661,6 +13533,8 @@ function deserializeStoryRunFromSave(raw) {
     league
   };
 
+  if (out.cup && !out.cup.playerStats) out.cup.playerStats = {};
+
   // Re-hidrata escudos nas refs da Copa Inazuma e Playoffs
   const rehydrateRefEmblem = (ref) => {
     if (!ref || ref.isUser) {
@@ -12670,6 +13544,7 @@ function deserializeStoryRunFromSave(raw) {
     const full = findFullStoryClubById(out, ref.id);
     if (full?.emblem) ref.emblem = full.emblem;
   };
+  (out.cup?.groups || []).forEach((g) => (g?.teams || []).forEach(rehydrateRefEmblem));
   (out.cup?.rounds || []).forEach((rnd) => (rnd || []).forEach((m) => { rehydrateRefEmblem(m?.a); rehydrateRefEmblem(m?.b); rehydrateRefEmblem(m?.winner); }));
   if (out.cup?.champion) rehydrateRefEmblem(out.cup.champion);
   (out.playoffs?.semis || []).forEach((m) => { rehydrateRefEmblem(m?.a); rehydrateRefEmblem(m?.b); rehydrateRefEmblem(m?.winner); });

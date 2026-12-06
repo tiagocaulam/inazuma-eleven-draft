@@ -15287,6 +15287,7 @@ body.phase-menu .screen-card,
 @media (max-width: 720px) {
   .story-preseason-actions-grid,
   .story-friendly-grid,
+  .story-cup-groups-grid,
   .cwc-groups-grid,
   .cwc-ko-strip,
   .story-live-starter-grid {
@@ -16001,6 +16002,141 @@ body.phase-menu .screen-card,
   font-size: 0.62rem;
   color: #facc15;
   margin-top: 2px;
+}
+
+.story-cup-groups-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.story-cup-group-card {
+  background: rgba(10, 18, 38, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.story-cup-group-card.has-user {
+  border-color: rgba(250, 204, 21, 0.72);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.14);
+}
+
+.scg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.73rem;
+  font-weight: 900;
+  color: #fde047;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(71, 85, 105, 0.45);
+}
+
+.scg-sub {
+  font-size: 0.61rem;
+  font-weight: 800;
+  color: #93c5fd;
+  text-transform: none;
+}
+
+.scg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.68rem;
+}
+
+.scg-table th {
+  text-align: center;
+  color: #94a3b8;
+  font-weight: 800;
+  padding: 2px 3px 4px;
+  font-size: 0.6rem;
+}
+
+.scg-table th.is-team {
+  text-align: left;
+}
+
+.scg-table td {
+  text-align: center;
+  padding: 3px 3px;
+  color: #cbd5e1;
+  border-top: 1px solid rgba(51, 65, 85, 0.4);
+}
+
+.scg-table td.is-team {
+  text-align: left;
+}
+
+.scg-team-cell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.scg-team-cell img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.scg-team-cell span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 112px;
+}
+
+.scg-div-pill {
+  font-size: 0.56rem;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.scg-div-pill.is-a {
+  background: rgba(250, 204, 21, 0.16);
+  color: #fde047;
+}
+
+.scg-div-pill.is-b {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+.scg-row.is-qual td {
+  color: #bbf7d0;
+}
+
+.scg-row.is-user td {
+  background: rgba(250, 204, 21, 0.1);
+  color: #fef08a;
+  font-weight: 900;
+}
+
+.scg-row.is-playoff-2nd td {
+  color: #bae6fd;
+}
+
+.story-cup-phase-title {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #93c5fd;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .story-career-cabinet {
@@ -17636,3 +17772,22 @@ body.phase-menu .screen-card,
   margin-top: 0;
   margin-bottom: 0;
 }
+
+/* InaNews Radar Mercado da Bola & Top CTA */
+.inanews-v2-radar-tag.is-transfer {
+  background: rgba(14, 116, 144, 0.58);
+  border-color: rgba(56, 189, 248, 0.7);
+  color: #e0f2fe;
+}
+
+.inanews-v2-radar-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  object-fit: cover;
+  object-position: top center;
+  flex-shrink: 0;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(15, 23, 42, 0.85);
+}
+

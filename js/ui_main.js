@@ -892,6 +892,14 @@ function renderTournamentScreen() {
           }
         });
       });
+      container.querySelectorAll("[data-story-mgr-friendly]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.getAttribute("data-story-mgr-friendly"));
+          if (!Number.isNaN(idx) && typeof startStoryInSeasonFriendly === "function") {
+            startStoryInSeasonFriendly(idx);
+          }
+        });
+      });
       container.querySelectorAll("[data-story-mgr-tactic]").forEach((btn) => {
         btn.addEventListener("click", () => {
           if (typeof executeStoryManagerAction === "function") {
@@ -1188,8 +1196,31 @@ function renderTournamentScreen() {
     bindTournamentBracketModalEvents(null);
     if (typeof bindStoryModalEvents === "function") bindStoryModalEvents(t);
 
+    container.querySelectorAll("#btn-prep-skip-matchday").forEach((skipBtn) => {
+      skipBtn.addEventListener("click", () => {
+        if (typeof skipStoryManagerToMatchDay === "function") {
+          skipStoryManagerToMatchDay();
+        }
+      });
+    });
+
+    container.querySelectorAll("#btn-prep-goto-matchday").forEach((gotoBtn) => {
+      gotoBtn.addEventListener("click", () => {
+        if (t.prep) {
+          t.prep.activeTab = "city";
+          t.prep.phase = "CHOOSE_LOC";
+        }
+        if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+        renderTournamentScreen();
+      });
+    });
+
     container.querySelectorAll("#btn-prep-proceed, [data-prep-proceed]").forEach((proceedBtn) => {
       proceedBtn.addEventListener("click", () => {
+        if (typeof isStoryMode === "function" && isStoryMode() && typeof isStoryManagerMatchDay === "function" && !isStoryManagerMatchDay(t, state.storyRun)) {
+          if (typeof skipStoryManagerToMatchDay === "function") skipStoryManagerToMatchDay();
+          return;
+        }
         const nextIdx = t.prep.nextStageIdx;
         t.prep = null;
         runLiveMatchSimulation(nextIdx);
@@ -1467,20 +1498,31 @@ function renderTournamentScreen() {
       const donePre = Boolean(pre && pre.dayIndex >= pre.maxDays);
       const actLeft = Number(pre?.actionsLeft ?? 0);
       const dayNum = Math.min(pre?.maxDays || 3, (pre?.dayIndex || 0) + 1);
-      const nextStepNote = donePre
-        ? "Pré-temporada concluída — hora da Série A!"
-        : actLeft > 0
-        ? `Dia ${dayNum}/${pre?.maxDays || 3} • ${actLeft} ${actLeft === 1 ? "ação restante" : "ações restantes"} hoje no mapa.`
-        : `Anoiteceu no Dia ${dayNum}/${pre?.maxDays || 3} — vá ao Dormitório para virar o dia!`;
-      const fResTxt = st.won ? "Vitória no Amistoso!" : st.isDraw ? "Empate no Amistoso!" : `Teste concluído vs ${st.oppTeam.name}`;
+      const fResTxt = !pre
+        ? (st.won ? "Vitória no Amistoso 11×11!" : st.isDraw ? "Empate no Amistoso 11×11!" : `Amistoso 11×11 concluído vs ${st.oppTeam.name}`)
+        : (st.won ? "Vitória no Amistoso!" : st.isDraw ? "Empate no Amistoso!" : `Teste concluído vs ${st.oppTeam.name}`);
+      const subTxt = !pre
+        ? `+1 Status em campo, +2% Entrosamento, +${st.oppTeam?.xpReward || 85} XP e notas 0–10 aplicados!`
+        : `+1 Status em campo, +2% Entrosamento, XP e notas 0–10 aplicados! ${
+            donePre
+              ? "Pré-temporada concluída — hora da Série A!"
+              : actLeft > 0
+              ? `Dia ${dayNum}/${pre?.maxDays || 3} • ${actLeft} ${actLeft === 1 ? "ação restante" : "ações restantes"} hoje no mapa.`
+              : `Anoiteceu no Dia ${dayNum}/${pre?.maxDays || 3} — vá ao Dormitório para virar o dia!`
+          }`;
+      const btnLbl = !pre
+        ? "Voltar ao Centro Técnico →"
+        : donePre
+        ? "Iniciar Série A (Rodada 1) →"
+        : "Voltar ao Mapa →";
       postMatchBarHTML = `
         <div class="match-finish-bar ${st.won ? "is-win" : st.isDraw ? "" : "is-loss"}">
           <div>
             <strong>${fResTxt}</strong>
-            <span>+2 Status em campo, +5% Entrosamento, XP e notas 0–10 aplicados! ${nextStepNote}</span>
+            <span>${subTxt}</span>
           </div>
           <button class="ie-cmd-btn ie-cmd-green" id="btn-continue-preseason">
-            <span>${donePre ? "Iniciar Série A (Rodada 1) →" : "Voltar ao Mapa →"}</span>
+            <span>${btnLbl}</span>
           </button>
         </div>
       `;
@@ -1516,13 +1558,31 @@ function renderTournamentScreen() {
       }
     } else if (st.isStoryCup) {
       const nextStage = t.stages[t.stageIndex + 1];
-      const cupResTxt = st.won ? "Classificado na Copa Inazuma!" : `Eliminado da Copa Inazuma por ${st.oppTeam.name}`;
+      const srCup = state.storyRun?.cup;
+      const isGroupCup = st.cupPhase === "GROUPS";
+      let cupResTxt = "";
+      if (isGroupCup) {
+        cupResTxt = st.won
+          ? "Vitória na Fase de Grupos da Copa Inazuma!"
+          : st.isDraw
+          ? "Empate na Fase de Grupos da Copa Inazuma!"
+          : `Derrota na Fase de Grupos para ${st.oppTeam.name}`;
+        if ((st.cupGroupRoundIdx || 0) >= 2 && srCup) {
+          cupResTxt += srCup.userEliminated
+            ? " · Eliminado nos Grupos"
+            : " · Classificado às Quartas de Final!";
+        }
+      } else if (srCup?.userChampion) {
+        cupResTxt = "🏆 CAMPEÃO DA COPA INAZUMA!";
+      } else {
+        cupResTxt = st.won ? "Classificado na Copa Inazuma!" : `Eliminado da Copa Inazuma por ${st.oppTeam.name}`;
+      }
       if (nextStage) {
         postMatchBarHTML = `
-          <div class="match-finish-bar ${st.won ? "is-win" : "is-loss"}">
+          <div class="match-finish-bar ${st.won ? "is-win" : st.isDraw ? "" : "is-loss"}">
             <div>
               <strong>${cupResTxt}</strong>
-              <span>Notas 0–10 e chaveamento da Copa Inazuma atualizados!</span>
+              <span>Notas 0–10 e tabela/chaveamento da Copa Inazuma atualizados!</span>
             </div>
             <button class="ie-cmd-btn ie-cmd-green" id="btn-next-round">
               <span>Preparar para ${nextStage.stageName} →</span>
@@ -1531,7 +1591,7 @@ function renderTournamentScreen() {
         `;
       } else {
         postMatchBarHTML = `
-          <div class="match-finish-bar ${st.won ? "is-win" : "is-loss"}">
+          <div class="match-finish-bar ${st.won || srCup?.userChampion ? "is-win" : "is-loss"}">
             <div>
               <strong>${cupResTxt}</strong>
               <span>Confira o balanço completo da temporada!</span>
@@ -2186,11 +2246,29 @@ function renderTournamentScreen() {
   if (contPreBtn) {
     contPreBtn.addEventListener("click", () => {
       t.stages = (t.stages || []).filter((s) => !s.isStoryFriendly);
-      t.stageIndex = 0;
       const pre = state.storyRun?.preseason;
       if (pre && pre.dayIndex >= pre.maxDays && typeof beginStorySerieAFromPreseason === "function") {
+        t.stageIndex = 0;
         beginStorySerieAFromPreseason();
+      } else if (!pre) {
+        if (typeof t._savedStageIdxBeforeFriendly === "number") {
+          t.stageIndex = t._savedStageIdxBeforeFriendly;
+        } else {
+          t.stageIndex = Math.max(0, Math.min(t.stageIndex || 0, Math.max(0, (t.stages?.length || 1) - 1)));
+        }
+        if (t._savedPrepBeforeFriendly) {
+          t.prep = t._savedPrepBeforeFriendly;
+        }
+        t._savedPrepBeforeFriendly = null;
+        t._savedStageIdxBeforeFriendly = null;
+        if (!t.prep && typeof openBetweenMatchPrep === "function") {
+          openBetweenMatchPrep(t.stageIndex);
+        } else {
+          if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+          renderMainScreen();
+        }
       } else {
+        t.stageIndex = 0;
         renderMainScreen();
       }
     });

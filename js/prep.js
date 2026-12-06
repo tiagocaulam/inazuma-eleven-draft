@@ -1435,10 +1435,16 @@ function buildStreet5v5Matchup() {
       });
     }
   }
-  const freeAgentCands =
+  const rawFreeAgentCands =
     isStory5v5 && typeof getStoryFreeAgent5v5Candidates === "function"
       ? getStoryFreeAgent5v5Candidates()
       : null;
+  const freeAgentCands = isStory5v5 && Array.isArray(rawFreeAgentCands)
+    ? (() => {
+        const eliteOnly = rawFreeAgentCands.filter((c) => (Number(c?.player?.ovr) || 0) >= 80);
+        return eliteOnly.length >= 5 ? eliteOnly : rawFreeAgentCands;
+      })()
+    : rawFreeAgentCands;
 
   const starCandidates = [];
   if (freeAgentCands && freeAgentCands.length >= 5) {
@@ -1454,10 +1460,10 @@ function buildStreet5v5Matchup() {
       DB.teams.forEach((t) => {
         t.players.forEach((p) => {
           const fn = normKey(p);
-          if (!usedOppIds.has(p.id) && fn && !usedFullNames.has(fn) && (isStory5v5 ? p.ovr >= 82 : p.ovr >= 87)) {
+          if (!usedOppIds.has(p.id) && fn && !usedFullNames.has(fn) && (isStory5v5 ? p.ovr >= 80 : p.ovr >= 87)) {
             starCandidates.push({
               player: p,
-              teamName: isStory5v5 ? "Agente Livre (Sem Clube)" : t.name,
+              teamName: isStory5v5 ? (p._isGameScout ? "Scout Livre (Inazuma)" : "Agente Livre (Sem Clube)") : t.name,
               teamId: isStory5v5 ? "free_agent" : t.id,
               emblem: isStory5v5 ? (UI.ffLogo || "") : t.emblem,
               role: p.pos
@@ -1500,19 +1506,33 @@ function buildStreet5v5Matchup() {
   }
 
   let starPlaced = false;
+  let pickedScoutCount = starRecruit?.player?._isGameScout ? 1 : 0;
+  let pickedSlotNum = 0;
   const pickOppByRole = (role) => {
+    pickedSlotNum++;
     if (starRecruit && !starPlaced && starRecruit.role === role) {
       starPlaced = true;
       return starRecruit;
     }
     const cands = [];
     if (freeAgentCands && freeAgentCands.length >= 5) {
+      const rolePool = [];
+      const flexPool = [];
       freeAgentCands.forEach((c) => {
         const fn = normKey(c.player);
-        if (!usedOppIds.has(c.player.id) && fn && !usedFullNames.has(fn) && c.role === role) {
-          cands.push(c);
+        if (!usedOppIds.has(c.player.id) && fn && !usedFullNames.has(fn)) {
+          const alts = Array.isArray(c.player?.altPositions) ? c.player.altPositions : [];
+          if (c.role === role) rolePool.push(c);
+          else if (alts.includes(role)) flexPool.push(c);
         }
       });
+      const basePool = rolePool.length > 0 ? rolePool : flexPool;
+      const wantScoutMix = pickedScoutCount < 2 || (pickedScoutCount < 3 && pickedSlotNum % 2 === 1);
+      if (isStory5v5 && wantScoutMix) {
+        const scoutMatches = basePool.filter((c) => c.player?._isGameScout);
+        if (scoutMatches.length > 0) cands.push(...scoutMatches);
+      }
+      if (cands.length === 0) cands.push(...basePool);
       if (cands.length === 0) {
         freeAgentCands.forEach((c) => {
           const fn = normKey(c.player);
@@ -1532,7 +1552,8 @@ function buildStreet5v5Matchup() {
         DB.teams.forEach((t) => {
           t.players.forEach((p) => {
             const fn = normKey(p);
-            if (!usedOppIds.has(p.id) && fn && !usedFullNames.has(fn) && p.pos === role && p.ovr >= 76 && p.ovr <= 89) {
+            const ovrOk = isStory5v5 ? (p.ovr || 0) >= 80 : (p.ovr >= 76 && p.ovr <= 89);
+            if (!usedOppIds.has(p.id) && fn && !usedFullNames.has(fn) && p.pos === role && ovrOk) {
               cands.push({
                 player: p,
                 teamName: isStory5v5 ? "Agente Livre (Sem Clube)" : t.name,
@@ -1549,7 +1570,7 @@ function buildStreet5v5Matchup() {
       DB.teams.forEach((t) => {
         t.players.forEach((p) => {
           const fn = normKey(p);
-          if (!usedOppIds.has(p.id) && fn && !usedFullNames.has(fn)) {
+          if (!usedOppIds.has(p.id) && fn && !usedFullNames.has(fn) && (!isStory5v5 || (p.ovr || 0) >= 80)) {
             cands.push({
               player: p,
               teamName: isStory5v5 ? "Agente Livre (Sem Clube)" : t.name,
@@ -1565,6 +1586,7 @@ function buildStreet5v5Matchup() {
       ? cands[Math.floor(Math.random() * cands.length)]
       : null;
     if (!picked) return null;
+    if (picked.player?._isGameScout) pickedScoutCount++;
     usedOppIds.add(picked.player.id);
     const pKey = normKey(picked.player);
     if (pKey) usedFullNames.add(pKey);
@@ -1742,7 +1764,7 @@ function openBetweenMatchPrep(nextStageIdx, opts = {}) {
   if (opts && opts.worldFullRest) {
     t.teamEnergy = 100;
     autoRestMsg = `${prepAssetIconHTML(UI.ffLogo, "")} Viagem para a Ilha Liocott: Energia do elenco restaurada para 100%!`;
-  } else if (nextStageIdx > 0) {
+  } else if (nextStageIdx > 0 && !(typeof isStoryMode === "function" && isStoryMode())) {
     const prevE = Math.round(getTeamEnergy());
     const recGain = 20 + (t.prepBonuses?.recoveryLvl || 0) * 5;
     const nextE = Math.round(adjustTeamEnergy(recGain));
@@ -4745,14 +4767,14 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors, ctx) => [
       mkSpontaneousMsg(actors, 2, `Atenção time: ${ctx.oppName} costuma acelerar muito no segundo tempo. Não vale queimar toda técnica no começo.`, "normal"),
-      mkSpontaneousMsg(actors, 0, `Verdade! Quando eu estiver em ${ctx.teamEnergy}% ou abaixo, precisamos trocar passes simples para recuperar fôlego sem perder a bola!`, "idea"),
+      mkSpontaneousMsg(actors, 0, `Verdade! Quando a perna pesar (${ctx.teamEnergy}% ou abaixo), precisamos rodar passes simples para poupar arranque e guardar técnicas pesadas!`, "idea"),
       mkSpontaneousMsg(actors, 1, `E guardar explosão para quando a defesa deles abrir no fim do jogo!`, "hype")
     ],
     (actors) => buildShuffledChatChoices(actors, {
       great: {
-        label: "Definir pausas com passe seguro para recuperar fôlego e atacar com inteligência",
+        label: "Definir pausas com passe seguro para economizar fôlego e atacar com inteligência",
         approachTag: "Ritmo Inteligente",
-        coachLine: `Time maduro controla o relógio com a bola! Circulam com calma para respirar e leiam cada brecha para não entregar posse boba!`,
+        coachLine: `Time maduro controla o relógio com a bola! Circulam com calma para evitar desgaste à toa e leiam cada brecha para não entregar posse boba!`,
         reactions: [
           { idx: 0, text: `Cabeça pensante do começo aos 90'!`, tone: "hype" },
           { idx: 1, text: `Aí chego inteiro na reta final para decidir!`, tone: "hype" },
@@ -5306,7 +5328,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: "Dosar para Esforço Médio + estilo Posse para economizar fôlego",
         approachTag: "Ritmo Inteligente",
         tacticsPatch: { intensity: "medium", style: "possession" },
-        coachLine: `Esforço Médio com estilo Posse! Circulando a bola recuperamos fôlego sem entregar campo para ${ctx.oppName}!`,
+        coachLine: `Esforço Médio com estilo Posse! Circulando a bola reduzimos o desgaste e controlamos o ritmo contra ${ctx.oppName}!`,
         reactions: [
           { idx: 0, text: `Perfeito! Fico inteiro para arrancar no 2º tempo!`, tone: "hype" },
           { idx: 1, text: `Posse controlada resolve os dois problemas.`, tone: "calm" }
@@ -8535,7 +8557,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
         approachTag: "Esforço: Baixo / +Respeito",
         tacticsPatch: { intensity: "low" },
         effects: { energyDelta: 10, respectDelta: 5, buffType: "LIGHT_LOCKER", note: "Elenco agradeceu o cuidado" },
-        coachLine: `Vocês têm razão. Vamos cadenciar o ritmo e recuperar fôlego agora!`,
+        coachLine: `Vocês têm razão. Vamos diminuir o ritmo para economizar fôlego e recuperar o elenco!`,
         reactions: [{ idx: 0, text: `Ufa!! Valeu por ouvir a gente, professor!`, tone: "hype" }]
       },
       {
@@ -8956,6 +8978,21 @@ const CHAT_FINDABLE_ITEMS = [
   { id: "lucky_amulet", title: "Talismã da Fortuna de Inazuma", roles: ["GK", "DF", "MF", "FW"], bonusPower: 20, spdBoost: 2, bonusStats: { tec: 4, fis: 3, vel: 2 }, iconKey: "itemBraceletFortune" }
 ];
 
+function applyChatEnergyDeltaSafe(delta) {
+  const d = Number(delta) || 0;
+  if (d === 0) return Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
+  if (typeof isStoryMode === "function" && isStoryMode() && typeof adjustPlayerCondition === "function") {
+    const sr = state.storyRun;
+    [...Object.values(state.squad || {}), ...(Array.isArray(sr?.bench) ? sr.bench : [])]
+      .filter(Boolean)
+      .forEach((p) => adjustPlayerCondition(p, d));
+    if (typeof syncTeamEnergyFromConditions === "function") {
+      return Math.round(syncTeamEnergyFromConditions());
+    }
+  }
+  return typeof adjustTeamEnergy === "function" ? Math.round(adjustTeamEnergy(d)) : 100;
+}
+
 function grantFoundItemFromChat(t, targetSlotId, preferredItemId = null) {
   const player = targetSlotId ? state.squad?.[targetSlotId] : null;
   if (!player) return null;
@@ -8963,6 +9000,20 @@ function grantFoundItemFromChat(t, targetSlotId, preferredItemId = null) {
   const role = slots.find((s) => s.id === targetSlotId)?.role || player.pos || "MF";
   if (!Array.isArray(player.equippedItems)) player.equippedItems = [];
   const ownedIds = new Set(player.equippedItems.map((it) => it.id));
+
+  if (typeof isStoryMode === "function" && isStoryMode() && typeof STORY_MGR_EQUIPMENT !== "undefined" && typeof applyStoryEquipmentItem === "function") {
+    let eq = preferredItemId ? STORY_MGR_EQUIPMENT.find((it) => it.id === preferredItemId && !ownedIds.has(it.id)) : null;
+    if (!eq) {
+      const rolePool = STORY_MGR_EQUIPMENT.filter((it) => !ownedIds.has(it.id) && it.roles.includes(role));
+      const pool = rolePool.length > 0 ? rolePool : STORY_MGR_EQUIPMENT.filter((it) => !ownedIds.has(it.id));
+      if (pool.length > 0) eq = pool[Math.floor(Math.random() * pool.length)];
+    }
+    if (eq && applyStoryEquipmentItem(player, eq)) {
+      return { kind: "ITEM", title: eq.title, playerName: player.name, powerGain: 0, gainLabel: eq.desc };
+    }
+    if (typeof gainPlayerXp === "function") gainPlayerXp(player, 35, role);
+    return { kind: "KIT", title: "Kit de Treino Secreto", playerName: player.name, powerGain: 0, gainLabel: "+35 XP" };
+  }
 
   let itemDef = preferredItemId ? CHAT_FINDABLE_ITEMS.find((it) => it.id === preferredItemId && !ownedIds.has(it.id)) : null;
   if (!itemDef) {
@@ -10144,21 +10195,26 @@ function finalizeAutonomousTeamChat(chatId, skipRender = false) {
       }
     }
   }
-  if (xpAmt > 0) {
+  const isStoryChat = typeof isStoryMode === "function" && isStoryMode();
+  let effectiveXpAmt = xpAmt;
+  if (isStoryChat && pwrDelta > 0) {
+    effectiveXpAmt += Math.round(pwrDelta * 4);
+  }
+  if (effectiveXpAmt > 0) {
     selectedIds.forEach((sid) => {
       const p = state.squad[sid];
-      if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, xpAmt, slotsMap[sid]?.role || "MF");
+      if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, effectiveXpAmt, slotsMap[sid]?.role || "MF");
     });
-    t.prepBonuses.xp = (t.prepBonuses.xp || 0) + xpAmt;
+    t.prepBonuses.xp = (t.prepBonuses.xp || 0) + effectiveXpAmt;
   }
   if (chemDelta !== 0) {
     t.prepBonuses.chem = Math.max(-10, (t.prepBonuses.chem || 0) + chemDelta);
   }
-  if (pwrDelta !== 0) {
+  if (!isStoryChat && pwrDelta !== 0) {
     t.prepBonuses.power = (t.prepBonuses.power || 0) + pwrDelta;
   }
-  if (energyDelta !== 0 && typeof adjustTeamEnergy === "function") {
-    adjustTeamEnergy(energyDelta);
+  if (energyDelta !== 0) {
+    applyChatEnergyDeltaSafe(energyDelta);
   }
 
   let foundItem = null;
@@ -10172,7 +10228,8 @@ function finalizeAutonomousTeamChat(chatId, skipRender = false) {
     const targetSlot = selectedIds[targetIdx] || selectedIds[0];
     foundItem = grantFoundItemFromChat(t, targetSlot, out.itemId || null);
     if (foundItem) {
-      autoDetails.push(`🎁 <strong>${foundItem.playerName}</strong> equipou <strong>${foundItem.title}</strong> (+${foundItem.powerGain} Poder)`);
+      const itemGainTxt = isStoryChat ? (foundItem.gainLabel || foundItem.title) : `+${foundItem.powerGain} Poder`;
+      autoDetails.push(`🎁 <strong>${foundItem.playerName}</strong> equipou <strong>${foundItem.title}</strong> (${itemGainTxt})`);
       chat.messages.push({
         senderIdx: -2,
         speakerRole: "SYSTEM",
@@ -10181,7 +10238,7 @@ function finalizeAutonomousTeamChat(chatId, skipRender = false) {
         roleTag: "Item",
         tone: "system",
         time: formatChatTimestamp(baseT, chat.messages.length),
-        text: `🎁 ${foundItem.playerName} encontrou e equipou 【${foundItem.title}】 (+${foundItem.powerGain} Poder)!`
+        text: `🎁 ${foundItem.playerName} encontrou e equipou 【${foundItem.title}】 (${itemGainTxt})!`
       });
     }
   }
@@ -10211,8 +10268,17 @@ function finalizeAutonomousTeamChat(chatId, skipRender = false) {
       }
     }
     if (!learnedCoop.learned) {
-      t.prepBonuses.power = (t.prepBonuses.power || 0) + 10;
-      autoChips.push(`<span class="b-pwr">+10 Poder Combinado</span>`);
+      if (isStoryChat) {
+        selectedIds.forEach((sid) => {
+          const p = state.squad[sid];
+          if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, 40, slotsMap[sid]?.role || "MF");
+        });
+        t.prepBonuses.xp = (t.prepBonuses.xp || 0) + 40;
+        autoChips.push(`<span class="b-lvl">+40 XP Coletivo</span>`);
+      } else {
+        t.prepBonuses.power = (t.prepBonuses.power || 0) + 10;
+        autoChips.push(`<span class="b-pwr">+10 Poder Combinado</span>`);
+      }
       autoDetails.push(`🔥 Sintonia refinada nos bastidores.`);
     }
   }
@@ -10263,8 +10329,8 @@ function finalizeAutonomousTeamChat(chatId, skipRender = false) {
   else if (affPts < 0) autoChips.push(`<span style="color:#fca5a5;">${affPts} Sintonia</span>`);
   if (chemDelta > 0) autoChips.push(`<span class="b-chem">+${chemDelta}% Química</span>`);
   else if (chemDelta < 0) autoChips.push(`<span style="color:#fca5a5;">${chemDelta}% Química</span>`);
-  if (pwrDelta > 0) autoChips.push(`<span class="b-pwr">+${pwrDelta} Poder</span>`);
-  if (xpAmt > 0) autoChips.push(`<span class="b-lvl">+${xpAmt} XP</span>`);
+  if (!isStoryChat && pwrDelta > 0) autoChips.push(`<span class="b-pwr">+${pwrDelta} Poder</span>`);
+  if (effectiveXpAmt > 0) autoChips.push(`<span class="b-lvl">+${effectiveXpAmt} XP</span>`);
   if (energyDelta > 0) autoChips.push(`<span class="b-chem">+${energyDelta}% Energia</span>`);
   else if (energyDelta < 0) autoChips.push(`<span style="color:#fca5a5;">${energyDelta}% Energia</span>`);
 
@@ -10529,24 +10595,29 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
     }
   }
 
-  if (xpAmt > 0) {
+  const isStoryChat = typeof isStoryMode === "function" && isStoryMode();
+  let effectiveXpAmt = xpAmt;
+  if (isStoryChat && pwrDelta > 0) {
+    effectiveXpAmt += Math.round(pwrDelta * 4);
+  }
+  if (effectiveXpAmt > 0) {
     selectedIds.forEach((sid) => {
       const p = state.squad[sid];
       const role = slotsMap[sid]?.role || "MF";
       if (p && typeof gainPlayerXp === "function") {
-        gainPlayerXp(p, xpAmt, role);
+        gainPlayerXp(p, effectiveXpAmt, role);
       }
     });
-    t.prepBonuses.xp += xpAmt;
+    t.prepBonuses.xp += effectiveXpAmt;
   }
   if (chemDelta !== 0) {
     t.prepBonuses.chem = Math.max(-10, (t.prepBonuses.chem || 0) + chemDelta);
   }
-  if (pwrDelta !== 0) {
+  if (!isStoryChat && pwrDelta !== 0) {
     t.prepBonuses.power = (t.prepBonuses.power || 0) + pwrDelta;
   }
-  if (energyDelta !== 0 && typeof adjustTeamEnergy === "function") {
-    adjustTeamEnergy(energyDelta);
+  if (energyDelta !== 0) {
+    applyChatEnergyDeltaSafe(energyDelta);
   }
 
   let learnedCoop = { learned: false, move: null, cat: null, tier: null, recipientNames: [], newlyAddedNames: [] };
@@ -10679,8 +10750,17 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
         detailRows.push(`⚡ Nova Técnica (${tierTxt}): <strong>${learnedCoop.move}</strong>`);
       }
     } else if (quality === "GREAT") {
-      t.prepBonuses.power = (t.prepBonuses.power || 0) + 6;
-      statChips.push(`<span class="b-pwr">+6 Poder Combinado</span>`);
+      if (isStoryChat) {
+        selectedIds.forEach((sid) => {
+          const p = state.squad[sid];
+          if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, 25, slotsMap[sid]?.role || "MF");
+        });
+        t.prepBonuses.xp += 25;
+        statChips.push(`<span class="b-lvl">+25 XP Coletivo</span>`);
+      } else {
+        t.prepBonuses.power = (t.prepBonuses.power || 0) + 6;
+        statChips.push(`<span class="b-pwr">+6 Poder Combinado</span>`);
+      }
       detailRows.push(`🔥 Jogada lapidada nos bastidores.`);
     }
   }
@@ -10706,7 +10786,7 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
     };
     if (chat.category === "ELOGIO") {
       const prevE = typeof getTeamEnergy === "function" ? Math.round(getTeamEnergy()) : 80;
-      const nextE = typeof adjustTeamEnergy === "function" ? Math.round(adjustTeamEnergy(6)) : prevE;
+      const nextE = applyChatEnergyDeltaSafe(6);
       statChips.push(`<span class="b-chem">+6% Energia</span>`);
       detailRows.push(`🔋 Energia do time: ${prevE}% ➔ ${nextE}%`);
     }
@@ -10716,9 +10796,9 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
       detailRows.push(`✨ Buff ativo: <strong>${grantedBuff.label}</strong>`);
     }
   } else if (quality === "POOR") {
-    if (chat.category === "CRIAR_TECNICA" && typeof getTeamEnergy === "function" && typeof adjustTeamEnergy === "function") {
+    if (chat.category === "CRIAR_TECNICA" && typeof getTeamEnergy === "function") {
       if (getTeamEnergy() > 14) {
-        adjustTeamEnergy(-4);
+        applyChatEnergyDeltaSafe(-4);
         statChips.push(`<span style="color:#fca5a5;">-4% Energia</span>`);
         detailRows.push(`<span style="color:#fca5a5;">😓 Desgaste forçado no treino extra.</span>`);
       }
@@ -10737,10 +10817,10 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
   const baseStatChips = [];
   if (affPts > 0) baseStatChips.push(`<span class="b-tech">+${affPts} Sintonia</span>`);
   else if (affPts < 0) baseStatChips.push(`<span style="color:#fca5a5;">${affPts} Sintonia</span>`);
-  if (xpAmt > 0) baseStatChips.push(`<span class="b-lvl">+${xpAmt} XP</span>`);
+  if (effectiveXpAmt > 0) baseStatChips.push(`<span class="b-lvl">+${effectiveXpAmt} XP</span>`);
   if (chemDelta > 0) baseStatChips.push(`<span class="b-chem">+${chemDelta}% Química</span>`);
   else if (chemDelta < 0) baseStatChips.push(`<span style="color:#fca5a5;">${chemDelta}% Química</span>`);
-  if (pwrDelta > 0) baseStatChips.push(`<span class="b-pwr">+${pwrDelta} Poder</span>`);
+  if (!isStoryChat && pwrDelta > 0) baseStatChips.push(`<span class="b-pwr">+${pwrDelta} Poder</span>`);
   if (energyDelta > 0) baseStatChips.push(`<span class="b-chem">+${energyDelta}% Energia</span>`);
   else if (energyDelta < 0) baseStatChips.push(`<span style="color:#fca5a5;">${energyDelta}% Energia</span>`);
 
@@ -10955,7 +11035,7 @@ function runStreet5v5Challenge() {
       let drinkMsg = "";
       if (won) {
         const prevE = Math.round(getTeamEnergy());
-        const nextE = Math.round(adjustTeamEnergy(15));
+        const nextE = applyChatEnergyDeltaSafe(15);
         drinkMsg = ` + <span class="b-chem">Bebida Energética (+15% Energia: ${prevE}% ➔ ${nextE}%)</span>`;
       }
 
@@ -11932,18 +12012,24 @@ function buildInaZapShellHTML(threads = [], activeChatId = null, t = state.tourn
         <div id="wpp-reply-drawer" class="wpp-reply-drawer${animFrom >= 0 ? " is-wpp-hidden" : ""}">
           ${(activeChat.choices || [])
             .map(
-              (ch, idx) => `
+              (ch, idx) => {
+                const rawTag = ch.approachTag || "Orientar";
+                const dispTag = (typeof isStoryMode === "function" && isStoryMode())
+                  ? rawTag.replace(/\+?\s*\d*\s*Poder/gi, "+XP")
+                  : rawTag;
+                return `
                 <button type="button" class="wpp-reply-option" data-chat-choice="${idx}" data-preview-line="${escapeHtmlAttr(ch.coachLine || ch.label)}">
                   <div class="wpp-reply-main">
                     <span class="wpp-reply-text">${ch.label}</span>
                     <span class="wpp-reply-tags">
                       ${ch.configTag ? `<span class="wpp-config-tag">${ch.configTag}</span>` : ""}
-                      <span class="wpp-approach-tag">${ch.approachTag || "Orientar"}</span>
+                      <span class="wpp-approach-tag">${dispTag}</span>
                     </span>
                   </div>
                   <span class="wpp-reply-arrow">${sendIconSVG}</span>
                 </button>
-              `
+              `;
+              }
             )
             .join("")}
         </div>
@@ -12209,8 +12295,18 @@ function buildBetweenMatchPrepHTML(t, stats) {
     const activeTab = prepTabs.some((tb) => tb.key === prep.activeTab) ? prep.activeTab : "city";
     prep.activeTab = activeTab;
 
-    const proceedCTA = isStory && isMatchDay && activeTab === "city"
-      ? ""
+    const proceedCTA = isStory
+      ? (!isMatchDay
+        ? `
+      <button type="button" class="ie-cmd-btn ie-cmd-gold game-tabs-cta-btn" id="btn-prep-skip-matchday">
+        <span>⏭ Simular até o Dia de Jogo</span>
+      </button>`
+        : activeTab !== "city"
+        ? `
+      <button type="button" class="ie-cmd-btn ie-cmd-green game-tabs-cta-btn" id="btn-prep-goto-matchday">
+        <span>Ir para Dia de Jogo →</span>
+      </button>`
+        : "")
       : `
       <button type="button" class="ie-cmd-btn ie-cmd-green game-tabs-cta-btn" id="btn-prep-proceed">
         <span>Ir para ${nextStage.stageName} →</span>
@@ -12992,11 +13088,24 @@ function buildBetweenMatchPrepHTML(t, stats) {
                 const entersNightNow = !prep.lastActionWasFreeRest && !prep.restUsedThisRound && (prep.eventsRemaining === 1 || cantAffordMoreCity);
                 const hasMoreDayActions = prep.lastActionWasFreeRest ? (prep.eventsRemaining > 0 && !cantAffordMoreCity) : (prep.eventsRemaining > 1 && !cantAffordMoreCity);
                 const isStoryDone = typeof isStoryMode === "function" && isStoryMode();
-                if (isStoryDone && typeof isStoryManagerMatchDay === "function" && !isStoryManagerMatchDay(t, state.storyRun)) {
+                if (isStoryDone) {
+                  if (typeof isStoryManagerMatchDay === "function" && !isStoryManagerMatchDay(t, state.storyRun)) {
+                    return `
+                ${doneChatBtn}
+                <button type="button" class="ie-cmd-btn ie-cmd-gold" id="btn-prep-skip-matchday">
+                  <span>⏭ Simular até o Dia de Jogo</span>
+                </button>
+                <button type="button" class="ie-cmd-btn ie-cmd-gold" id="btn-prep-second-event">
+                  <span>Voltar ao Centro Técnico →</span>
+                </button>`;
+                  }
                   return `
                 ${doneChatBtn}
-                <button class="ie-cmd-btn ie-cmd-gold" id="btn-prep-second-event">
-                  <span>Voltar ao Mapa de Inazuma →</span>
+                <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-prep-goto-matchday">
+                  <span>Ir para Dia de Jogo →</span>
+                </button>
+                <button type="button" class="ie-cmd-btn ie-cmd-gold" id="btn-prep-second-event" style="font-size:0.76rem; padding:7px 14px;">
+                  <span>Ajustar Escalação / Mapa</span>
                 </button>`;
                 }
                 if (hasMoreDayActions) {
