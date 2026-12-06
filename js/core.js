@@ -1471,6 +1471,42 @@ function isStoryMode() {
   return state.gameMode === "historia";
 }
 
+function isStoryBrasfootEnergyActive() {
+  return typeof isStoryMode === "function" && isStoryMode();
+}
+
+function getStaminaBandThresholds() {
+  if (isStoryBrasfootEnergyActive()) {
+    return {
+      green: 60,
+      red: 30,
+      chainMin: 35,
+      keshinActiveMin: 22,
+      keshinWakeMin: 28,
+      softTired: 32
+    };
+  }
+  return {
+    green: 70,
+    red: 45,
+    chainMin: 48,
+    keshinActiveMin: 35,
+    keshinWakeMin: 38,
+    softTired: 42
+  };
+}
+
+function getIntervalRechargeConfig(kind) {
+  const isStory = isStoryBrasfootEnergyActive();
+  if (kind === "EXTRA_TIME") {
+    return isStory ? { field: 6, gk: 5 } : { field: 30, gk: 40 };
+  }
+  if (kind === "ET_HALFTIME") {
+    return isStory ? { field: 4, gk: 3 } : { field: 18, gk: 25 };
+  }
+  return isStory ? { field: 6, gk: 4 } : { field: 35, gk: 45 };
+}
+
 function isBetaMode() {
   return true;
 }
@@ -2126,11 +2162,12 @@ function isHeavyHissatsu(move, list = null, idx = -1) {
 }
 
 function getEligibleMovesFromList(list, stamina) {
-  if (!Array.isArray(list) || list.length === 0 || stamina < 45) return [];
+  const th = getStaminaBandThresholds();
+  if (!Array.isArray(list) || list.length === 0 || stamina < th.red) return [];
   const usable = [];
   list.forEach((m, idx) => {
     const isSup = isHeavyHissatsu(m, list, idx);
-    if (stamina >= 70 || !isSup) {
+    if (stamina >= th.green || !isSup) {
       usable.push({ move: m, isHeavy: isSup });
     }
   });
@@ -2138,6 +2175,7 @@ function getEligibleMovesFromList(list, stamina) {
 }
 
 function getNodeLongShotMove(node) {
+  const isStory = isStoryBrasfootEnergyActive();
   const shList = node?.player?.moves?.SH || [];
   const usable = getEligibleMovesFromList(shList, node?.stamina ?? 0).filter((e) => LONG_SHOT_RX.test(e.move));
   if (usable.length === 0) return null;
@@ -2145,14 +2183,16 @@ function getNodeLongShotMove(node) {
   return {
     move: picked.move,
     isHeavy: picked.isHeavy,
-    cost: picked.isHeavy ? 24 : 16,
+    cost: isStory ? (picked.isHeavy ? 13 : 9) : (picked.isHeavy ? 24 : 16),
     duelBonus: picked.isHeavy ? 1.6 : 0.4
   };
 }
 
 function getNodeCounterShotMove(node) {
+  const isStory = isStoryBrasfootEnergyActive();
+  const th = getStaminaBandThresholds();
   const stamina = node?.stamina ?? 0;
-  if (stamina < 45) return null;
+  if (stamina < th.red) return null;
   const shUsable = getEligibleMovesFromList(node?.player?.moves?.SH || [], stamina).filter((e) =>
     COUNTER_SHOT_RX.test(e.move)
   );
@@ -2162,7 +2202,7 @@ function getNodeCounterShotMove(node) {
       move: picked.move,
       isShCounter: true,
       isHeavy: picked.isHeavy,
-      cost: picked.isHeavy ? 22 : 15,
+      cost: isStory ? (picked.isHeavy ? 12 : 8) : (picked.isHeavy ? 22 : 15),
       bonus: picked.isHeavy ? 2.8 : 1.9
     };
   }
@@ -2175,7 +2215,7 @@ function getNodeCounterShotMove(node) {
       move: picked.move,
       isShCounter: false,
       isHeavy: picked.isHeavy,
-      cost: picked.isHeavy ? 18 : 13,
+      cost: isStory ? (picked.isHeavy ? 10 : 7) : (picked.isHeavy ? 18 : 13),
       bonus: picked.isHeavy ? 1.5 : 0.8
     };
   }
@@ -2183,8 +2223,10 @@ function getNodeCounterShotMove(node) {
 }
 
 function getNodeChainShotMove(node) {
+  const isStory = isStoryBrasfootEnergyActive();
+  const th = getStaminaBandThresholds();
   const stamina = node?.stamina ?? 0;
-  if (stamina < 48) return null;
+  if (stamina < th.chainMin) return null;
   const usable = getEligibleMovesFromList(node?.player?.moves?.SH || [], stamina);
   if (usable.length === 0) return null;
   const canonical = usable.filter((e) => CHAIN_SHOT_RX.test(e.move));
@@ -2195,8 +2237,8 @@ function getNodeChainShotMove(node) {
     move: picked.move,
     isCanonicalChain,
     isHeavy: picked.isHeavy,
-    // Chain shot cansa um pouco mais o 2º jogador (+8 de desgaste sobre o custo base do chute)
-    cost: (picked.isHeavy ? 22 : 15) + 8,
+    // Chain shot cansa um pouco mais o 2º jogador (+4 no História / +8 no Draft sobre o custo base do chute)
+    cost: isStory ? ((picked.isHeavy ? 12 : 8) + 4) : ((picked.isHeavy ? 22 : 15) + 8),
     bonus: (picked.isHeavy ? 1.4 : 0) + (isCanonicalChain ? 1.8 : 0.4)
   };
 }
@@ -2209,15 +2251,21 @@ function pickPlayerMove(player, category) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-// Sistema de Energia em 3 faixas: Verde (>=70 todas), Amarela (45..69 sem fortes), Vermelha (<45 sem técnica!)
-// Keshin Ativa libera sua Hissatsu exclusiva enquanto houver fôlego (>= 28%)
+// Sistema de Energia em 3 faixas (Draft: >=70, 45..69, <45; História: >=60, 30..59, <30)
+// Keshin Ativa libera sua Hissatsu exclusiva enquanto houver fôlego (>= th.keshinActiveMin)
 function pickStaminaGatedMove(node, category) {
+  const isStory = isStoryBrasfootEnergyActive();
+  const th = getStaminaBandThresholds();
   const stamina = node ? node.stamina : 100;
   const list = node?.player?.moves?.[category] || [];
   // Técnicas pesadas (super técnicas de grau alto) gastam mais fôlego, mas sem zerar o atleta no 1º tempo
-  const heavyCost = category === "GK" || category === "SH" ? 22 : 19;
+  const heavyCost = isStory
+    ? (category === "GK" || category === "SH" ? 12 : 10)
+    : (category === "GK" || category === "SH" ? 22 : 19);
   // Técnicas padrão/médias têm gasto equilibrado ao longo dos 90 minutos
-  const stdCost = category === "GK" || category === "SH" ? 14 : 12;
+  const stdCost = isStory
+    ? (category === "GK" || category === "SH" ? 7 : 6)
+    : (category === "GK" || category === "SH" ? 14 : 12);
   const userIntensity = node?.side === "user" ? getTactics().intensity : "medium";
   const allowScalable = !(typeof isStoryMode === "function" && isStoryMode());
   const masteryLvl = (node?.side === "user" && allowScalable) ? (state.tournament?.prepBonuses?.hissatsuMasteryLvl || 0) : 0;
@@ -2226,16 +2274,19 @@ function pickStaminaGatedMove(node, category) {
   const hasKeshinCharm = typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(node?.player, "keshin_charm");
   const hasTowerGloves = category === "GK" && typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(node?.player, "raimon_keeper_gloves");
 
-  // Técnica exclusiva de Keshin (quando invocada, exige pelo menos 35% de fôlego para sustentar a aura)
+  // Técnica exclusiva de Keshin (quando invocada, exige pelo menos th.keshinActiveMin de fôlego para sustentar a aura)
   const keshin = node?.player?.keshin;
   if (
     node?.keshinState === "ACTIVE" &&
     keshin?.move &&
-    stamina >= 35 &&
+    stamina >= th.keshinActiveMin &&
     (keshin.moveCat === category || (!keshin.moveCat && (category === "SH" || category === "GK")))
   ) {
     const kSurgeDuel = [0, 0.6, 1.2, 1.8][keshinSurgeLvl] || 0;
     const kSurgeCostMul = ([1, 0.85, 0.72, 0.60][keshinSurgeLvl] || 0.60) * (hasKeshinCharm ? 0.80 : 1.0) * (hasTowerGloves ? 0.85 : 1.0);
+    const keshinBaseCost = isStory
+      ? (category === "GK" || category === "SH" ? 10 : 8)
+      : (category === "GK" || category === "SH" ? 18 : 15);
     return {
       move: `Keshin: ${keshin.move}`,
       rawMove: keshin.move,
@@ -2243,18 +2294,18 @@ function pickStaminaGatedMove(node, category) {
       isKeshinMove: true,
       exhausted: false,
       gatedReason: null,
-      cost: Math.max(6, Math.round((category === "GK" || category === "SH" ? 18 : 15) * kSurgeCostMul)),
+      cost: Math.max(isStory ? 4 : 6, Math.round(keshinBaseCost * kSurgeCostMul)),
       duelBonus: 2.35 + masteryBonus + kSurgeDuel
     };
   }
 
-  if (stamina < 45) {
+  if (stamina < th.red) {
     return {
       move: null,
       isHeavy: false,
       exhausted: true,
       gatedReason: "RED",
-      cost: 5,
+      cost: isStory ? 2 : 5,
       duelBonus: -2.4
     };
   }
@@ -2265,7 +2316,7 @@ function pickStaminaGatedMove(node, category) {
       isHeavy: false,
       exhausted: false,
       gatedReason: null,
-      cost: 6,
+      cost: isStory ? 2 : 6,
       duelBonus: -0.6
     };
   }
@@ -2291,14 +2342,14 @@ function pickStaminaGatedMove(node, category) {
 
   // Uso de Técnicas BAIXO ("Poupar / Básicas"): prioriza jogadas sem técnica ou técnicas básicas e nunca vaza técnica pesada
   if (userIntensity === "low") {
-    const skipProb = category === "GK" ? 0 : category === "SH" ? (stamina < 75 ? 0.35 : 0.15) : 0.68;
+    const skipProb = category === "GK" ? 0 : category === "SH" ? (stamina < th.green + 5 ? 0.35 : 0.15) : 0.68;
     if (skipProb > 0 && Math.random() < skipProb) {
       return {
         move: null,
         isHeavy: false,
         exhausted: false,
         gatedReason: null,
-        cost: 4,
+        cost: isStory ? 1.5 : 4,
         duelBonus: 0
       };
     }
@@ -2320,7 +2371,7 @@ function pickStaminaGatedMove(node, category) {
         isHeavy: false,
         exhausted: false,
         gatedReason: "LOW_ECONOMY",
-        cost: scaleMoveCost(stdCost + 2, false),
+        cost: scaleMoveCost(stdCost + (isStory ? 1 : 2), false),
         duelBonus: -0.4 + masteryBonus
       };
     }
@@ -2329,12 +2380,12 @@ function pickStaminaGatedMove(node, category) {
       isHeavy: false,
       exhausted: false,
       gatedReason: "LOW_ECONOMY",
-      cost: 5,
+      cost: isStory ? 2 : 5,
       duelBonus: -0.4
     };
   }
 
-  if (stamina >= 70) {
+  if (stamina >= th.green) {
     const heavyProb = userIntensity === "high" ? 0.90 : 0.65;
     const useHeavy = heavyMoves.length > 0 && (standardMoves.length === 0 || Math.random() < heavyProb);
     const pool = useHeavy ? heavyMoves : standardMoves.length > 0 ? standardMoves : heavyMoves;
@@ -2351,7 +2402,7 @@ function pickStaminaGatedMove(node, category) {
     };
   }
 
-  // Faixa Amarela (45..69): técnicas mais fortes bloqueadas!
+  // Faixa Amarela (th.red .. th.green - 1): técnicas mais fortes bloqueadas!
   const highYellowBonus = userIntensity === "high" ? 0.6 : 0;
   if (standardMoves.length > 0) {
     const move = standardMoves[Math.floor(Math.random() * standardMoves.length)];
@@ -2374,7 +2425,7 @@ function pickStaminaGatedMove(node, category) {
       isHeavy: false,
       exhausted: false,
       gatedReason: "YELLOW",
-      cost: scaleMoveCost(stdCost + 4, false),
+      cost: scaleMoveCost(stdCost + (isStory ? 2 : 4), false),
       duelBonus: -0.7 + highYellowBonus + masteryBonus
     };
   }
@@ -2384,7 +2435,7 @@ function pickStaminaGatedMove(node, category) {
     isHeavy: false,
     exhausted: false,
     gatedReason: "YELLOW_ONLY_HEAVY",
-    cost: 6,
+    cost: isStory ? 2 : 6,
     duelBonus: -1.4
   };
 }

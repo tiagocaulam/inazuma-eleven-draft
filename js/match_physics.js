@@ -14,16 +14,17 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
   const pitch = st.pitch;
   if (!pitch) return "";
   const allNodes = [...pitch.userNodes, ...pitch.oppNodes];
+  const stamThLive = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds() : { green: 70, red: 45 };
 
   const tokensHTML = allNodes
     .map((node) => {
       const sideCls = node.side === "user" ? "side-user" : "side-opp";
       const ballCls = node.uid === pitch.carrierUid ? "has-ball" : "";
       const chalCls = node.uid === pitch.challengerUid ? "is-challenger" : "";
-      const tiredCls = node.stamina < 45 ? "is-tired" : "";
+      const tiredCls = node.stamina < stamThLive.red ? "is-tired" : "";
       const shortName = (node.player?.name || node.label).split(" ").slice(-1)[0];
       const stamColor =
-        node.stamina >= 70 ? "#4ade80" : node.stamina >= 45 ? "#facc15" : "#ef4444";
+        node.stamina >= stamThLive.green ? "#4ade80" : node.stamina >= stamThLive.red ? "#facc15" : "#ef4444";
 
       const initSprite = resolveDynamicNodeSprite(node, pitch);
       const keshinCls = node.keshinState === "ACTIVE" ? "is-keshin-active" : node.keshinState === "EXHAUSTED" ? "is-keshin-exhausted" : "";
@@ -520,7 +521,8 @@ function applyCoopStaminaCost(actorNode, baseCost, partners) {
   if (!actorNode) return;
   const cost = Number(baseCost) || 0;
   if (cost <= 0) return;
-  const fitPartners = (partners || []).filter((pt) => pt.node && (pt.node.stamina || 0) >= 45);
+  const stamRedCoop = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds().red : 45;
+  const fitPartners = (partners || []).filter((pt) => pt.node && (pt.node.stamina || 0) >= stamRedCoop);
   if (fitPartners.length === 0) {
     spendStamina(actorNode, cost);
     return;
@@ -904,7 +906,7 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
   const defScore = calcNodeDuelScore(marker, defSupport, carrier?.player?.element, "DF") + dfPick.duelBonus + coopDf.bonusScore + userMarkingDefBonus;
   const wonDribble = Math.random() < logisticWinProb(dribScore, defScore, 4.4, 0.38, 0.86);
 
-  const extraMarkCost = userTacDef?.marking === "high" ? 2 : 0;
+  const extraMarkCost = userTacDef?.marking === "high" ? (typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive() ? 1 : 2) : 0;
   applyCoopStaminaCost(carrier, ofPick.cost, coopOf.partners);
   applyCoopStaminaCost(marker, dfPick.cost + extraMarkCost, coopDf.partners);
 
@@ -1185,6 +1187,7 @@ function resolveGkRushClash(st, pitch, carrier, oppGk, attSupport, defSupport, o
   const gkDist = visualPitchDist(oppGk.x, oppGk.y, carrier.x, carrier.y);
   const handGrabSure = gkDist <= 4.1;
 
+  const isStoryRush = typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive();
   let gkWon = handGrabSure;
   if (!handGrabSure) {
     const ofPick = pickStaminaGatedMove(carrier, "OF");
@@ -1193,10 +1196,10 @@ function resolveGkRushClash(st, pitch, carrier, oppGk, attSupport, defSupport, o
     const gkScore = calcNodeDuelScore(oppGk, defSupport, carrier?.player?.element, "GK") + gkPick.duelBonus + 2.4 + gkRefBonus;
     const attScore = calcNodeDuelScore(carrier, attSupport, oppGk?.player?.element, "OF") + ofPick.duelBonus;
     gkWon = Math.random() < logisticWinProb(gkScore, attScore, 1.4, 0.52, 0.94);
-    spendStamina(carrier, Math.max(1.5, ofPick.cost * 0.4));
+    spendStamina(carrier, isStoryRush ? Math.max(0.8, ofPick.cost * 0.35) : Math.max(1.5, ofPick.cost * 0.4));
   }
 
-  spendStamina(oppGk, Math.max(1.5, gkPick.cost * 0.35));
+  spendStamina(oppGk, isStoryRush ? Math.max(0.8, gkPick.cost * 0.30) : Math.max(1.5, gkPick.cost * 0.35));
   oppGk.duelCooldown = 1.35;
   carrier.duelCooldown = 1.1;
   oppGk.isGkRushing = false;
@@ -1535,8 +1538,11 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
     receiver.targetSprint = 1.28;
   }
 
-  // Passe normal consome 2.2; reposição de goleiro 1.2; bola enfiada 3.5; tabela com arrancada 6.5 de stamina
-  const passStaminaCost = isOneTwoPass ? 6.5 : isThroughBall ? 3.5 : isGkOutlet ? 1.2 : safeRestart ? 1.5 : 2.2;
+  // Passe normal consome 0.6 (História) / 2.2 (Draft); reposição 0.3/1.2; bola enfiada 1.2/3.5; tabela 2.2/6.5
+  const isStoryPass = typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive();
+  const passStaminaCost = isStoryPass
+    ? (isOneTwoPass ? 2.2 : isThroughBall ? 1.2 : isGkOutlet ? 0.3 : safeRestart ? 0.4 : 0.6)
+    : (isOneTwoPass ? 6.5 : isThroughBall ? 3.5 : isGkOutlet ? 1.2 : safeRestart ? 1.5 : 2.2);
   spendStamina(carrier, passStaminaCost);
   if (attIsUser) {
     if (isGkOutlet) {
@@ -2291,7 +2297,8 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         const doKickoffReset = () => {
           resetPitchForKickoff(pitch, concedingSide, true, true);
           const kickName = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
-          pitch.ticker = `${st.minute}' Saída no centro com ${concedingSide === "user" ? kickName : st.oppTeam.name}! Goleiros recuperam fôlego.`;
+          const gkGoalRecNote = (typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive()) ? "" : " Goleiros recuperam fôlego.";
+          pitch.ticker = `${st.minute}' Saída no centro com ${concedingSide === "user" ? kickName : st.oppTeam.name}!${gkGoalRecNote}`;
         };
 
         if (skipRestart || nowInstant) {
@@ -2521,8 +2528,9 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
     const shooterDisadv =
       activeShooter.player?.element && gkElem && ELEMENT_ADVANTAGE[gkElem] === activeShooter.player.element;
 
+    const stamThChain = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds() : { green: 70, chainMin: 48 };
     const chainCandidates = (curAttNodes || [])
-      .filter((n) => n.uid !== activeShooter.uid && n.role !== "GK" && !n.sentOff && (n.staggerTimer || 0) <= 0 && n.stamina >= 48)
+      .filter((n) => n.uid !== activeShooter.uid && n.role !== "GK" && !n.sentOff && (n.staggerTimer || 0) <= 0 && n.stamina >= stamThChain.chainMin)
       .map((n) => {
         const proj = projectPointOnSegment(n.x, n.y, fromX, fromY, curGoalX, curGoalY);
         const chainPick = getNodeChainShotMove(n);
@@ -2562,7 +2570,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       if (cPick.isCanonicalChain) willProb += 0.22;
       if (shooterDisadv && chainBetterVsGk) willProb += 0.22;
       if (isLongShotPlay) willProb += 0.16;
-      if (chainNode.stamina < 62) willProb -= 0.16;
+      if (chainNode.stamina < stamThChain.green - 8) willProb -= 0.16;
       if (curAttIsUser) {
         const intMode = getTactics().intensity;
         if (intMode === "low") willProb -= 0.35;
@@ -3222,10 +3230,12 @@ function stepContinuousPhysics(st, pitch, dt) {
     // KESHIN DINÂMICA: 1x por jogo, jogador decide quando invocar (nunca em esforço Baixo!), fica forte e depois cansa!
     if (n.keshinState === "ACTIVE") {
       n.keshinTimer = Math.max(0, (n.keshinTimer || 0) - dt);
+      const isStoryKeshin = typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive();
       if (n.keshinTimer <= 0) {
         n.keshinState = "EXHAUSTED";
-        const exhaustCost = Math.max(4, ([18, 15, 12, 9][kSurgeLvl] || 9) - (hasKCharm ? 3 : 0));
-        n.stamina = Math.max(25, n.stamina - exhaustCost);
+        const baseExhaust = isStoryKeshin ? 10 : ([18, 15, 12, 9][kSurgeLvl] || 9);
+        const exhaustCost = Math.max(4, baseExhaust - (hasKCharm ? 3 : 0));
+        n.stamina = Math.max(isStoryKeshin ? 15 : 25, n.stamina - exhaustCost);
         showNodeBadge(pitch, n.uid, "Exausto (Pós-Keshin)", "badge-lost", 1500);
         prependNarrationLine(
           st,
@@ -3236,7 +3246,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           "BALL"
         );
       }
-    } else if (n.player?.keshin && !n.keshinUsed && n.stamina >= 38 && !pitch.justKickedOff && !sideHasActiveKeshin[n.side]) {
+    } else if (n.player?.keshin && !n.keshinUsed && n.stamina >= (typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds().keshinWakeMin : 38) && !pitch.justKickedOff && !sideHasActiveKeshin[n.side]) {
       const blockedByLowEffort = n.side === "user" && !pitch.is5v5 && getTactics().intensity === "low";
       if (!blockedByLowEffort) {
         const isCarrying = pitch.ballMode === "CARRIED" && pitch.carrierUid === n.uid;
@@ -3487,28 +3497,54 @@ function stepContinuousPhysics(st, pitch, dt) {
         const pct = Math.min(100, Math.round((st.minute / st.maxMinute) * 100));
         barEl.style.width = `${pct}%`;
       }
-      const activeInt = getTactics().intensity;
-      const activeMarking = !pitch.is5v5 ? (getTactics().marking || "medium") : "medium";
+      const activeTac = getTactics();
+      const activeInt = activeTac.intensity;
+      const activeMarking = !pitch.is5v5 ? (activeTac.marking || "medium") : "medium";
+      const activeStyle = !pitch.is5v5 ? (activeTac.style || "free") : "free";
       const userCapAuraType = getSideCaptainAuraType(pitch, "user");
       const oppCapAuraType = getSideCaptainAuraType(pitch, "opp");
-      const hasLateRes = Boolean(getStorySafePrepBonus("lateMatchNoStaminaLoss", false) && st.minute >= 75);
-      const lateDrainMul = hasLateRes ? 0.5 : 1;
-      allNodes.forEach((n) => {
-        if (n.sentOff) return;
-        const sideInt = n.side === "user" && !pitch.is5v5 ? activeInt : "medium";
-        const sideMark = n.side === "user" && !pitch.is5v5 ? activeMarking : "medium";
-        const sideCapType = n.side === "opp" ? oppCapAuraType : userCapAuraType;
-        const capSave = sideCapType === "COLLECTIVE" ? 0.06 : 0;
-        const postKeshinMul = n.keshinState === "EXHAUSTED" ? 1.35 : 1.0;
-        const baseDrain = n.role === "GK"
-          ? (sideInt === "low" ? 0.12 : sideInt === "high" ? 0.24 : 0.18)
-          : (sideInt === "low" ? 0.30 : sideInt === "high" ? 0.56 : 0.42);
-        const markDrain = n.role === "GK"
-          ? 0
-          : (sideMark === "high" ? 0.16 : sideMark === "low" ? -0.06 : 0.04);
-        const drain = Math.max(0.06, (baseDrain + markDrain - capSave) * postKeshinMul * lateDrainMul);
-        n.stamina = Math.max(8, Math.min(100, n.stamina - drain));
-      });
+      const isStoryEnergy = typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive();
+      if (isStoryEnergy) {
+        const pressActive = (pitch.hissatsuTacticTimer || 0) > 0 && pitch.activeHissatsuTacticId === "lightning_press";
+        const etMul = st.minute > 90 ? 1.15 : 1.0;
+        allNodes.forEach((n) => {
+          if (n.sentOff) return;
+          const isUserNode = n.side === "user" && !pitch.is5v5;
+          const sideInt = isUserNode ? activeInt : "medium";
+          const sideMark = isUserNode ? activeMarking : "medium";
+          const sideCapType = n.side === "opp" ? oppCapAuraType : userCapAuraType;
+          const roleBase = n.role === "GK" ? 0.12 : n.role === "DF" ? 0.28 : n.role === "FW" ? 0.30 : 0.34;
+          const intMul = sideInt === "low" ? 0.78 : sideInt === "high" ? 1.28 : 1.0;
+          const markMul = n.role === "GK" ? 1.0 : (sideMark === "high" ? 1.24 : sideMark === "low" ? 0.88 : 1.0);
+          const styleMul = isUserNode && activeStyle === "possession" ? 0.92 : 1.0;
+          const fisStat = n.attrs?.fis || 80;
+          const fisMul = Math.max(0.78, Math.min(1.16, 1 - (fisStat - 80) * 0.005));
+          const capMul = sideCapType === "COLLECTIVE" ? 0.90 : 1.0;
+          const postKeshinMul = n.keshinState === "EXHAUSTED" ? 1.25 : 1.0;
+          const pressTacMul = isUserNode && pressActive ? 1.20 : 1.0;
+          const snackMul = isUserNode ? (state.tournament?.nextMatchEnergyMul || 1) : 1;
+          const drain = Math.max(0.05, roleBase * intMul * markMul * styleMul * fisMul * capMul * postKeshinMul * pressTacMul * etMul * snackMul);
+          n.stamina = Math.max(5, Math.min(100, n.stamina - drain));
+        });
+      } else {
+        allNodes.forEach((n) => {
+          if (n.uid !== pitch.carrierUid) {
+            const sideInt = n.side === "user" && !pitch.is5v5 ? activeInt : "medium";
+            const sideMark = n.side === "user" && !pitch.is5v5 ? activeMarking : "medium";
+            const sideCapType = n.side === "opp" ? oppCapAuraType : userCapAuraType;
+            const capRegen = sideCapType === "COLLECTIVE" ? 0.14 : 0;
+            const postKeshinPenalty = n.keshinState === "EXHAUSTED" ? 0.72 : 1.0;
+            const markDrain = n.role === "GK"
+              ? 0
+              : sideMark === "high" ? 0.34 : sideMark === "low" ? -0.14 : 0.08;
+            const regen =
+              ((n.role === "GK"
+                ? sideInt === "low" ? 0.95 : sideInt === "high" ? 0.55 : 0.75
+                : sideInt === "low" ? 0.68 : sideInt === "high" ? 0.30 : 0.48) + capRegen - markDrain) * postKeshinPenalty;
+            n.stamina = Math.max(8, Math.min(100, n.stamina + regen));
+          }
+        });
+      }
       if (!pitch.is5v5 && !(typeof isStoryMode === "function" && isStoryMode())) {
         const tac = getTactics();
         const hasLateRes = Boolean(getStorySafePrepBonus("lateMatchNoStaminaLoss", false) && st.minute >= 75);
@@ -3564,13 +3600,14 @@ function stepContinuousPhysics(st, pitch, dt) {
 
   // Steering + integração suave de velocidade e separação entre colegas (ZERO teleporte!)
   recomputePitchTargets(pitch);
+  const stamThSpd = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds() : { green: 70, red: 45, keshinActiveMin: 35 };
   const getEffectiveMatchSpeed = (n) => {
     const raw = n.spd || calcPlayerSpeedStat(n.player, n.effOvr);
     const stam = typeof n.stamina === "number" ? n.stamina : 100;
     const keshinBonusSpd = n.keshinState === "ACTIVE" ? 6 : 0;
-    if (stam >= 70) return Math.min(125, raw + keshinBonusSpd);
-    if (stam >= 45) return Math.min(125, Math.round(raw + keshinBonusSpd - 3 - ((70 - stam) / 25) * 3));
-    return Math.max(45, Math.round(raw + keshinBonusSpd - 8 - ((45 - stam) / 40) * 7));
+    if (stam >= stamThSpd.green) return Math.min(125, raw + keshinBonusSpd);
+    if (stam >= stamThSpd.red) return Math.min(125, Math.round(raw + keshinBonusSpd - 3 - ((stamThSpd.green - stam) / Math.max(1, stamThSpd.green - stamThSpd.red)) * 3));
+    return Math.max(45, Math.round(raw + keshinBonusSpd - 8 - ((stamThSpd.red - stam) / Math.max(1, stamThSpd.red - 5)) * 7));
   };
   const steerNodes = (list) => {
     const activeHt = (pitch.hissatsuTacticTimer || 0) > 0 ? pitch.activeHissatsuTacticId : null;
@@ -3590,12 +3627,12 @@ function stepContinuousPhysics(st, pitch, dt) {
       const dy = node.targetY - node.y;
       const dist = Math.hypot(dx, dy);
       const staminaFactor =
-        node.stamina >= 70
+        node.stamina >= stamThSpd.green
           ? 1.0
-          : node.stamina >= 45
-          ? 0.87 + ((node.stamina - 45) / 25) * 0.10
-          : Math.max(0.56, 0.82 - ((45 - node.stamina) / 40) * 0.26);
-      if (node.keshinState === "ACTIVE" && node.stamina < 35) {
+          : node.stamina >= stamThSpd.red
+          ? 0.87 + ((node.stamina - stamThSpd.red) / Math.max(1, stamThSpd.green - stamThSpd.red)) * 0.10
+          : Math.max(0.56, 0.82 - ((stamThSpd.red - node.stamina) / Math.max(1, stamThSpd.red - 5)) * 0.26);
+      if (node.keshinState === "ACTIVE" && node.stamina < stamThSpd.keshinActiveMin) {
         node.keshinState = "EXHAUSTED";
         node.keshinTimer = 0;
       }
@@ -3741,10 +3778,11 @@ function stepContinuousPhysics(st, pitch, dt) {
         const oppGkDistNow = oppGk ? visualPitchDist(oppGk.x, oppGk.y, carrier.x, carrier.y) : 99;
 
         // 1. ⚡ Arranque Veloz com range variável por velocidade/fôlego/espaço (não teletransporta para dentro das mãos do GK!)
-        if (carrier.stamina >= 45 && spdDiff >= 6 && closestDist <= 6.2 && closestDist > 3.65 && oppGkDistNow > 9.5) {
+        const stamThBurst = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds() : { green: 70, red: 45 };
+        if (carrier.stamina >= stamThBurst.red && spdDiff >= 6 && closestDist <= 6.2 && closestDist > 3.65 && oppGkDistNow > 9.5) {
           const burstChance = Math.min(0.68, 0.35 + (spdDiff - 6) * 0.04);
           if (Math.random() < burstChance) {
-            spendStamina(carrier, 2.5);
+            spendStamina(carrier, typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive() ? 1.2 : 2.5);
             carrier.duelCooldown = 0.95;
             closestDef.duelCooldown = 1.35;
             closestDef.staggerTimer = 0.55;
@@ -3752,7 +3790,7 @@ function stepContinuousPhysics(st, pitch, dt) {
             const startX = carrier.x;
             const startY = carrier.y;
             const dodgeSign = startY >= closestDef.y ? 1 : -1;
-            const stamMod = carrier.stamina >= 75 ? 2.1 : carrier.stamina >= 55 ? 0.8 : -0.6;
+            const stamMod = carrier.stamina >= stamThBurst.green + 5 ? 2.1 : carrier.stamina >= stamThBurst.red + 10 ? 0.8 : -0.6;
             const rawDashDist = Math.max(6.5, Math.min(14.5, 7.0 + Math.max(0, spdDiff - 4) * 0.42 + stamMod));
             const maxSafeDist = oppGk
               ? Math.max(0, (attIsUser ? oppGk.x - startX : startX - oppGk.x) - 6.8)
@@ -3822,10 +3860,11 @@ function stepContinuousPhysics(st, pitch, dt) {
         }
 
         // 2. ⚡ Recuperação Veloz: Marcador descansado com vantagem de velocidade (spdDiff <= -6) engole a distância na corrida
-        if (closestDef.stamina >= 45 && spdDiff <= -6 && closestDist <= 5.4 && closestDist > 3.1) {
+        const stamThSprintRec = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds() : { red: 45 };
+        if (closestDef.stamina >= stamThSprintRec.red && spdDiff <= -6 && closestDist <= 5.4 && closestDist > 3.1) {
           const recoveryChance = Math.min(0.65, 0.32 + (Math.abs(spdDiff) - 6) * 0.04);
           if (Math.random() < recoveryChance) {
-            spendStamina(closestDef, 2.5);
+            spendStamina(closestDef, typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive() ? 1.2 : 2.5);
             closestDef.duelCooldown = 0.95;
             carrier.duelCooldown = 1.35;
             carrier.staggerTimer = 0.55;
@@ -3885,8 +3924,10 @@ function stepContinuousPhysics(st, pitch, dt) {
           const oppGoalXCheck = attIsUser ? 96 : 4;
           const distGoalCheck = Math.hypot(carrier.x - oppGoalXCheck, carrier.y - 50);
           const defIsBehind = attIsUser ? closestDef.x < carrier.x - 1.5 : closestDef.x > carrier.x + 1.5;
-          const carrierHasOf = Boolean(cProf.hasOfMove && carrier.stamina >= 40);
-          const markerHasDf = Boolean(dProf.hasDfMove && closestDef.stamina >= 40);
+          const stamThDuel = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds() : { red: 45 };
+          const duelMin = typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive() ? stamThDuel.red : 40;
+          const carrierHasOf = Boolean(cProf.hasOfMove && carrier.stamina >= duelMin);
+          const markerHasDf = Boolean(dProf.hasDfMove && closestDef.stamina >= duelMin);
           const techEdge = ((carrier.attrs?.tec || 75) + (carrier.attrs?.vel || 75)) - ((closestDef.attrs?.def || 75) + (closestDef.attrs?.vel || 75));
           const isStPivotWall = cTr === "ST" && !defIsBehind && (cProf.archetype === "COLETIVISTA" || (carrier.attrs?.fis || 75) >= 84);
 
@@ -3911,7 +3952,7 @@ function stepContinuousPhysics(st, pitch, dt) {
                 ? (cTr === "CB" ? 0.36 : (cTr === "DM" || cTr === "FB") ? 0.24 : 0.14)
                 : (cProf.archetype === "VELOZ" || cProf.archetype === "INDIVIDUALISTA" || carrier.keshinState === "ACTIVE" || techEdge >= 8) ? -0.18 : 0) +
               (markerHasDf && !carrierHasOf ? 0.14 : 0) +
-              (carrier.stamina < 40 ? 0.16 : 0);
+              (carrier.stamina < duelMin ? 0.16 : 0);
             const roleTabelaMod =
               cTr === "AM" ? 0.16 :
               (cTr === "CM" || cTr === "WM" || cTr === "WB") ? 0.08 :
@@ -4165,10 +4206,11 @@ function stepContinuousPhysics(st, pitch, dt) {
         (userStyle === "vertical" ? 0.06 : 0) +
         (laneBlockers === 0 ? 0.08 : 0) +
         (isTrailing2H ? 0.08 : 0);
+      const stamThLong = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds() : { chainMin: 48 };
       if (
         longMove &&
         inLongZone &&
-        carrier.stamina >= 48 &&
+        carrier.stamina >= stamThLong.chainMin &&
         carrier.carryTime >= 0.38 &&
         nearestDefDist >= 4.0 &&
         !isCarrierDisadvVsGk &&
@@ -4377,14 +4419,15 @@ function stepContinuousPhysics(st, pitch, dt) {
       }
 
       // Passes de construção / overlap de lateral / reciclagem pensada
+      const stamThAi = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds() : { green: 70, red: 45, chainMin: 48, softTired: 42 };
       const fbOverlapLane =
         (cTr === "FB" || cTr === "WB") &&
         Math.abs(carrier.y - 50) >= 18 &&
         !isWideFinalThird &&
         nearestDefDist >= 6.4 &&
-        carrier.stamina >= 48;
+        carrier.stamina >= stamThAi.chainMin;
       const fastCarrierSpace = ((cProf.archetype === "VELOZ" || cProf.archetype === "INDIVIDUALISTA") && nearestDefDist >= 6.8) || fbOverlapLane;
-      const tiredPass = carrier.stamina < 42 && roll < 0.58;
+      const tiredPass = carrier.stamina < stamThAi.softTired && roll < 0.58;
       const pressPass = nearestDefDist < 7.5 && roll < (0.36 + cProf.vision * 0.24 - cProf.ego * 0.18);
       // No terço final, só recicla para trás se estiver REALMENTE cercado (decisão pensada de Estrategista/Coletivista)
       const boxedInFinalThird = inFinalThird && laneBlockers >= 1 && blockingDefs >= 2 && carrier.carryTime >= 0.55;
@@ -4547,6 +4590,16 @@ function stepContinuousPhysics(st, pitch, dt) {
     if (attIsUser && !playMeta.isGkOutlet) {
       pitch.stats.userPassesOk++;
       if (playMeta.passerNode) recordUserPlayerStat(pitch, playMeta.passerNode, "passesOk", 1);
+    }
+    if (!playMeta.isGkOutlet && !(typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive())) {
+      const teamList = attIsUser ? pitch.userNodes : pitch.oppNodes;
+      (teamList || []).forEach((n) => {
+        if (n.uid === catcher.uid) {
+          n.stamina = Math.min(100, n.stamina + 1.0);
+        } else {
+          n.stamina = Math.min(100, n.stamina + 0.25);
+        }
+      });
     }
     const isBetaCatch = true;
     pitch.lastAssistCandidate = playMeta.isGkOutlet
@@ -4721,7 +4774,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           Math.min(0.92, 0.58 + ((oppGk.effOvr || 80) - (ps.passerNode?.effOvr || 75)) * 0.015 + ([0, 0.05, 0.10, 0.15][gkRefCrossLvl] || 0))
         );
         if (Math.random() < gkCatchProb) {
-          spendStamina(oppGk, 2.0);
+          spendStamina(oppGk, typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive() ? 0.8 : 2.0);
           pitch.ballSide = oppGk.side;
           pitch.ballMode = "CARRIED";
           pitch.carrierUid = oppGk.uid;
@@ -4833,7 +4886,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           } else {
             pitch.catenaccioCounterTimer = 0;
           }
-          spendStamina(interceptor, 2.2);
+          spendStamina(interceptor, typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive() ? 1.0 : 2.2);
 
           pitch.ballSide = attIsUser ? "opp" : "user";
           pitch.ballMode = "CARRIED";
@@ -4920,7 +4973,7 @@ function stepContinuousPhysics(st, pitch, dt) {
         } else {
           triggerNodeJump(airDef, 0.55, 0.36);
           triggerNodeJump(receiver, 0.45, 0.32);
-          spendStamina(airDef, 2.2);
+          spendStamina(airDef, typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive() ? 1.0 : 2.2);
           pitch.ballSide = attIsUser ? "opp" : "user";
           pitch.ballMode = "CARRIED";
           pitch.carrierUid = airDef.uid;
@@ -5084,7 +5137,7 @@ function stepContinuousPhysics(st, pitch, dt) {
       if (wonByAttack) {
         completeAttackingPassCatch(ls, bestCollector);
       } else {
-        spendStamina(bestCollector, 1.8);
+        spendStamina(bestCollector, typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive() ? 0.8 : 1.8);
         pitch.ballSide = bestCollector.side;
         pitch.ballMode = "CARRIED";
         pitch.carrierUid = bestCollector.uid;

@@ -139,8 +139,8 @@ function resetPitchForKickoff(pitch, kickoffSide, snapNodes = false, isGoalReset
     || koPool.find((n) => n.uid !== koTaker?.uid)
     || null;
 
-  // Após um gol, apenas os goleiros recuperam energia; jogadores de linha não recuperam com o gol!
-  if (isGoalReset) {
+  // Após um gol, apenas os goleiros recuperam energia no modo Draft; no Modo História não há recuperação por gol!
+  if (isGoalReset && !(typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive())) {
     [...pitch.userNodes, ...pitch.oppNodes].forEach((n) => {
       if (n.role !== "GK") return;
       const lost = Math.max(0, 100 - n.stamina);
@@ -298,13 +298,17 @@ function showRefereeWhistleModal(st, type, onProceed) {
     ? "FIM DE JOGO • EMPATE!"
     : `VITÓRIA DE ${st.oppTeam?.name || "ADVERSÁRIO"}!`;
 
-  const restBonus = (t?.prepBonuses?.restLvl || 0) * 4;
+  const isStoryModal = typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive();
+  const restBonus = isStoryModal ? 0 : (t?.prepBonuses?.restLvl || 0) * 4;
+  const htCfg = typeof getIntervalRechargeConfig === "function" ? getIntervalRechargeConfig("HALFTIME") : (isStoryModal ? { field: 6, gk: 4 } : { field: 35, gk: 45 });
+  const etHtCfg = typeof getIntervalRechargeConfig === "function" ? getIntervalRechargeConfig("ET_HALFTIME") : (isStoryModal ? { field: 4, gk: 3 } : { field: 18, gk: 25 });
+  const etCfg = typeof getIntervalRechargeConfig === "function" ? getIntervalRechargeConfig("EXTRA_TIME") : (isStoryModal ? { field: 6, gk: 5 } : { field: 30, gk: 40 });
   const subtitleText = isHalftime
-    ? `O árbitro apita o intervalo! Ambos os times recuperam fôlego (+${35 + restBonus}% linha / +${45 + restBonus}% goleiro).`
+    ? `O árbitro apita o intervalo! Ambos os times recuperam fôlego (+${htCfg.field + restBonus}% linha / +${htCfg.gk + restBonus}% goleiro).`
     : isEtHalftime
-    ? `Fim do 1º tempo extra! Ambos os times recuperam fôlego (+${18 + restBonus}% linha / +${25 + restBonus}% goleiro) para os 15' finais.`
+    ? `Fim do 1º tempo extra! Ambos os times recuperam fôlego (+${etHtCfg.field + restBonus}% linha / +${etHtCfg.gk + restBonus}% goleiro) para os 15' finais.`
     : isExtraTime
-    ? `O empate persiste aos 90'! Ambos os times recuperam +${30 + restBonus}% de fôlego para a Prorrogação!`
+    ? `O empate persiste aos 90'! Ambos os times recuperam +${etCfg.field + restBonus}% de fôlego para a Prorrogação!`
     : isPenalties
     ? "O árbitro encerra a prorrogação! A vaga será decidida nos pênaltis!"
     : isAdvancingToNextStage
@@ -538,7 +542,8 @@ function showRefereeWhistleModal(st, type, onProceed) {
 }
 
 function applyIntervalStaminaRecharge(st, fieldGain, gkGain) {
-  const restLvl = state.tournament?.prepBonuses?.restLvl || 0;
+  const isStoryInterval = typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive();
+  const restLvl = isStoryInterval ? 0 : (state.tournament?.prepBonuses?.restLvl || 0);
   const restBonus = restLvl * 4;
   const result = {
     userField: fieldGain + restBonus,
@@ -587,8 +592,11 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
     st.halftimeHandled = true;
     st.running = false;
     clearTournamentTimers(false);
-    const isStoryHt = typeof isStoryMode === "function" && isStoryMode();
-    const rec = applyIntervalStaminaRecharge(st, isStoryHt ? 10 : 15, isStoryHt ? 14 : 20);
+    const isStoryHt = typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive();
+    const htCfg = typeof getIntervalRechargeConfig === "function"
+      ? getIntervalRechargeConfig("HALFTIME")
+      : (isStoryHt ? { field: 6, gk: 4 } : { field: 35, gk: 45 });
+    const rec = applyIntervalStaminaRecharge(st, htCfg.field, htCfg.gk);
     const restNote = rec.restBonus > 0 ? ` (+${rec.restBonus}% Descanso)` : "";
     if (st.pitch) {
       st.pitch.minuteFloat = 45;
@@ -632,7 +640,11 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
     st.maxMinute = 120;
     st.running = false;
     clearTournamentTimers(false);
-    const rec = applyIntervalStaminaRecharge(st, 30, 40);
+    const isStoryEt = typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive();
+    const etCfg = typeof getIntervalRechargeConfig === "function"
+      ? getIntervalRechargeConfig("EXTRA_TIME")
+      : (isStoryEt ? { field: 6, gk: 5 } : { field: 30, gk: 40 });
+    const rec = applyIntervalStaminaRecharge(st, etCfg.field, etCfg.gk);
     const restNote = rec.restBonus > 0 ? ` (+${rec.restBonus}% Descanso)` : "";
     const teamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
     if (st.pitch) {
@@ -671,7 +683,11 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
     st.etHalftimeHandled = true;
     clearTournamentTimers(false);
     st.running = false;
-    const rec = applyIntervalStaminaRecharge(st, 18, 25);
+    const isStoryEtHt = typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive();
+    const etHtCfg = typeof getIntervalRechargeConfig === "function"
+      ? getIntervalRechargeConfig("ET_HALFTIME")
+      : (isStoryEtHt ? { field: 4, gk: 3 } : { field: 18, gk: 25 });
+    const rec = applyIntervalStaminaRecharge(st, etHtCfg.field, etHtCfg.gk);
     const restNote = rec.restBonus > 0 ? ` (+${rec.restBonus}% Descanso)` : "";
     if (st.pitch) {
       st.pitch.minuteFloat = 105;
@@ -912,14 +928,15 @@ function getElementEdge(atkElem, defElem) {
 
 function calcNodeDuelScore(node, teamSupportBonus, opponentElem = null, actionKind = null) {
   if (!node) return 75;
-  // Penalidade progressiva de cansaço (amarela < 70%, severa na zona vermelha < 45%)
+  // Penalidade progressiva de cansaço (Draft: <70% / <45%; História: <60% / <30%)
+  const stamTh = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds() : { green: 70, red: 45 };
   const curStam = typeof node.stamina === "number" ? node.stamina : 100;
   const fatiguePenalty =
-    curStam >= 70
+    curStam >= stamTh.green
       ? 0
-      : curStam >= 45
-      ? Number((((70 - curStam) / 25) * 1.2).toFixed(2))
-      : Math.min(6.2, 1.8 + (45 - curStam) * 0.11);
+      : curStam >= stamTh.red
+      ? Number((((stamTh.green - curStam) / Math.max(1, stamTh.green - stamTh.red)) * 1.2).toFixed(2))
+      : Math.min(6.2, 1.8 + (stamTh.red - curStam) * (stamTh.red <= 30 ? 0.16 : 0.11));
   // Keshin agora é ativada dinamicamente 1x por partida: grande surto de poder (~+10% chance) durante a aura!
   const keshinBonus = node.keshinState === "ACTIVE" ? 3.4 : 0;
   const evoBonus = node.player?.moveEvoCount ? Math.min(1.4, node.player.moveEvoCount * 0.7) : 0;
@@ -1110,7 +1127,8 @@ function spendStamina(node, cost) {
   const isIn5v5 = Boolean(active5v5 && active5v5.running && !active5v5.finished);
   const activeStage = isIn5v5 ? null : state.tournament?.stages?.[state.tournament.stageIndex];
   const curMinute = activeStage?.minute || 0;
-  const hasFinalResistance = !isIn5v5 && node.side === "user" && state.tournament?.prepBonuses?.lateMatchNoStaminaLoss;
+  const isStorySpend = typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive();
+  const hasFinalResistance = !isIn5v5 && !isStorySpend && node.side === "user" && state.tournament?.prepBonuses?.lateMatchNoStaminaLoss;
   const lateMul = hasFinalResistance && curMinute >= 75 ? 0.5 : 1;
   const fisStat = node.attrs?.fis || 80;
   const fisMul = Math.max(0.76, Math.min(1.12, 1 - (fisStat - 82) * 0.004));
@@ -1157,7 +1175,8 @@ function spendStamina(node, cost) {
   }
 
   const snackMul = !isIn5v5 && node.side === "user" ? (state.tournament?.nextMatchEnergyMul || 1) : 1;
-  const mul = (node.side === "user" ? state.tournament?.prepBonuses?.staminaMul || 1 : 1) * snackMul * fisMul * tacIntMul * lateMul * extraMul;
+  const prepStamMul = !isStorySpend && node.side === "user" ? (state.tournament?.prepBonuses?.staminaMul || 1) : 1;
+  const mul = prepStamMul * snackMul * fisMul * tacIntMul * lateMul * extraMul;
   node.stamina = Math.max(5, node.stamina - cost * mul);
 }
 
@@ -3531,7 +3550,8 @@ function pickPassReceiver(nodes, defNodes, carrier, strictForward = false, pitch
     if (isBackward && inOwnDefThird && (tightMarkers >= 1 || nearMarkers >= 2)) markPenalty *= 0.015;
     else if (isBackward && tightMarkers >= 1) markPenalty *= 0.08;
     const openFactor = baseOpen * laneOpen * markPenalty;
-    const staminaW = n.stamina >= 45 ? 1.15 : 0.55;
+    const stamRedPass = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds().red : 45;
+    const staminaW = n.stamina >= stamRedPass ? 1.15 : 0.55;
     const antiPingPongW = pitch && pitch.lastPasserUid === n.uid ? 0.40 : 1.0;
     const carrierTr = carrier.tacticalRole || carrier.role;
     const recTr = n.tacticalRole || n.role;
@@ -3711,7 +3731,8 @@ function chooseTacticalAction(carrier, attNodes, defNodes, attIsUser, pitch) {
     return forwardPos && (hasElemEdge || isNotDisadvantaged);
   });
 
-  const isTired = carrier.stamina < 45;
+  const stamRedTac = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds().red : 45;
+  const isTired = carrier.stamina < stamRedTac;
   const underClosePress = nearestDefDist < 9.5;
   const tooManyDribbles = pitch.lastAction === "DRIBBLE" && (pitch.sameActionStreak || 0) >= 2;
   const stalePasses = (pitch.teamConsecutivePasses || 0) >= 3;
@@ -3863,13 +3884,14 @@ function syncLivePitchDOM(st) {
   const capId = tacNow.captainPlayerId || null;
   const markedOppId = tacNow.markedOppId || null;
 
+  const stamThDom = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds() : { green: 70, red: 45 };
   const updateNodeState = (list) => {
     list.forEach((node) => {
       const el = document.getElementById(`pnode-${node.uid}`);
       if (!el) return;
       el.classList.toggle("has-ball", node.uid === pitch.carrierUid);
       el.classList.toggle("is-challenger", node.uid === pitch.challengerUid);
-      el.classList.toggle("is-tired", node.stamina < 45);
+      el.classList.toggle("is-tired", node.stamina < stamThDom.red);
       el.classList.toggle("is-keshin-active", node.keshinState === "ACTIVE");
       el.classList.toggle("is-keshin-exhausted", node.keshinState === "EXHAUSTED");
       el.classList.toggle("is-captain-node", !pitch.is5v5 && node.side === "user" && Boolean(capId && node.player?.id === capId));
@@ -3879,9 +3901,9 @@ function syncLivePitchDOM(st) {
       if (stamBar) {
         stamBar.style.width = `${Math.round(node.stamina)}%`;
         stamBar.style.backgroundColor =
-          node.stamina >= 70
+          node.stamina >= stamThDom.green
             ? "#4ade80"
-            : node.stamina >= 45
+            : node.stamina >= stamThDom.red
             ? "#facc15"
             : "#ef4444";
       }

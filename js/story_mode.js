@@ -2171,31 +2171,39 @@ function syncStoryConditionsAfterMatch(st) {
   const intensity = tac?.intensity || "medium";
   const marking = tac?.marking || "medium";
   const userNodes = st?.pitch?.userNodes || [];
-  const subbedInIds = new Set();
-  const snackMul = state.tournament?.nextMatchEnergyMul || 1;
-  const techExtraDrain = intensity === "high" ? 7 : intensity === "low" ? -5 : 0;
-  const markExtraDrain = marking === "high" ? 9 : marking === "low" ? -4 : 0;
+  const subbedOutList = Array.isArray(st?.storySubbedOut) ? st.storySubbedOut : [];
+  const playedIds = new Set();
+
+  const applyPostMatchToPlayer = (player, role, rawEndStam) => {
+    if (!player) return;
+    const pid = String(player.id);
+    if (playedIds.has(pid)) return;
+    playedIds.add(pid);
+    const endStam = Math.max(0, Math.min(100, Number(rawEndStam ?? 75)));
+    const preCond = typeof getPlayerCondition === "function" ? getPlayerCondition(player) : 100;
+    const roleMul = role === "GK" ? 0.55 : 1.0;
+    const nextCond = Math.max(15, Math.min(96, Math.round(endStam)));
+    player.condition = nextCond;
+    const curLoad = Number(player.fatigueLoad) || 0;
+    const loadDelta = endStam < 30 ? 28 : endStam < 50 ? 16 : (intensity === "low" && marking === "low" && endStam >= 72) ? -6 : 6;
+    player.fatigueLoad = Math.max(0, Math.min(100, curLoad + Math.round(loadDelta * roleMul)));
+    player._lastEndStamina = Math.round(endStam);
+    player._lastPreCondition = Math.round(preCond);
+  };
 
   userNodes.forEach((n) => {
     if (!n?.player) return;
-    subbedInIds.add(String(n.player.id));
-    const endStam = Math.max(0, Math.min(100, Number(n.stamina ?? 75)));
-    const preCond = typeof getPlayerCondition === "function" ? getPlayerCondition(n.player) : 100;
-    const roleMul = n.role === "GK" ? 0.55 : 1.0;
-    const basePostMatch = Math.round(endStam * 0.66 + preCond * 0.24 + 8);
-    const tacticalPenalty = Math.round((techExtraDrain + markExtraDrain) * roleMul * snackMul);
-    const nextCond = Math.max(18, Math.min(97, basePostMatch - tacticalPenalty));
-    n.player.condition = nextCond;
-    const curLoad = Number(n.player.fatigueLoad) || 0;
-    const loadDelta = (intensity === "high" || marking === "high" ? (endStam < 52 ? 30 : 16) : endStam < 45 ? 18 : (intensity === "low" && marking === "low") ? -10 : 6);
-    n.player.fatigueLoad = Math.max(0, Math.min(100, curLoad + Math.round(loadDelta * roleMul)));
-    n.player._lastEndStamina = Math.round(endStam);
-    n.player._lastPreCondition = Math.round(preCond);
+    applyPostMatchToPlayer(n.player, n.role, n.stamina);
+  });
+
+  subbedOutList.forEach((entry) => {
+    if (!entry?.player) return;
+    applyPostMatchToPlayer(entry.player, entry.role, entry.endStam);
   });
 
   // Reservas que não jogaram recuperam condição individual e aliviam sobrecarga!
   bench.forEach((bp) => {
-    if (!bp || subbedInIds.has(String(bp.id))) return;
+    if (!bp || playedIds.has(String(bp.id))) return;
     if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(bp, 24);
     bp.fatigueLoad = Math.max(0, (Number(bp.fatigueLoad) || 0) - 25);
   });
@@ -2226,11 +2234,11 @@ function tickStoryInjuriesAfterMatch(st) {
       const fisStat = n.attrs?.fis || 75;
       const fisResist = Math.max(0.65, Math.min(1.25, 1.0 - (fisStat - 80) * 0.01));
       let risk = 0;
-      if (preCond < 45 || endStam < 32 || load >= 55) {
+      if (preCond < 45 || endStam < 25 || load >= 55) {
         risk = 0.08;
         if (preCond < 45) risk += 0.14;
-        if (endStam < 32) risk += 0.12;
-        if (endStam < 20) risk += 0.12;
+        if (endStam < 25) risk += 0.12;
+        if (endStam < 16) risk += 0.12;
         if (load >= 55) risk += 0.10;
         if (intensity === "high") risk += 0.06;
         if (marking === "high") risk += 0.05;
@@ -2246,7 +2254,7 @@ function tickStoryInjuriesAfterMatch(st) {
     if (countStoryInjuredPlayers() >= 2) break;
     if (Math.random() < cand.risk) {
       const p = cand.node.player;
-      const games = cand.node.stamina < 20 || (Number(p.fatigueLoad) || 0) >= 75 ? 2 : 1;
+      const games = cand.node.stamina < 16 || (Number(p.fatigueLoad) || 0) >= 75 ? 2 : 1;
       const reason = (p._lastPreCondition || 100) < 45
         ? "Sobrecarga individual (entrou desgastado)"
         : "Estiramento muscular em campo";
@@ -2302,6 +2310,13 @@ function performStoryInMatchSub(st, slotId, benchIdx) {
   const node = (pitch.userNodes || []).find((n) => n.slotId === slotId);
   if (!node || node.sentOff) return false;
 
+  st.storySubbedOut = Array.isArray(st.storySubbedOut) ? st.storySubbedOut : [];
+  st.storySubbedOut.push({
+    player: starter,
+    role: node.role,
+    endStam: Math.max(0, Math.min(100, Number(node.stamina ?? 75)))
+  });
+
   // Troca no squad e banco
   state.squad[slotId] = benchP;
   sr.bench[benchIdx] = starter;
@@ -2321,7 +2336,7 @@ function performStoryInMatchSub(st, slotId, benchIdx) {
   node.spd = node.attrs.vel;
   node.maxSpeed = calcNodeBaseSpeed(node.tacticalRole, node.effOvr, benchP);
   const benchCond = typeof getPlayerCondition === "function" ? getPlayerCondition(benchP) : 100;
-  node.stamina = Math.max(40, Math.min(100, benchCond));
+  node.stamina = Math.max(15, Math.min(100, benchCond));
   node.keshinUsed = false;
   node.keshinState = null;
   node.keshinTimer = 0;
