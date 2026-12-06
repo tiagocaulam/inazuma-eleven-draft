@@ -3970,10 +3970,102 @@ function getStoryChatVoiceTone(player) {
   return pers?.voice || "CAPTAIN_FIRE";
 }
 
+function interpolateStoryLine(tpl, vars = {}) {
+  return String(tpl || "").replace(/\{([a-zA-Z0-9_]+)\}/g, (_, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ""));
+}
+
+function pickFreshStoryTemplate(sr, bankKey, list, vars = {}) {
+  const arr = Array.isArray(list) ? list.filter(Boolean) : [];
+  if (arr.length === 0) return "";
+  if (sr && !Array.isArray(sr._usedStoryLineKeys)) sr._usedStoryLineKeys = [];
+  if (sr && !Array.isArray(sr._usedStoryTexts)) sr._usedStoryTexts = [];
+  if (sr && (!sr._lastBankChoice || typeof sr._lastBankChoice !== "object")) sr._lastBankChoice = {};
+  const items = arr.map((it, i) => (typeof it === "object" && it.k ? it : { k: `${bankKey}:${i}`, txt: it }));
+  const usedList = sr ? sr._usedStoryLineKeys : [];
+  const usedSet = new Set(usedList);
+  const usedTxtSet = new Set(sr ? sr._usedStoryTexts : []);
+  const lastKey = sr ? sr._lastBankChoice[bankKey] : null;
+  let avail = items.filter((it) => !usedSet.has(it.k) && !usedTxtSet.has(interpolateStoryLine(it.txt, vars)) && (items.length <= 1 || it.k !== lastKey));
+  if (avail.length === 0) {
+    avail = items.filter((it) => !usedSet.has(it.k) && (items.length <= 1 || it.k !== lastKey));
+  }
+  if (avail.length === 0) {
+    if (sr) sr._usedStoryLineKeys = usedList.filter((k) => !String(k).startsWith(`${bankKey}:`) && !String(k).startsWith(`${bankKey}_`));
+    avail = items.filter((it) => items.length <= 1 || it.k !== lastKey);
+    if (avail.length === 0) avail = [items[0]];
+  }
+  const chosen = avail[Math.floor(Math.random() * avail.length)];
+  const rendered = interpolateStoryLine(chosen.txt, vars);
+  if (sr) {
+    sr._lastBankChoice[bankKey] = chosen.k;
+    sr._usedStoryLineKeys.push(chosen.k);
+    if (sr._usedStoryLineKeys.length > 180) sr._usedStoryLineKeys = sr._usedStoryLineKeys.slice(-180);
+    sr._usedStoryTexts.push(rendered);
+    if (sr._usedStoryTexts.length > 80) sr._usedStoryTexts = sr._usedStoryTexts.slice(-80);
+  }
+  return rendered;
+}
+
+function pickFreshStoryPersonaLine(sr, bankKey, entry, voiceMap, vars = {}) {
+  const voice = getStoryChatVoiceTone(entry?.player);
+  const specific = (Array.isArray(voiceMap?.[voice]) ? voiceMap[voice] : (voiceMap?.[voice] ? [voiceMap[voice]] : []))
+    .map((txt, i) => ({ k: `${bankKey}_${voice}:${i}`, txt }));
+  const def = (Array.isArray(voiceMap?.DEFAULT) ? voiceMap.DEFAULT : (voiceMap?.DEFAULT ? [voiceMap.DEFAULT] : []))
+    .map((txt, i) => ({ k: `${bankKey}_DEF:${i}`, txt }));
+  const pool = specific.length > 0 ? [...specific, ...def] : (def.length > 0 ? def : Object.values(voiceMap || {}).flat().map((txt, i) => ({ k: `${bankKey}_ANY:${i}`, txt })));
+  const raw = pickFreshStoryTemplate(sr, bankKey, pool, vars);
+  return typeof humanizeInaZapText === "function" ? humanizeInaZapText(raw, entry?.player || null) : raw;
+}
+
 function formatStoryVoiceLine(entry, variants) {
   const voice = getStoryChatVoiceTone(entry?.player);
-  const picked = variants[voice] || variants.DEFAULT || Object.values(variants)[0] || "";
+  const picked = Array.isArray(variants[voice])
+    ? variants[voice][Math.floor(Math.random() * variants[voice].length)]
+    : (variants[voice] || variants.DEFAULT || Object.values(variants)[0] || "");
   return typeof humanizeInaZapText === "function" ? humanizeInaZapText(picked, entry?.player || null) : picked;
+}
+
+function getStoryNarrativeContextVars(t, sr, extra = {}) {
+  const team = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Nosso Clube";
+  const div = typeof getStoryActiveDivisionLabel === "function" ? getStoryActiveDivisionLabel(sr) : "Liga";
+  const nextStageIdx = t?.prep?.nextStageIdx ?? t?.stageIndex ?? 0;
+  const nextStage = t?.stages?.[nextStageIdx];
+  const oppTeam = nextStage?.oppTeam || null;
+  const opp = oppTeam?.name || "o adversário";
+  const stage = nextStage?.stageName || div;
+  const rank = sr?.league && typeof getUserStoryRank === "function" ? getUserStoryRank(sr.league) : 4;
+  let rankLine = `disputando ${stage}`;
+  if (nextStage?.isStoryCup) rankLine = "no mata-mata da Copa Inazuma";
+  else if (nextStage?.isStoryCwc) rankLine = "contra a elite do Mundial de Clubes";
+  else if (nextStage?.isStoryPlayoff) rankLine = "valendo acesso na decisão de Playoff";
+  else if (rank === 1) rankLine = `defendendo a liderança da ${div}`;
+  else if (rank <= 2) rankLine = `na cola do topo na ${div}`;
+  else if (rank >= 7) rankLine = `precisando reagir na tabela da ${div}`;
+  else rankLine = `em meio à briga direta na ${div}`;
+  const riv = oppTeam?.id ? sr?.rivalries?.[oppTeam.id] : null;
+  const lastScoreNote = riv && riv.meetings > 0 && riv.lastScore ? ` (no último encontro deu ${riv.lastScore})` : "";
+  const rolePtMap = { GK: "goleiro", DF: "zagueiro", MF: "meia", FW: "atacante" };
+  const elemFlavorMap = {
+    Fogo: "chama pura",
+    Vento: "rajada cortante",
+    Floresta: "técnica cirúrgica",
+    Montanha: "peso de rocha"
+  };
+  const heroP = extra.heroEntry?.player;
+  return {
+    team,
+    div,
+    opp,
+    stage,
+    rankLine,
+    lastScoreNote,
+    hero: heroP?.name || "craque",
+    posPt: rolePtMap[extra.heroEntry?.role || heroP?.pos || "MF"] || "jogador",
+    elemFlavor: elemFlavorMap[heroP?.element || "Vento"] || "energia pura",
+    ally: extra.allyEntry?.player?.name || "companheiro",
+    ally2: extra.ally2Entry?.player?.name || "parceiro",
+    ...extra
+  };
 }
 
 function buildStoryEventChatObj({ t, sr, idSuffix, category, categoryLabel, categoryIcon, badgeClass, title, oppName, speakers, lines, choices, ctx = {} }) {
@@ -4102,59 +4194,117 @@ function pickStoryDistinctAllies(entries, excludeRefKeys = [], count = 2, prefer
 function spawnStoryScrimInaZapEvent(t, sr, mgr, scrim) {
   if (!t?.prep || !sr || !scrim) return null;
   const unread = (t.prep.teamChats || []).filter((c) => c && !c.resolved).length;
-  if (unread >= 4) return null;
+  if (unread >= 3) return null;
   const allEntries = getAllStoryRosterEntries(sr);
   const mvpEntry = allEntries.find((e) => e.player?.name === scrim.mvpName) || allEntries[0];
   const allies = pickStoryDistinctAllies(allEntries, [mvpEntry?.refKey], 2);
   if (!mvpEntry || allies.length < 1) return null;
   const speakers = [mvpEntry, ...allies];
   const benchMates = allEntries.filter((e) => e.isBench);
-  const chatObj = buildStoryEventChatObj({
+  const vars = getStoryNarrativeContextVars(t, sr, {
+    heroEntry: mvpEntry,
+    allyEntry: allies[0],
+    ally2Entry: allies[1],
+    score: `${scrim.scoreA}×${scrim.scoreB}`
+  });
+  const title = pickFreshStoryTemplate(sr, "scrim_title", [
+    `Resenha do 5×5 · {score}`,
+    `Pós-Coletivo: {hero} em alta`,
+    `Clima após o {score} no Campinho`,
+    `Faísca no Campinho ({score})`,
+    `Coletivo pegado contra {team}`
+  ], vars);
+  const opener = pickFreshStoryPersonaLine(sr, "scrim_open", mvpEntry, {
+    COLD_ACE: [
+      `Coletivo {score} serviu pra calibrar o pé. Quando o jogo vale, esse detalhe decide.`,
+      `No 5×5 de hoje ({score}) ninguém tirou o pé. É nesse nível que se ganha de {opp}.`
+    ],
+    REBEL_TROLL: [
+      `Esse 5×5 ({score}) teve mais dividida que final de campeonato kkk quero ver segurar assim.`,
+      `Dei trabalho no campinho hoje ({score}), hein? Quem pagou o lanche depois?`
+    ],
+    CAPTAIN_FIRE: [
+      `Saímos encharcados do 5×5 ({score})! Que entrega absurda do elenco {rankLine}!`,
+      `Esse coletivo de {score} mostrou que cada um aqui quer espaço pra jogar contra {opp}!`
+    ],
+    DEFAULT: [
+      `Coletivo pesado no Campinho ({score})! Deu pra testar tabelas novas na marra.`,
+      `O 5×5 de hoje acabou {score}, mas o ritmo de disputa parecia jogo oficial contra {opp}.`
+    ]
+  }, vars);
+  const allyLine = pickFreshStoryPersonaLine(sr, "scrim_ally", allies[0], {
+    REBEL_TROLL: [
+      `{hero} voou hoje kkk quero ver repetir isso valendo contra {opp}!`,
+      `Se {hero} continuar nessa pilha, o vestiário de {opp} vai suar frio.`
+    ],
+    COLD_ACE: [
+      `{hero} resolveu nos centímetros no 5×5. Mantendo essa frieza, o time engrena.`,
+      `Gostei da cobertura no 5×5, especialmente com {hero} puxando o ritmo.`
+    ],
+    TACTICIAN: [
+      `O encaixe posicional no 1-2-1-1 com {hero} gerou vantagem limpa no meio.`,
+      `Deu pra ver que nossa saída no 5×5 fica muito mais rápida quando {hero} recebe livre.`
+    ],
+    STOIC_WALL: [
+      `Atrás a linha fechou bem duro no 5×5, e {hero} castigou nas sobras.`,
+      `Treino forte assim prepara a defesa pra pressão real de {opp}.`
+    ],
+    DEFAULT: [
+      `{hero} brilhou demais hoje no campinho! A confiança do grupo deu um salto!`,
+      `Esse {score} teve cara de decisão — {hero} puxou o nível de todo mundo pra cima.`
+    ]
+  }, vars);
+  const thirdLine = speakers[2] ? pickFreshStoryTemplate(sr, "scrim_third", [
+    `Professor, depois dessa pegada no 5×5, seguimos forçando ou seguramos a perna?`,
+    `Com o time pilhado assim, qual a prioridade até encarar {opp}?`,
+    `{ally} e {hero} quase saíram na mão pela bola do último gol kkk tá bom demais o clima!`
+  ], vars) : null;
+
+  return buildStoryEventChatObj({
     t,
     sr,
-    idSuffix: `scrim_${sr.calendarDay || 1}`,
+    idSuffix: `scrim_${sr.calendarDay || 1}_${Math.floor(Math.random() * 999)}`,
     category: "RESENHA",
     categoryLabel: "Resenha 5×5",
     categoryIcon: "⚽",
     badgeClass: "cat-banter",
-    title: `Resenha do 5×5 · ${scrim.scoreA}×${scrim.scoreB}`,
-    oppName: t.stages?.[t.prep?.nextStageIdx ?? 0]?.oppTeam?.name || "Liga Inazuma",
+    title,
+    oppName: vars.opp,
     speakers,
     lines: [
-      { senderIdx: 0, tone: "fire", text: `Coletivo pesado no Campinho (${scrim.scoreA}×${scrim.scoreB})! Deu pra testar várias tabelas na marra.` },
-      { senderIdx: 1, tone: "happy", text: formatStoryVoiceLine(allies[0], {
-        REBEL_TROLL: `${mvpEntry.player.name} voou hoje kkk quero ver segurar no jogo valendo!`,
-        COLD_ACE: `${mvpEntry.player.name} decidiu nos detalhes. Esse é o ritmo certo.`,
-        TACTICIAN: `O encaixe de 1-2-1-1 com ${mvpEntry.player.name} gerou muita superioridade.`,
-        DEFAULT: `${mvpEntry.player.name} brilhou demais como destaque do 5×5! A energia do grupo subiu!`
-      }) },
-      ...(speakers[2] ? [{ senderIdx: 2, tone: "calm", text: `Professor, depois desse coletivo o time tá querendo saber qual vai ser o foco até o próximo jogo!` }] : [])
+      { senderIdx: 0, tone: "fire", text: opener },
+      { senderIdx: 1, tone: "happy", text: allyLine },
+      ...(thirdLine ? [{ senderIdx: 2, tone: "calm", text: thirdLine }] : [])
     ],
     choices: [
       {
         label: "Manter ritmo alto nos treinos!",
         hint: "+35 XP para o grupo e +16 Sintonia",
         quality: "GREAT",
-        coachLine: "Gostei da entrega no 5×5! Vamos transformar essa intensidade em evolução até o apito inicial.",
+        coachLine: pickFreshStoryTemplate(sr, "scrim_c1", [
+          `Gostei da entrega no 5×5! Transformem essa fome em evolução até pegar {opp}.`,
+          `Quem treina nessa intensidade não treme em jogo grande. Sigam firme!`
+        ], vars),
         customEffects: { xpAmt: 35, affPts: 16, pwrDelta: 0 },
         reactions: [
-          { senderIdx: 0, tone: "fire", text: "Fechado, professor! Vamos pra cima!" },
-          { senderIdx: 1, tone: "happy", text: "Assim que o elenco cresce junto!" }
+          { senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "scrim_r1", ["Fechado, professor! Vamos pra cima!", "Assim que o grupo fica imbatível!"], vars) }
         ]
       },
       {
         label: "Soltar a musculatura e recuperar fôlego",
         hint: "+9% Fôlego individual nos participantes",
         quality: "GOOD",
-        coachLine: "Bom coletivo! Agora cuidem da recuperação para ninguém chegar pesado na rodada.",
+        coachLine: pickFreshStoryTemplate(sr, "scrim_c2", [
+          `Ótimo coletivo! Agora cuidem da recuperação pra ninguém chegar pesado contra {opp}.`,
+          `Valeu a entrega, mas quero todo mundo de perna leve no dia do jogo.`
+        ], vars),
         customEffects: { condDelta: 9, fatigueDelta: -8, affPts: 10, pwrDelta: 0, ...(benchMates[0] ? { benchIdx: benchMates[0].benchIdx, benchXp: 25 } : {}) },
         reactions: [
-          { senderIdx: 0, tone: "calm", text: "Boa gestão, professor. Perna leve rende o dobro em campo." }
+          { senderIdx: 0, tone: "calm", text: pickFreshStoryTemplate(sr, "scrim_r2", ["Boa gestão, professor. Perna leve rende o dobro.", "Beleza, vamos alongar e descansar certo."], vars) }
         ]
       }
     ]
   });
-  return chatObj;
 }
 
 function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
@@ -4168,14 +4318,13 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
 
   if (!Array.isArray(mgr.firedChatKindsThisCycle)) mgr.firedChatKindsThisCycle = [];
   const firedCycle = new Set(mgr.firedChatKindsThisCycle);
-  const recent = new Set(Array.isArray(sr._recentStoryChatKinds) ? sr._recentStoryChatKinds.slice(-5) : []);
+  const recent = new Set(Array.isArray(sr._recentStoryChatKinds) ? sr._recentStoryChatKinds.slice(-4) : []);
   const curChats = Array.isArray(t.prep.teamChats) ? t.prep.teamChats : [];
   let unread = curChats.filter((c) => c && !c.resolved).length;
 
   const nextStageIdx = t.prep?.nextStageIdx ?? t.stageIndex ?? 0;
   const nextStage = t.stages?.[nextStageIdx];
   const oppTeam = nextStage?.oppTeam || null;
-  const oppName = oppTeam?.name || "próximo adversário";
   const spawned = [];
 
   const markFired = (kindTag) => {
@@ -4183,13 +4332,18 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
     firedCycle.add(kindTag);
   };
 
-  // 1) Marco Prioridade 1: Incorporação (Keshin) despertada hoje!
+  // 1) Marco Real: Incorporação (Keshin) despertada hoje!
   const keshDone = (rep.secretOutcomes || []).find((o) => o.kind === "keshin" && o.status === "CONCLUIDO" && o.keshinName);
   if (keshDone && unread < 5) {
     const hero = allEntries.find((e) => e.refKey === keshDone.playerRef || e.player.name === keshDone.name) || starters[0];
     const allies = pickStoryDistinctAllies(allEntries, [hero.refKey], 2, ["MF", "FW"]);
     if (allies.length >= 1) {
-      const kName = keshDone.keshinName;
+      const vars = getStoryNarrativeContextVars(t, sr, {
+        heroEntry: hero,
+        allyEntry: allies[0],
+        ally2Entry: allies[1],
+        keshin: keshDone.keshinName
+      });
       const ch = buildStoryEventChatObj({
         t,
         sr,
@@ -4198,43 +4352,111 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
         categoryLabel: "Incorporação Desperta",
         categoryIcon: "⚡",
         badgeClass: "cat-tech",
-        title: `Despertar de 【${kName}】!`,
-        oppName,
+        title: pickFreshStoryTemplate(sr, "kesh_title", [
+          `Despertar de 【{keshin}】!`,
+          `{hero} invocou 【{keshin}】!`,
+          `Aura nova no clube: 【{keshin}】`,
+          `Espírito Guerreiro: {hero} × 【{keshin}】`,
+          `O Inabikari tremeu: 【{keshin}】!`
+        ], vars),
+        oppName: vars.opp,
         speakers: [hero, ...allies],
         lines: [
-          { senderIdx: 0, tone: "fire", text: `Galera... eu finalmente senti a aura completa! Consegui despertar 【${kName}】 no Centro Inabikari!` },
-          { senderIdx: 1, tone: "shocked", text: formatStoryVoiceLine(allies[0], {
-            DIVINE_PRIDE: `Brilhante! Com 【${kName}】 em campo, até os rivais da liga vão pensar duas vezes.`,
-            COLD_ACE: `Aura absurda, ${hero.player.name}. Quero ver como ${oppName} vai segurar isso.`,
-            REBEL_TROLL: `Eitaaa!! Puxou logo 【${kName}】?! O próximo adversário tá perdido kkk`,
-            DEFAULT: `Incrível, ${hero.player.name}!! O brilho de 【${kName}】 sacudiu o campo todo!`
-          }) },
-          ...(allies[1] ? [{ senderIdx: 2, tone: "happy", text: `Professor, como a gente encaixa o poder de 【${kName}】 com o restante do time?` }] : [])
+          {
+            senderIdx: 0,
+            tone: "fire",
+            text: pickFreshStoryPersonaLine(sr, "kesh_open", hero, {
+              COLD_ACE: [
+                `Finalmente silenciei a dúvida no Inabikari. 【{keshin}】 atendeu ao meu comando.`,
+                `A pressão do treino quebrou a última barreira — 【{keshin}】 agora é arma real para {rankLine}.`
+              ],
+              DIVINE_PRIDE: [
+                `Contemplem: minha essência se materializou como 【{keshin}】. O palco de {div} ficou pequeno.`,
+                `Não foi sorte. 【{keshin}】 despertou porque recusei me contentar com o comum.`
+              ],
+              REBEL_TROLL: [
+                `Mano... achei que era miragem, mas saiu logo 【{keshin}】 das minhas costas kkk`,
+                `Se o pessoal de {opp} pensou que já tinha visto tudo, espera eu soltar 【{keshin}】!`
+              ],
+              STOIC_WALL: [
+                `Aguentei cada série pesada no Inabikari até erguer 【{keshin}】 para proteger o time.`,
+                `Agora quando o jogo apertar na {div}, 【{keshin}】 segura a linha com força total.`
+              ],
+              DEFAULT: [
+                `Galera... senti minha {elemFlavor} explodir no Inabikari! Consegui despertar 【{keshin}】!`,
+                `Depois de dias no limite, 【{keshin}】 respondeu! Tamo muito mais forte para enfrentar {opp}{lastScoreNote}!`
+              ]
+            }, vars)
+          },
+          {
+            senderIdx: 1,
+            tone: "shocked",
+            text: pickFreshStoryPersonaLine(sr, "kesh_ally", allies[0], {
+              DIVINE_PRIDE: [
+                `Majestoso! Com 【{keshin}】 no nosso lado, até o favorito de {div} vai hesitar.`,
+                `Essa presença de 【{keshin}】 eleva o patamar inteiro de {team}.`
+              ],
+              COLD_ACE: [
+                `Aura absurda, {hero}. Quero ver a linha defensiva de {opp} tentar brecar 【{keshin}】.`,
+                `Você ganhou outro peso em campo com 【{keshin}】. Vou aproveitar o espaço que isso abre.`
+              ],
+              REBEL_TROLL: [
+                `Eitaaa!! Puxou logo 【{keshin}】?! O próximo marcador vai pedir pra sair kkk`,
+                `Olha o tamanho dessa incorporação! Tá doido, {hero}, apelou bonito!`
+              ],
+              TACTICIAN: [
+                `Com 【{keshin}】 atraindo marcação dupla, nossas linhas livres vão multiplicar contra {opp}.`,
+                `Mudou o tabuleiro inteiro para {stage}: {hero} com 【{keshin}】 muda nosso plano tático.`
+              ],
+              DEFAULT: [
+                `Incrível, {hero}!! O brilho de 【{keshin}】 sacudiu o centro de treino inteiro!`,
+                `Caramba, ver 【{keshin}】 nascer ao vivo deu até arrepio no vestiário!`
+              ]
+            }, vars)
+          },
+          ...(allies[1] ? [{
+            senderIdx: 2,
+            tone: "happy",
+            text: pickFreshStoryTemplate(sr, "kesh_third", [
+              `Professor, vamos encaixar 【{keshin}】 nas jogadas de equipe ou soltar só nos momentos-chave?`,
+              `{hero} tá voando baixo! Como ajustamos o time pra tirar o máximo de 【{keshin}】?`,
+              `Só lembra de cuidar do fôlego quando chamar 【{keshin}】 contra {opp}!`
+            ], vars)
+          }] : [])
         ],
         choices: [
           {
-            label: `Construir jogadas ao redor de ${kName}`,
+            label: `Construir jogadas ao redor de ${vars.keshin}`,
             hint: "+2% Química · +20 Sintonia · +30 XP",
             quality: "GREAT",
-            coachLine: `Vamos sincronizar nossas linhas para abrir espaço sempre que ${hero.player.name} invocar 【${kName}】!`,
+            coachLine: pickFreshStoryTemplate(sr, "kesh_c1", [
+              `Sincronizem a aproximação sempre que {hero} invocar 【{keshin}】 para ninguém marcar sozinho!`,
+              `Vamos desenhar o ataque usando 【{keshin}】 como ímã contra {opp}!`
+            ], vars),
             customEffects: { affPts: 20, chemDelta: 2, xpAmt: 30, pwrDelta: 0 },
-            reactions: [{ senderIdx: 0, tone: "fire", text: `Vamos mostrar a força de 【${kName}】 contra ${oppName}!` }]
+            reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "kesh_r1", [`Vamos mostrar a força de 【{keshin}】 contra {opp}!`, `Fechado! Quando eu invocar 【{keshin}】, já sabem onde aparecer.`], vars) }]
           },
           {
-            label: "Controlar o gasto para não fundir o fôlego",
+            label: "Dosar energia pra usar na hora decisiva",
             hint: "+12% Fôlego individual · -12 desgaste",
             quality: "GOOD",
-            coachLine: "Incorporação consome muito fôlego. Usem na hora decisiva para preservar perna!",
+            coachLine: pickFreshStoryTemplate(sr, "kesh_c2", [
+              `Incorporação cobra caro do fôlego. Guardem 【{keshin}】 pros duelos que definem o placar!`,
+              `Sem desespero: usem 【{keshin}】 com inteligência para não esvaziar antes dos 90 minutos.`
+            ], vars),
             customEffects: { condDelta: 12, fatigueDelta: -12, affPts: 12, pwrDelta: 0 },
-            reactions: [{ senderIdx: 0, tone: "calm", text: "Entendido, professor. Vou dosar no momento exato." }]
+            reactions: [{ senderIdx: 0, tone: "calm", text: pickFreshStoryTemplate(sr, "kesh_r2", [`Certo, professor. Vou ativar no instante exato.`, `Anotado — precisão antes de força bruta.`], vars) }]
           },
           {
-            label: "Intensificar finalizações com o Espírito",
-            hint: "+1 FOR para os participantes · +40 XP",
+            label: "Treinar duelos diretos com a aura ligada",
+            hint: "+1 FOR nos participantes · +40 XP",
             quality: "GREAT",
-            coachLine: "Treinem disparos e duelos diretos com a aura ligada pra intimidar qualquer marcador!",
+            coachLine: pickFreshStoryTemplate(sr, "kesh_c3", [
+              `Testem a pressão física de 【{keshin}】 nos duelos hoje mesmo para entrar voando na {div}!`,
+              `Quero ver vocês se acostumando ao impacto real de 【{keshin}】 antes de pegar {opp}!`
+            ], vars),
             customEffects: { attrBoost: { stat: "for", amt: 1 }, xpAmt: 40, pwrDelta: 0 },
-            reactions: [{ senderIdx: 1, tone: "fire", text: "Bora testar esse impacto agora mesmo!" }]
+            reactions: [{ senderIdx: 1, tone: "fire", text: pickFreshStoryTemplate(sr, "kesh_r3", [`Bora testar esse impacto agora mesmo!`, `Quem encarar a gente nos duelos vai sentir o peso!`], vars) }]
           }
         ]
       });
@@ -4242,56 +4464,122 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
     }
   }
 
-  // 2) Marco Prioridade 1: Nova Técnica Especial ou Conjunta aprendida hoje!
+  // 2) Marco Real: Nova Técnica Especial (Individual ou Conjunta) dominada hoje!
   const moveDone = (rep.secretOutcomes || []).find((o) => o.kind === "move" && o.status === "CONCLUIDO" && o.moveName);
   const coopDone = rep.coopOutcome && rep.coopOutcome.status === "CONCLUIDO" && rep.coopOutcome.moveName ? rep.coopOutcome : null;
   if ((moveDone || coopDone) && unread < 5 && spawned.length < 2) {
     const isCoop = Boolean(coopDone);
     const mvName = isCoop ? coopDone.moveName : moveDone.moveName;
     const mvCat = isCoop ? coopDone.cat : (moveDone.cat || "SH");
+    const catLabelPt = { SH: "Chute", OF: "Drible", DF: "Bloqueio", GK: "Defesa" }[mvCat] || mvCat;
     const heroNames = isCoop ? coopDone.names : [moveDone.name];
     const heroEntries = heroNames.map((nm) => allEntries.find((e) => e.player.name === nm)).filter(Boolean);
     const primary = heroEntries[0] || starters[0];
     const extraAllies = pickStoryDistinctAllies(allEntries, heroEntries.map((h) => h.refKey), Math.max(1, 3 - heroEntries.length));
     const speakers = [...heroEntries, ...extraAllies].slice(0, 3);
     if (speakers.length >= 2) {
+      const vars = getStoryNarrativeContextVars(t, sr, {
+        heroEntry: primary,
+        allyEntry: speakers[1],
+        ally2Entry: speakers[2],
+        move: mvName,
+        cat: catLabelPt
+      });
+      const openList = isCoop ? [
+        `FECHOU!! Depois de muita sintonia errada, encaixamos 【{move}】 (${mvCat}) de primeira hoje!`,
+        `A bola obedeceu ao milímetro! 【{move}】 (${mvCat}) tá pronta no repertório de {team}!`,
+        `Valeu cada treino suado — 【{move}】 saiu limpa e letal contra qualquer linha de {opp}!`
+      ] : mvCat === "GK" ? [
+        `Podem mandar o chute que for! Fechei o reflexo de 【{move}】 debaixo das traves!`,
+        `Com 【{move}】 dominada no gol, nenhum atacante de {opp} vai ter vida fácil{lastScoreNote}!`
+      ] : mvCat === "DF" ? [
+        `Corte seco, tempo perfeito — 【{move}】 tá travando tudo ali atrás!`,
+        `Fechei o cadeado defensivo com 【{move}】 no Inabikari. Pode mandar o contra-ataque de {opp}!`
+      ] : mvCat === "OF" ? [
+        `Os marcadores nem viram a sombra da bola — aperfeiçoei 【{move}】 para quebrar linhas!`,
+        `Ganhei um drible novo em 【{move}】! Vai ser lindo deixar a zaga de {opp} no chão.`
+      ] : [
+        `Consegui!! A finalização de 【{move}】 rasgou a rede do Inabikari hoje!`,
+        `Depois de dezenas de repetições, 【{move}】 saiu com a curva e a força que eu queria!`,
+        `O goleiro nem conseguiu reagir na simulação — 【{move}】 encaixou limpo!`,
+        `Mais uma arma pro nosso ataque! Dominei 【{move}】 pra usar já contra {opp}!`,
+        `Quando juntei minha {elemFlavor} no último passo, 【{move}】 explodiu bonito demais!`
+      ];
       const ch = buildStoryEventChatObj({
         t,
         sr,
         idSuffix: `move_${isCoop ? "coop" : "ind"}_${rep.toAbs}`,
         category: "CRIAR_TECNICA",
-        categoryLabel: isCoop ? "Técnica Conjunta" : "Nova Hissatsu",
-        categoryIcon: "🔥",
+        categoryLabel: isCoop ? "Técnica Conjunta" : `Hissatsu de {cat}`,
+        categoryIcon: isCoop ? "🤝" : "🔥",
         badgeClass: "cat-tech",
-        title: `Dominada: 【${mvName}】 (${mvCat})!`,
-        oppName,
+        title: pickFreshStoryTemplate(sr, "mv_title", [
+          `Dominada: 【{move}】 (${mvCat})!`,
+          isCoop ? `Sincronia perfeita: 【{move}】!` : `{hero} aprendeu 【{move}】!`,
+          `Nova arma de {cat}: 【{move}】`,
+          `Arsenal reforçado: 【{move}】 pronta`
+        ], vars),
+        oppName: vars.opp,
         speakers,
         lines: [
-          { senderIdx: 0, tone: "fire", text: isCoop
-            ? `FECHOU!! Depois de tanta tentativa, nós cravamos 【${mvName}】 (${mvCat}) no treino de hoje!`
-            : `Consegui!! Finalmente aperfeiçoei 【${mvName}】 (${mvCat}) no Inabikari!` },
-          { senderIdx: 1, tone: "happy", text: formatStoryVoiceLine(speakers[1], {
-            COLD_ACE: isCoop ? `Sincronia cirúrgica. 【${mvName}】 muda o patamar do nosso ataque.` : `Belo golpe, ${primary.player.name}. 【${mvName}】 vai dar trabalho contra ${oppName}.`,
-            CAPTAIN_FIRE: `ISSOOO!! 【${mvName}】 tá na mão! ${oppName} nem sabe o que vem pela frente!`,
-            DEFAULT: `Que golaço de evolução! 【${mvName}】 saiu limpa demais hoje!`
-          }) }
+          { senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, isCoop ? "mv_open_coop" : `mv_open_${mvCat}`, openList, vars) },
+          {
+            senderIdx: 1,
+            tone: "happy",
+            text: pickFreshStoryPersonaLine(sr, "mv_ally", speakers[1], {
+              COLD_ACE: [
+                isCoop ? `Sincronia cirúrgica em 【{move}】. Quero ver {opp} ler essa tabela.` : `Bela execução, {hero}. 【{move}】 muda nossa força de {cat} para {stage}.`,
+                `Técnica limpa, sem desperdício. 【{move}】 vai decidir lance grande.`
+              ],
+              CAPTAIN_FIRE: [
+                `ISSOOO!! 【{move}】 tá na mão! {opp} nem imagina o que preparamos{lastScoreNote}!`,
+                `É esse tipo de conquista que faz {team} crescer de verdade na {div}!`
+              ],
+              REBEL_TROLL: [
+                `Olha o nível do golpe — 【{move}】 tá absurda demais kkk quero ver segurar!`,
+                `Ficou apelão hein?! Só não gasta todo o fôlego no primeiro tempo!`
+              ],
+              TACTICIAN: [
+                `Encaixando 【{move}】 no momento certo de {stage}, ganhamos vantagem imediata no duelo.`,
+                `A variação que 【{move}】 traz pro setor muda o cálculo todo contra {opp}.`
+              ],
+              DEFAULT: [
+                `Que golaço de evolução! 【{move}】 saiu limpa demais hoje!`,
+                `Treinar duro no Inabikari compensa demais — 【{move}】 vai ser decisiva!`
+              ]
+            }, vars)
+          },
+          ...(speakers[2] ? [{
+            senderIdx: 2,
+            tone: "calm",
+            text: pickFreshStoryTemplate(sr, "mv_third", [
+              `Já tô anotando onde me posicionar pra dar apoio quando puxarem 【{move}】!`,
+              `Professor, liberamos 【{move}】 de cara contra {opp} ou guardamos como carta na manga?`
+            ], vars)
+          }] : [])
         ],
         choices: [
           {
-            label: `Guardar 【${mvName}】 como trunfo tático`,
+            label: `Lapidar 【${mvName}】 como trunfo contra ${vars.opp}`,
             hint: "+1 TEC · +2% Química",
             quality: "GREAT",
-            coachLine: `Excelente! Vamos preparar a jogada para vocês puxarem 【${mvName}】 na hora H contra ${oppName}.`,
+            coachLine: pickFreshStoryTemplate(sr, "mv_c1", [
+              `Excelente! Vamos armar a jogada pro time abrir brecha e vocês cravarem 【{move}】 em {opp}!`,
+              `Usem 【{move}】 com leitura de espaço — surpresa tática vence jogo duro!`
+            ], vars),
             customEffects: { attrBoost: { stat: "tec", amt: 1 }, chemDelta: 2, pwrDelta: 0 },
-            reactions: [{ senderIdx: 0, tone: "fire", text: `Pode contar com 【${mvName}】 quando o jogo apertar!` }]
+            reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "mv_r1", [`Pode contar com 【{move}】 quando o jogo apertar!`, `Contra {opp}, 【{move}】 vai deixar marca!`], vars) }]
           },
           {
-            label: "Celebrar em grupo e fortalecer sintonia",
+            label: "Fortalecer sintonia e moral do grupo",
             hint: "+22 Sintonia · +35 XP",
             quality: "GREAT",
-            coachLine: "Parabéns pelo empenho! Esse tipo de conquista puxa o nível do vestiário inteiro!",
+            coachLine: pickFreshStoryTemplate(sr, "mv_c2", [
+              `Parabéns pelo empenho! Esse salto inspira o elenco todo para continuar brigando na {div}.`,
+              `Ótima evolução! Aproveitem essa confiança para puxar o nível de quem ainda tá lapidando técnica.`
+            ], vars),
             customEffects: { affPts: 22, xpAmt: 35, pwrDelta: 0 },
-            reactions: [{ senderIdx: 1, tone: "happy", text: "Valeu, professor! O vestiário tá voando!" }]
+            reactions: [{ senderIdx: 1, tone: "happy", text: pickFreshStoryTemplate(sr, "mv_r2", [`Valeu, professor! O vestiário tá voando!`, `Ninguém segura {team} nessa pegada!`], vars) }]
           }
         ]
       });
@@ -4299,21 +4587,22 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
     }
   }
 
-  // Função auxiliar para tentar gerar eventos contextuais do dia-a-dia (se ainda cabe na meta de 1–2 conversas/dia)
+  // Função auxiliar para eventos contextuais orgânicos (máximo 1 por dia, só se fizer sentido e sem poluir)
   const buildEligibleContextualChat = () => {
     const candidates = [];
+    const daysToMatch = Math.max(0, (mgr.dayMatchTargetAbs || rep.toAbs) - rep.toAbs);
 
-    // A) Alerta de Cansaço Individual / DM
+    // A) Alerta Real de Cansaço Individual / DM
     const tiredEntries = starters
       .filter((e) => {
         const c = typeof getPlayerCondition === "function" ? getPlayerCondition(e.player) : 100;
         const inj = e.player?.injury && Number(e.player.injury.gamesLeft) > 0;
-        return !inj && (c < 62 || (Number(e.player.fatigueLoad) || 0) >= 32);
+        return !inj && (c < 56 || (Number(e.player.fatigueLoad) || 0) >= 34);
       })
       .sort((a, b) => (getPlayerCondition(a.player) || 100) - (getPlayerCondition(b.player) || 100));
     if (tiredEntries.length > 0 && !firedCycle.has("FATIGUE") && !recent.has("fatigue_alert")) {
       candidates.push({
-        weight: tiredEntries[0] && getPlayerCondition(tiredEntries[0].player) < 50 ? 4 : 2.5,
+        weight: getPlayerCondition(tiredEntries[0].player) < 48 ? 4.5 : 2.8,
         kindKey: "FATIGUE",
         fn: () => {
           const tired = tiredEntries[0];
@@ -4324,6 +4613,13 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
           const thirdSpeaker = benchHelper && !allies.some((a) => a.refKey === benchHelper.refKey) ? benchHelper : allies[1];
           const speakers = thirdSpeaker ? [tired, allies[0], thirdSpeaker] : [tired, allies[0]];
           markFired("FATIGUE");
+          const vars = getStoryNarrativeContextVars(t, sr, {
+            heroEntry: tired,
+            allyEntry: allies[0],
+            ally2Entry: thirdSpeaker,
+            cond: tiredCond,
+            bench: benchHelper?.player?.name || "reserva"
+          });
           return buildStoryEventChatObj({
             t,
             sr,
@@ -4332,43 +4628,116 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
             categoryLabel: "Fôlego & Gestão",
             categoryIcon: "🩹",
             badgeClass: "cat-warning",
-            title: `${tired.player.name} sentindo o desgaste (${tiredCond}%)`,
-            oppName,
+            title: pickFreshStoryTemplate(sr, "fat_title", [
+              `{hero} no limite físico ({cond}%)`,
+              `Alerta no DM: {hero} em {cond}%`,
+              `Gestão de fôlego · {hero}`,
+              `Desgaste pesando em {hero}`,
+              `Perna pesada: {hero} pede pausa`,
+              `Recuperação para {hero} ({cond}%)`
+            ], vars),
+            oppName: vars.opp,
             speakers,
             lines: [
-              { senderIdx: 0, tone: "tired", text: `Professor, sendo sincero: minhas pernas estão pesadas (${tiredCond}% fôlego). A sequência tá cobrando o preço.` },
-              { senderIdx: 1, tone: "calm", text: formatStoryVoiceLine(allies[0], {
-                STOIC_WALL: `Melhor segurar a carga agora do que arriscar estirar antes de enfrentar ${oppName}.`,
-                TACTICIAN: `Com ${tired.player.name} desgastado, nossas técnicas gastam mais do que devolvem.`,
-                DEFAULT: `Pega leve com ele hoje, professor! O Restaurante do Hibiki ou uma troca no time ajuda demais.`
-              }) },
-              ...(benchHelper && thirdSpeaker === benchHelper
-                ? [{ senderIdx: 2, tone: "fire", text: `Se precisar segurar a onda no próximo jogo contra ${oppName}, tô inteiro no banco e pronto pra entrar!` }]
-                : [])
+              {
+                senderIdx: 0,
+                tone: "tired",
+                text: pickFreshStoryPersonaLine(sr, "fat_open", tired, {
+                  COLD_ACE: [
+                    `Não gosto de dar desculpa, mas minha perna tá travando em {cond}%. Se forçar demais antes de {opp}, posso estourar.`,
+                    `O fôlego caiu pra {cond}%. Consigo jogar no sacrifício, mas minha explosão já não responde igual.`
+                  ],
+                  CAPTAIN_FIRE: [
+                    `Tô tentando puxar o grupo na garra, só que senti o músculo pesar ({cond}%). Preciso ser sincero contigo, professor.`,
+                    `Não quero virar desfalque no DM, mas a carga bateu forte ({cond}%).`
+                  ],
+                  STOIC_WALL: [
+                    `Senti fisgada leve depois do treino ({cond}% fôlego). Dá pra recuperar bem se dosarmos antes de {stage}.`,
+                    `Minha musculatura tá cobrando a sequência ({cond}%). Melhor avisar cedo do que quebrar em campo.`
+                  ],
+                  REBEL_TROLL: [
+                    `Pô professor, até eu tô pedindo água aqui ({cond}%) kkk hoje a perna virou chumbo.`,
+                    `Se eu tentar soltar uma hissatsu com {cond}% de fôlego vou sair carregado do campo kkk`
+                  ],
+                  SPEED_SPARK: [
+                    `Perdi arranque nas últimas arrancadas ({cond}%). Sem recuperar perna, não ganho na corrida contra {opp}.`,
+                    `O tanque baixou pra {cond}% — minha velocidade tá pedindo um respiro antes de {stage}.`
+                  ],
+                  DEFAULT: [
+                    `Professor, sendo franco: minhas pernas estão pesadas ({cond}% fôlego). A sequência {rankLine} tá cobrando o preço.`,
+                    `Tô sentindo o desgaste muscular bater ({cond}%). Hoje custou mais caro completar os piques.`,
+                    `Acordei com o corpo bem travado ({cond}%). Se não segurar um pouco, corro risco de ir pro DM.`,
+                    `A bateria desceu pra {cond}% depois dos últimos jogos. Vale pensar em recuperação ou troca para {stage}.`,
+                    `Sendo sincero com o elenco: tô operando no limite ({cond}%) e sem perna limpa pras técnicas.`,
+                    `Depois do treino pesado, meu fôlego fechou em {cond}%. Preciso de atenção médica ou descanso.`,
+                    `Não vou esconder — em {cond}%, se tiver duelo forte contra {opp}, vou perder na explosão.`,
+                    `Sentindo a panturrilha pesada hoje ({cond}%). Talvez o Lámen do Hibiki ou a Fisio ajude a virar a chave.`,
+                    `O ritmo da {div} acumulou nas minhas pernas ({cond}%). Melhor planejar o rodízio antes de {stage}.`,
+                    `Tô no vermelho ({cond}% fôlego). Posso até ir pro sacrifício, mas rendo metade do normal.`,
+                    `Se eu entrar sem descansar com {cond}%, qualquer dividida dura de {opp} pode me tirar de combate.`
+                  ]
+                }, vars)
+              },
+              {
+                senderIdx: 1,
+                tone: "calm",
+                text: pickFreshStoryPersonaLine(sr, "fat_ally", allies[0], {
+                  STOIC_WALL: [
+                    `Melhor segurar a carga agora do que perder {hero} por duas rodadas no Departamento Médico.`,
+                    `Se perdermos {hero} por lesão contra {opp}, vai pesar muito mais depois.`
+                  ],
+                  TACTICIAN: [
+                    `Jogador abaixo de 55% perde ritmo nos duelos e não sustenta técnica especial. Vale rodar ou poupar.`,
+                    `Fisio ou um lámen no Hibiki recupera {hero} a tempo de {stage}.`
+                  ],
+                  CHILL_JOKER: [
+                    `Ô professor, manda o {hero} pro Hibiki tomar um lámen reforçado que ele volta zero bala!`,
+                    `Calma {hero}, descansa hoje que o time segura as pontas até você voltar 100%!`
+                  ],
+                  DEFAULT: [
+                    `Pega leve com ele hoje, professor! Uma passada na Fisio ou rodar o elenco evita perder {hero} de vez.`,
+                    `Com a carga dos últimos dias, proteger {hero} agora pode salvar nosso fôlego para {stage}.`
+                  ]
+                }, vars)
+              },
+              ...(benchHelper && thirdSpeaker === benchHelper ? [{
+                senderIdx: 2,
+                tone: "fire",
+                text: pickFreshStoryTemplate(sr, "fat_bench", [
+                  `Se precisar segurar a bronca contra {opp}, tô inteiro no banco e pronto pra entrar de titular!`,
+                  `Pode contar comigo pra cobrir {hero} nessa rodada — tô descansado e faminto por jogo!`
+                ], vars)
+              }] : [])
             ],
             choices: [
               {
                 label: "Aliviar treino de hoje e soltar a perna",
                 hint: "+14% Fôlego · -18 desgaste muscular",
                 quality: "GREAT",
-                coachLine: `Boa leitura, ${tired.player.name}. Segura a intensidade hoje e prioriza recuperação para evitar lesão!`,
+                coachLine: pickFreshStoryTemplate(sr, "fat_c1", [
+                  `Boa leitura, {hero}. Segura o ritmo hoje, passa na fisioterapia e volta inteiro contra {opp}!`,
+                  `Saúde física vem antes de qualquer ego. Recuperem o músculo pra ninguém entrar no DM.`
+                ], vars),
                 customEffects: { condDelta: 14, fatigueDelta: -18, affPts: 14, pwrDelta: 0 },
-                reactions: [{ senderIdx: 0, tone: "happy", text: "Valeu por ouvir, professor! Já sinto o músculo soltar." }]
+                reactions: [{ senderIdx: 0, tone: "happy", text: pickFreshStoryTemplate(sr, "fat_r1", [`Valeu por ouvir, professor! Já sinto o músculo soltar.`, `Boa! Assim dá pra chegar inteiro em {stage}.`], vars) }]
               },
               ...(benchHelper ? [{
-                label: `Preparar ${benchHelper.player.name} para rodar no time`,
-                hint: `+10% Fôlego · +45 XP para ${benchHelper.player.name}`,
+                label: `Preparar ${vars.bench} para rodar no time`,
+                hint: `+10% Fôlego · +45 XP para ${vars.bench}`,
                 quality: "GREAT",
-                coachLine: `${benchHelper.player.name}, aquece firme porque vamos usar o elenco contra ${oppName}!`,
+                coachLine: pickFreshStoryTemplate(sr, "fat_c2", [
+                  `{bench}, aquece firme porque vamos usar a força do elenco contra {opp}!`,
+                  `Futebol de temporada longa se ganha com grupo! {bench} ganha espaço e {hero} respira.`
+                ], vars),
                 customEffects: { condDelta: 10, affPts: 14, benchIdx: benchHelper.benchIdx, benchXp: 45, pwrDelta: 0 },
-                reactions: [{ senderIdx: 2, tone: "fire", text: "Pode chamar que eu entro voando!" }]
+                reactions: [{ senderIdx: 2, tone: "fire", text: pickFreshStoryTemplate(sr, "fat_r2", [`Pode chamar que eu entro voando!`, `Tava esperando exatamente essa chance!`], vars) }]
               }] : [{
                 label: "Foco na resistência e superação",
                 hint: "+1 FIS · +1% Química · -4% Fôlego",
                 quality: "GOOD",
-                coachLine: "No sufoco também se ganha jogo, mas controla o fôlego em campo!",
+                coachLine: "No sufoco também se ganha jogo, mas controla o fôlego e evita divididas inúteis!",
                 customEffects: { attrBoost: { stat: "fis", amt: 1 }, chemDelta: 1, condDelta: -4, pwrDelta: 0 },
-                reactions: [{ senderIdx: 0, tone: "calm", text: "Vou cerrar os dentes e entregar tudo em campo." }]
+                reactions: [{ senderIdx: 0, tone: "calm", text: "Vou cerrar os dentes e dosar o ritmo em campo." }]
               }])
             ]
           });
@@ -4376,16 +4745,25 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
       });
     }
 
-    // B) Dossiê do Estilo de Jogo do Adversário (sempre disponível 1x por ciclo!)
-    const scoutInfo = oppTeam ? analyzeStoryOpponentPlayStyle(oppTeam, nextStageIdx) : null;
+    // B) Dossiê do Estilo de Jogo do Adversário (só perto do jogo: 1–3 dias restantes!)
+    const scoutInfo = oppTeam && daysToMatch >= 1 && daysToMatch <= 3 ? analyzeStoryOpponentPlayStyle(oppTeam, nextStageIdx) : null;
     if (scoutInfo && !firedCycle.has("RIVAL_STYLE") && !recent.has("rival_style")) {
       candidates.push({
-        weight: (mgr.dayMatchTargetAbs - rep.toAbs) <= 2 ? 4 : 2.6,
+        weight: daysToMatch <= 2 ? 4.0 : 2.5,
         kindKey: "RIVAL_STYLE",
         fn: () => {
           const scouts = pickStoryDistinctAllies(starters, [], 3, ["MF", "DF"]);
           if (scouts.length < 2) return null;
           markFired("RIVAL_STYLE");
+          const vars = getStoryNarrativeContextVars(t, sr, {
+            heroEntry: scouts[0],
+            allyEntry: scouts[1],
+            ally2Entry: scouts[2],
+            style: scoutInfo.styleDesc,
+            star: scoutInfo.starName,
+            starMove: scoutInfo.starMove,
+            keshinThreat: scoutInfo.keshinHolder ? ` e ainda têm ${scoutInfo.keshinHolder} puxando Espírito` : ""
+          });
           return buildStoryEventChatObj({
             t,
             sr,
@@ -4394,39 +4772,113 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
             categoryLabel: "Análise do Rival",
             categoryIcon: "📋",
             badgeClass: "cat-tactic",
-            title: `Estilo de Jogo: ${scoutInfo.oppName}`,
+            title: pickFreshStoryTemplate(sr, "sct_title", [
+              `Estilo de Jogo: {opp}`,
+              `Dossiê {opp} · Como jogam`,
+              `Olho tático em {opp}`,
+              `Ponto forte de {opp}: {star}`,
+              `Plano para neutralizar {opp}`,
+              `Raio-X tático: {opp}`,
+              `Como travar o {opp} em {stage}`
+            ], vars),
             oppName: scoutInfo.oppName,
             speakers: scouts,
             lines: [
-              { senderIdx: 0, tone: "calm", text: `Estudei os últimos lances do ${scoutInfo.oppName}: o ponto forte deles é ${scoutInfo.styleDesc}.` },
-              { senderIdx: 1, tone: "serious", text: `Fiquem de olho no ${scoutInfo.starName} puxando 【${scoutInfo.starMove}】${scoutInfo.keshinHolder ? ` — e cuidado com ${scoutInfo.keshinHolder}!` : "."}` },
-              ...(scouts[2] ? [{ senderIdx: 2, tone: "happy", text: `Como a gente neutraliza esse estilo de ${scoutInfo.oppName}, professor?` }] : [])
+              {
+                senderIdx: 0,
+                tone: "calm",
+                text: pickFreshStoryPersonaLine(sr, "sct_open", scouts[0], {
+                  TACTICIAN: [
+                    `Revisei os últimos jogos do {opp}{lastScoreNote}: o motor tático deles é {style}.`,
+                    `Mapeamos o padrão do {opp} pra {stage}: eles sempre empurram por {style}.`
+                  ],
+                  STOIC_WALL: [
+                    `Fiquei vendo os cortes defensivos do {opp}: se não fecharmos a segunda bola, eles castigam com {style}.`,
+                    `Contra {opp}, o perigo não é um lance isolado — é {style} repetido o jogo inteiro.`
+                  ],
+                  COLD_ACE: [
+                    `Olhei a forma de {opp} atuar{lastScoreNote}: tudo gira em torno de {style}.`,
+                    `Se neutralizarmos {style} do {opp}, o jogo abre inteiro pra nossa linha de frente.`
+                  ],
+                  CAPTAIN_FIRE: [
+                    `Tamo estudando firme o {opp} pra {stage}: eles vêm pesados em {style}!`,
+                    `Não podemos entrar no piloto automático contra {opp} — o forte deles tá em {style}.`
+                  ],
+                  DEFAULT: [
+                    `Pessoal, analisei como o {opp} atua nessa temporada: a marca deles é {style}.`,
+                    `Dando um toque pra {stage}: o {opp}{lastScoreNote} aposta tudo em {style}.`,
+                    `Os lances recentes do {opp} deixam claro: o perigo mora em {style}.`,
+                    `Conversei com o pessoal da análise sobre {opp} — o caminho perigoso deles é {style}.`,
+                    `Se a gente não ajustar pra conter {style}, o {opp} cresce muito durante o jogo.`,
+                    `Olho vivo no {opp} nessa rodada: o esquema inteiro deles favorece {style}.`,
+                    `Reparei nos treinos abertos do {opp}: eles ensaiam muito {style} para abrir o placar cedo.`,
+                    `Quem acha que o {opp} vai só se defender em {stage} se engana — eles aceleram com {style}.`,
+                    `Antes do apito contra {opp}, vale reforçar a cobertura porque {style} já derrubou muita gente na {div}.`
+                  ]
+                }, vars)
+              },
+              {
+                senderIdx: 1,
+                tone: "serious",
+                text: pickFreshStoryPersonaLine(sr, "sct_ally", scouts[1], {
+                  COLD_ACE: [
+                    `{star} concentra as bolas decisivas com 【{starMove}】{keshinThreat}. Se cortarmos essa ligação, o time deles trava.`,
+                    `Tirando o espaço de {star} (【{starMove}】), a criação do {opp} cai pela metade.`
+                  ],
+                  REBEL_TROLL: [
+                    `Esse {star} acha que 【{starMove}】 passa fácil? Quero ver bater de frente com a gente{keshinThreat}!`,
+                    `Se a gente travar o {star} logo nos primeiros 15 minutos, {opp} fica perdido em campo!`
+                  ],
+                  DEFAULT: [
+                    `Atenção dobrada em {star} — ele sempre chama 【{starMove}】{keshinThreat}.`,
+                    `Quando {opp} aperta no placar, tudo passa pelos pés de {star} usando 【{starMove}】.`
+                  ]
+                }, vars)
+              },
+              ...(scouts[2] ? [{
+                senderIdx: 2,
+                tone: "happy",
+                text: pickFreshStoryTemplate(sr, "sct_third", [
+                  `Qual o ajuste ideal pra desmontar esse jeito de jogar do {opp}, professor?`,
+                  `Com esse mapa na mão, vale mexer na marcação ou treinar em cima da fraqueza deles?`,
+                  `Bora aproveitar essa info agora antes do apito em {stage}!`
+                ], vars)
+              }] : [])
             ],
             choices: [
               {
                 label: `Ajustar tática (${scoutInfo.patchLabel})`,
                 hint: `Aplica ${scoutInfo.patchLabel} · +2% Química`,
                 quality: "GREAT",
-                coachLine: `Boa leitura! Vamos ajustar já para ${scoutInfo.patchLabel} e travar o ${scoutInfo.oppName}.`,
+                coachLine: pickFreshStoryTemplate(sr, "sct_c1", [
+                  `Leitura cirúrgica! Vamos fechar já em ${scoutInfo.patchLabel} para quebrar o plano do {opp}.`,
+                  `Tática ajustada! Quero vocês sufocando o ponto forte deles desde o minuto 1.`
+                ], vars),
                 tacticsPatch: { ...scoutInfo.counterPatch },
                 customEffects: { chemDelta: 2, affPts: 14, pwrDelta: 0 },
-                reactions: [{ senderIdx: 0, tone: "fire", text: `Tática cravada! Vamos anular o ${scoutInfo.starName}!` }]
+                reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "sct_r1", [`Tática cravada! Vamos anular o {star}!`, `Assim {opp} não cria do jeito que gosta!`], vars) }]
               },
               {
-                label: `Treino específico de ${scoutInfo.counterStat.toUpperCase()}`,
-                hint: `+1 ${scoutInfo.counterStat.toUpperCase()} para os atletas · +25 XP`,
+                label: `Focar atributo ${scoutInfo.counterStat.toUpperCase()} pro duelo`,
+                hint: `+1 ${scoutInfo.counterStat.toUpperCase()} nos participantes · +25 XP`,
                 quality: "GREAT",
-                coachLine: `Quero atenção dobrada em ${scoutInfo.counterStat.toUpperCase()} pra ganhar cada dividida contra ${scoutInfo.oppName}!`,
+                coachLine: pickFreshStoryTemplate(sr, "sct_c2", [
+                  `Quero vantagem individual em ${scoutInfo.counterStat.toUpperCase()} em cima dos marcadores do {opp}!`,
+                  `Vamos lapidar exatamente o fundamento que desmonta {style}.`
+                ], vars),
                 customEffects: { attrBoost: { stat: scoutInfo.counterStat, amt: 1 }, xpAmt: 25, pwrDelta: 0 },
-                reactions: [{ senderIdx: 1, tone: "fire", text: "Partiu lapidar exatamente o que quebra o jogo deles!" }]
+                reactions: [{ senderIdx: 1, tone: "fire", text: pickFreshStoryTemplate(sr, "sct_r2", [`Partiu ganhar cada dividida contra {opp}!`, `Anotado — foco total nisso até o jogo.`], vars) }]
               },
               {
-                label: "Confiar no nosso ritmo e entrosamento",
+                label: "Impor nosso estilo sem mudar a identidade",
                 hint: "+18 Sintonia · +2% Química",
                 quality: "GOOD",
-                coachLine: "Respeitamos o adversário, mas quem dita o ritmo da partida somos nós!",
+                coachLine: pickFreshStoryTemplate(sr, "sct_c3", [
+                  `Bom saber como {opp} joga, mas quem manda no ritmo dessa partida somos nós!`,
+                  `Respeitamos {star}, porém não abrimos mão da nossa forma de jogar.`
+                ], vars),
                 customEffects: { affPts: 18, chemDelta: 2, pwrDelta: 0 },
-                reactions: [{ senderIdx: 0, tone: "happy", text: "Moral lá em cima! Vamos impor o nosso futebol!" }]
+                reactions: [{ senderIdx: 0, tone: "happy", text: pickFreshStoryTemplate(sr, "sct_r3", [`Moral lá em cima! Vamos impor o futebol de {team}!`, `Isso aí! Eles que se adaptem à gente!`], vars) }]
               }
             ]
           });
@@ -4434,16 +4886,16 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
       });
     }
 
-    // C) Treino em Andamento (Inabikari Keshin / Move / Co-op ou CT pesado)
-    const activeKeshEntries = Object.entries(sr.trainingProgress?.keshin || {}).filter(([, v]) => v >= 12 && v < 100);
-    const activeMoveEntries = Object.entries(sr.trainingProgress?.move || {}).filter(([, v]) => v >= 12 && v < 100);
-    const activeCoopEntries = Object.entries(sr.trainingProgress?.coop || {}).filter(([, v]) => v >= 12 && v < 100);
-    if ((activeKeshEntries.length || activeMoveEntries.length || activeCoopEntries.length || rt.teamFocus !== "all") && !firedCycle.has("TRAIN_GRIND") && !recent.has("train_grind")) {
+    // C) Treino em Progresso real (Inabikari >= 25% ou CT carga pesada)
+    const activeKeshEntries = Object.entries(sr.trainingProgress?.keshin || {}).filter(([, v]) => v >= 25 && v < 100);
+    const activeMoveEntries = Object.entries(sr.trainingProgress?.move || {}).filter(([, v]) => v >= 25 && v < 100);
+    const activeCoopEntries = Object.entries(sr.trainingProgress?.coop || {}).filter(([, v]) => v >= 25 && v < 100);
+    if ((activeKeshEntries.length || activeMoveEntries.length || activeCoopEntries.length || rt.teamIntensity === "heavy") && !firedCycle.has("TRAIN_GRIND") && !recent.has("train_grind")) {
       candidates.push({
         weight: 2.3,
         kindKey: "TRAIN_GRIND",
         fn: () => {
-          let trainLabel = "Treino Coletivo no CT";
+          let trainLabel = "Treino Pesado no CT";
           let trainBoost = null;
           let focusHero = null;
           if (activeKeshEntries.length > 0) {
@@ -4466,6 +4918,12 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
           const allies = pickStoryDistinctAllies(allEntries, [focusHero.refKey], 2);
           if (!allies.length) return null;
           markFired("TRAIN_GRIND");
+          const vars = getStoryNarrativeContextVars(t, sr, {
+            heroEntry: focusHero,
+            allyEntry: allies[0],
+            ally2Entry: allies[1],
+            trainLabel
+          });
           return buildStoryEventChatObj({
             t,
             sr,
@@ -4474,40 +4932,82 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
             categoryLabel: "Bastidores do Treino",
             categoryIcon: "🏋️",
             badgeClass: "cat-tech",
-            title: `Evolução no Treino: ${trainLabel}`,
-            oppName,
+            title: pickFreshStoryTemplate(sr, "trn_title", [
+              `Reta final em {trainLabel}`,
+              `{hero} afinando {trainLabel}`,
+              `Bastidores: {trainLabel}`,
+              `Quase lá: {trainLabel}`
+            ], vars),
+            oppName: vars.opp,
             speakers: [focusHero, ...allies],
             lines: [
-              { senderIdx: 0, tone: "fire", text: `Tô sentindo que o trabalho em 【${trainLabel}】 tá quase encaixando de vez!` },
-              { senderIdx: 1, tone: "calm", text: formatStoryVoiceLine(allies[0], {
-                TACTICIAN: `Falta só ajustar o tempo da passada no último segundo que fecha perfeito.`,
-                REBEL_TROLL: `Só falta um empurrãozinho do técnico pra isso explodir em campo kkk`,
-                DEFAULT: `Tá ficando bonito de ver! Mais um ajuste fino e já dá pra usar contra ${oppName}.`
-              }) }
+              {
+                senderIdx: 0,
+                tone: "fire",
+                text: pickFreshStoryPersonaLine(sr, "trn_open", focusHero, {
+                  COLD_ACE: [
+                    `O movimento em 【{trainLabel}】 tá quase automático. Falta só refinar o último toque.`,
+                    `Hoje senti o encaixe em 【{trainLabel}】 chegando no ponto certo.`
+                  ],
+                  CAPTAIN_FIRE: [
+                    `Tô ralando no talo em 【{trainLabel}】! Mais um pouco e levo isso pra dentro de {stage}!`,
+                    `Dá pra sentir a evolução batendo na porta em 【{trainLabel}】!`
+                  ],
+                  DEFAULT: [
+                    `Tô sentindo que o trabalho em 【{trainLabel}】 tá bem perto de fechar de vez!`,
+                    `Cada repetição hoje em 【{trainLabel}】 deixou a execução mais firme!`,
+                    `O movimento de 【{trainLabel}】 começou travado, mas agora já tá saindo no reflexo!`,
+                    `Quase cravei 【{trainLabel}】 sem erro hoje — só falta aquele último ajuste fino.`,
+                    `Mais uma ou duas sessões em 【{trainLabel}】 e levo essa carta na manga para {stage}!`,
+                    `O desgaste do treino em 【{trainLabel}】 tá pesado, mas já vejo o resultado aparecendo.`
+                  ]
+                }, vars)
+              },
+              {
+                senderIdx: 1,
+                tone: "calm",
+                text: pickFreshStoryPersonaLine(sr, "trn_ally", allies[0], {
+                  TACTICIAN: [
+                    `Se ajustar o apoio no último segundo, 【{trainLabel}】 fecha amanhã mesmo.`,
+                    `A diferença de ontem pra hoje já é visível — só falta o ajuste fino do técnico.`
+                  ],
+                  REBEL_TROLL: [
+                    `Tão perto assim e você ainda tá segurando?! Puxa logo o máximo desse treino kkk`,
+                    `Só falta uma dica do professor pra esse golpe sair rasgando tudo!`
+                  ],
+                  DEFAULT: [
+                    `Tá ficando bonito de ver! Mais um detalhe técnico e já vira arma real contra {opp}.`,
+                    `Vi seu treino hoje, {hero} — tá muito perto de destravar!`
+                  ]
+                }, vars)
+              }
             ],
             choices: [
               ...(trainBoost ? [{
                 label: "Passar orientação técnica avançada",
                 hint: `+${trainBoost.amt}% Progresso no Inabikari · +25 XP`,
                 quality: "GREAT",
-                coachLine: "Foca na explosão final e no eixo do corpo na execução. Agora encaixa!",
+                coachLine: pickFreshStoryTemplate(sr, "trn_c1", [
+                  `Solta o quadril no giro final e acelera o último passo antes da execução. Agora encaixa!`,
+                  `Não antecipa o movimento — espera o defensor piscar e aplica a força toda de uma vez.`
+                ], vars),
                 customEffects: { trainingBoost: trainBoost, xpAmt: 25, affPts: 14, pwrDelta: 0 },
-                reactions: [{ senderIdx: 0, tone: "fire", text: "Caramba, clareou tudo! Subiu muito o rendimento!" }]
+                reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "trn_r1", [`Caramba, clareou tudo! Subiu muito o rendimento!`, `Era exatamente esse detalhe que faltava!`], vars) }]
               }] : [{
-                label: "Puxar treino tático em conjunto",
+                label: "Puxar desafio tático em equipe",
                 hint: "+35 XP · +18 Sintonia",
                 quality: "GREAT",
-                coachLine: "Ótima dedicação! Repitam em dupla pra fixar a movimentação.",
+                coachLine: "Excelente dedicação na carga pesada! Agora transformem isso em movimentação coletiva.",
                 customEffects: { xpAmt: 35, affPts: 18, pwrDelta: 0 },
-                reactions: [{ senderIdx: 0, tone: "fire", text: "Valeu professor!" }]
+                reactions: [{ senderIdx: 0, tone: "fire", text: "Valeu professor! Ninguém tá aliviando!" }]
               }]),
               {
-                label: "Garantir que descansem bem hoje",
+                label: "Garantir que recuperem o fôlego depois",
                 hint: "+10% Fôlego individual · -10 desgaste",
                 quality: "GOOD",
-                coachLine: "Evolução boa vem com descanso. Façam o básico e recuperem o fôlego!",
+                coachLine: "Progresso consistente pede descanso certo. Fechem bem e poupem a perna!",
                 customEffects: { condDelta: 10, fatigueDelta: -10, affPts: 10, pwrDelta: 0 },
-                reactions: [{ senderIdx: 1, tone: "happy", text: "Fechou! Amanhã o time volta mais inteiro." }]
+                reactions: [{ senderIdx: 1, tone: "happy", text: "Fechou! Amanhã o time volta ainda mais inteiro." }]
               }
             ]
           });
@@ -4515,23 +5015,32 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
       });
     }
 
-    // D) Provocação de Rival / Clima de Rixa no InaZap
+    // D) Provocação / Clima de Rixa real (heat >= 24, mata-mata, ou ~25% chance)
     const rivEntry = oppTeam?.id ? sr.rivalries?.[oppTeam.id] : null;
-    if (oppTeam && !firedCycle.has("RIVAL_TAUNT") && ((rivEntry?.heat || 0) >= 20 || Math.random() < 0.45)) {
+    const isKnockout = Boolean(nextStage?.isStoryCup || nextStage?.isStoryPlayoff || nextStage?.isStoryCwc);
+    if (oppTeam && !firedCycle.has("RIVAL_TAUNT") && ((rivEntry?.heat || 0) >= 24 || isKnockout || Math.random() < 0.25)) {
       candidates.push({
-        weight: (rivEntry?.heat || 0) >= 35 ? 2.6 : 1.7,
+        weight: (rivEntry?.heat || 0) >= 40 ? 2.9 : 1.7,
         kindKey: "RIVAL_TAUNT",
         fn: () => {
           const oppStar = (oppTeam.players || []).find((p) => p && p.pos !== "GK") || oppTeam.players?.[0];
           const group = pickStoryDistinctAllies(starters, [], 3, ["FW", "MF"]);
           if (group.length < 2) return null;
           markFired("RIVAL_TAUNT");
+          const vars = getStoryNarrativeContextVars(t, sr, {
+            heroEntry: group[0],
+            allyEntry: group[1],
+            ally2Entry: group[2],
+            star: oppStar?.name || oppTeam.name
+          });
           const tauntQuotes = [
-            `“Se eles entrarem no nosso campo achando que é amistoso, vão tomar pressão os 90 minutos.”`,
-            `“Já vimos o treino deles de perto — falta velocidade pra acompanhar nosso contra-ataque.”`,
-            `“Espero que tragam as melhores técnicas, porque não vamos segurar o pé.”`
+            `“Se o {team} entrar no nosso gramado achando que é amistoso, vai sentir pressão os 90 minutos.”`,
+            `“Vimos o ritmo deles{lastScoreNote} — não seguram nossa troca de passes quando o jogo acelera.”`,
+            `“Tragam suas melhores técnicas porque contra o {opp} ninguém ganha só no nome.”`,
+            `“A tabela de {div} mostra quem tá pronto de verdade — quero ver eles encararem nossa marcação.”`,
+            `“Se {team} bobeia um segundo no meio, a gente resolve antes do intervalo.”`
           ];
-          const pickedQuote = tauntQuotes[rep.toAbs % tauntQuotes.length];
+          const pickedQuote = pickFreshStoryTemplate(sr, "riv_quotes", tauntQuotes, vars);
           return buildStoryEventChatObj({
             t,
             sr,
@@ -4540,34 +5049,81 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
             categoryLabel: "Clima de Rivalidade",
             categoryIcon: "⚔️",
             badgeClass: "cat-warning",
-            title: `Recado de ${oppTeam.name}`,
-            oppName,
+            title: pickFreshStoryTemplate(sr, "riv_title", [
+              `Recado de {opp}`,
+              `{star} provocou {team}!`,
+              `Clima esquentando vs {opp}`,
+              `Farpas antes de {stage}`,
+              `Declaração polêmica no {opp}`,
+              `Resposta direta ao {opp}`
+            ], vars),
+            oppName: vars.opp,
             speakers: group,
             lines: [
-              { senderIdx: 0, tone: "angry", text: `Viram a entrevista de ${oppStar?.name || oppTeam.name}? Ele soltou: ${pickedQuote}` },
-              { senderIdx: 1, tone: "fire", text: formatStoryVoiceLine(group[1], {
-                COLD_ACE: `Falador não marca gol. Vamos responder dentro das quatro linhas.`,
-                CAPTAIN_FIRE: `Ninguém desrespeita o ${typeof getActiveTeamName === "function" ? getActiveTeamName() : "nosso clube"}! Isso só deu mais fogo!`,
-                REBEL_TROLL: `Eita, jogou lenha na fogueira kkk agora o jogo vai pegar fogo!`,
-                DEFAULT: `O pessoal do vestiário leu isso e já quer ir pra cima deles!`
-              }) }
+              {
+                senderIdx: 0,
+                tone: "angry",
+                text: pickFreshStoryTemplate(sr, "riv_open", [
+                  `Viram a declaração de {star} ({opp})? Ele soltou: ${pickedQuote}`,
+                  `Acabou de sair no noticiário da {div} — {star} do {opp} falou: ${pickedQuote}`,
+                  `Um pessoal da rua veio me contar que {star} ({opp}) mandou essa: ${pickedQuote}`,
+                  `Olha o recado atravessado que {star} deu pros jornalistas antes de {stage}: ${pickedQuote}`,
+                  `O pessoal do {opp} tá cantando vitória cedo demais — {star} soltou: ${pickedQuote}`,
+                  `Chegou print no grupo do que {star} ({opp}) falou hoje: ${pickedQuote}`,
+                  `Alguém mandou o vídeo da coletiva de {star} ({opp}) falando de {team}: ${pickedQuote}`,
+                  `O clima pra {stage} esquentou de vez depois que {star} lançou essa: ${pickedQuote}`,
+                  `Repassaram na porta do CT a fala de {star} do {opp}: ${pickedQuote}`
+                ], vars)
+              },
+              {
+                senderIdx: 1,
+                tone: "fire",
+                text: pickFreshStoryPersonaLine(sr, "riv_ally", group[1], {
+                  COLD_ACE: [
+                    `Falar antes do apito é fácil. Prefiro calar {star} quando a bola rolar.`,
+                    `Deixa falarem. A melhor resposta pra {opp} vai ser no placar.`
+                  ],
+                  CAPTAIN_FIRE: [
+                    `Ninguém desmerece o {team} assim! O vestiário inteiro pegou fogo depois dessa!`,
+                    `Se {opp} queria acender nossa vontade antes de {stage}, conseguiu!`
+                  ],
+                  REBEL_TROLL: [
+                    `Eita, jogou gasolina na fogueira kkk agora sim esse jogo vai ter graça!`,
+                    `{star} falando tudo isso? Mal sabe ele o que espera na marcação kkk`
+                  ],
+                  DIVINE_PRIDE: [
+                    `Pequenos precisam gritar pra parecer grandes. Dentro de campo não vai sobrar fôlego pro {opp}.`,
+                    `Que ousadia de {star}... vamos lembrá-lo do lugar dele em campo.`
+                  ],
+                  DEFAULT: [
+                    `Todo mundo leu isso no vestiário e o sangue já ferveu pra enfrentar {opp}!`,
+                    `Falta pouco pro duelo contra {opp} — ninguém vai entrar dormindo depois dessa!`
+                  ]
+                }, vars)
+              }
             ],
             choices: [
               {
                 label: "Aceitar o desafio e incendiar o vestiário!",
                 hint: "+2% Química · +10 Calor na rixa",
                 quality: "GREAT",
-                coachLine: `Não recuamos pra ninguém! Mostrem ao ${oppTeam.name} quem manda em campo.`,
+                coachLine: pickFreshStoryTemplate(sr, "riv_c1", [
+                  `Não baixamos a cabeça pra ninguém! Mostrem ao {opp} dentro de campo quem manda em {stage}.`,
+                  `Transformem cada palavra de {star} em combustível nos duelos desde o primeiro minuto!`
+                ], vars),
                 customEffects: { chemDelta: 2, rivalryHeat: { clubId: oppTeam.id, clubName: oppTeam.name, delta: 10 }, xpAmt: 20, pwrDelta: 0 },
-                reactions: [{ senderIdx: 0, tone: "fire", text: "É isso que eu queria ouvir, professor! Vai sair faísca!" }]
+                reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "riv_r1", [`É isso que eu queria ouvir, professor! Vai sair faísca!`, `Agora sim! Vamos engolir {opp} em campo!`], vars) }]
               },
               {
-                label: "Responder com concentração tática",
+                label: "Responder com frieza tática e concentração",
                 hint: "+1 TEC · +14 Sintonia",
                 quality: "GOOD",
-                coachLine: "Deixa falarem fora de campo. Cabeça fria, passe certo e vitória no placar!",
+                coachLine: pickFreshStoryTemplate(sr, "riv_c2", [
+                  `Deixa o barulho com eles. Cabeça fria, passe cirúrgico e placar a nosso favor!`,
+                  `Quem perde a cabeça cai na armadilha rival. Joguem com inteligência e vençam na bola.`
+                ], vars),
                 customEffects: { attrBoost: { stat: "tec", amt: 1 }, affPts: 14, pwrDelta: 0 },
-                reactions: [{ senderIdx: 1, tone: "calm", text: "Frieza total. O placar vai falar por nós." }]
+                reactions: [{ senderIdx: 1, tone: "calm", text: pickFreshStoryTemplate(sr, "riv_r2", [`Frieza total. O placar vai falar por nós.`, `Pode deixar, professor — foco só no jogo.`], vars) }]
               }
             ]
           });
@@ -4575,16 +5131,22 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
       });
     }
 
-    // E) Fome de Jogo dos Reservas (quando há reservas no banco)
-    if (benchList.length > 0 && !firedCycle.has("BENCH_HUNGER")) {
+    // E) Fome de Jogo dos Reservas (quando há reservas saudáveis >= 70%)
+    const readyBench = benchList.filter((b) => !b.player?.injury && (typeof getPlayerCondition !== "function" || getPlayerCondition(b.player) >= 70));
+    if (readyBench.length > 0 && !firedCycle.has("BENCH_HUNGER")) {
       candidates.push({
-        weight: 1.8,
+        weight: 1.6,
         kindKey: "BENCH_HUNGER",
         fn: () => {
-          const benchP = benchList[Math.floor(Math.random() * benchList.length)];
+          const benchP = readyBench[Math.floor(Math.random() * readyBench.length)];
           const ally = pickStoryDistinctAllies(starters, [], 1, ["MF", "FW"])[0];
           if (!benchP || !ally) return null;
           markFired("BENCH_HUNGER");
+          const vars = getStoryNarrativeContextVars(t, sr, {
+            heroEntry: benchP,
+            allyEntry: ally,
+            bench: benchP.player.name
+          });
           return buildStoryEventChatObj({
             t,
             sr,
@@ -4593,30 +5155,68 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
             categoryLabel: "Banco & Disputa",
             categoryIcon: "🔥",
             badgeClass: "cat-banter",
-            title: `${benchP.player.name} pedindo passagem`,
-            oppName,
+            title: pickFreshStoryTemplate(sr, "bnc_title", [
+              `{bench} pedindo passagem`,
+              `Força do banco: {bench}`,
+              `{bench} voando nos treinos`
+            ], vars),
+            oppName: vars.opp,
             speakers: [benchP, ally],
             lines: [
-              { senderIdx: 0, tone: "fire", text: `Professor, tenho ficado até mais tarde treinando depois do CT. Se sobrar minuto contra ${oppName}, tô pronto pra decidir!` },
-              { senderIdx: 1, tone: "happy", text: formatStoryVoiceLine(ally, {
-                CAPTAIN_FIRE: `Essa garra do banco empurra o time titular inteiro pra cima, ${benchP.player.name}!`,
-                DEFAULT: `Tenho visto a entrega do ${benchP.player.name} nos treinos — tá pedindo passagem mesmo!`
-              }) }
+              {
+                senderIdx: 0,
+                tone: "fire",
+                text: pickFreshStoryPersonaLine(sr, "bnc_open", benchP, {
+                  COLD_ACE: [
+                    `Tô inteiro fisicamente e afiado nas finalizações. Se aparecer janela em {stage}, entro pra decidir.`,
+                    `Fiquei após o CT ajustando meu tempo de bola. Quando precisar contra {opp}, pode me soltar.`
+                  ],
+                  REBEL_TROLL: [
+                    `Professor, tô zerado de cansaço aqui no banco só olhando kkk me coloca no segundo tempo pra incendiar {opp}!`,
+                    `Minha perna tá coçando pra entrar e dar trabalho nessa zaga de {opp}!`
+                  ],
+                  DEFAULT: [
+                    `Professor, tenho ficado até mais tarde treinando depois do CT. Se sobrar minuto contra {opp}, tô pronto pra fazer a diferença!`,
+                    `Sinto que evoluí muito nessa semana — se precisar de perna fresca na {div}, pode contar comigo!`,
+                    `Tô estudando os jogos de {opp} da arquibancada e pronto pra entrar se alguém cansar!`,
+                    `Quando o segundo tempo apertar contra {opp}, minha energia tá intacta pra mudar o ritmo do time!`,
+                    `Não importa se começar no banco — quero minutos em {stage} pra provar meu valor em campo!`,
+                    `Venho voando nos coletivos 5×5! Se abrir espaço na escalação, tô preparado.`
+                  ]
+                }, vars)
+              },
+              {
+                senderIdx: 1,
+                tone: "happy",
+                text: pickFreshStoryPersonaLine(sr, "bnc_ally", ally, {
+                  CAPTAIN_FIRE: [
+                    `Essa fome de jogo do {bench} empurra o time titular inteiro pra não acomodar!`,
+                    `Temporada forte se ganha assim: todo mundo no banco pronto pra entrar decidindo!`
+                  ],
+                  DEFAULT: [
+                    `Tenho visto o {bench} sobrar nos coletivos — tá pedindo passagem mesmo!`,
+                    `Com {bench} nessa pilha no banco, quem cansar tem substituto à altura contra {opp}.`
+                  ]
+                }, vars)
+              }
             ],
             choices: [
               {
-                label: `Incentivar e dar treino extra ao ${benchP.player.name}`,
+                label: `Valorizar e dar treino extra ao ${benchP.player.name}`,
                 hint: `+55 XP para ${benchP.player.name} · +16 Sintonia`,
                 quality: "GREAT",
-                coachLine: `Tô observando cada treino, ${benchP.player.name}! Continua voando que tua oportunidade vai chegar.`,
+                coachLine: pickFreshStoryTemplate(sr, "bnc_c1", [
+                  `Tô de olho em cada minuto seu, {bench}! Continua nesse nível que você vai entrar em campo.`,
+                  `Postura exemplar, {bench}! Treina assim porque logo a oportunidade aparece na {div}.`
+                ], vars),
                 customEffects: { benchIdx: benchP.benchIdx, benchXp: 55, affPts: 16, chemDelta: 1, pwrDelta: 0 },
-                reactions: [{ senderIdx: 0, tone: "fire", text: "Pode deixar comigo, professor! Não vou desperdiçar!" }]
+                reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "bnc_r1", [`Pode deixar comigo, professor! Não vou desperdiçar!`, `Valeu pela confiança! Vou corresponder em campo!`], vars) }]
               },
               {
                 label: "Manter disputa sadia no elenco todo",
                 hint: "+30 XP no banco e titulares · +1% Química",
                 quality: "GOOD",
-                coachLine: "Aqui ninguém tem vaga cativa. Quem render mais nos treinos e em campo joga!",
+                coachLine: "Aqui ninguém tem vaga cativa. Quem entregar mais nos treinos e nos jogos conquista o espaço!",
                 customEffects: { xpAmt: 30, benchIdx: benchP.benchIdx, benchXp: 35, chemDelta: 1, pwrDelta: 0 },
                 reactions: [{ senderIdx: 1, tone: "fire", text: "Competitividade sadia é o que faz campeão!" }]
               }
@@ -4638,14 +5238,15 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
     return null;
   };
 
-  // Se o dia passou e ainda está abaixo de 4 não lidas, dispara 1 evento contextual (ou espontâneo de fallback)
+  // Cadência orgânica sem poluir: no máximo 1 conversa contextual/espontânea por dia (e nunca se já houver >= 3 pendentes!)
   if (!opts.autoProtect) {
-    if (spawned.length === 0 && unread < 4) {
+    if (spawned.length === 0 && unread < 3) {
       const ctxChat = buildEligibleContextualChat();
       if (ctxChat) {
         spawned.push(ctxChat);
         unread++;
-      } else if (typeof spawnSpontaneousTeamChat === "function") {
+      } else if (Math.random() < 0.40 && typeof spawnSpontaneousTeamChat === "function") {
+        // Dia tranquilo sem gatilho específico: só 40% de chance de surgir uma resenha espontânea
         const sp = spawnSpontaneousTeamChat(t, null, { allowBonusCap: true });
         if (sp) {
           spawned.push(sp);
@@ -4653,17 +5254,8 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
         }
       }
     }
-    // 2ª conversa bônus no mesmo dia (~55% chance quando o grupo está tranquilo < 3 pendentes e < 2 hoje)
-    if (spawned.length < 2 && unread < 3 && Math.random() < 0.55) {
-      const secondChat = (Math.random() < 0.6 ? buildEligibleContextualChat() : null)
-        || (typeof spawnSpontaneousTeamChat === "function" ? spawnSpontaneousTeamChat(t, null, { allowBonusCap: true }) : null);
-      if (secondChat) {
-        spawned.push(secondChat);
-        unread++;
-      }
-    }
   } else {
-    // Mesmo simulando vários dias em "Simular até o Jogo", cria até 1 evento pendente importante por pulo se ainda não atingiu o teto
+    // Pulando dias ("Simular até o Jogo"): no máximo 1 evento contextual se houver espaço tranquilo
     if (spawned.length === 0 && unread < 2) {
       const ctxChat = buildEligibleContextualChat();
       if (ctxChat) {
@@ -5773,7 +6365,9 @@ function executeStoryManagerAction(actionKey, subKey = null) {
     };
     mgr.lastResultMsg = `Coletivo 5×5: Time Azul ${scoreA}×${scoreB} Time Dourado (+2% Química).`;
     mgr.log.unshift(mgr.lastResultMsg);
-    if (Math.random() < 0.65 && typeof spawnStoryScrimInaZapEvent === "function") {
+    const maxScrimGoals = Math.max(0, ...scorersMapA.values(), ...scorersMapB.values());
+    const scrimNotable = Boolean(mvpEntry?.isBench || maxScrimGoals >= 2 || Math.abs(scoreA - scoreB) <= 1);
+    if (scrimNotable && Math.random() < 0.45 && typeof spawnStoryScrimInaZapEvent === "function") {
       spawnStoryScrimInaZapEvent(t, sr, mgr, mgr.lastActionResult.scrim);
     }
   } else if (actionKey === "tactic_do") {
@@ -11645,6 +12239,7 @@ function serializeStoryRunForSave(sr) {
     trainingProgress: sr.trainingProgress && typeof sr.trainingProgress === "object" ? JSON.parse(JSON.stringify(sr.trainingProgress)) : null,
     lastAnnouncedDayKey: sr.lastAnnouncedDayKey || null,
     _lastCwcAnnouncedStageIdx: Number.isFinite(sr._lastCwcAnnouncedStageIdx) ? sr._lastCwcAnnouncedStageIdx : -1,
+    _usedStoryLineKeys: Array.isArray(sr._usedStoryLineKeys) ? sr._usedStoryLineKeys.slice(-60) : [],
     usedFullNames: Array.isArray(sr.usedFullNames) ? [...sr.usedFullNames] : [],
     leagueFullNames: Array.isArray(sr.leagueFullNames) ? [...sr.leagueFullNames] : [],
     usedEmblemFamilies: Array.isArray(sr.usedEmblemFamilies) ? [...sr.usedEmblemFamilies] : [],
@@ -12034,6 +12629,7 @@ function deserializeStoryRunFromSave(raw) {
     trainingProgress: raw.trainingProgress && typeof raw.trainingProgress === "object" ? JSON.parse(JSON.stringify(raw.trainingProgress)) : { keshin: {}, move: {}, coop: {} },
     lastAnnouncedDayKey: raw.lastAnnouncedDayKey || null,
     _lastCwcAnnouncedStageIdx: Number.isFinite(Number(raw._lastCwcAnnouncedStageIdx)) ? Number(raw._lastCwcAnnouncedStageIdx) : -1,
+    _usedStoryLineKeys: Array.isArray(raw._usedStoryLineKeys) ? raw._usedStoryLineKeys.slice(-60) : [],
     usedFullNames: Array.isArray(raw.usedFullNames) ? [...raw.usedFullNames] : [],
     leagueFullNames: Array.isArray(raw.leagueFullNames) ? [...raw.leagueFullNames] : [],
     usedEmblemFamilies: Array.isArray(raw.usedEmblemFamilies) ? [...raw.usedEmblemFamilies] : [],
