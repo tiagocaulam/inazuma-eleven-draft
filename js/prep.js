@@ -9582,7 +9582,8 @@ function spawnProceduralBetaChat(t = state.tournament, forcedKind = null, opts =
   const prep = t?.prep;
   if (!prep) return null;
   if (!Array.isArray(prep.teamChats)) prep.teamChats = [];
-  const maxChatsThisRound = opts.allowBonusCap ? 4 : 2;
+  const isStoryNow = typeof isStoryMode === "function" && isStoryMode();
+  const maxChatsThisRound = isStoryNow ? (opts.allowBonusCap ? 10 : 8) : (opts.allowBonusCap ? 4 : 2);
   if (prep.teamChats.length >= maxChatsThisRound) return null;
 
   const actors = getSquadChatActors(t);
@@ -9697,7 +9698,8 @@ function spawnSpontaneousTeamChat(t = state.tournament, forcedCategory = null, o
   const prep = t?.prep;
   if (!prep) return null;
   if (!Array.isArray(prep.teamChats)) prep.teamChats = [];
-  const maxChatsThisRound = opts.allowBonusCap ? 3 : 2;
+  const isStorySpont = typeof isStoryMode === "function" && isStoryMode();
+  const maxChatsThisRound = isStorySpont ? (opts.allowBonusCap ? 10 : 8) : (opts.allowBonusCap ? 3 : 2);
   if (prep.teamChats.length >= maxChatsThisRound) return null;
 
   if (!opts.contextTrigger && !opts.interactionMode && !forcedCategory && typeof generateProceduralBetaChat === "function" && Math.random() < 0.52) {
@@ -10551,6 +10553,65 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
   let grantedBuff = null;
   const statChips = [];
   const detailRows = [];
+
+  if (ce) {
+    if (Number.isFinite(Number(ce.condDelta)) && Number(ce.condDelta) !== 0 && typeof adjustPlayerCondition === "function") {
+      const cDelta = Number(ce.condDelta);
+      selectedIds.forEach((sid) => {
+        const p = state.squad[sid];
+        if (p) adjustPlayerCondition(p, cDelta);
+      });
+      if (Number.isInteger(ce.benchIdx) && state.storyRun?.bench?.[ce.benchIdx]) {
+        adjustPlayerCondition(state.storyRun.bench[ce.benchIdx], cDelta);
+      }
+      if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
+      statChips.push(cDelta > 0 ? `<span class="b-chem">+${cDelta}% Fôlego Individual</span>` : `<span style="color:#fca5a5;">${cDelta}% Fôlego</span>`);
+    }
+    if (Number.isFinite(Number(ce.fatigueDelta)) && Number(ce.fatigueDelta) !== 0) {
+      const fDelta = Number(ce.fatigueDelta);
+      selectedIds.forEach((sid) => {
+        const p = state.squad[sid];
+        if (p) p.fatigueLoad = Math.max(0, Math.min(100, (Number(p.fatigueLoad) || 0) + fDelta));
+      });
+    }
+    if (ce.attrBoost && ce.attrBoost.stat && Number(ce.attrBoost.amt)) {
+      const statKey = String(ce.attrBoost.stat);
+      const amt = Number(ce.attrBoost.amt) || 1;
+      if (["for", "tec", "vel", "def", "fis"].includes(statKey)) {
+        selectedIds.forEach((sid) => {
+          const p = state.squad[sid];
+          if (p) {
+            if (!p.bonusStats) p.bonusStats = {};
+            p.bonusStats[statKey] = (Number(p.bonusStats[statKey]) || 0) + amt;
+          }
+        });
+        statChips.push(`<span class="b-tech">+${amt} ${statKey.toUpperCase()}</span>`);
+      }
+    }
+    if (ce.rivalryHeat && ce.rivalryHeat.clubId && Number(ce.rivalryHeat.delta) && state.storyRun) {
+      const rivMap = (state.storyRun.rivalries ||= {});
+      const cid = ce.rivalryHeat.clubId;
+      if (!rivMap[cid]) {
+        rivMap[cid] = { clubId: cid, clubName: ce.rivalryHeat.clubName || "Rival", heat: 10, meetings: 0, wins: 0, draws: 0, losses: 0, lastScore: "", reasons: [] };
+      }
+      rivMap[cid].heat = Math.max(0, Math.min(100, (Number(rivMap[cid].heat) || 0) + Number(ce.rivalryHeat.delta)));
+      statChips.push(`<span style="color:#fca5a5;">⚔️ +${Number(ce.rivalryHeat.delta)} Calor (${escapeHtml(rivMap[cid].clubName || "Rival")})</span>`);
+    }
+    if (ce.trainingBoost && ce.trainingBoost.kind && ce.trainingBoost.key && Number(ce.trainingBoost.amt) && state.storyRun?.trainingProgress) {
+      const bucket = state.storyRun.trainingProgress[ce.trainingBoost.kind];
+      if (bucket && typeof bucket === "object") {
+        const curV = Number(bucket[ce.trainingBoost.key]) || 0;
+        const nextV = Math.min(95, curV + Number(ce.trainingBoost.amt));
+        bucket[ce.trainingBoost.key] = nextV;
+        statChips.push(`<span class="b-tech">⚡ +${Number(ce.trainingBoost.amt)}% Progresso</span>`);
+      }
+    }
+    if (Number.isInteger(ce.benchIdx) && Number(ce.benchXp) > 0 && state.storyRun?.bench?.[ce.benchIdx]) {
+      const bp = state.storyRun.bench[ce.benchIdx];
+      if (typeof gainPlayerXp === "function") gainPlayerXp(bp, Number(ce.benchXp), bp.pos || "MF");
+      statChips.push(`<span class="b-lvl">+${Number(ce.benchXp)} XP (${escapeHtml(bp.name)})</span>`);
+    }
+  }
 
   // Atualiza Respeito ao Técnico & Micro-Arcos
   const respectDelta = isSilentIgnore

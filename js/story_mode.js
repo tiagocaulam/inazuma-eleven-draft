@@ -3887,6 +3887,795 @@ function assignPlayerToRoutineBucket(sr, refKey, bucket) {
   }
 }
 
+function analyzeStoryOpponentPlayStyle(oppTeam, stageIdx = 0) {
+  if (!oppTeam) return null;
+  const evolved = typeof getEvolvedOpponentRoster === "function" ? getEvolvedOpponentRoster(oppTeam, stageIdx) : null;
+  const roster = evolved?.players || oppTeam.players || [];
+  if (!roster.length) return null;
+  const sums = { for: 0, tec: 0, vel: 0, def: 0, fis: 0, gkDef: 0 };
+  let star = null;
+  let bestOvr = -1;
+  let keshinStar = null;
+  roster.forEach((p) => {
+    const ovr = Number(p.ovr || p.baseOvr || 75);
+    const role = p.pos || "MF";
+    const attrs = typeof calcPlayerAttributes === "function" ? calcPlayerAttributes(p, role, p.level || 1) : { for: 75, tec: 75, vel: 75, def: 75, fis: 75 };
+    sums.for += attrs.for || 75;
+    sums.tec += attrs.tec || 75;
+    sums.vel += attrs.vel || 75;
+    sums.def += attrs.def || 75;
+    sums.fis += attrs.fis || 75;
+    if (role === "GK") sums.gkDef = Math.max(sums.gkDef, attrs.def || 75);
+    if (ovr > bestOvr && role !== "GK") {
+      bestOvr = ovr;
+      star = p;
+    }
+    if (p.keshin && !keshinStar) keshinStar = p;
+  });
+  const n = roster.length;
+  const avg = {
+    for: Math.round(sums.for / n),
+    tec: Math.round(sums.tec / n),
+    vel: Math.round(sums.vel / n),
+    def: Math.round(sums.def / n),
+    gk: Math.round(sums.gkDef || sums.def / n)
+  };
+  let styleKey = "BALANCED";
+  let styleDesc = `jogo equilibrado e disciplinado`;
+  let counterStat = "tec";
+  let counterPatch = { marking: "medium", style: "possession" };
+  let patchLabel = "Marcação Média · Posse de Bola";
+  if (avg.vel >= avg.for + 3 && avg.vel >= avg.def + 3) {
+    styleKey = "SPEED";
+    styleDesc = `contra-ataque em alta velocidade pelas pontas (VEL média ${avg.vel})`;
+    counterStat = "vel";
+    counterPatch = { marking: "low", style: "counter" };
+    patchLabel = "Marcação Por Zona · Contra-Ataque";
+  } else if (avg.for >= avg.def + 3) {
+    styleKey = "POWER_SHOT";
+    styleDesc = `chutes pesados de média distância e pressão física (FOR média ${avg.for})`;
+    counterStat = "def";
+    counterPatch = { marking: "high", posture: "balanced" };
+    patchLabel = "Marcação Intensa · Postura Equilibrada";
+  } else if (avg.def >= avg.for + 3 || avg.gk >= 88) {
+    styleKey = "WALL";
+    styleDesc = `retranca compacta e defesa pesada na área (DEF média ${avg.def})`;
+    counterStat = "tec";
+    counterPatch = { posture: "attacking", style: "possession" };
+    patchLabel = "Postura Avançada · Posse de Bola";
+  } else if (avg.tec >= avg.for + 2) {
+    styleKey = "TECH";
+    styleDesc = `troca de passes rápida pelo meio-campo (TEC média ${avg.tec})`;
+    counterStat = "def";
+    counterPatch = { marking: "high", style: "vertical" };
+    patchLabel = "Marcação Intensa · Jogo Vertical";
+  }
+  const starMove = star && typeof getPrimaryMoveForRole === "function" ? getPrimaryMoveForRole(star, star.pos || "FW") : (star?.hissatsu || "jogada de assinatura");
+  return {
+    oppName: oppTeam.name || "Rival",
+    oppId: oppTeam.id || "",
+    styleKey,
+    styleDesc,
+    counterStat,
+    counterPatch,
+    patchLabel,
+    starName: star?.name || oppTeam.name,
+    starMove,
+    keshinHolder: keshinStar ? `${keshinStar.name} (${keshinStar.keshin.name})` : null
+  };
+}
+
+function getStoryChatVoiceTone(player) {
+  const pers = typeof resolveInazumaPersona === "function" && player ? resolveInazumaPersona(player) : null;
+  return pers?.voice || "CAPTAIN_FIRE";
+}
+
+function formatStoryVoiceLine(entry, variants) {
+  const voice = getStoryChatVoiceTone(entry?.player);
+  const picked = variants[voice] || variants.DEFAULT || Object.values(variants)[0] || "";
+  return typeof humanizeInaZapText === "function" ? humanizeInaZapText(picked, entry?.player || null) : picked;
+}
+
+function buildStoryEventChatObj({ t, sr, idSuffix, category, categoryLabel, categoryIcon, badgeClass, title, oppName, speakers, lines, choices, ctx = {} }) {
+  const prep = t?.prep;
+  if (!prep) return null;
+  if (!Array.isArray(prep.teamChats)) prep.teamChats = [];
+  const baseMin = 600 + ((getStoryCurrentCalendarDay(sr) % 6) * 85) + prep.teamChats.length * 19;
+  const participants = [];
+  const selectedIds = [];
+  const usedKeys = new Set();
+  speakers.forEach((sp) => {
+    const p = sp?.player;
+    if (!p) return;
+    const k = String(p.id || p.name);
+    if (usedKeys.has(k)) return;
+    usedKeys.add(k);
+    if (!sp.isBench && sp.slotId && !selectedIds.includes(sp.slotId)) selectedIds.push(sp.slotId);
+    participants.push({
+      slotId: sp.isBench ? null : (sp.slotId || null),
+      id: p.id,
+      name: p.name,
+      roleLabel: sp.isBench ? `RES · ${sp.role}` : sp.role,
+      role: sp.role || p.pos || "MF",
+      sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, sp.role || p.pos || "MF") : ""
+    });
+  });
+  if (participants.length < 2) return null;
+  // Garante ao menos 2 titulares no selectedIds para aplicar efeitos individuais caso só 1 titular + 1 reserva falem
+  if (selectedIds.length < 2) {
+    getAllStoryRosterEntries(sr).filter((e) => !e.isBench).forEach((e) => {
+      if (selectedIds.length < 2 && e.slotId && !selectedIds.includes(e.slotId)) selectedIds.push(e.slotId);
+    });
+  }
+
+  const msgs = lines.map((ln, idx) => {
+    const pIdx = Math.max(0, Math.min(participants.length - 1, Number(ln.senderIdx) || 0));
+    const part = participants[pIdx];
+    const cleanTxt = typeof humanizeInaZapText === "function" ? humanizeInaZapText(ln.text, speakers[pIdx]?.player || null) : ln.text;
+    return {
+      senderIdx: pIdx,
+      speakerRole: "PLAYER",
+      speakerName: part.name,
+      speakerSprite: part.sprite,
+      roleTag: part.roleLabel,
+      tone: ln.tone || "calm",
+      time: typeof formatPreseasonChatTime === "function" ? formatPreseasonChatTime(baseMin, idx) : "14:10",
+      text: cleanTxt
+    };
+  });
+
+  const cleanChoices = (choices || []).map((c) => ({
+    ...c,
+    coachLine: typeof humanizeInaZapText === "function" ? humanizeInaZapText(c.coachLine, null) : c.coachLine,
+    reactions: (c.reactions || []).map((r) => {
+      const pIdx = Math.max(0, Math.min(participants.length - 1, Number(r.senderIdx) || 0));
+      const part = participants[pIdx];
+      return {
+        senderIdx: pIdx,
+        speakerRole: "PLAYER",
+        speakerName: part.name,
+        speakerSprite: part.sprite,
+        roleTag: part.roleLabel,
+        tone: r.tone || "fire",
+        text: typeof humanizeInaZapText === "function" ? humanizeInaZapText(r.text, speakers[pIdx]?.player || null) : r.text
+      };
+    })
+  }));
+
+  if (typeof attachDynamicEmojiReactions === "function") {
+    attachDynamicEmojiReactions(msgs, participants, category || "RESENHA", "GOOD", 0);
+  }
+
+  const chatObj = {
+    id: `story_ev_${idSuffix || Date.now()}_${Math.floor(Math.random() * 10000)}`,
+    templateId: idSuffix || category,
+    category: category || "RESENHA",
+    categoryLabel: categoryLabel || "Centro Técnico",
+    categoryIcon: categoryIcon || "⚡",
+    badgeClass: badgeClass || "cat-banter",
+    title,
+    oppName: oppName || "Liga Inazuma",
+    ctx,
+    baseTimeMin: baseMin,
+    coreCount: Math.min(3, participants.length),
+    participants,
+    selectedIds,
+    messages: msgs,
+    choices: cleanChoices,
+    resolved: false,
+    chosenIdx: null,
+    outcomeQuality: null,
+    outcomeSummary: "",
+    learnedCoop: null,
+    grantedBuff: null,
+    foundItem: null,
+    appliedConfigChanges: []
+  };
+
+  prep.teamChats.push(chatObj);
+  if (!prep.activeChatId) prep.activeChatId = chatObj.id;
+  if (!Array.isArray(sr._recentStoryChatKinds)) sr._recentStoryChatKinds = [];
+  sr._recentStoryChatKinds.push(String(idSuffix || category));
+  if (sr._recentStoryChatKinds.length > 12) sr._recentStoryChatKinds = sr._recentStoryChatKinds.slice(-12);
+  return chatObj;
+}
+
+function pickStoryDistinctAllies(entries, excludeRefKeys = [], count = 2, preferRoles = []) {
+  const ex = new Set(excludeRefKeys);
+  const avail = entries.filter((e) => e?.player && !ex.has(e.refKey));
+  avail.sort((a, b) => {
+    const aPref = preferRoles.includes(a.role) ? 0 : 1;
+    const bPref = preferRoles.includes(b.role) ? 0 : 1;
+    if (aPref !== bPref) return aPref - bPref;
+    return (!a.isBench ? 0 : 1) - (!b.isBench ? 0 : 1);
+  });
+  const picked = [];
+  // Embaralha levemente entre os elegíveis mantendo preferidos na frente
+  const pool = [...avail.filter((e) => preferRoles.includes(e.role)), ...shuffleStoryCopy(avail.filter((e) => !preferRoles.includes(e.role)))];
+  for (const cand of pool) {
+    if (picked.length >= count) break;
+    if (!picked.some((x) => x.refKey === cand.refKey)) picked.push(cand);
+  }
+  return picked;
+}
+
+function spawnStoryScrimInaZapEvent(t, sr, mgr, scrim) {
+  if (!t?.prep || !sr || !scrim) return null;
+  const unread = (t.prep.teamChats || []).filter((c) => c && !c.resolved).length;
+  if (unread >= 4) return null;
+  const allEntries = getAllStoryRosterEntries(sr);
+  const mvpEntry = allEntries.find((e) => e.player?.name === scrim.mvpName) || allEntries[0];
+  const allies = pickStoryDistinctAllies(allEntries, [mvpEntry?.refKey], 2);
+  if (!mvpEntry || allies.length < 1) return null;
+  const speakers = [mvpEntry, ...allies];
+  const benchMates = allEntries.filter((e) => e.isBench);
+  const chatObj = buildStoryEventChatObj({
+    t,
+    sr,
+    idSuffix: `scrim_${sr.calendarDay || 1}`,
+    category: "RESENHA",
+    categoryLabel: "Resenha 5×5",
+    categoryIcon: "⚽",
+    badgeClass: "cat-banter",
+    title: `Resenha do 5×5 · ${scrim.scoreA}×${scrim.scoreB}`,
+    oppName: t.stages?.[t.prep?.nextStageIdx ?? 0]?.oppTeam?.name || "Liga Inazuma",
+    speakers,
+    lines: [
+      { senderIdx: 0, tone: "fire", text: `Coletivo pesado no Campinho (${scrim.scoreA}×${scrim.scoreB})! Deu pra testar várias tabelas na marra.` },
+      { senderIdx: 1, tone: "happy", text: formatStoryVoiceLine(allies[0], {
+        REBEL_TROLL: `${mvpEntry.player.name} voou hoje kkk quero ver segurar no jogo valendo!`,
+        COLD_ACE: `${mvpEntry.player.name} decidiu nos detalhes. Esse é o ritmo certo.`,
+        TACTICIAN: `O encaixe de 1-2-1-1 com ${mvpEntry.player.name} gerou muita superioridade.`,
+        DEFAULT: `${mvpEntry.player.name} brilhou demais como destaque do 5×5! A energia do grupo subiu!`
+      }) },
+      ...(speakers[2] ? [{ senderIdx: 2, tone: "calm", text: `Professor, depois desse coletivo o time tá querendo saber qual vai ser o foco até o próximo jogo!` }] : [])
+    ],
+    choices: [
+      {
+        label: "Manter ritmo alto nos treinos!",
+        hint: "+35 XP para o grupo e +16 Sintonia",
+        quality: "GREAT",
+        coachLine: "Gostei da entrega no 5×5! Vamos transformar essa intensidade em evolução até o apito inicial.",
+        customEffects: { xpAmt: 35, affPts: 16, pwrDelta: 0 },
+        reactions: [
+          { senderIdx: 0, tone: "fire", text: "Fechado, professor! Vamos pra cima!" },
+          { senderIdx: 1, tone: "happy", text: "Assim que o elenco cresce junto!" }
+        ]
+      },
+      {
+        label: "Soltar a musculatura e recuperar fôlego",
+        hint: "+9% Fôlego individual nos participantes",
+        quality: "GOOD",
+        coachLine: "Bom coletivo! Agora cuidem da recuperação para ninguém chegar pesado na rodada.",
+        customEffects: { condDelta: 9, fatigueDelta: -8, affPts: 10, pwrDelta: 0, ...(benchMates[0] ? { benchIdx: benchMates[0].benchIdx, benchXp: 25 } : {}) },
+        reactions: [
+          { senderIdx: 0, tone: "calm", text: "Boa gestão, professor. Perna leve rende o dobro em campo." }
+        ]
+      }
+    ]
+  });
+  return chatObj;
+}
+
+function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
+  if (!t?.prep || !sr || !rep) return [];
+  const mgr = ensureStoryManagerDayState(t, sr);
+  const rt = ensureStoryDailyRoutine(sr);
+  const allEntries = getAllStoryRosterEntries(sr);
+  const starters = allEntries.filter((e) => !e.isBench);
+  const benchList = allEntries.filter((e) => e.isBench);
+  if (starters.length < 2) return [];
+
+  if (!Array.isArray(mgr.firedChatKindsThisCycle)) mgr.firedChatKindsThisCycle = [];
+  const firedCycle = new Set(mgr.firedChatKindsThisCycle);
+  const recent = new Set(Array.isArray(sr._recentStoryChatKinds) ? sr._recentStoryChatKinds.slice(-5) : []);
+  const curChats = Array.isArray(t.prep.teamChats) ? t.prep.teamChats : [];
+  let unread = curChats.filter((c) => c && !c.resolved).length;
+
+  const nextStageIdx = t.prep?.nextStageIdx ?? t.stageIndex ?? 0;
+  const nextStage = t.stages?.[nextStageIdx];
+  const oppTeam = nextStage?.oppTeam || null;
+  const oppName = oppTeam?.name || "próximo adversário";
+  const spawned = [];
+
+  const markFired = (kindTag) => {
+    mgr.firedChatKindsThisCycle.push(kindTag);
+    firedCycle.add(kindTag);
+  };
+
+  // 1) Marco Prioridade 1: Incorporação (Keshin) despertada hoje!
+  const keshDone = (rep.secretOutcomes || []).find((o) => o.kind === "keshin" && o.status === "CONCLUIDO" && o.keshinName);
+  if (keshDone && unread < 5) {
+    const hero = allEntries.find((e) => e.refKey === keshDone.playerRef || e.player.name === keshDone.name) || starters[0];
+    const allies = pickStoryDistinctAllies(allEntries, [hero.refKey], 2, ["MF", "FW"]);
+    if (allies.length >= 1) {
+      const kName = keshDone.keshinName;
+      const ch = buildStoryEventChatObj({
+        t,
+        sr,
+        idSuffix: `keshin_${hero.player.id || "p"}_${rep.toAbs}`,
+        category: "INCORPORACAO",
+        categoryLabel: "Incorporação Desperta",
+        categoryIcon: "⚡",
+        badgeClass: "cat-tech",
+        title: `Despertar de 【${kName}】!`,
+        oppName,
+        speakers: [hero, ...allies],
+        lines: [
+          { senderIdx: 0, tone: "fire", text: `Galera... eu finalmente senti a aura completa! Consegui despertar 【${kName}】 no Centro Inabikari!` },
+          { senderIdx: 1, tone: "shocked", text: formatStoryVoiceLine(allies[0], {
+            DIVINE_PRIDE: `Brilhante! Com 【${kName}】 em campo, até os rivais da liga vão pensar duas vezes.`,
+            COLD_ACE: `Aura absurda, ${hero.player.name}. Quero ver como ${oppName} vai segurar isso.`,
+            REBEL_TROLL: `Eitaaa!! Puxou logo 【${kName}】?! O próximo adversário tá perdido kkk`,
+            DEFAULT: `Incrível, ${hero.player.name}!! O brilho de 【${kName}】 sacudiu o campo todo!`
+          }) },
+          ...(allies[1] ? [{ senderIdx: 2, tone: "happy", text: `Professor, como a gente encaixa o poder de 【${kName}】 com o restante do time?` }] : [])
+        ],
+        choices: [
+          {
+            label: `Construir jogadas ao redor de ${kName}`,
+            hint: "+2% Química · +20 Sintonia · +30 XP",
+            quality: "GREAT",
+            coachLine: `Vamos sincronizar nossas linhas para abrir espaço sempre que ${hero.player.name} invocar 【${kName}】!`,
+            customEffects: { affPts: 20, chemDelta: 2, xpAmt: 30, pwrDelta: 0 },
+            reactions: [{ senderIdx: 0, tone: "fire", text: `Vamos mostrar a força de 【${kName}】 contra ${oppName}!` }]
+          },
+          {
+            label: "Controlar o gasto para não fundir o fôlego",
+            hint: "+12% Fôlego individual · -12 desgaste",
+            quality: "GOOD",
+            coachLine: "Incorporação consome muito fôlego. Usem na hora decisiva para preservar perna!",
+            customEffects: { condDelta: 12, fatigueDelta: -12, affPts: 12, pwrDelta: 0 },
+            reactions: [{ senderIdx: 0, tone: "calm", text: "Entendido, professor. Vou dosar no momento exato." }]
+          },
+          {
+            label: "Intensificar finalizações com o Espírito",
+            hint: "+1 FOR para os participantes · +40 XP",
+            quality: "GREAT",
+            coachLine: "Treinem disparos e duelos diretos com a aura ligada pra intimidar qualquer marcador!",
+            customEffects: { attrBoost: { stat: "for", amt: 1 }, xpAmt: 40, pwrDelta: 0 },
+            reactions: [{ senderIdx: 1, tone: "fire", text: "Bora testar esse impacto agora mesmo!" }]
+          }
+        ]
+      });
+      if (ch) { spawned.push(ch); unread++; }
+    }
+  }
+
+  // 2) Marco Prioridade 1: Nova Técnica Especial ou Conjunta aprendida hoje!
+  const moveDone = (rep.secretOutcomes || []).find((o) => o.kind === "move" && o.status === "CONCLUIDO" && o.moveName);
+  const coopDone = rep.coopOutcome && rep.coopOutcome.status === "CONCLUIDO" && rep.coopOutcome.moveName ? rep.coopOutcome : null;
+  if ((moveDone || coopDone) && unread < 5 && spawned.length < 2) {
+    const isCoop = Boolean(coopDone);
+    const mvName = isCoop ? coopDone.moveName : moveDone.moveName;
+    const mvCat = isCoop ? coopDone.cat : (moveDone.cat || "SH");
+    const heroNames = isCoop ? coopDone.names : [moveDone.name];
+    const heroEntries = heroNames.map((nm) => allEntries.find((e) => e.player.name === nm)).filter(Boolean);
+    const primary = heroEntries[0] || starters[0];
+    const extraAllies = pickStoryDistinctAllies(allEntries, heroEntries.map((h) => h.refKey), Math.max(1, 3 - heroEntries.length));
+    const speakers = [...heroEntries, ...extraAllies].slice(0, 3);
+    if (speakers.length >= 2) {
+      const ch = buildStoryEventChatObj({
+        t,
+        sr,
+        idSuffix: `move_${isCoop ? "coop" : "ind"}_${rep.toAbs}`,
+        category: "CRIAR_TECNICA",
+        categoryLabel: isCoop ? "Técnica Conjunta" : "Nova Hissatsu",
+        categoryIcon: "🔥",
+        badgeClass: "cat-tech",
+        title: `Dominada: 【${mvName}】 (${mvCat})!`,
+        oppName,
+        speakers,
+        lines: [
+          { senderIdx: 0, tone: "fire", text: isCoop
+            ? `FECHOU!! Depois de tanta tentativa, nós cravamos 【${mvName}】 (${mvCat}) no treino de hoje!`
+            : `Consegui!! Finalmente aperfeiçoei 【${mvName}】 (${mvCat}) no Inabikari!` },
+          { senderIdx: 1, tone: "happy", text: formatStoryVoiceLine(speakers[1], {
+            COLD_ACE: isCoop ? `Sincronia cirúrgica. 【${mvName}】 muda o patamar do nosso ataque.` : `Belo golpe, ${primary.player.name}. 【${mvName}】 vai dar trabalho contra ${oppName}.`,
+            CAPTAIN_FIRE: `ISSOOO!! 【${mvName}】 tá na mão! ${oppName} nem sabe o que vem pela frente!`,
+            DEFAULT: `Que golaço de evolução! 【${mvName}】 saiu limpa demais hoje!`
+          }) }
+        ],
+        choices: [
+          {
+            label: `Guardar 【${mvName}】 como trunfo tático`,
+            hint: "+1 TEC · +2% Química",
+            quality: "GREAT",
+            coachLine: `Excelente! Vamos preparar a jogada para vocês puxarem 【${mvName}】 na hora H contra ${oppName}.`,
+            customEffects: { attrBoost: { stat: "tec", amt: 1 }, chemDelta: 2, pwrDelta: 0 },
+            reactions: [{ senderIdx: 0, tone: "fire", text: `Pode contar com 【${mvName}】 quando o jogo apertar!` }]
+          },
+          {
+            label: "Celebrar em grupo e fortalecer sintonia",
+            hint: "+22 Sintonia · +35 XP",
+            quality: "GREAT",
+            coachLine: "Parabéns pelo empenho! Esse tipo de conquista puxa o nível do vestiário inteiro!",
+            customEffects: { affPts: 22, xpAmt: 35, pwrDelta: 0 },
+            reactions: [{ senderIdx: 1, tone: "happy", text: "Valeu, professor! O vestiário tá voando!" }]
+          }
+        ]
+      });
+      if (ch) { spawned.push(ch); unread++; }
+    }
+  }
+
+  // Função auxiliar para tentar gerar eventos contextuais do dia-a-dia (se ainda cabe na meta de 1–2 conversas/dia)
+  const buildEligibleContextualChat = () => {
+    const candidates = [];
+
+    // A) Alerta de Cansaço Individual / DM
+    const tiredEntries = starters
+      .filter((e) => {
+        const c = typeof getPlayerCondition === "function" ? getPlayerCondition(e.player) : 100;
+        const inj = e.player?.injury && Number(e.player.injury.gamesLeft) > 0;
+        return !inj && (c < 62 || (Number(e.player.fatigueLoad) || 0) >= 32);
+      })
+      .sort((a, b) => (getPlayerCondition(a.player) || 100) - (getPlayerCondition(b.player) || 100));
+    if (tiredEntries.length > 0 && !firedCycle.has("FATIGUE") && !recent.has("fatigue_alert")) {
+      candidates.push({
+        weight: tiredEntries[0] && getPlayerCondition(tiredEntries[0].player) < 50 ? 4 : 2.5,
+        kindKey: "FATIGUE",
+        fn: () => {
+          const tired = tiredEntries[0];
+          const tiredCond = Math.round(getPlayerCondition(tired.player));
+          const allies = pickStoryDistinctAllies(allEntries, [tired.refKey], 2);
+          if (!allies.length) return null;
+          const benchHelper = benchList.find((b) => !b.player?.injury && getPlayerCondition(b.player) >= 70) || benchList[0] || null;
+          const thirdSpeaker = benchHelper && !allies.some((a) => a.refKey === benchHelper.refKey) ? benchHelper : allies[1];
+          const speakers = thirdSpeaker ? [tired, allies[0], thirdSpeaker] : [tired, allies[0]];
+          markFired("FATIGUE");
+          return buildStoryEventChatObj({
+            t,
+            sr,
+            idSuffix: `fatigue_${rep.toAbs}`,
+            category: "RESENHA",
+            categoryLabel: "Fôlego & Gestão",
+            categoryIcon: "🩹",
+            badgeClass: "cat-warning",
+            title: `${tired.player.name} sentindo o desgaste (${tiredCond}%)`,
+            oppName,
+            speakers,
+            lines: [
+              { senderIdx: 0, tone: "tired", text: `Professor, sendo sincero: minhas pernas estão pesadas (${tiredCond}% fôlego). A sequência tá cobrando o preço.` },
+              { senderIdx: 1, tone: "calm", text: formatStoryVoiceLine(allies[0], {
+                STOIC_WALL: `Melhor segurar a carga agora do que arriscar estirar antes de enfrentar ${oppName}.`,
+                TACTICIAN: `Com ${tired.player.name} desgastado, nossas técnicas gastam mais do que devolvem.`,
+                DEFAULT: `Pega leve com ele hoje, professor! O Restaurante do Hibiki ou uma troca no time ajuda demais.`
+              }) },
+              ...(benchHelper && thirdSpeaker === benchHelper
+                ? [{ senderIdx: 2, tone: "fire", text: `Se precisar segurar a onda no próximo jogo contra ${oppName}, tô inteiro no banco e pronto pra entrar!` }]
+                : [])
+            ],
+            choices: [
+              {
+                label: "Aliviar treino de hoje e soltar a perna",
+                hint: "+14% Fôlego · -18 desgaste muscular",
+                quality: "GREAT",
+                coachLine: `Boa leitura, ${tired.player.name}. Segura a intensidade hoje e prioriza recuperação para evitar lesão!`,
+                customEffects: { condDelta: 14, fatigueDelta: -18, affPts: 14, pwrDelta: 0 },
+                reactions: [{ senderIdx: 0, tone: "happy", text: "Valeu por ouvir, professor! Já sinto o músculo soltar." }]
+              },
+              ...(benchHelper ? [{
+                label: `Preparar ${benchHelper.player.name} para rodar no time`,
+                hint: `+10% Fôlego · +45 XP para ${benchHelper.player.name}`,
+                quality: "GREAT",
+                coachLine: `${benchHelper.player.name}, aquece firme porque vamos usar o elenco contra ${oppName}!`,
+                customEffects: { condDelta: 10, affPts: 14, benchIdx: benchHelper.benchIdx, benchXp: 45, pwrDelta: 0 },
+                reactions: [{ senderIdx: 2, tone: "fire", text: "Pode chamar que eu entro voando!" }]
+              }] : [{
+                label: "Foco na resistência e superação",
+                hint: "+1 FIS · +1% Química · -4% Fôlego",
+                quality: "GOOD",
+                coachLine: "No sufoco também se ganha jogo, mas controla o fôlego em campo!",
+                customEffects: { attrBoost: { stat: "fis", amt: 1 }, chemDelta: 1, condDelta: -4, pwrDelta: 0 },
+                reactions: [{ senderIdx: 0, tone: "calm", text: "Vou cerrar os dentes e entregar tudo em campo." }]
+              }])
+            ]
+          });
+        }
+      });
+    }
+
+    // B) Dossiê do Estilo de Jogo do Adversário (sempre disponível 1x por ciclo!)
+    const scoutInfo = oppTeam ? analyzeStoryOpponentPlayStyle(oppTeam, nextStageIdx) : null;
+    if (scoutInfo && !firedCycle.has("RIVAL_STYLE") && !recent.has("rival_style")) {
+      candidates.push({
+        weight: (mgr.dayMatchTargetAbs - rep.toAbs) <= 2 ? 4 : 2.6,
+        kindKey: "RIVAL_STYLE",
+        fn: () => {
+          const scouts = pickStoryDistinctAllies(starters, [], 3, ["MF", "DF"]);
+          if (scouts.length < 2) return null;
+          markFired("RIVAL_STYLE");
+          return buildStoryEventChatObj({
+            t,
+            sr,
+            idSuffix: `scout_${nextStageIdx}_${rep.toAbs}`,
+            category: "TATICA_RIVAL",
+            categoryLabel: "Análise do Rival",
+            categoryIcon: "📋",
+            badgeClass: "cat-tactic",
+            title: `Estilo de Jogo: ${scoutInfo.oppName}`,
+            oppName: scoutInfo.oppName,
+            speakers: scouts,
+            lines: [
+              { senderIdx: 0, tone: "calm", text: `Estudei os últimos lances do ${scoutInfo.oppName}: o ponto forte deles é ${scoutInfo.styleDesc}.` },
+              { senderIdx: 1, tone: "serious", text: `Fiquem de olho no ${scoutInfo.starName} puxando 【${scoutInfo.starMove}】${scoutInfo.keshinHolder ? ` — e cuidado com ${scoutInfo.keshinHolder}!` : "."}` },
+              ...(scouts[2] ? [{ senderIdx: 2, tone: "happy", text: `Como a gente neutraliza esse estilo de ${scoutInfo.oppName}, professor?` }] : [])
+            ],
+            choices: [
+              {
+                label: `Ajustar tática (${scoutInfo.patchLabel})`,
+                hint: `Aplica ${scoutInfo.patchLabel} · +2% Química`,
+                quality: "GREAT",
+                coachLine: `Boa leitura! Vamos ajustar já para ${scoutInfo.patchLabel} e travar o ${scoutInfo.oppName}.`,
+                tacticsPatch: { ...scoutInfo.counterPatch },
+                customEffects: { chemDelta: 2, affPts: 14, pwrDelta: 0 },
+                reactions: [{ senderIdx: 0, tone: "fire", text: `Tática cravada! Vamos anular o ${scoutInfo.starName}!` }]
+              },
+              {
+                label: `Treino específico de ${scoutInfo.counterStat.toUpperCase()}`,
+                hint: `+1 ${scoutInfo.counterStat.toUpperCase()} para os atletas · +25 XP`,
+                quality: "GREAT",
+                coachLine: `Quero atenção dobrada em ${scoutInfo.counterStat.toUpperCase()} pra ganhar cada dividida contra ${scoutInfo.oppName}!`,
+                customEffects: { attrBoost: { stat: scoutInfo.counterStat, amt: 1 }, xpAmt: 25, pwrDelta: 0 },
+                reactions: [{ senderIdx: 1, tone: "fire", text: "Partiu lapidar exatamente o que quebra o jogo deles!" }]
+              },
+              {
+                label: "Confiar no nosso ritmo e entrosamento",
+                hint: "+18 Sintonia · +2% Química",
+                quality: "GOOD",
+                coachLine: "Respeitamos o adversário, mas quem dita o ritmo da partida somos nós!",
+                customEffects: { affPts: 18, chemDelta: 2, pwrDelta: 0 },
+                reactions: [{ senderIdx: 0, tone: "happy", text: "Moral lá em cima! Vamos impor o nosso futebol!" }]
+              }
+            ]
+          });
+        }
+      });
+    }
+
+    // C) Treino em Andamento (Inabikari Keshin / Move / Co-op ou CT pesado)
+    const activeKeshEntries = Object.entries(sr.trainingProgress?.keshin || {}).filter(([, v]) => v >= 12 && v < 100);
+    const activeMoveEntries = Object.entries(sr.trainingProgress?.move || {}).filter(([, v]) => v >= 12 && v < 100);
+    const activeCoopEntries = Object.entries(sr.trainingProgress?.coop || {}).filter(([, v]) => v >= 12 && v < 100);
+    if ((activeKeshEntries.length || activeMoveEntries.length || activeCoopEntries.length || rt.teamFocus !== "all") && !firedCycle.has("TRAIN_GRIND") && !recent.has("train_grind")) {
+      candidates.push({
+        weight: 2.3,
+        kindKey: "TRAIN_GRIND",
+        fn: () => {
+          let trainLabel = "Treino Coletivo no CT";
+          let trainBoost = null;
+          let focusHero = null;
+          if (activeKeshEntries.length > 0) {
+            const [pid, pct] = activeKeshEntries[0];
+            focusHero = allEntries.find((e) => String(e.player.id || e.player.name) === pid);
+            trainLabel = `Incorporação (${pct}%)`;
+            trainBoost = { kind: "keshin", key: pid, amt: 15 };
+          } else if (activeMoveEntries.length > 0) {
+            const [mKey, pct] = activeMoveEntries[0];
+            const [pid, cat] = mKey.split(":");
+            focusHero = allEntries.find((e) => String(e.player.id || e.player.name) === pid);
+            trainLabel = `Técnica ${cat || "SH"} (${pct}%)`;
+            trainBoost = { kind: "move", key: mKey, amt: 16 };
+          } else if (activeCoopEntries.length > 0) {
+            const [cKey, pct] = activeCoopEntries[0];
+            trainLabel = `Técnica Conjunta (${pct}%)`;
+            trainBoost = { kind: "coop", key: cKey, amt: 16 };
+          }
+          if (!focusHero) focusHero = starters[0];
+          const allies = pickStoryDistinctAllies(allEntries, [focusHero.refKey], 2);
+          if (!allies.length) return null;
+          markFired("TRAIN_GRIND");
+          return buildStoryEventChatObj({
+            t,
+            sr,
+            idSuffix: `train_${rep.toAbs}`,
+            category: "CRIAR_TECNICA",
+            categoryLabel: "Bastidores do Treino",
+            categoryIcon: "🏋️",
+            badgeClass: "cat-tech",
+            title: `Evolução no Treino: ${trainLabel}`,
+            oppName,
+            speakers: [focusHero, ...allies],
+            lines: [
+              { senderIdx: 0, tone: "fire", text: `Tô sentindo que o trabalho em 【${trainLabel}】 tá quase encaixando de vez!` },
+              { senderIdx: 1, tone: "calm", text: formatStoryVoiceLine(allies[0], {
+                TACTICIAN: `Falta só ajustar o tempo da passada no último segundo que fecha perfeito.`,
+                REBEL_TROLL: `Só falta um empurrãozinho do técnico pra isso explodir em campo kkk`,
+                DEFAULT: `Tá ficando bonito de ver! Mais um ajuste fino e já dá pra usar contra ${oppName}.`
+              }) }
+            ],
+            choices: [
+              ...(trainBoost ? [{
+                label: "Passar orientação técnica avançada",
+                hint: `+${trainBoost.amt}% Progresso no Inabikari · +25 XP`,
+                quality: "GREAT",
+                coachLine: "Foca na explosão final e no eixo do corpo na execução. Agora encaixa!",
+                customEffects: { trainingBoost: trainBoost, xpAmt: 25, affPts: 14, pwrDelta: 0 },
+                reactions: [{ senderIdx: 0, tone: "fire", text: "Caramba, clareou tudo! Subiu muito o rendimento!" }]
+              }] : [{
+                label: "Puxar treino tático em conjunto",
+                hint: "+35 XP · +18 Sintonia",
+                quality: "GREAT",
+                coachLine: "Ótima dedicação! Repitam em dupla pra fixar a movimentação.",
+                customEffects: { xpAmt: 35, affPts: 18, pwrDelta: 0 },
+                reactions: [{ senderIdx: 0, tone: "fire", text: "Valeu professor!" }]
+              }]),
+              {
+                label: "Garantir que descansem bem hoje",
+                hint: "+10% Fôlego individual · -10 desgaste",
+                quality: "GOOD",
+                coachLine: "Evolução boa vem com descanso. Façam o básico e recuperem o fôlego!",
+                customEffects: { condDelta: 10, fatigueDelta: -10, affPts: 10, pwrDelta: 0 },
+                reactions: [{ senderIdx: 1, tone: "happy", text: "Fechou! Amanhã o time volta mais inteiro." }]
+              }
+            ]
+          });
+        }
+      });
+    }
+
+    // D) Provocação de Rival / Clima de Rixa no InaZap
+    const rivEntry = oppTeam?.id ? sr.rivalries?.[oppTeam.id] : null;
+    if (oppTeam && !firedCycle.has("RIVAL_TAUNT") && ((rivEntry?.heat || 0) >= 20 || Math.random() < 0.45)) {
+      candidates.push({
+        weight: (rivEntry?.heat || 0) >= 35 ? 2.6 : 1.7,
+        kindKey: "RIVAL_TAUNT",
+        fn: () => {
+          const oppStar = (oppTeam.players || []).find((p) => p && p.pos !== "GK") || oppTeam.players?.[0];
+          const group = pickStoryDistinctAllies(starters, [], 3, ["FW", "MF"]);
+          if (group.length < 2) return null;
+          markFired("RIVAL_TAUNT");
+          const tauntQuotes = [
+            `“Se eles entrarem no nosso campo achando que é amistoso, vão tomar pressão os 90 minutos.”`,
+            `“Já vimos o treino deles de perto — falta velocidade pra acompanhar nosso contra-ataque.”`,
+            `“Espero que tragam as melhores técnicas, porque não vamos segurar o pé.”`
+          ];
+          const pickedQuote = tauntQuotes[rep.toAbs % tauntQuotes.length];
+          return buildStoryEventChatObj({
+            t,
+            sr,
+            idSuffix: `rivzap_${oppTeam.id}_${rep.toAbs}`,
+            category: "RAIVA",
+            categoryLabel: "Clima de Rivalidade",
+            categoryIcon: "⚔️",
+            badgeClass: "cat-warning",
+            title: `Recado de ${oppTeam.name}`,
+            oppName,
+            speakers: group,
+            lines: [
+              { senderIdx: 0, tone: "angry", text: `Viram a entrevista de ${oppStar?.name || oppTeam.name}? Ele soltou: ${pickedQuote}` },
+              { senderIdx: 1, tone: "fire", text: formatStoryVoiceLine(group[1], {
+                COLD_ACE: `Falador não marca gol. Vamos responder dentro das quatro linhas.`,
+                CAPTAIN_FIRE: `Ninguém desrespeita o ${typeof getActiveTeamName === "function" ? getActiveTeamName() : "nosso clube"}! Isso só deu mais fogo!`,
+                REBEL_TROLL: `Eita, jogou lenha na fogueira kkk agora o jogo vai pegar fogo!`,
+                DEFAULT: `O pessoal do vestiário leu isso e já quer ir pra cima deles!`
+              }) }
+            ],
+            choices: [
+              {
+                label: "Aceitar o desafio e incendiar o vestiário!",
+                hint: "+2% Química · +10 Calor na rixa",
+                quality: "GREAT",
+                coachLine: `Não recuamos pra ninguém! Mostrem ao ${oppTeam.name} quem manda em campo.`,
+                customEffects: { chemDelta: 2, rivalryHeat: { clubId: oppTeam.id, clubName: oppTeam.name, delta: 10 }, xpAmt: 20, pwrDelta: 0 },
+                reactions: [{ senderIdx: 0, tone: "fire", text: "É isso que eu queria ouvir, professor! Vai sair faísca!" }]
+              },
+              {
+                label: "Responder com concentração tática",
+                hint: "+1 TEC · +14 Sintonia",
+                quality: "GOOD",
+                coachLine: "Deixa falarem fora de campo. Cabeça fria, passe certo e vitória no placar!",
+                customEffects: { attrBoost: { stat: "tec", amt: 1 }, affPts: 14, pwrDelta: 0 },
+                reactions: [{ senderIdx: 1, tone: "calm", text: "Frieza total. O placar vai falar por nós." }]
+              }
+            ]
+          });
+        }
+      });
+    }
+
+    // E) Fome de Jogo dos Reservas (quando há reservas no banco)
+    if (benchList.length > 0 && !firedCycle.has("BENCH_HUNGER")) {
+      candidates.push({
+        weight: 1.8,
+        kindKey: "BENCH_HUNGER",
+        fn: () => {
+          const benchP = benchList[Math.floor(Math.random() * benchList.length)];
+          const ally = pickStoryDistinctAllies(starters, [], 1, ["MF", "FW"])[0];
+          if (!benchP || !ally) return null;
+          markFired("BENCH_HUNGER");
+          return buildStoryEventChatObj({
+            t,
+            sr,
+            idSuffix: `bench_${benchP.benchIdx}_${rep.toAbs}`,
+            category: "ELOGIO",
+            categoryLabel: "Banco & Disputa",
+            categoryIcon: "🔥",
+            badgeClass: "cat-banter",
+            title: `${benchP.player.name} pedindo passagem`,
+            oppName,
+            speakers: [benchP, ally],
+            lines: [
+              { senderIdx: 0, tone: "fire", text: `Professor, tenho ficado até mais tarde treinando depois do CT. Se sobrar minuto contra ${oppName}, tô pronto pra decidir!` },
+              { senderIdx: 1, tone: "happy", text: formatStoryVoiceLine(ally, {
+                CAPTAIN_FIRE: `Essa garra do banco empurra o time titular inteiro pra cima, ${benchP.player.name}!`,
+                DEFAULT: `Tenho visto a entrega do ${benchP.player.name} nos treinos — tá pedindo passagem mesmo!`
+              }) }
+            ],
+            choices: [
+              {
+                label: `Incentivar e dar treino extra ao ${benchP.player.name}`,
+                hint: `+55 XP para ${benchP.player.name} · +16 Sintonia`,
+                quality: "GREAT",
+                coachLine: `Tô observando cada treino, ${benchP.player.name}! Continua voando que tua oportunidade vai chegar.`,
+                customEffects: { benchIdx: benchP.benchIdx, benchXp: 55, affPts: 16, chemDelta: 1, pwrDelta: 0 },
+                reactions: [{ senderIdx: 0, tone: "fire", text: "Pode deixar comigo, professor! Não vou desperdiçar!" }]
+              },
+              {
+                label: "Manter disputa sadia no elenco todo",
+                hint: "+30 XP no banco e titulares · +1% Química",
+                quality: "GOOD",
+                coachLine: "Aqui ninguém tem vaga cativa. Quem render mais nos treinos e em campo joga!",
+                customEffects: { xpAmt: 30, benchIdx: benchP.benchIdx, benchXp: 35, chemDelta: 1, pwrDelta: 0 },
+                reactions: [{ senderIdx: 1, tone: "fire", text: "Competitividade sadia é o que faz campeão!" }]
+              }
+            ]
+          });
+        }
+      });
+    }
+
+    if (candidates.length > 0) {
+      const totalW = candidates.reduce((s, c) => s + c.weight, 0);
+      let roll = Math.random() * totalW;
+      for (const cand of candidates) {
+        roll -= cand.weight;
+        if (roll <= 0) return cand.fn();
+      }
+      return candidates[candidates.length - 1].fn();
+    }
+    return null;
+  };
+
+  // Se o dia passou e ainda está abaixo de 4 não lidas, dispara 1 evento contextual (ou espontâneo de fallback)
+  if (!opts.autoProtect) {
+    if (spawned.length === 0 && unread < 4) {
+      const ctxChat = buildEligibleContextualChat();
+      if (ctxChat) {
+        spawned.push(ctxChat);
+        unread++;
+      } else if (typeof spawnSpontaneousTeamChat === "function") {
+        const sp = spawnSpontaneousTeamChat(t, null, { allowBonusCap: true });
+        if (sp) {
+          spawned.push(sp);
+          unread++;
+        }
+      }
+    }
+    // 2ª conversa bônus no mesmo dia (~55% chance quando o grupo está tranquilo < 3 pendentes e < 2 hoje)
+    if (spawned.length < 2 && unread < 3 && Math.random() < 0.55) {
+      const secondChat = (Math.random() < 0.6 ? buildEligibleContextualChat() : null)
+        || (typeof spawnSpontaneousTeamChat === "function" ? spawnSpontaneousTeamChat(t, null, { allowBonusCap: true }) : null);
+      if (secondChat) {
+        spawned.push(secondChat);
+        unread++;
+      }
+    }
+  } else {
+    // Mesmo simulando vários dias em "Simular até o Jogo", cria até 1 evento pendente importante por pulo se ainda não atingiu o teto
+    if (spawned.length === 0 && unread < 2) {
+      const ctxChat = buildEligibleContextualChat();
+      if (ctxChat) {
+        spawned.push(ctxChat);
+        unread++;
+      }
+    }
+  }
+
+  return spawned;
+}
+
 function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
   const rt = ensureStoryDailyRoutine(sr);
   const fromAbs = getStoryCurrentCalendarDay(sr);
@@ -3978,7 +4767,7 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
           pl.keshin = kesh;
           existingKeshinSet.add(kesh.name);
           delete sr.trainingProgress.keshin[pid];
-          secretOutcomes.push({ name: pl.name, kind: "keshin", status: "CONCLUIDO", detail: `Despertou Incorporação: ${kesh.name}!` });
+          secretOutcomes.push({ name: pl.name, playerRef: slot.playerRef, kind: "keshin", status: "CONCLUIDO", keshinName: kesh.name, detail: `Despertou Incorporação: ${kesh.name}!` });
         } else {
           sr.trainingProgress.keshin[pid] = 100;
           nextSecretSlots.push(slot);
@@ -3998,7 +4787,7 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
       if (nextProg >= 100) {
         const learned = pickStoryMoveForCategory(pl, cat, entry.role);
         delete sr.trainingProgress.move[mKey];
-        secretOutcomes.push({ name: pl.name, kind: "move", status: "CONCLUIDO", detail: `Aprendeu ${learned?.move || "Nova Técnica"} (${cat})!` });
+        secretOutcomes.push({ name: pl.name, playerRef: slot.playerRef, kind: "move", cat, status: "CONCLUIDO", moveName: learned?.move || "Nova Técnica", detail: `Aprendeu ${learned?.move || "Nova Técnica"} (${cat})!` });
       } else {
         sr.trainingProgress.move[mKey] = nextProg;
         nextSecretSlots.push(slot);
@@ -4085,6 +4874,7 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
             status: "CONCLUIDO",
             names: coopEntries.map((e) => e.player.name),
             cat,
+            moveName: taught.move,
             progress: 100,
             detail: `Nova Técnica Conjunta (${cat}) dominada: ${taught.move}!`
           };
@@ -4130,7 +4920,7 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
   mgr.scrim5v5DoneToday = false;
   ensureStoryDailyRoutine(sr);
 
-  return {
+  const repObj = {
     fromAbs,
     fromDay: fromMd.day,
     fromMonth: fromMd.month,
@@ -4145,8 +4935,13 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
     secretOutcomes,
     coopOutcome,
     physioNotes,
-    healedDm
+    healedDm,
+    newChats: []
   };
+  repObj.newChats = typeof spawnStoryDailyInaZapEvents === "function"
+    ? spawnStoryDailyInaZapEvents(t, sr, repObj, opts)
+    : [];
+  return repObj;
 }
 
 function executeStoryManagerAction(actionKey, subKey = null) {
@@ -4978,6 +5773,9 @@ function executeStoryManagerAction(actionKey, subKey = null) {
     };
     mgr.lastResultMsg = `Coletivo 5×5: Time Azul ${scoreA}×${scoreB} Time Dourado (+2% Química).`;
     mgr.log.unshift(mgr.lastResultMsg);
+    if (Math.random() < 0.65 && typeof spawnStoryScrimInaZapEvent === "function") {
+      spawnStoryScrimInaZapEvent(t, sr, mgr, mgr.lastActionResult.scrim);
+    }
   } else if (actionKey === "tactic_do") {
     const tacMap = {
       atq: { atq: 3, mei: 0, def: 0, label: "Plano Ofensivo (+3 ATQ próximo jogo)" },
@@ -5526,9 +6324,24 @@ function buildStoryManagerPickHTML(t = state.tournament) {
                 ${rep.healedDm.length > 0 ? `<p>Liberados do DM: <strong>${rep.healedDm.map((x) => escapeHtml(x)).join(", ")}</strong></p>` : ""}
               </div>
             ` : ""}
+
+            ${Array.isArray(rep.newChats) && rep.newChats.length > 0 ? `
+              <div class="sdr-block">
+                <div class="sdr-bhead">
+                  <span>💬</span>
+                  <strong>InaZap do Elenco (+${rep.newChats.length} ${rep.newChats.length === 1 ? "conversa" : "conversas"})</strong>
+                </div>
+                ${rep.newChats.map((nc) => `<p><strong>${escapeHtml(nc.categoryLabel || "Vestiário")}:</strong> ${escapeHtml(nc.title || "")}</p>`).join("")}
+              </div>
+            ` : ""}
           </div>
 
           <div class="sdr-footer-actions">
+            ${(Array.isArray(t.prep?.teamChats) && t.prep.teamChats.some((c) => c && !c.resolved)) ? `
+              <button type="button" class="ie-cmd-btn ie-cmd-blue" id="btn-open-map-chats">
+                <span>💬 Abrir InaZap (${t.prep.teamChats.filter((c) => c && !c.resolved).length})</span>
+              </button>
+            ` : ""}
             <button type="button" class="ie-cmd-btn ie-cmd-green" data-story-day-report-close="1">
               <span>Continuar no Mapa (Dia ${rep.toDay}) ▶</span>
             </button>
