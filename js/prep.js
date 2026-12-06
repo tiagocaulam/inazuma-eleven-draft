@@ -11977,9 +11977,16 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
   const userLvl = stats?.avgLevel || 1;
   const oppLvl = oppStats?.oppLevel || oppStats?.avgLevel || 1;
   const isStory = Boolean(opts.isStory);
-  const storyDayPrefix = isStory && typeof getStoryCurrentCalendarDay === "function"
-    ? `Dia ${getStoryCurrentCalendarDay()} • `
-    : "";
+  let matchDayPillText = "DIA DE JOGO • SEM AÇÕES HOJE";
+  if (isStory && typeof getStoryCurrentCalendarDay === "function") {
+    const absD = getStoryCurrentCalendarDay();
+    if (typeof absDayToStoryMonthDay === "function") {
+      const md = absDayToStoryMonthDay(absD);
+      matchDayPillText = `MÊS ${md.month} · DIA ${md.day} · DIA DE JOGO`;
+    } else {
+      matchDayPillText = `DIA ${absD} · DIA DE JOGO`;
+    }
+  }
   const userEmblemHTML = UI.raimonEmblem
     ? `<img class="pmd-emblem" src="${UI.raimonEmblem}" alt="${escapeHtml(userTeamDisp)}" />`
     : `<span class="pmd-emblem-fallback">⚡</span>`;
@@ -12003,7 +12010,7 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
   return `
     <div class="prep-matchday-card">
       <div class="pmd-head">
-        <span class="pmd-day-pill">${PREP_SVG_SUN} <span>${storyDayPrefix}DIA DE JOGO • SEM AÇÕES HOJE</span></span>
+        <span class="pmd-day-pill">${PREP_SVG_SUN} <span>${matchDayPillText}</span></span>
         <span class="pmd-stage-pill">${escapeHtml(nextStage?.stageName || "Próxima Partida")}</span>
       </div>
       <div class="pmd-versus">
@@ -12075,7 +12082,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
       ? "Prepare a seleção para a estreia na Fase de Grupos do Mundial!"
       : `Escolha até ${totActions} ações na cidade ou ajuste seu time nas abas acima:`;
 
-    const snackActive = (t.nextMatchEnergyMul || 1) < 1;
+    const snackActive = !isStory && (t.nextMatchEnergyMul || 1) < 1;
     const storyPrepTagHTML = storySingleBonus
       ? `<div class="prep-banner-notice is-chat-buffs"><span class="prep-chat-buff-pill">📋 Plano Tático: ${escapeHtml(storySingleBonus.label || "Preparo Tático (1 Jogo)")}</span></div>`
       : "";
@@ -12083,6 +12090,11 @@ function buildBetweenMatchPrepHTML(t, stats) {
       isBeta && Array.isArray(t.nextMatchChatBuffs) && t.nextMatchChatBuffs.length > 0
         ? `<div class="prep-banner-notice is-chat-buffs">${t.nextMatchChatBuffs.map((b) => `<span class="prep-chat-buff-pill" title="${b.desc || ""}">${b.label}</span>`).join("")}</div>`
         : "";
+    const storyInjuryHTML = isStory && typeof getStoryInjuryBannerHTML === "function" ? getStoryInjuryBannerHTML(curTeamEnergy) : "";
+    const storyNoticePieces = [storyInjuryHTML, storyPrepTagHTML, activeChatBuffsHTML].filter(Boolean);
+    const storyMatchDayNoticesHTML = storyNoticePieces.length > 0
+      ? `<div class="story-matchday-notices">${storyNoticePieces.join("")}</div>`
+      : "";
     topBannerHTML = `
       <div class="prep-top-banner">
         <div class="prep-banner-main">
@@ -12136,7 +12148,9 @@ function buildBetweenMatchPrepHTML(t, stats) {
     const activeTab = prepTabs.some((tb) => tb.key === prep.activeTab) ? prep.activeTab : "city";
     prep.activeTab = activeTab;
 
-    const proceedCTA = `
+    const proceedCTA = isStory && isMatchDay && activeTab === "city"
+      ? ""
+      : `
       <button type="button" class="ie-cmd-btn ie-cmd-green game-tabs-cta-btn" id="btn-prep-proceed">
         <span>Ir para ${nextStage.stageName} →</span>
       </button>
@@ -12232,7 +12246,9 @@ function buildBetweenMatchPrepHTML(t, stats) {
       : "";
 
     if (activeTab === "city") {
-      bodyHTML = isMatchDay
+      bodyHTML = isMatchDay && isStory
+        ? `${storyMatchDayNoticesHTML}${buildPrepMatchDayCardHTML(t, nextStage, stats, { isStory, showBetaChatFab, unreadBetaChats })}`
+        : isMatchDay
         ? `
         ${topBannerHTML}
         ${storyCalendarHTML}
@@ -12327,7 +12343,9 @@ function buildBetweenMatchPrepHTML(t, stats) {
       sr.unreadNews = 0;
       bodyHTML = `<div class="game-tab-panel is-news-panel">${buildStoryNewsModalBodyHTML(sr)}</div>`;
     } else {
-      bodyHTML = isMatchDay
+      bodyHTML = isMatchDay && isStory
+        ? `${storyMatchDayNoticesHTML}${buildPrepMatchDayCardHTML(t, nextStage, stats, { isStory, showBetaChatFab, unreadBetaChats })}`
+        : isMatchDay
         ? `${topBannerHTML}${storyCalendarHTML}${buildPrepMatchDayCardHTML(t, nextStage, stats, { isStory, showBetaChatFab, unreadBetaChats })}`
         : `${topBannerHTML}${mapStageHTML}`;
     }

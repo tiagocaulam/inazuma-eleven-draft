@@ -17553,3 +17553,17 @@ body.phase-menu .screen-card,
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+
+
+/* Avisos limpos acima do card Dia de Jogo no Modo História */
+.story-matchday-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.story-matchday-notices .prep-banner-notice,
+.story-matchday-notices .story-injury-banner {
+  margin-top: 0;
+  margin-bottom: 0;
+}
