@@ -898,12 +898,15 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
   const coopOf = ofPick.move ? evaluateCoopMoveSupport(ofPick.move, "OF", carrier, attTeamNodes, pitch, true) : { partners: [], bonusScore: 0, summaryTag: "" };
   const coopDf = dfPick.move ? evaluateCoopMoveSupport(dfPick.move, "DF", marker, defTeamNodes, pitch, true) : { partners: [], bonusScore: 0, summaryTag: "" };
 
+  const userTacDef = !attIsUser && !pitch.is5v5 ? getTactics() : null;
+  const userMarkingDefBonus = userTacDef?.marking === "high" ? 1.15 : userTacDef?.marking === "low" ? -0.65 : 0;
   const dribScore = calcNodeDuelScore(carrier, attSupport, marker?.player?.element, "OF") + ofPick.duelBonus + spdBonus + dribTacBonus + coopOf.bonusScore;
-  const defScore = calcNodeDuelScore(marker, defSupport, carrier?.player?.element, "DF") + dfPick.duelBonus + coopDf.bonusScore;
+  const defScore = calcNodeDuelScore(marker, defSupport, carrier?.player?.element, "DF") + dfPick.duelBonus + coopDf.bonusScore + userMarkingDefBonus;
   const wonDribble = Math.random() < logisticWinProb(dribScore, defScore, 4.4, 0.38, 0.86);
 
+  const extraMarkCost = userTacDef?.marking === "high" ? 2 : 0;
   applyCoopStaminaCost(carrier, ofPick.cost, coopOf.partners);
-  applyCoopStaminaCost(marker, dfPick.cost, coopDf.partners);
+  applyCoopStaminaCost(marker, dfPick.cost + extraMarkCost, coopDf.partners);
 
   if (maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, wonDribble, ovrDiff)) {
     return;
@@ -3485,22 +3488,27 @@ function stepContinuousPhysics(st, pitch, dt) {
         barEl.style.width = `${pct}%`;
       }
       const activeInt = getTactics().intensity;
+      const activeMarking = !pitch.is5v5 ? (getTactics().marking || "medium") : "medium";
       const userCapAuraType = getSideCaptainAuraType(pitch, "user");
       const oppCapAuraType = getSideCaptainAuraType(pitch, "opp");
       allNodes.forEach((n) => {
         if (n.uid !== pitch.carrierUid) {
           const sideInt = n.side === "user" && !pitch.is5v5 ? activeInt : "medium";
+          const sideMark = n.side === "user" && !pitch.is5v5 ? activeMarking : "medium";
           const sideCapType = n.side === "opp" ? oppCapAuraType : userCapAuraType;
           const capRegen = sideCapType === "COLLECTIVE" ? 0.14 : 0;
           const postKeshinPenalty = n.keshinState === "EXHAUSTED" ? 0.72 : 1.0;
+          const markDrain = n.role === "GK"
+            ? 0
+            : sideMark === "high" ? 0.34 : sideMark === "low" ? -0.14 : 0.08;
           const regen =
             ((n.role === "GK"
               ? sideInt === "low" ? 0.95 : sideInt === "high" ? 0.55 : 0.75
-              : sideInt === "low" ? 0.68 : sideInt === "high" ? 0.30 : 0.48) + capRegen) * postKeshinPenalty;
-          n.stamina = Math.min(100, n.stamina + regen);
+              : sideInt === "low" ? 0.68 : sideInt === "high" ? 0.30 : 0.48) + capRegen - markDrain) * postKeshinPenalty;
+          n.stamina = Math.max(8, Math.min(100, n.stamina + regen));
         }
       });
-      if (!pitch.is5v5) {
+      if (!pitch.is5v5 && !(typeof isStoryMode === "function" && isStoryMode())) {
         const tac = getTactics();
         const hasLateRes = Boolean(getStorySafePrepBonus("lateMatchNoStaminaLoss", false) && st.minute >= 75);
         const lateDrainMul = hasLateRes ? 0.5 : 1;

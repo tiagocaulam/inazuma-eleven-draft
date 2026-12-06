@@ -17215,3 +17215,244 @@ body.phase-menu .screen-card,
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ============================================================================
+   HISTÓRIA: ENERGIA INDIVIDUAL, INABIKARI 3+3, HIBIKI 3 ATLETAS,
+   STATS MULTI-COMPETIÇÃO E INANEWS MINI-CAMPO BEST XI
+   ============================================================================ */
+.scd-fitness-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+.scd-fitness-pill.is-ok {
+  border-color: rgba(74, 222, 128, 0.45);
+  color: #86efac;
+  background: rgba(20, 83, 45, 0.55);
+}
+.scd-fitness-pill.is-warn {
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fde047;
+  background: rgba(113, 63, 18, 0.55);
+}
+.scd-fitness-pill.is-danger {
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fca5a5;
+  background: rgba(127, 29, 29, 0.6);
+}
+
+.story-coop-active-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(251, 146, 60, 0.55);
+  background: linear-gradient(135deg, rgba(124, 45, 18, 0.52), rgba(30, 41, 59, 0.75));
+  color: #ffedd5;
+  font-size: 0.78rem;
+}
+.story-coop-active-box small {
+  color: #fed7aa;
+  font-size: 0.7rem;
+  line-height: 1.3;
+}
+
+.story-hibiki-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.sar-pos-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+.story-stats-comp-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.story-stats-comp-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.7);
+  color: #cbd5e1;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.story-stats-comp-btn:hover {
+  border-color: rgba(250, 204, 21, 0.6);
+  color: #fff;
+}
+.story-stats-comp-btn.is-active {
+  background: linear-gradient(135deg, #eab308, #ca8a04);
+  border-color: #fde047;
+  color: #0f172a;
+}
+
+/* InaNews Best XI Mini-Campo (1 GK · 4 DF · 3 MF · 3 FW) */
+.inanews-v2-bestxi-grid.inanews-bestxi-pitch {
+  position: relative;
+  display: flex !important;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 8px;
+  border-radius: 12px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(22, 101, 52, 0.92) 0px,
+      rgba(22, 101, 52, 0.92) 24px,
+      rgba(21, 128, 61, 0.92) 24px,
+      rgba(21, 128, 61, 0.92) 48px
+    );
+  border: 2px solid rgba(255, 255, 255, 0.38);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  min-height: 295px;
+}
+.inanews-bestxi-pitch .ibp-line-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1.5px;
+  background: rgba(255, 255, 255, 0.32);
+  pointer-events: none;
+}
+.inanews-bestxi-pitch .ibp-circle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 58px;
+  height: 58px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.32);
+  pointer-events: none;
+}
+.inanews-bestxi-pitch .ibp-box-top,
+.inanews-bestxi-pitch .ibp-box-bottom {
+  position: absolute;
+  left: 50%;
+  width: 44%;
+  height: 28px;
+  transform: translateX(-50%);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+}
+.inanews-bestxi-pitch .ibp-box-top {
+  top: 0;
+  border-top: 0;
+}
+.inanews-bestxi-pitch .ibp-box-bottom {
+  bottom: 0;
+  border-bottom: 0;
+}
+.inanews-bestxi-pitch .ibp-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-evenly;
+  align-items: center;
+  gap: 6px;
+}
+.inanews-bestxi-pitch .ibp-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 54px;
+  max-width: 72px;
+}
+.inanews-bestxi-pitch .ibp-avatar-wrap {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.85);
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+.inanews-bestxi-pitch .ibp-node.is-user .ibp-avatar-wrap {
+  border-color: #facc15;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.55);
+}
+.inanews-bestxi-pitch .ibp-avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+.inanews-bestxi-pitch .ibp-crest {
+  position: absolute;
+  left: -4px;
+  bottom: -3px;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  background: rgba(15, 23, 42, 0.9);
+  border-radius: 50%;
+  padding: 1px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+.inanews-bestxi-pitch .ibp-rating {
+  position: absolute;
+  right: -5px;
+  top: -4px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  font-size: 0.62rem;
+  font-weight: 900;
+  line-height: 1.1;
+  background: #0f172a;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+.inanews-bestxi-pitch .ibp-name {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.82);
+  padding: 1px 5px;
+  border-radius: 5px;
+  max-width: 70px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+.inanews-bestxi-pitch .ibp-node.is-user .ibp-name {
+  color: #fef08a;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+}

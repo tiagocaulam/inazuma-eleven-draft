@@ -670,19 +670,30 @@ function renderTournamentScreen() {
     }
 
     const inlineStatsPanel = document.getElementById("prep-inline-stats-panel");
-    if (inlineStatsPanel && state.storyRun?.league && typeof buildStoryStatsRowsHTML === "function") {
+    const refreshInlineStats = () => {
+      if (!inlineStatsPanel || !state.storyRun) return;
+      if (typeof buildStoryStatsSectionHTML === "function") {
+        inlineStatsPanel.innerHTML = buildStoryStatsSectionHTML(state.storyRun, "story-inline-stats-body");
+        bindInlineStatsListeners();
+      }
+    };
+    const bindInlineStatsListeners = () => {
+      if (!inlineStatsPanel || !state.storyRun?.league) return;
+      inlineStatsPanel.querySelectorAll("[data-story-stats-comp]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.storyRun.activeStatsComp = btn.getAttribute("data-story-stats-comp") || "SERIE_A";
+          refreshInlineStats();
+        });
+      });
       inlineStatsPanel.querySelectorAll("[data-story-stats-tab]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const tabKey = btn.getAttribute("data-story-stats-tab") || "ratings";
           state.storyRun.league.activeStatsTab = tabKey;
-          inlineStatsPanel.querySelectorAll("[data-story-stats-tab]").forEach((b) => {
-            b.classList.toggle("is-active", b === btn);
-          });
-          const bodyEl = document.getElementById("story-inline-stats-body");
-          if (bodyEl) bodyEl.innerHTML = buildStoryStatsRowsHTML(state.storyRun.league, tabKey);
+          refreshInlineStats();
         });
       });
-    }
+    };
+    bindInlineStatsListeners();
 
     container.querySelectorAll("[data-game-tab]").forEach((tabBtn) => {
       tabBtn.addEventListener("click", () => {
@@ -837,6 +848,10 @@ function renderTournamentScreen() {
       bindMgrAttr("data-story-coop-player", "coop_player");
       bindMgrAttr("data-story-coop-cat", "coop_cat");
       bindMgrAttr("data-story-coop-clear", "coop_clear");
+      bindMgrAttr("data-story-coop-start", "coop_start");
+      bindMgrAttr("data-story-coop-cancel", "coop_cancel");
+      bindMgrAttr("data-story-hibiki-toggle", "hibiki_toggle");
+      bindMgrAttr("data-story-hibiki-serve", "hibiki_serve");
       bindMgrAttr("data-story-shop-item", "shop_item");
       bindMgrAttr("data-story-shop-player", "shop_player");
       bindMgrAttr("data-story-physio-player", "physio_player");
@@ -1191,19 +1206,30 @@ function renderTournamentScreen() {
       });
       if (typeof syncGameTopTabsBars === "function") syncGameTopTabsBars(container);
       const endStatsPanel = document.getElementById("story-end-stats-panel");
-      if (endStatsPanel && state.storyRun?.league && typeof buildStoryStatsRowsHTML === "function") {
+      const refreshEndStats = () => {
+        if (!endStatsPanel || !state.storyRun) return;
+        if (typeof buildStoryStatsSectionHTML === "function") {
+          endStatsPanel.innerHTML = buildStoryStatsSectionHTML(state.storyRun, "story-end-stats-body");
+          bindEndStatsListeners();
+        }
+      };
+      const bindEndStatsListeners = () => {
+        if (!endStatsPanel || !state.storyRun?.league) return;
+        endStatsPanel.querySelectorAll("[data-story-stats-comp]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.storyRun.activeStatsComp = btn.getAttribute("data-story-stats-comp") || "SERIE_A";
+            refreshEndStats();
+          });
+        });
         endStatsPanel.querySelectorAll("[data-story-stats-tab]").forEach((btn) => {
           btn.addEventListener("click", () => {
             const tabKey = btn.getAttribute("data-story-stats-tab") || "ratings";
             state.storyRun.league.activeStatsTab = tabKey;
-            endStatsPanel.querySelectorAll("[data-story-stats-tab]").forEach((b) => {
-              b.classList.toggle("is-active", b === btn);
-            });
-            const bodyEl = document.getElementById("story-end-stats-body");
-            if (bodyEl) bodyEl.innerHTML = buildStoryStatsRowsHTML(state.storyRun.league, tabKey);
+            refreshEndStats();
           });
         });
-      }
+      };
+      bindEndStatsListeners();
       const cwcDirectBtn = document.getElementById("btn-start-cwc-direct");
       if (cwcDirectBtn && typeof startStoryClubWorldCup === "function") {
         cwcDirectBtn.addEventListener("click", () => {

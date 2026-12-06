@@ -1436,8 +1436,10 @@ function getPlayerInjuryRiskInfo(player, intensity = null) {
   }
   const cond = getPlayerCondition(player);
   const load = Number(player.fatigueLoad) || 0;
-  const highBonus = (intensity || (typeof getTactics === "function" ? getTactics()?.intensity : "medium")) === "high" ? 18 : 0;
-  const score = (100 - cond) * 0.75 + load * 0.6 + highBonus;
+  const tac = typeof getTactics === "function" ? getTactics() : null;
+  const highBonus = (intensity || tac?.intensity || "medium") === "high" ? 18 : 0;
+  const markBonus = tac?.marking === "high" ? 12 : 0;
+  const score = (100 - cond) * 0.75 + load * 0.6 + highBonus + markBonus;
   if (cond < 45 || score >= 62) return { key: "HIGH", label: "Risco Alto", color: "#ef4444" };
   if (cond < 68 || score >= 36) return { key: "MED", label: "Atenção", color: "#facc15" };
   return { key: "LOW", label: "Ok", color: "#4ade80" };
@@ -1601,6 +1603,7 @@ function getTactics() {
       lane: "balanced",
       posture: "balanced",
       intensity: "medium",
+      marking: "medium",
       style: "free",
       hissatsuTactic: "route_of_sky",
       captainPlayerId: null,
@@ -1610,6 +1613,7 @@ function getTactics() {
   }
   const tac = state.tournament.tactics;
   if (!tac.style) tac.style = "free";
+  if (!["low", "medium", "high"].includes(tac.marking)) tac.marking = "medium";
   if (!tac.hissatsuTactic || !HISSATSU_TACTICS_CATALOG[tac.hissatsuTactic]) {
     tac.hissatsuTactic = "route_of_sky";
   }
@@ -2285,9 +2289,10 @@ function pickStaminaGatedMove(node, category) {
     return Math.max(3, Math.round(c));
   };
 
-  // Intensidade BAIXA: economiza energia com jogadas sem técnica ou apenas técnicas padrão (nunca vaza técnica pesada)
+  // Uso de Técnicas BAIXO ("Poupar / Básicas"): prioriza jogadas sem técnica ou técnicas básicas e nunca vaza técnica pesada
   if (userIntensity === "low") {
-    if (category !== "GK" && category !== "SH" && Math.random() < 0.50) {
+    const skipProb = category === "GK" ? 0 : category === "SH" ? (stamina < 75 ? 0.35 : 0.15) : 0.68;
+    if (skipProb > 0 && Math.random() < skipProb) {
       return {
         move: null,
         isHeavy: false,

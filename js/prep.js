@@ -10951,6 +10951,7 @@ function runStreet5v5Challenge() {
 }
 
 function buildTeamEnergyBarHTML(isLive = false, activeMinute = 0, customPrefix = null) {
+  if (typeof isStoryMode === "function" && isStoryMode()) return "";
   const val = Math.round(getTeamEnergy());
   const band = getTeamEnergyBand(val);
   const prefix = customPrefix || (isLive ? "live" : "prep");
@@ -11006,12 +11007,22 @@ function syncTeamEnergyBarDOM(prefix = "live", activeMinute = 0) {
 
 function getIntensityHintText(intensity) {
   if (intensity === "low") {
-    return "Baixa (~20%/jogo): recupera mais fôlego, usa técnicas padrão, reduz força em duelos e não ativa Keshin.";
+    return "Poupar / Básicas: prioriza jogadas básicas sem gastar Super Técnicas pesadas e sem ativar Keshin.";
   }
   if (intensity === "high") {
-    return "Alta (~56%/jogo): +força nos duelos, técnicas frequentes e Keshin mais agressiva, mas cansa rápido.";
+    return "Tudo de Si: dispara técnicas pesadas, cadeias e Keshin no máximo em campo (alto desgaste).";
   }
-  return "Média (~34%/jogo): ritmo equilibrado entre técnica, ativação de Keshin e gasto de energia.";
+  return "Equilibrado: uso tático padrão de Super Técnicas e Keshin conforme o lance.";
+}
+
+function getMarkingHintText(marking) {
+  if (marking === "low") {
+    return "Por Zona (Baixa): conserva fôlego em campo, menos pressão direta no portador.";
+  }
+  if (marking === "high") {
+    return "Pressão Intensa: +força nos desarmes e marcação alta, mas cansa muito mais.";
+  }
+  return "Média: cobertura equilibrada entre pressão e economia física.";
 }
 
 function getTacticsSingleHints(tac) {
@@ -11032,6 +11043,7 @@ function getTacticsSingleHints(tac) {
   };
   return {
     intensity: getIntensityHintText(tac.intensity),
+    marking: getMarkingHintText(tac.marking),
     posture: postureMap[tac.posture] || postureMap.balanced,
     lane: laneMap[tac.lane] || laneMap.balanced,
     style: styleMap[tac.style] || styleMap.free
@@ -11043,7 +11055,8 @@ function buildPrepTacticsTriggerBarHTML(t) {
   const hCatalog = typeof HISSATSU_TACTICS_CATALOG === "object" ? HISSATSU_TACTICS_CATALOG : {};
   const activeHissatsu = hCatalog[tac.hissatsuTactic] || hCatalog.route_of_sky;
   const capObj = typeof getActiveTeamCaptain === "function" ? getActiveTeamCaptain() : null;
-  const intLabel = tac.intensity === "high" ? "Alta" : tac.intensity === "low" ? "Baixa" : "Média";
+  const intLabel = tac.intensity === "high" ? "Tudo de Si" : tac.intensity === "low" ? "Poupar" : "Equil.";
+  const markingLabel = tac.marking === "high" ? "Intensa" : tac.marking === "low" ? "Por Zona" : null;
   const postureLabel = tac.posture === "offensive" ? "Avançado" : tac.posture === "defensive" ? "Recuado" : null;
   const styleLabel = tac.style === "vertical" ? "Vertical" : tac.style === "possession" ? "Posse" : null;
   const laneLabel = tac.lane === "wings" ? "Pontas" : tac.lane === "center" ? "Meio" : null;
@@ -11061,7 +11074,8 @@ function buildPrepTacticsTriggerBarHTML(t) {
       <div class="prep-tactics-launch-info">
         <div class="prep-tactics-launch-title">Estratégia &amp; Time</div>
         <div class="prep-tactics-launch-pills">
-          <span class="prep-tac-chip">Esforço: <strong>${intLabel}</strong></span>
+          <span class="prep-tac-chip">Técnicas: <strong>${intLabel}</strong></span>
+          ${markingLabel ? `<span class="prep-tac-chip">Marcação: <strong>${markingLabel}</strong></span>` : ""}
           ${postureLabel ? `<span class="prep-tac-chip">Postura: <strong>${postureLabel}</strong></span>` : ""}
           ${styleLabel ? `<span class="prep-tac-chip">Estilo: <strong>${styleLabel}</strong></span>` : ""}
           ${laneLabel ? `<span class="prep-tac-chip">Corredor: <strong>${laneLabel}</strong></span>` : ""}
@@ -11187,14 +11201,26 @@ function buildTacticsControlBarHTML(showSquadBtn = false, isLiveMatch = false) {
       <div class="tac-cards-grid">
         <div class="tac-setting-card">
           <div class="tac-setting-top">
-            <span class="tac-label">Intensidade</span>
+            <span class="tac-label">Uso de Técnicas</span>
             <div class="tac-pills">
-              ${pillBtn("data-tac-intensity", "low", "Baixa", tac.intensity === "low")}
-              ${pillBtn("data-tac-intensity", "medium", "Média", tac.intensity === "medium")}
-              ${pillBtn("data-tac-intensity", "high", "Alta", tac.intensity === "high")}
+              ${pillBtn("data-tac-intensity", "low", "Poupar", tac.intensity === "low")}
+              ${pillBtn("data-tac-intensity", "medium", "Equilibrado", tac.intensity === "medium")}
+              ${pillBtn("data-tac-intensity", "high", "Tudo de Si", tac.intensity === "high")}
             </div>
           </div>
           <div class="tac-setting-hint" data-tac-hint-intensity>${hints.intensity}</div>
+        </div>
+
+        <div class="tac-setting-card">
+          <div class="tac-setting-top">
+            <span class="tac-label">Marcação</span>
+            <div class="tac-pills">
+              ${pillBtn("data-tac-marking", "low", "Por Zona", (tac.marking || "medium") === "low")}
+              ${pillBtn("data-tac-marking", "medium", "Média", (tac.marking || "medium") === "medium")}
+              ${pillBtn("data-tac-marking", "high", "Intensa", (tac.marking || "medium") === "high")}
+            </div>
+          </div>
+          <div class="tac-setting-hint" data-tac-hint-marking>${hints.marking}</div>
         </div>
 
         <div class="tac-setting-card">
@@ -11249,6 +11275,7 @@ function bindTacticsControls(rootEl, onFormationChanged = null) {
   const syncHints = () => {
     const hints = getTacticsSingleHints(getTactics());
     rootEl.querySelectorAll("[data-tac-hint-intensity]").forEach((el) => { el.textContent = hints.intensity; });
+    rootEl.querySelectorAll("[data-tac-hint-marking]").forEach((el) => { el.textContent = hints.marking; });
     rootEl.querySelectorAll("[data-tac-hint-posture]").forEach((el) => { el.textContent = hints.posture; });
     rootEl.querySelectorAll("[data-tac-hint-lane]").forEach((el) => { el.textContent = hints.lane; });
     rootEl.querySelectorAll("[data-tac-hint-style]").forEach((el) => { el.textContent = hints.style; });
@@ -11268,6 +11295,15 @@ function bindTacticsControls(rootEl, onFormationChanged = null) {
       const val = btn.getAttribute("data-tac-intensity");
       getTactics().intensity = val;
       syncActive("data-tac-intensity", val);
+      syncHints();
+      saveActiveRunProgress();
+    });
+  });
+  rootEl.querySelectorAll("[data-tac-marking]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const val = btn.getAttribute("data-tac-marking");
+      getTactics().marking = val;
+      syncActive("data-tac-marking", val);
       syncHints();
       saveActiveRunProgress();
     });
@@ -12262,27 +12298,31 @@ function buildBetweenMatchPrepHTML(t, stats) {
     } else if (activeTab === "calendar" && isStory && sr && typeof buildStoryCalendarTabHTML === "function") {
       bodyHTML = `<div class="game-tab-panel is-calendar-panel">${buildStoryCalendarTabHTML(sr, t)}</div>`;
     } else if (activeTab === "stats" && isStory && sr?.league && typeof buildStoryStatsRowsHTML === "function") {
-      const sTab = sr.league.activeStatsTab || "ratings";
-      const statsDivLbl = typeof getStoryActiveDivisionLabel === "function" ? getStoryActiveDivisionLabel(sr) : "Série A";
-      bodyHTML = `
-        <div class="game-tab-panel is-stats-panel" id="prep-inline-stats-panel">
-          <div class="game-tab-panel-head">
-            <span>Central de Estatísticas • Ano ${sr.seasonNumber || 1} (${statsDivLbl}) • Notas 0–10</span>
+      if (typeof buildStoryStatsSectionHTML === "function") {
+        bodyHTML = `<div class="game-tab-panel is-stats-panel" id="prep-inline-stats-panel">${buildStoryStatsSectionHTML(sr, "story-inline-stats-body")}</div>`;
+      } else {
+        const sTab = sr.league.activeStatsTab || "ratings";
+        const statsDivLbl = typeof getStoryActiveDivisionLabel === "function" ? getStoryActiveDivisionLabel(sr) : "Série A";
+        bodyHTML = `
+          <div class="game-tab-panel is-stats-panel" id="prep-inline-stats-panel">
+            <div class="game-tab-panel-head">
+              <span>Central de Estatísticas • Ano ${sr.seasonNumber || 1} (${statsDivLbl}) • Notas 0–10</span>
+            </div>
+            <div class="story-stats-tabs">
+              ${[
+                ["ratings", "Maiores Notas (0–10)"],
+                ["goals", "Artilharia"],
+                ["assists", "Assistências"],
+                ["gk", "Goleiros"],
+                ["steals", "Roubos de Bola"]
+              ]
+                .map(([k, lbl]) => `<button type="button" class="story-stats-tab ${sTab === k ? "is-active" : ""}" data-story-stats-tab="${k}">${lbl}</button>`)
+                .join("")}
+            </div>
+            <div class="story-stats-list" id="story-inline-stats-body">${buildStoryStatsRowsHTML(sr.league, sTab)}</div>
           </div>
-          <div class="story-stats-tabs">
-            ${[
-              ["ratings", "Maiores Notas (0–10)"],
-              ["goals", "Artilharia"],
-              ["assists", "Assistências"],
-              ["gk", "Goleiros"],
-              ["steals", "Roubos de Bola"]
-            ]
-              .map(([k, lbl]) => `<button type="button" class="story-stats-tab ${sTab === k ? "is-active" : ""}" data-story-stats-tab="${k}">${lbl}</button>`)
-              .join("")}
-          </div>
-          <div class="story-stats-list" id="story-inline-stats-body">${buildStoryStatsRowsHTML(sr.league, sTab)}</div>
-        </div>
-      `;
+        `;
+      }
     } else if (activeTab === "news" && isStory && sr && typeof buildStoryNewsModalBodyHTML === "function") {
       sr.unreadNews = 0;
       bodyHTML = `<div class="game-tab-panel is-news-panel">${buildStoryNewsModalBodyHTML(sr)}</div>`;
