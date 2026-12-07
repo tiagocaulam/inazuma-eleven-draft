@@ -12768,7 +12768,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
           </div>
 
           <div class="prep-recruit-card-preview">
-            <img class="prep-recruit-img" src="${recPlayer.sprite}" alt="${recPlayer.name}" />
+            <img class="prep-recruit-img" src="${(typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(recPlayer, recPlayer.pos || "MF") : "") || recPlayer.sprite || recPlayer.spriteUrl || ""}" alt="${recPlayer.name}" />
             <div>
               <div style="font-size:1.05rem; font-weight:900; color:#fde047;">${recPlayer.name}</div>
               <div style="font-size:0.78rem; font-weight:800; color:#93c5fd;">${posIconHTML(recPlayer.pos, true)} OVR ${recPlayer.ovr} • ${rec.teamName}</div>

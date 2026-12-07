@@ -5264,7 +5264,24 @@ function runLiveMatchSimulation(stageIdx) {
     }
     st._groupRecorded = false;
   }
-  const compLabel = st.competition === "WORLD" ? "Mundial (FFI)" : "Futebol Fronteira";
+  const isStoryNow = typeof isStoryMode === "function" && isStoryMode();
+  const userTeamLabel = isStoryNow && typeof getActiveTeamName === "function" ? getActiveTeamName() : "Sua Seleção";
+  const compLabel = st.isStoryFriendly
+    ? "Amistoso"
+    : st.isStoryCup
+    ? "Copa Inazuma"
+    : st.isStoryPlayoff
+    ? "Playoff de Acesso"
+    : st.isStoryLeague
+    ? (typeof getStoryActiveDivisionLabel === "function" ? getStoryActiveDivisionLabel(state.storyRun) : "Liga Inazuma")
+    : st.competition === "WORLD"
+    ? "Mundial (FFI)"
+    : "Futebol Fronteira";
+  const kickoffText = !isStoryNow
+    ? `0' Apito inicial pela ${st.stageName} do ${compLabel}: Sua Seleção enfrenta ${st.oppTeam.name}!`
+    : st.isStoryFriendly
+    ? `0' Apito inicial no ${st.stageName}: ${userTeamLabel} enfrenta ${st.oppTeam.name}!`
+    : `0' Apito inicial pela ${st.stageName} (${compLabel}): ${userTeamLabel} enfrenta ${st.oppTeam.name}!`;
   st.minute = 0;
   st.maxMinute = 90;
   st.userScore = 0;
@@ -5275,11 +5292,11 @@ function runLiveMatchSimulation(stageIdx) {
     {
       cls: "",
       iconCat: "FF",
-      text: `0' Apito inicial pela ${st.stageName} do ${compLabel}: Sua Seleção enfrenta ${st.oppTeam.name}!`
+      text: kickoffText
     }
   ];
   st._betaMemoryRecorded = false;
-  if (typeof isBetaMode === "function" && isBetaMode()) {
+  if (typeof isBetaMode === "function" && isBetaMode() && !st.isStoryFriendly && !st.isGoldenGoal5v5) {
     const promRes = typeof checkAndConsumeChatPromisesBeforeMatch === "function"
       ? checkAndConsumeChatPromisesBeforeMatch(state.tournament)
       : { honored: [], broken: [] };

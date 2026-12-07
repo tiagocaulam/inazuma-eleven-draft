@@ -53,6 +53,10 @@ const STORY_GAME_SCOUTS = [
   {"id":"scout_megane_kazuto","name":"Kazuto Megane","fullName":"Megane Kazuto","pos":"FW","altPositions":["MF"],"element":"Floresta","ovr":82,"hissatsu":"Colisão Óculos / Tiro Calculado","moves":{"SH":["Colisão Óculos","Tiro Duplo"],"OF":["Bola Ilusória (Illusion Ball)"],"DF":[],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/7/71/(IJ-A)_Megane_Kazuto_sprite.png&w=64&output=webp","_isGameScout":true},
   {"id":"scout_hikage_linda","name":"Linda Hikage","fullName":"Hikage Linda","pos":"FW","altPositions":[],"element":"Vento","ovr":82,"hissatsu":"Tufão Giratório / Borboleta dos Sonhos","moves":{"SH":["Chute Giratório","Borboleta dos Sonhos"],"OF":["Tufão Giratório","Aikido"],"DF":[],"GK":[]},"spriteUrl":"https://wsrv.nl/?url=static.wikia.nocookie.net/inazuma-eleven/images/b/b5/(SPF)_Hikage_Linda_sprite.png&w=64&output=webp","_isGameScout":true}
 ];
+STORY_GAME_SCOUTS.forEach((sc, idx) => {
+  if (!sc.sprite && sc.spriteUrl) sc.sprite = sc.spriteUrl;
+  if (!sc.number) sc.number = 10 + (idx % 89);
+});
 window.STORY_GAME_SCOUTS = STORY_GAME_SCOUTS;
 
 function normalizeStoryPlayerKey(p) {
@@ -7249,8 +7253,10 @@ function advanceStoryManagerDay(days = 1) {
   if (endAbs >= (mgr.dayMatchTargetAbs || endAbs)) {
     t.prep.restUsedThisRound = true;
     mgr.activeLoc = null;
+    mgr.subLoc = null;
     mgr.pickMode = null;
     t.prep.phase = "CHOOSE_LOC";
+    t.prep.activeTab = "city";
     mgr.lastResultMsg = `Chegou o Dia de Jogo (Mês ${md.month}, Dia ${md.day})!${summaryBits.length ? ` · ${summaryBits.join(" · ")}` : ""}`;
   } else {
     mgr.activeLoc = "day_report";
@@ -7301,7 +7307,7 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
     if (!p) return false;
     if (p.injury && Number(p.injury.gamesLeft) > 0) return false;
     const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100;
-    return cond < 65;
+    return cond < 60;
   }).length;
 
   const mapPins = [
@@ -9101,8 +9107,12 @@ function startStoryInSeasonFriendly(clubIdx) {
   mgr.activeLoc = null;
   mgr.subLoc = null;
   mgr.lastActionResult = null;
+  t.prep.phase = "CHOOSE_LOC";
+  t.prep.activeTab = "city";
   t._savedPrepBeforeFriendly = t.prep;
-  t._savedStageIdxBeforeFriendly = typeof t.stageIndex === "number" ? t.stageIndex : 0;
+  t._savedStageIdxBeforeFriendly = typeof t.prep?.nextStageIdx === "number"
+    ? t.prep.nextStageIdx
+    : (typeof t.stageIndex === "number" ? t.stageIndex : 0);
 
   t.stages = (t.stages || []).filter((s) => !s.isStoryFriendly);
   const oppLvl = Math.max(1, Math.round((sr.league?.roundIndex || 0) / 2) + 1);
@@ -9117,8 +9127,9 @@ function startStoryInSeasonFriendly(clubIdx) {
   });
   t.stages.push(friendlyStage);
   const friendlyIdx = t.stages.length - 1;
-  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  t.prep = null;
   runLiveMatchSimulation(friendlyIdx);
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
 }
 
 function finalizeStoryFriendlyMatch(st) {

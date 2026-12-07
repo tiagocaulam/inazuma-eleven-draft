@@ -2058,6 +2058,15 @@ function resumeSavedRunProgress() {
       if (!restoredT.prep && restoredT._savedPrepBeforeFriendly) {
         restoredT.prep = restoredT._savedPrepBeforeFriendly;
       }
+      if (restoredT.prep) {
+        restoredT.prep.phase = "CHOOSE_LOC";
+        restoredT.prep.activeTab = "city";
+        if (restoredT.prep.storyMgr) {
+          restoredT.prep.storyMgr.activeLoc = null;
+          restoredT.prep.storyMgr.subLoc = null;
+          restoredT.prep.storyMgr.friendlyDoneThisCycle = false;
+        }
+      }
       restoredT._savedPrepBeforeFriendly = null;
       restoredT._savedStageIdxBeforeFriendly = null;
       curSt = restoredT.stages[restoredT.stageIndex];

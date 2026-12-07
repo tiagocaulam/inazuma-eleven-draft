@@ -1209,6 +1209,10 @@ function renderTournamentScreen() {
         if (t.prep) {
           t.prep.activeTab = "city";
           t.prep.phase = "CHOOSE_LOC";
+          if (t.prep.storyMgr) {
+            t.prep.storyMgr.activeLoc = null;
+            t.prep.storyMgr.subLoc = null;
+          }
         }
         if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
         renderTournamentScreen();
@@ -2258,6 +2262,12 @@ function renderTournamentScreen() {
         }
         if (t._savedPrepBeforeFriendly) {
           t.prep = t._savedPrepBeforeFriendly;
+          t.prep.phase = "CHOOSE_LOC";
+          t.prep.activeTab = "city";
+          if (t.prep.storyMgr) {
+            t.prep.storyMgr.activeLoc = null;
+            t.prep.storyMgr.subLoc = null;
+          }
         }
         t._savedPrepBeforeFriendly = null;
         t._savedStageIdxBeforeFriendly = null;
