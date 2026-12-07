@@ -2575,6 +2575,13 @@ function handleRecruitStarPlayer(starRecruit, replaceSlotId) {
       ? `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu o XI inicial e ${oldPlayer.name} foi para o Banco (${sr.bench.length}/5)!`
       : `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu vaga no XI inicial!`;
     t.prepBonuses.log.push(`Recrutou ${newP.name} (Nv.${recruitLvl})`);
+    spawnRosterChangeInaZapChats(t, {
+      joinedPlayer: newP,
+      joinedRole: targetRole,
+      joinedSlotId: replaceSlotId,
+      joinedToBench: false,
+      fromTeamName: starRecruit.teamName || ""
+    });
     if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
     renderAll();
     return;
@@ -2602,7 +2609,60 @@ function handleRecruitStarPlayer(starRecruit, replaceSlotId) {
   prep.recruitCandidate = null;
   prep.appliedMsg = `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Poder ${newPwr}) entrou como titular no lugar de ${oldPlayer?.name || "titular"}!`;
   t.prepBonuses.log.push(`Recrutou ${newP.name} (Nv.${recruitLvl})`);
+  spawnRosterChangeInaZapChats(t, {
+    joinedPlayer: newP,
+    joinedRole: targetRole,
+    joinedSlotId: replaceSlotId,
+    joinedToBench: false,
+    departedPlayer: oldPlayer || null,
+    departedRole: targetRole,
+    fromTeamName: starRecruit.teamName || ""
+  });
   renderAll();
+}
+
+function spawnRosterChangeInaZapChats(t, info = {}) {
+  if (!t?.prep || typeof spawnProceduralBetaChat !== "function") return;
+  const snapPlayer = (pl, roleFallback, slotId = null) => {
+    if (!pl) return null;
+    const r = roleFallback || pl.pos || "MF";
+    const spr = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(pl, r) : (pl.sprite || pl.spriteUrl || "");
+    return {
+      id: pl.id,
+      name: pl.name,
+      fullName: pl.fullName || pl.name,
+      slotId: slotId || null,
+      role: r,
+      pos: pl.pos || r,
+      ovr: Number(pl.ovr) || 80,
+      element: pl.element || "Vento",
+      sprite: spr
+    };
+  };
+  const depSnap = info.departedPlayer ? snapPlayer(info.departedPlayer, info.departedRole, null) : null;
+  const joinSnap = info.joinedPlayer ? snapPlayer(info.joinedPlayer, info.joinedRole, info.joinedSlotId || null) : null;
+  if (depSnap) {
+    spawnProceduralBetaChat(t, "ROSTER_FAREWELL", {
+      forceSpawn: true,
+      extraCtx: {
+        departedPlayer: depSnap,
+        replacedByName: joinSnap?.name || null
+      }
+    });
+  }
+  if (joinSnap) {
+    spawnProceduralBetaChat(t, "ROSTER_WELCOME", {
+      forceSpawn: true,
+      extraCtx: {
+        joinedPlayer: joinSnap,
+        joinedToBench: Boolean(info.joinedToBench),
+        fromTeamName: info.fromTeamName || ""
+      }
+    });
+  }
+}
+if (typeof window !== "undefined") {
+  window.spawnRosterChangeInaZapChats = spawnRosterChangeInaZapChats;
 }
 
 function completeStoryStarterRecruitWithBenchCut(cutBenchIdx) {
@@ -2634,8 +2694,10 @@ function completeStoryStarterRecruitWithBenchCut(cutBenchIdx) {
   }
 
   let cutPlayerName = "";
+  let departedPlayerObj = null;
   if (typeof cutBenchIdx === "number" && cutBenchIdx >= 0 && cutBenchIdx < sr.bench.length) {
     const cutPlayer = sr.bench[cutBenchIdx];
+    departedPlayerObj = cutPlayer || null;
     cutPlayerName = cutPlayer?.name || "reserva";
     state.squad[replaceSlotId] = newP;
     if (oldPlayer) {
@@ -2644,6 +2706,7 @@ function completeStoryStarterRecruitWithBenchCut(cutBenchIdx) {
       sr.bench.splice(cutBenchIdx, 1);
     }
   } else if (cutBenchIdx === -1) {
+    departedPlayerObj = oldPlayer || null;
     state.squad[replaceSlotId] = newP;
   } else {
     return;
@@ -2679,6 +2742,15 @@ function completeStoryStarterRecruitWithBenchCut(cutBenchIdx) {
     ? `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu a vaga titular e ${oldPlayer?.name || "o titular anterior"} foi dispensado (5 reservas mantidos)!`
     : `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) entrou no XI inicial, ${oldPlayer?.name || "o titular anterior"} foi para o Banco (${sr.bench.length}/5) e ${cutPlayerName} foi dispensado!`;
   t.prepBonuses.log.push(`Recrutou ${newP.name} (Nv.${recruitLvl})`);
+  spawnRosterChangeInaZapChats(t, {
+    joinedPlayer: newP,
+    joinedRole: targetRole,
+    joinedSlotId: replaceSlotId,
+    joinedToBench: false,
+    departedPlayer: departedPlayerObj,
+    departedRole: departedPlayerObj?.pos || targetRole,
+    fromTeamName: starRecruit.teamName || ""
+  });
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
   renderAll();
 }
@@ -3484,7 +3556,7 @@ function mkSpontaneousMsg(actors, senderIdx, text, tone = "normal", opts = {}) {
     speakerRole: `P${senderIdx}`,
     speakerName: actor.name,
     speakerSprite: actor.sprite,
-    roleTag: `${actor.roleLabel} • ${actor.archetypeLabel}`,
+    roleTag: actor.archetypeLabel ? `${actor.roleLabel} • ${actor.archetypeLabel}` : (actor.roleLabel || "Elenco"),
     tone,
     quote: opts.quote || null,
     reactions: Array.isArray(opts.reactions) ? opts.reactions : null,
@@ -3736,7 +3808,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       { pred: (a) => a.role === "DF", role: "DF" }
     ],
     (actors, ctx) => [
-      mkSpontaneousMsg(actors, 1, `Com a energia do time em ${ctx.teamEnergy}%, todo mundo está chegando atrasado nas divididas e se xingando no treino!`, "tense"),
+      mkSpontaneousMsg(actors, 1, `Com a perna pesada desse jeito nos treinos, todo mundo está chegando atrasado nas divididas e se estranhando!`, "tense"),
       mkSpontaneousMsg(actors, 2, `Não aguenta a pressão vai descansar no banco! Aqui ninguém dá moleza para ${ctx.oppName}!`, "toxic"),
       mkSpontaneousMsg(actors, 0, `Chega de grosseria! Descontar o cansaço nos colegas não faz ninguém correr mais rápido!`, "tense")
     ],
@@ -4227,11 +4299,11 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       { pred: (a) => a.role === "DF" || a.role === "MF", role: "DF" }
     ],
     (actors, ctx) => {
-      const auraRef = actors[0].keshinName ? `minha Keshin 【${actors[0].keshinName}】` : `minha ${actors[0].shMove}`;
+      const auraRef = actors[0].keshinName ? `minha Incorporação 【${actors[0].keshinName}】` : `minha ${actors[0].shMove}`;
       return [
         mkSpontaneousMsg(actors, 0, `Quando eu chamo atenção puxando ${auraRef}, ${ctx.oppName} manda dois marcadores em cima de mim na hora!`, "idea"),
         mkSpontaneousMsg(actors, 1, `E é justamente nessa hora que eu entro nas costas! Enquanto eles travam em você, a bola sobra limpa para a nossa jogada combinada!`, "hype"),
-        mkSpontaneousMsg(actors, 2, `Se a gente ensaiar esse movimento como uma Hissatsu combinada, não sobra defensor em pé!`, "idea")
+        mkSpontaneousMsg(actors, 2, `Se a gente ensaiar esse movimento como uma técnica combinada, não sobra defensor em pé!`, "idea")
       ];
     },
     (actors) => buildShuffledChatChoices(actors, {
@@ -4767,7 +4839,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors, ctx) => [
       mkSpontaneousMsg(actors, 2, `Atenção time: ${ctx.oppName} costuma acelerar muito no segundo tempo. Não vale queimar toda técnica no começo.`, "normal"),
-      mkSpontaneousMsg(actors, 0, `Verdade! Quando a perna pesar (${ctx.teamEnergy}% ou abaixo), precisamos rodar passes simples para poupar arranque e guardar técnicas pesadas!`, "idea"),
+      mkSpontaneousMsg(actors, 0, `Verdade! Quando a perna começar a pesar, precisamos rodar passes simples para poupar arranque e guardar as técnicas pesadas!`, "idea"),
       mkSpontaneousMsg(actors, 1, `E guardar explosão para quando a defesa deles abrir no fim do jogo!`, "hype")
     ],
     (actors) => buildShuffledChatChoices(actors, {
@@ -4782,7 +4854,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         ]
       },
       good: {
-        label: "Pedir para dosarem Hissatsu pesada só nos momentos decisivos",
+        label: "Pedir para dosarem Super Técnicas pesadas só nos momentos decisivos",
         approachTag: "Economia",
         coachLine: `Evitem gastar Super Técnicas em duelos pouco perigosos no meio.`,
         reactions: [
@@ -5320,7 +5392,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       { pred: (a) => a.role === "MF", role: "MF" }
     ],
     (actors, ctx) => [
-      mkSpontaneousMsg(actors, 0, `Você quer marcar em cima no talo desde o minuto 1 com energia em ${ctx.teamEnergy}%?! Vai travar todo mundo aos 60'!`, "toxic"),
+      mkSpontaneousMsg(actors, 0, `Você quer marcar em cima no talo desde o minuto 1 com o time desgastado desse jeito?! Vai travar todo mundo aos 60'!`, "toxic"),
       mkSpontaneousMsg(actors, 1, `Se aliviar agora ${ctx.oppName} toma conta da bola e a gente só assiste!`, "toxic")
     ],
     (actors, ctx) => buildShuffledChatChoices(actors, {
@@ -5504,7 +5576,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     (actors, ctx) => [
       mkSpontaneousMsg(actors, 0, `Estou testando um passe rasante girando para ligar direto ${actors[1].shMove} e ${actors[2].shMove} contra ${ctx.oppName}!`, "idea"),
       mkSpontaneousMsg(actors, 1, `Se o time jogar no estilo Vertical, a gente rasga a defesa antes deles piscarem!`, "hype"),
-      mkSpontaneousMsg(actors, 2, `Bora transformar essa tabela relâmpago numa Hissatsu combinada AGORA!`, "hype")
+      mkSpontaneousMsg(actors, 2, `Bora transformar essa tabela relâmpago numa técnica combinada AGORA!`, "hype")
     ],
     (actors, ctx) => buildShuffledChatChoices(actors, {
       great: {
@@ -6615,7 +6687,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       { pred: (a) => a.role === "FW", role: "FW" }
     ],
     (actors, ctx) => [
-      mkSpontaneousMsg(actors, 0, `Pessoal, nossa energia está em ${ctx.teamEnergy}% antes de enfrentar ${ctx.oppName}. Se queimarmos tudo no 1º tempo, o 2º vira pesadelo.`, "normal"),
+      mkSpontaneousMsg(actors, 0, `Pessoal, a gente precisa dosar o fôlego antes de enfrentar ${ctx.oppName}. Se queimarmos tudo no 1º tempo, o 2º vira pesadelo.`, "normal"),
       mkSpontaneousMsg(actors, 1, `Com Esforço Médio + estilo Posse, a gente cansa bem menos e usa técnica só na hora certa!`, "idea"),
       mkSpontaneousMsg(actors, 2, `Apoio! Quero perna inteira no fim do jogo para decidir!`, "calm")
     ],
@@ -8477,10 +8549,10 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     category: "RAIVA",
     title: "Vestiário Questionando o Técnico",
     actorSpecs: [{ role: "MF" }, { role: "FW" }, { role: "DF" }],
-    dialogue: (a, ctx) => [
-      { idx: 0, text: `Professor, sendo bem sincero: o vestiário está rachado (Respeito ${ctx.coachRespect || 40}%). Tem gente que não está comprando sua ideia.`, tone: "toxic" },
+    dialogue: () => [
+      { idx: 0, text: `Professor, sendo bem sincero: o vestiário está rachado com suas últimas decisões. Tem gente que não está fechada contigo.`, tone: "toxic" },
       { idx: 1, text: `A gente sente que você não confia no nosso jeito de jogar!`, tone: "toxic" },
-      { idx: 2, text: `Se a gente não se acertar hoje, vai ter jogador ignorando tática todo jogo.` }
+      { idx: 2, text: `Se a gente não se acertar hoje, vai ter jogador ignorando o plano em campo.` }
     ],
     options: () => [
       {
@@ -8547,8 +8619,8 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     category: "RAIVA",
     title: "Elenco no Limite do Cansaço",
     actorSpecs: [{ role: "DF" }, { role: "MF" }],
-    dialogue: (a, ctx) => [
-      { idx: 0, text: `Professor, nossa energia está em ${ctx.teamEnergy || 40}%... está todo mundo se arrastando no corredor!`, tone: "tense" },
+    dialogue: () => [
+      { idx: 0, text: `Professor, o elenco todo tá esgotado... já tem gente se arrastando no corredor antes de treinar!`, tone: "tense" },
       { idx: 1, text: `Se a gente entrar no jogo nesse ritmo sem aliviar a intensidade, no segundo tempo ninguém corre.` }
     ],
     options: () => [
@@ -9635,7 +9707,7 @@ function spawnProceduralBetaChat(t = state.tournament, forcedKind = null, opts =
   if (!Array.isArray(prep.teamChats)) prep.teamChats = [];
   const isStoryNow = typeof isStoryMode === "function" && isStoryMode();
   const maxChatsThisRound = isStoryNow ? (opts.allowBonusCap ? 10 : 8) : (opts.allowBonusCap ? 4 : 2);
-  if (prep.teamChats.length >= maxChatsThisRound) return null;
+  if (!opts.forceSpawn && prep.teamChats.length >= maxChatsThisRound) return null;
 
   const actors = getSquadChatActors(t);
   if (actors.length < 2) return null;
@@ -9729,7 +9801,8 @@ function spawnProceduralBetaChat(t = state.tournament, forcedKind = null, opts =
     learnedCoop: null,
     grantedBuff: null,
     foundItem: null,
-    appliedConfigChanges: []
+    appliedConfigChanges: [],
+    noCoopLearn: Boolean(gen.noCoopLearn)
   };
 
   if (!Array.isArray(t.chatTemplateHistory)) t.chatTemplateHistory = [];
@@ -10672,9 +10745,68 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
       const bucket = state.storyRun.trainingProgress[ce.trainingBoost.kind];
       if (bucket && typeof bucket === "object") {
         const curV = Number(bucket[ce.trainingBoost.key]) || 0;
-        const nextV = Math.min(95, curV + Number(ce.trainingBoost.amt));
-        bucket[ce.trainingBoost.key] = nextV;
-        statChips.push(`<span class="b-tech">⚡ +${Number(ce.trainingBoost.amt)}% Progresso</span>`);
+        const rawNext = curV + Number(ce.trainingBoost.amt);
+        if (ce.trainingBoost.kind === "keshin" && rawNext >= 100) {
+          const allRo = [
+            ...Object.values(state.squad || {}).filter(Boolean),
+            ...(state.storyRun?.bench || []).filter(Boolean)
+          ];
+          const tp = allRo.find((pl) => String(pl.id || pl.name) === String(ce.trainingBoost.key));
+          if (tp && !tp.keshin && typeof pickCanonicalKeshinForPlayer === "function") {
+            const usedK = new Set(allRo.map((pl) => pl?.keshin?.name).filter(Boolean));
+            const kObj = pickCanonicalKeshinForPlayer(tp, tp.pos || "MF", usedK, null);
+            tp.keshin = kObj;
+            delete bucket[ce.trainingBoost.key];
+            chat.messages.push({
+              senderIdx: -2,
+              speakerRole: "SYSTEM",
+              speakerName: "Espírito Guerreiro!",
+              speakerSprite: "",
+              roleTag: "Despertar",
+              tone: "system",
+              time: formatChatTimestamp(baseT, chat.messages.length),
+              text: `🔥 [DESPERTAR!] ${tp.name} ultrapassou o limite no treino e despertou a Incorporação 【${kObj.name}】!`
+            });
+            statChips.push(`<span class="b-tech">🔥 Incorporação: ${escapeHtml(kObj.name)}</span>`);
+            detailRows.push(`🔥 <strong>${escapeHtml(tp.name)}</strong> despertou <strong>${escapeHtml(kObj.name)}</strong>!`);
+          } else {
+            bucket[ce.trainingBoost.key] = 95;
+            statChips.push(`<span class="b-tech">⚡ +${Number(ce.trainingBoost.amt)}% Progresso</span>`);
+          }
+        } else {
+          const nextV = Math.min(95, rawNext);
+          bucket[ce.trainingBoost.key] = nextV;
+          statChips.push(`<span class="b-tech">⚡ +${Number(ce.trainingBoost.amt)}% Progresso</span>`);
+        }
+      }
+    }
+    if (ce.awakenKeshinImmediate?.playerId && ce.awakenKeshinImmediate?.keshin) {
+      const targetP = [
+        ...Object.values(state.squad || {}).filter(Boolean),
+        ...(state.storyRun?.bench || []).filter(Boolean)
+      ].find((pl) => pl && pl.id === ce.awakenKeshinImmediate.playerId);
+      if (targetP && !targetP.keshin) {
+        const kObj = { ...ce.awakenKeshinImmediate.keshin };
+        if (!kObj.icon && typeof UI === "object" && UI) {
+          kObj.icon = UI[kObj.iconKey] || UI.keshinIcon || "";
+        }
+        targetP.keshin = kObj;
+        const pidKey = String(targetP.id || targetP.name);
+        if (state.storyRun?.trainingProgress?.keshin && pidKey in state.storyRun.trainingProgress.keshin) {
+          delete state.storyRun.trainingProgress.keshin[pidKey];
+        }
+        chat.messages.push({
+          senderIdx: -2,
+          speakerRole: "SYSTEM",
+          speakerName: "Espírito Guerreiro!",
+          speakerSprite: "",
+          roleTag: "Despertar",
+          tone: "system",
+          time: formatChatTimestamp(baseT, chat.messages.length),
+          text: `🔥 [DESPERTAR!] ${targetP.name} rompeu o próprio limite e despertou a Incorporação 【${kObj.name}】!`
+        });
+        statChips.push(`<span class="b-tech">🔥 Incorporação: ${escapeHtml(kObj.name)}</span>`);
+        detailRows.push(`🔥 Incorporação despertada: <strong>${escapeHtml(kObj.name)}</strong>`);
       }
     }
     if (Number.isInteger(ce.benchIdx) && Number(ce.benchXp) > 0 && state.storyRun?.bench?.[ce.benchIdx]) {
@@ -10720,7 +10852,18 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
     else if (targetArc === "PARCERIA_EM_ALTA") detailRows.push(`<span class="b-tech">🤝 Parceria em Alta</span>`);
   }
 
-  const allowCoopTry = (chat.category === "CRIAR_TECNICA" && (quality === "GREAT" || quality === "GOOD")) || Boolean(ce?.grantCoopAttempt);
+  const isKeshinOrQuestChat = Boolean(
+    choice?.questSpec ||
+    chat.noCoopLearn ||
+    ce?.noCoopLearn ||
+    ce?.awakenKeshinImmediate ||
+    /keshin|incorporação|incorporacao|espírito guerreiro|espirito guerreiro|aura de /i.test(`${chat.title || ""} ${chat.categoryLabel || ""} ${chat.templateId || ""}`) ||
+    /quest_learn_move|quest_keshin|proc_quest_/i.test(chat.templateId || chat.id || "")
+  );
+  const allowCoopTry = !isKeshinOrQuestChat && (
+    (chat.category === "CRIAR_TECNICA" && (quality === "GREAT" || quality === "GOOD")) ||
+    Boolean(ce?.grantCoopAttempt)
+  );
   if (allowCoopTry) {
     if (canLearnCoopMoveFromChat(t, quality === "TRADEOFF" ? "GREAT" : quality) && typeof teachCoopMoveToGroup === "function") {
       const groupEntries = selectedIds.map((sid) => ({
@@ -10864,11 +11007,42 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
   if (choice?.questSpec && typeof choice.questSpec === "object") {
     if (typeof ensureBetaDynamicsState === "function") ensureBetaDynamicsState(t);
     if (!Array.isArray(t.pendingMatchQuests)) t.pendingMatchQuests = [];
-    t.pendingMatchQuests.push({
-      ...choice.questSpec,
-      completed: false,
-      stageIdx: t.prep?.nextStageIdx ?? t.stageIndex ?? 0
-    });
+    const alreadyQueued = t.pendingMatchQuests.some(
+      (pq) => pq && !pq.completed && pq.playerId === choice.questSpec.playerId && pq.kind === choice.questSpec.kind
+    );
+    if (!alreadyQueued) {
+      t.pendingMatchQuests.push({
+        ...choice.questSpec,
+        completed: false,
+        stageIdx: t.prep?.nextStageIdx ?? t.stageIndex ?? 0
+      });
+    }
+    if (choice.questSpec.kind === "AWAKEN_KESHIN") {
+      const kNm = choice.questSpec.keshin?.name || "Espírito Guerreiro";
+      chat.messages.push({
+        senderIdx: -2,
+        speakerRole: "SYSTEM",
+        speakerName: "Promessa em Campo",
+        speakerSprite: "",
+        roleTag: "Keshin",
+        tone: "system",
+        time: formatChatTimestamp(baseT, chat.messages.length),
+        text: `🔥 ${choice.questSpec.playerName} vai tentar liberar a Incorporação 【${kNm}】 no próximo jogo ou amistoso!`
+      });
+      detailRows.push(`🔥 Promessa em campo: tentar despertar <strong>${escapeHtml(kNm)}</strong> no próximo jogo ou amistoso`);
+    } else if (choice.questSpec.kind === "LEARN_MOVE" && choice.questSpec.moveName) {
+      chat.messages.push({
+        senderIdx: -2,
+        speakerRole: "SYSTEM",
+        speakerName: "Promessa em Campo",
+        speakerSprite: "",
+        roleTag: choice.questSpec.cat || "SH",
+        tone: "system",
+        time: formatChatTimestamp(baseT, chat.messages.length),
+        text: `⚡ ${choice.questSpec.playerName} vai tentar estrear 【${choice.questSpec.moveName}】 no próximo jogo ou amistoso!`
+      });
+      detailRows.push(`⚡ Promessa em campo: tentar despertar <strong>${escapeHtml(choice.questSpec.moveName)}</strong> no próximo jogo ou amistoso`);
+    }
   }
   if (configChanges.length > 0) {
     detailRows.push(`<span class="b-tech">⚙️ ${configChanges.join(" • ")}</span>`);
@@ -12298,7 +12472,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
     const proceedCTA = isStory
       ? (!isMatchDay
         ? `
-      <button type="button" class="ie-cmd-btn ie-cmd-gold game-tabs-cta-btn" id="btn-prep-skip-matchday">
+      <button type="button" class="ie-cmd-btn ie-cmd-slate ie-cmd-secondary game-tabs-cta-btn is-secondary-cta" id="btn-prep-skip-matchday">
         <span>⏭ Simular até o Dia de Jogo</span>
       </button>`
         : activeTab !== "city"
@@ -13091,12 +13265,12 @@ function buildBetweenMatchPrepHTML(t, stats) {
                 if (isStoryDone) {
                   if (typeof isStoryManagerMatchDay === "function" && !isStoryManagerMatchDay(t, state.storyRun)) {
                     return `
-                ${doneChatBtn}
-                <button type="button" class="ie-cmd-btn ie-cmd-gold" id="btn-prep-skip-matchday">
-                  <span>⏭ Simular até o Dia de Jogo</span>
-                </button>
-                <button type="button" class="ie-cmd-btn ie-cmd-gold" id="btn-prep-second-event">
+                <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-prep-second-event">
                   <span>Voltar ao Centro Técnico →</span>
+                </button>
+                ${doneChatBtn}
+                <button type="button" class="ie-cmd-btn ie-cmd-slate ie-cmd-secondary" id="btn-prep-skip-matchday">
+                  <span>⏭ Simular até o Dia de Jogo</span>
                 </button>`;
                   }
                   return `
@@ -13104,7 +13278,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
                 <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-prep-goto-matchday">
                   <span>Ir para Dia de Jogo →</span>
                 </button>
-                <button type="button" class="ie-cmd-btn ie-cmd-gold" id="btn-prep-second-event" style="font-size:0.76rem; padding:7px 14px;">
+                <button type="button" class="ie-cmd-btn ie-cmd-slate ie-cmd-secondary" id="btn-prep-second-event">
                   <span>Ajustar Escalação / Mapa</span>
                 </button>`;
                 }

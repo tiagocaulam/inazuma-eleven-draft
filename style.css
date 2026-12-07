@@ -306,6 +306,28 @@ body {
   opacity: 0.78;
   border-color: rgba(248, 113, 113, 0.72);
 }
+.ie-cmd-btn.ie-cmd-secondary {
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+  border: 1.5px solid rgba(148, 163, 184, 0.42);
+  box-shadow: 0 2px 0 rgba(2, 6, 23, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 6px 12px;
+  opacity: 0.92;
+}
+.ie-cmd-btn.ie-cmd-secondary > span {
+  color: #cbd5e1;
+}
+.ie-cmd-btn.ie-cmd-secondary:hover:not(:disabled) {
+  background: rgba(30, 41, 59, 0.9);
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.72);
+  opacity: 1;
+}
+.ie-cmd-btn.ie-cmd-secondary:hover:not(:disabled) > span {
+  color: #f8fafc;
+}
 
 /* Modal de Configurações & Campo Nome do Time Pós-Draft */
 .settings-modal-backdrop {
@@ -14600,6 +14622,13 @@ body.phase-menu .screen-card,
   padding: 8px 14px;
   border-radius: 6px;
   box-shadow: 0 3px 0 #14532d, 0 0 12px rgba(34, 197, 94, 0.35);
+}
+.game-tabs-cta-btn.is-secondary-cta {
+  font-style: normal;
+  font-size: 0.71rem;
+  font-weight: 800;
+  padding: 6px 12px;
+  box-shadow: 0 2px 0 rgba(2, 6, 23, 0.8);
 }
 
 @media (min-width: 1180px) {

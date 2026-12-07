@@ -3415,6 +3415,108 @@ function stepContinuousPhysics(st, pitch, dt) {
         }
       });
     }
+
+    // Despertar Orgânico de Espírito Guerreiro (Força de Vontade em campo, sem depender de treino especial!)
+    if (!sideHasActiveKeshin.user && !pitch._organicKeshinAwakened && !pitch.justKickedOff && getTactics().intensity !== "low") {
+      const isTrailing = (st.userScore || 0) < (st.oppScore || 0);
+      const isTight = Math.abs((st.userScore || 0) - (st.oppScore || 0)) <= 1;
+      const oppDanger = pitch.ballSide !== "user" && (pitch.ballX || 50) <= 35;
+      for (const n of (pitch.userNodes || [])) {
+        if (!n?.player || n.player.keshin || n.keshinUsed || n.stamina < 30) continue;
+        const baseOvr = Number(n.player.ovr) || 75;
+        const fullNm = String(n.player.fullName || n.player.name || "").toLowerCase();
+        const isCanonicalOwner =
+          typeof CHARACTER_CANONICAL_KESHINS !== "undefined" &&
+          CHARACTER_CANONICAL_KESHINS.some((c) => fullNm.includes(c.match));
+        const pid = String(n.player.id || n.player.name);
+        const trainProg = Number(state.storyRun?.trainingProgress?.keshin?.[pid]) || 0;
+        if (baseOvr < 86 && !isCanonicalOwner && trainProg < 60) continue;
+
+        const isCarrying = pitch.ballMode === "CARRIED" && pitch.carrierUid === n.uid;
+        const inAttack = n.x >= 50;
+        const isWillpowerMoment =
+          (st.minute >= 20 || (isTrailing && st.minute >= 12)) &&
+          (
+            (isCarrying && inAttack) ||
+            ((n.role === "GK" || n.role === "DF") && oppDanger) ||
+            (isTrailing && st.minute >= 50) ||
+            (isTight && st.minute >= 62)
+          );
+        if (!isWillpowerMoment) continue;
+
+        const ovrMul = Math.max(0.55, 0.75 + Math.max(0, baseOvr - 85) * 0.14);
+        const canonMul = isCanonicalOwner ? 1.55 : 1.0;
+        const trainMul = trainProg >= 75 ? 2.4 : trainProg >= 60 ? 1.65 : 1.0;
+        const clutchMul = isTrailing ? 1.7 : (st.minute >= 65 && isTight ? 1.35 : 1.0);
+        const charmMul =
+          typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(n.player, "keshin_charm")
+            ? 1.45
+            : 1.0;
+        const intMul = getTactics().intensity === "high" ? 1.3 : 1.0;
+        const friendlyMul = st.isStoryFriendly ? 0.85 : 1.0;
+        const wakeChance = 0.0085 * ovrMul * canonMul * trainMul * clutchMul * charmMul * intMul * friendlyMul * dt;
+        if (Math.random() < wakeChance) {
+          const usedKeshins = new Set([
+            ...Object.values(state.squad || {}).map((sp) => sp?.keshin?.name).filter(Boolean),
+            ...(state.storyRun?.bench || []).map((bp) => bp?.keshin?.name).filter(Boolean),
+            ...(pitch.userNodes || []).map((un) => un?.player?.keshin?.name).filter(Boolean)
+          ]);
+          const kObj =
+            typeof pickCanonicalKeshinForPlayer === "function"
+              ? pickCanonicalKeshinForPlayer(n.player, n.role || n.player.pos || "MF", usedKeshins, null)
+              : null;
+          if (!kObj) continue;
+
+          n.player.keshin = { ...kObj };
+          const squadPlayer = Object.values(state.squad || {}).find((sp) => sp && sp.id === n.player.id);
+          if (squadPlayer) squadPlayer.keshin = { ...kObj };
+          if (state.storyRun?.trainingProgress?.keshin && pid in state.storyRun.trainingProgress.keshin) {
+            delete state.storyRun.trainingProgress.keshin[pid];
+          }
+          n.keshinUsed = true;
+          n.keshinState = "ACTIVE";
+          n.keshinTimer = 14.0;
+          sideHasActiveKeshin.user = true;
+          pitch._organicKeshinAwakened = true;
+
+          if (Array.isArray(quests)) {
+            quests.forEach((pq) => {
+              if (pq && !pq.completed && pq.kind === "AWAKEN_KESHIN" && pq.playerId === n.player.id) {
+                pq.completed = true;
+              }
+            });
+          }
+          st.betaMatchStats.breakthroughs.push({
+            kind: "AWAKEN_KESHIN",
+            organic: true,
+            inFriendly: Boolean(st.isStoryFriendly),
+            playerId: n.player.id,
+            playerName: n.player.name,
+            name: kObj.name,
+            cat: kObj.moveCat || n.role,
+            minute: st.minute
+          });
+          showNodeBadge(pitch, n.uid, `🔥 ${kObj.name}!`, "badge-keshin", 2400);
+          pitch.ticker = `${st.minute}' 🔥 [FORÇA DE VONTADE!] ${n.player.name} despertou 【${kObj.name}】!`;
+          const organicLine = st.isStoryFriendly
+            ? `${st.minute}' 🔥 [FORÇA DE VONTADE!] Mesmo no amistoso, a vontade de vencer de ${n.player.name} falou mais alto e despertou 【${kObj.name}】 em campo!`
+            : isTrailing
+            ? `${st.minute}' 🔥 [FORÇA DE VONTADE!] Recusando aceitar a derrota, ${n.player.name} levou o espírito ao limite e despertou 【${kObj.name}】!`
+            : `${st.minute}' 🔥 [FORÇA DE VONTADE!] No momento decisivo, ${n.player.name} rompeu seus limites sozinho e despertou 【${kObj.name}】!`;
+          prependNarrationLine(
+            st,
+            "nar-dribble",
+            organicLine,
+            { name: n.player.name, sprite: n.player.sprite, side: n.side },
+            null,
+            kObj.moveCat || (n.role === "GK" ? "GK" : n.role === "DF" ? "DF" : "SH")
+          );
+          syncLivePitchDOM(st);
+          if (typeof playSfx === "function") playSfx("level_up");
+          break;
+        }
+      }
+    }
   }
 
   // Timers da Tática Especial (Hissatsu Tactic)

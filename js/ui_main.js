@@ -2268,6 +2268,17 @@ function renderTournamentScreen() {
             t.prep.storyMgr.activeLoc = null;
             t.prep.storyMgr.subLoc = null;
           }
+          if (t._pendingFriendlyBreakthrough && typeof spawnProceduralBetaChat === "function") {
+            const bt = t._pendingFriendlyBreakthrough;
+            t._pendingFriendlyBreakthrough = null;
+            spawnProceduralBetaChat(t, "POST_MATCH_BREAKTHROUGH", {
+              forceSpawn: true,
+              extraCtx: {
+                breakthrough: bt,
+                lastMatch: { oppName: bt.oppName || "Convidado", breakthroughs: [bt] }
+              }
+            });
+          }
         }
         t._savedPrepBeforeFriendly = null;
         t._savedStageIdxBeforeFriendly = null;

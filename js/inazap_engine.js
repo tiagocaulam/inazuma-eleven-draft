@@ -133,6 +133,26 @@
       [/protocolo tático/gi, "esquema de jogo"],
       [/executar até o último segundo do relógio/gi, "correr até o apito final"],
       [/cumprir minha parte no gramado/gi, "fazer o meu em campo"],
+      [/\bdebuff\b/gi, "desgaste"],
+      [/\bbuff\b/gi, "embalo"],
+      [/\bminha\s+Keshin\b/gi, "minha Incorporação"],
+      [/\bmeu\s+Keshin\b/gi, "meu Espírito Guerreiro"],
+      [/\btécnicas?\s+Keshin\b/gi, "golpes de Incorporação"],
+      [/\bHissatsu\s+combinada\b/gi, "técnica combinada"],
+      [/\bHissatsu\s+pesada\b/gi, "técnica pesada"],
+      [/\bHissatsu\b/gi, "Super Técnica"],
+      [/\bnossa\s+química\b/gi, "nosso entrosamento"],
+      [/\ba\s+química\b/gi, "o entrosamento"],
+      [/\bde\s+química\b/gi, "de entrosamento"],
+      [/\bzero\s+química\b/gi, "zero entrosamento"],
+      [/Química\s+que\s+vem/g, "Entrosamento que vem"],
+      [/\s*\(Respeito\s+\d+%\)/gi, ""],
+      [/\s*\(\d+%\s+ou\s+abaixo\)/gi, ""],
+      [/\bcom\s+o\s+elenco\s+em\s+\d+%\s+de\s+energia\b/gi, "com o elenco já sentindo o peso nas pernas"],
+      [/\bcom\s+a\s+energia\s+do\s+time\s+em\s+\d+%\b/gi, "com o time já desgastado dessa sequência"],
+      [/\bsem\s+energia\s+em\s+\d+%/gi, "sem fôlego"],
+      [/\b(?:com\s+)?energia\s+em\s+\d+%/gi, "com o fôlego no limite"],
+      [/\bnossa\s+energia\s+está\s+em\s+\d+%/gi, "o cansaço já tá batendo forte no elenco"],
       [/\bde o (próximo adversário|próximo time|adversário|time)\b/gi, "do $1"],
       [/\bpra o (próximo adversário|próximo time|adversário|time)\b/gi, "pro $1"],
       [/\bno o (próximo adversário|próximo time|adversário|time)\b/gi, "no $1"]
@@ -1687,6 +1707,7 @@
       "PROC_MOVE_SPAR",
       "PROC_GK_DF_SYNC",
       "PROC_LOCKER_BANTER",
+      "PROC_SQUAD_FRICTION",
       "PROC_EX_CLUB_REUNION",
       "PROC_ELEMENTAL_MATCHUP",
       "PROC_CAPTAINCY_PRESSURE",
@@ -1741,64 +1762,7 @@
       };
     };
 
-    // 1. Pós-jogo: Despertar em campo celebrado no grupo
-    if (kind === "POST_MATCH_BREAKTHROUGH") {
-      const bt = ctx.breakthrough || ctx.lastMatch?.breakthroughs?.[0];
-      if (!bt) return null;
-      const hero = actors.find((a) => a.id === bt.playerId) || pickFairActor();
-      const cap = pickOther([hero.id], (a) => a.isCaptain || resolveInazumaPersona(a).voice === "CAPTAIN_FIRE");
-      const tact = pickOther([hero.id, cap.id], (a) => resolveInazumaPersona(a).voice === "TACTICIAN");
-      const core = [hero, cap, tact].filter((v, i, arr) => v && arr.findIndex((x) => x.id === v.id) === i);
-      if (core.length < 2) return null;
-      const isKeshin = bt.kind === "AWAKEN_KESHIN";
-      const btArt = moveWithArticle(bt.name);
-      const msgs = [
-        makeProcMsg(core, 0, isKeshin
-          ? `Cara, ainda tô sentindo a energia ${moveWithArticle(bt.name, "de")} no corpo!! Quando entrou aquela bola parecia outro nível!`
-          : `Galera, viram na hora do jogo?! ${btArt.charAt(0).toUpperCase() + btArt.slice(1)} finalmente saiu limpa quando eu mais precisava!`, "hype"),
-        makeProcMsg(core, 1, isKeshin
-          ? `Arrepiou o estádio todo, ${shortFirstName(hero)}!! Todo mundo sentiu o peso da tua aura naquele lance!`
-          : `Baita evolução, ${shortFirstName(hero)}!! Agora já chega contra ${opp} com arma nova no pé!`, "praise", { quote: { speakerName: core[0].name, text: isKeshin ? "energia" : "saiu" } }),
-        ...(core[2] ? [makeProcMsg(core, 2, `Contra ${opp}, se a gente encaixar ${btArt} no segundo tempo vai pegar eles de surpresa total.`, "idea")] : [])
-      ];
-      const choices = shuffleChoices([
-        {
-          label: `Construir o plano contra ${opp} em volta da nova força de ${shortFirstName(hero)}!`,
-          approachTag: "Valorizar Despertar",
-          quality: "GREAT",
-          tacticsPatch: hero.role === "DF" || hero.role === "GK" ? { posture: "balanced" } : { aceActorIdx: 0 },
-          coachLine: `O mérito é todo do teu treino, ${shortFirstName(hero)}! Contra ${opp} a gente vai explorar ${btArt} no momento decisivo.`,
-          reactions: [
-            makeProcMsg(core, 0, `Pode mandar a bola pra mim na hora H que eu correspondo!`, "hype"),
-            makeProcMsg(core, 1, `Bora!! Grupo inteiro empurrando o ${shortFirstName(hero)} pra cima deles!`, "hype")
-          ]
-        },
-        {
-          label: "Manter os pés no chão e dividir o protagonismo com o elenco todo",
-          approachTag: "Grupo Unido",
-          quality: "GOOD",
-          coachLine: `Excelente passo, ${shortFirstName(hero)}, só lembra que a jogada só brilha porque o time cria espaço pra ela.`,
-          reactions: [
-            makeProcMsg(core, 0, `Concordo total, professor! Sem os passes de vocês eu não chegava lá.`, "calm"),
-            makeProcMsg(core, 1, `Espírito certinho de campeão!`, "calm")
-          ]
-        }
-      ]);
-      return baseResult({
-        id: `proc_bt_${bt.kind.toLowerCase()}`,
-        contextTrigger: "POST_MATCH_BREAKTHROUGH",
-        category: "ELOGIO",
-        categoryLabel: "Superação",
-        categoryIcon: "⚡",
-        badgeClass: "cat-chem",
-        title: `Despertar: ${bt.name}`,
-        coreActors: core,
-        messages: msgs,
-        choices
-      });
-    }
-
-    // Helper anti-repetição para qualquer pool de conversas pós-jogo
+    // Helper anti-repetição para qualquer pool de conversas
     const pickNonRepeatingPostMatchVariant = (poolKey, scenarios) => {
       if (!Array.isArray(scenarios) || scenarios.length === 0) return null;
       if (t) {
@@ -1839,11 +1803,739 @@
         categoryIcon: meta.categoryIcon || "⚽",
         badgeClass: meta.badgeClass || "cat-chem",
         title: typeof chosen.title === "string" ? chosen.title : meta.title,
+        noCoopLearn: Boolean(meta.noCoopLearn),
         coreActors: core,
         messages: msgs,
         choices
       });
     };
+
+    // 1. Pós-jogo: Despertar em campo celebrado no grupo
+    if (kind === "POST_MATCH_BREAKTHROUGH") {
+      const bt = ctx.breakthrough || ctx.lastMatch?.breakthroughs?.[0];
+      if (!bt) return null;
+      const hero = actors.find((a) => a.id === bt.playerId) || pickFairActor();
+      const cap = pickOther([hero.id], (a) => a.isCaptain || resolveInazumaPersona(a).voice === "CAPTAIN_FIRE");
+      const tact = pickOther([hero.id, cap.id], (a) => resolveInazumaPersona(a).voice === "TACTICIAN");
+      const core = [hero, cap, tact].filter((v, i, arr) => v && arr.findIndex((x) => x.id === v.id) === i);
+      if (core.length < 2) return null;
+      const isKeshin = bt.kind === "AWAKEN_KESHIN";
+      const isOrganic = Boolean(bt.organic);
+      const isFriendly = Boolean(bt.inFriendly);
+      const btArt = moveWithArticle(bt.name);
+      const line0 = isKeshin
+        ? (isOrganic && isFriendly
+            ? `Nem acreditei, professor!! Mesmo sendo um amistoso, na hora que a dividida apertou a vontade de vencer falou mais alto e ${btArt} respondeu do nada!!`
+            : isOrganic
+            ? `Nem precisei de treino especial, professor... quando o jogo apertou eu recusei baixar a cabeça e ${btArt} despertou na pura força de vontade!!`
+            : isFriendly
+            ? `Quem diria que já no amistoso eu ia conseguir invocar ${btArt} em campo!! Agora chego voando pro campeonato!`
+            : `Cara, ainda tô sentindo a aura ${moveWithArticle(bt.name, "de")} no corpo!! Quando entrou aquela bola parecia outro nível!`)
+        : `Galera, viram na hora do jogo?! ${btArt.charAt(0).toUpperCase() + btArt.slice(1)} finalmente saiu limpa quando eu mais precisava!`;
+      const line1 = isKeshin
+        ? (isOrganic
+            ? `Despertar o Espírito Guerreiro assim no meio da partida, na raça pura, é coisa de gigante, ${shortFirstName(hero)}!!`
+            : `Arrepiou o estádio todo, ${shortFirstName(hero)}!! Todo mundo sentiu o peso da tua aura naquele lance!`)
+        : `Baita evolução, ${shortFirstName(hero)}!! Agora já chega contra ${opp} com arma nova no pé!`;
+      const msgs = [
+        makeProcMsg(core, 0, line0, "hype"),
+        makeProcMsg(core, 1, line1, "praise", { quote: { speakerName: core[0].name, text: isKeshin ? (isOrganic ? "força de vontade" : "aura") : "saiu" } }),
+        ...(core[2] ? [makeProcMsg(core, 2, `Contra ${opp}, saber que a gente pode contar com ${btArt} muda completamente o nosso peso em campo.`, "idea")] : [])
+      ];
+      const choices = shuffleChoices([
+        {
+          label: `Construir o plano contra ${opp} em volta da nova força de ${shortFirstName(hero)}!`,
+          approachTag: "Valorizar Despertar",
+          quality: "GREAT",
+          tacticsPatch: hero.role === "DF" || hero.role === "GK" ? { posture: "balanced" } : { aceActorIdx: 0 },
+          coachLine: isOrganic
+            ? `Isso não veio de treino nenhum, ${shortFirstName(hero)} — veio da sua força de vontade quando o time mais precisou! Contra ${opp} você é nossa referência!`
+            : `O mérito é todo da sua entrega, ${shortFirstName(hero)}! Contra ${opp} a gente vai explorar ${btArt} no momento decisivo.`,
+          reactions: [
+            makeProcMsg(core, 0, `Pode mandar a bola pra mim na hora H que eu correspondo!`, "hype"),
+            makeProcMsg(core, 1, `Bora!! Grupo inteiro empurrando o ${shortFirstName(hero)} pra cima deles!`, "hype")
+          ]
+        },
+        {
+          label: "Manter os pés no chão e dividir o protagonismo com o elenco todo",
+          approachTag: "Grupo Unido",
+          quality: "GOOD",
+          coachLine: `Excelente passo, ${shortFirstName(hero)}, só lembra que a jogada só brilha porque o time cria espaço pra ela.`,
+          reactions: [
+            makeProcMsg(core, 0, `Concordo total, professor! Sem os passes de vocês eu não chegava lá.`, "calm"),
+            makeProcMsg(core, 1, `Espírito certinho de campeão!`, "calm")
+          ]
+        }
+      ]);
+      return baseResult({
+        id: `proc_bt_${bt.kind.toLowerCase()}`,
+        contextTrigger: "POST_MATCH_BREAKTHROUGH",
+        noCoopLearn: true,
+        category: "ELOGIO",
+        categoryLabel: isOrganic ? "Força de Vontade" : "Superação",
+        categoryIcon: "🔥",
+        badgeClass: "cat-chem",
+        title: `Despertar: ${bt.name}`,
+        coreActors: core,
+        messages: msgs,
+        choices
+      });
+    }
+
+    // 1b. Boas-vindas a novo membro do elenco (titular ou banco)
+    if (kind === "ROSTER_WELCOME" && ctx.joinedPlayer) {
+      const jp = ctx.joinedPlayer;
+      const joinActor = {
+        id: jp.id || `join_${Date.now()}`,
+        name: jp.name || "Reforço",
+        fullName: jp.fullName || jp.name || "Reforço",
+        slotId: jp.slotId || null,
+        role: jp.role || jp.pos || "MF",
+        roleLabel: ctx.joinedToBench ? `NOVO · RES` : (jp.role || jp.pos || "NOVO"),
+        archetypeLabel: ctx.joinedToBench ? "Reforço" : "Novo Titular",
+        sprite: jp.sprite || "",
+        ovr: Number(jp.ovr) || 82,
+        pos: jp.pos || jp.role || "MF",
+        element: jp.element || "Vento"
+      };
+      const cap = pickFairActor((a) => a.id !== joinActor.id && (a.isCaptain || resolveInazumaPersona(a).voice === "CAPTAIN_FIRE"));
+      const peer = pickOther([joinActor.id, cap.id], (a) => a.role === joinActor.role) || pickOther([joinActor.id, cap.id]);
+      const third = pickOther([joinActor.id, cap.id, peer.id]);
+      const core = [joinActor, cap, peer, third].filter((v, i, arr) => v && arr.findIndex((x) => x.id === v.id) === i).slice(0, 3);
+      if (core.length < 2) return null;
+      const jN = shortFirstName(core[0]);
+      const cN = shortFirstName(core[1]);
+      const pN = core[2] ? shortFirstName(core[2]) : cN;
+      const fromTxt = ctx.fromTeamName && !/livre|inazuma/i.test(ctx.fromTeamName) ? ` vindo de ${ctx.fromTeamName}` : "";
+      const rolePt = { GK: "gol", DF: "zaga", MF: "meio-campo", FW: "ataque" }[joinActor.role] || "grupo";
+      const welcomeScenarios = [
+        {
+          id: "wlc_warm_ramen",
+          title: `Bem-vindo, ${jN}!`,
+          lines: [
+            { idx: 1, tone: "hype", text: `Galera, agora é oficial: o ${jN} fechou com a gente${fromTxt}!! Bora receber o cara à altura no vestiário!` },
+            { idx: 0, tone: "happy", text: `Valeu demais pela recepção, ${cN}! Tava acompanhando a campanha de vocês e chego pra somar em cada bola dividida!` },
+            ...(core[2] ? [{ idx: 2, tone: "banter", text: `Só já aviso que o trote aqui é puxar a primeira rodada no lámen do Seu Hibiki depois da vitória kkk` }] : [])
+          ],
+          choices: [
+            {
+              label: `Dar as boas-vindas ao ${jN} e integrar ele rápido aos treinos coletivos!`,
+              approachTag: "Grupo Aberto",
+              quality: "GREAT",
+              coachLine: `Seja bem-vindo, ${jN}! Aqui todo mundo corre um pelo outro desde o primeiro treino. Já cola com o ${cN} nas tabelas!`,
+              customEffects: { affPts: 20, chemDelta: 3, respectDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "hype", text: `Pode contar comigo desde já, professor!` },
+                { idx: 1, tone: "hype", text: `Esse elenco só cresce! Contra ${opp} você já vai sentir nossa pegada.` }
+              ]
+            },
+            {
+              label: `Motivar o ${jN} a conquistar espaço nos treinos do dia a dia`,
+              approachTag: "Mérito em Campo",
+              quality: "GOOD",
+              coachLine: `Fico feliz de contar contigo, ${jN}. Mostra sua força nos coletivos que o espaço aparece naturalmente.`,
+              customEffects: { affPts: 14, xpAmt: 25, respectDelta: 1 },
+              reactions: [
+                { idx: 0, tone: "calm", text: `É assim que eu gosto — vou conquistar meu espaço trabalhando duro.` }
+              ]
+            }
+          ]
+        },
+        {
+          id: "wlc_pos_fire",
+          title: `Reforço no ${rolePt}`,
+          lines: [
+            { idx: 1, tone: "praise", text: `Com o ${jN} chegando pro setor de ${rolePt}, nossa briga por posição vai subir muito a régua aqui dentro!` },
+            { idx: 0, tone: "fire", text: `Chego respeitando todo mundo, mas ninguém vai ganhar moleza nos coletivos comigo não, ${cN}! Quero elevar o time inteiro.` },
+            ...(core[2] ? [{ idx: 2, tone: "hype", text: `É disso que eu gosto! Concorrência sadia no ${rolePt} puxa todo mundo pra frente!` }] : [])
+          ],
+          choices: [
+            {
+              label: `Incentivar essa disputa sadia pra ninguém acomodar no setor!`,
+              approachTag: "Competitividade Sadia",
+              quality: "GREAT",
+              coachLine: `Mentalidade perfeita, ${jN}! Quem ganha com essa disputa no ${rolePt} é o ${teamName} inteiro.`,
+              customEffects: { affPts: 16, chemDelta: 2, xpAmt: 30, respectDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "fire", text: `Bora trabalhar! Quero estar pronto pra quando precisar.` },
+                { idx: 1, tone: "hype", text: `Ninguém dorme no ponto aqui mais!` }
+              ]
+            },
+            {
+              label: `Pedir entrosamento rápido entre ${jN} e o setor`,
+              approachTag: "Entrosar Setor",
+              quality: "GOOD",
+              coachLine: `Conversa bastante com o pessoal de ${rolePt}, ${jN}, pra vocês já falarem a mesma língua em campo.`,
+              customEffects: { affPts: 18, chemDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "calm", text: `Pode deixar, professor. Já tô decorando os movimentos deles.` }
+              ]
+            }
+          ]
+        },
+        {
+          id: "wlc_break_ice",
+          title: `Primeiro Papo com ${jN}`,
+          lines: [
+            { idx: 0, tone: "calm", text: `Oi pessoal. Fui bem recebido na chegada, mas ainda tô pegando o jeito de como vocês jogam juntos. Prometo corresponder à confiança.` },
+            { idx: 1, tone: "happy", text: `Fica tranquilo, ${jN}! No começo todo mundo estranha a velocidade do treino, mas em dois dias você já tá entrosado com a galera.` },
+            ...(core[2] ? [{ idx: 2, tone: "calm", text: `Qualquer dúvida sobre cobertura ou movimentação antes de pegar ${opp}, só chamar que a gente alinha na hora.` }] : [])
+          ],
+          choices: [
+            {
+              label: `Tirar o peso da estreia e deixar o ${jN} à vontade no elenco`,
+              approachTag: "Confiança Total",
+              quality: "GREAT",
+              coachLine: `Joga o teu futebol natural, ${jN}! Você tá aqui justamente pelo que sabe fazer com a bola no pé.`,
+              customEffects: { affPts: 20, chemDelta: 2, respectDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "happy", text: `Valeu por tirar esse peso, professor. Já me sinto em casa.` },
+                { idx: 1, tone: "praise", text: `Tamo junto, ${jN}!` }
+              ]
+            },
+            {
+              label: `Colocar o ${cN} pra apadrinhar a adaptação do reforço`,
+              approachTag: "Dupla de Adaptação",
+              quality: "GOOD",
+              coachLine: `${cN}, ajuda o ${jN} a pegar os atalhos do nosso esquema hoje mesmo nos treinos.`,
+              customEffects: { affPts: 16, xpAmt: 20 },
+              reactions: [
+                { idx: 1, tone: "happy", text: `Pode deixar comigo, professor!` },
+                { idx: 0, tone: "calm", text: `Obrigado pela força, ${cN}.` }
+              ]
+            }
+          ]
+        },
+        {
+          id: "wlc_hungry_bench",
+          title: `Fome de Jogo: ${jN}`,
+          lines: [
+            { idx: 0, tone: "fire", text: `Acabei de vestir o uniforme do ${teamName} e já tô arrepiado! ${ctx.joinedToBench ? "Sei que começo no banco pra ajudar o grupo, mas tô pronto pra entrar rasgando quando chamar!" : "Quero estrear com o pé direito e dar dor de cabeça pra qualquer rival!"}` },
+            { idx: 1, tone: "hype", text: `Olha o brilho no olho do ${jN}!! Com essa vontade aí, o vestiário ganha outra energia na hora!` }
+          ],
+          choices: [
+            {
+              label: `Valorizar a entrega e preparar o ${jN} pros momentos quentes!`,
+              approachTag: "Energia de Reforço",
+              quality: "GREAT",
+              coachLine: `Adoro jogador com fome de campo assim, ${jN}! Mantenha essa chama acesa porque a temporada é longa e todo mundo decide!`,
+              customEffects: { affPts: 18, chemDelta: 2, energyDelta: 3, respectDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "fire", text: `Quando me chamar, vou entrar voando!` },
+                { idx: 1, tone: "hype", text: `Esse tem a alma do ${teamName}!` }
+              ]
+            },
+            {
+              label: `Pedir paciência e adaptação tática passo a passo`,
+              approachTag: "Passo a Passo",
+              quality: "GOOD",
+              coachLine: `Segura a ansiedade na medida certa, ${jN}. Primeiro encaixa nos treinos pra depois arrebentar nos jogos.`,
+              customEffects: { affPts: 14, chemDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "calm", text: `Combinado, professor — cabeça fria e treino forte!` }
+              ]
+            }
+          ]
+        },
+        {
+          id: "wlc_admire_style",
+          title: `Estilo Novo: ${jN}`,
+          lines: [
+            { idx: 1, tone: "idea", text: `Já enfrentei times com o ${jN} antes e sempre dava trabalho marcar esse cara. Que alívio ter ele do nosso lado agora!` },
+            { idx: 0, tone: "happy", text: `Agora quero ver quem vai parar a gente jogando juntos contra ${opp}!` },
+            ...(core[2] ? [{ idx: 2, tone: "hype", text: `Com o ${jN} tabelando com o ${pN}, vai sobrar jogada perigosa!` }] : [])
+          ],
+          choices: [
+            {
+              label: `Encaixar o estilo único do ${jN} nas jogadas do time!`,
+              approachTag: "Encaixe Tático",
+              quality: "GREAT",
+              coachLine: `Vamos aproveitar o que você tem de melhor, ${jN}! Com o elenco dando cobertura, teu estilo vai render o dobro.`,
+              customEffects: { affPts: 18, chemDelta: 3, xpAmt: 20, respectDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "hype", text: `Já quero testar isso no próximo coletivo!` },
+                { idx: 1, tone: "hype", text: `O ${teamName} ficou ainda mais perigoso!` }
+              ]
+            },
+            {
+              label: `Celebrar a chegada e fechar o vestiário`,
+              approachTag: "Vestiário Fechado",
+              quality: "GOOD",
+              coachLine: `Quanto mais talento unido pelo mesmo objetivo, mais longe a gente vai.`,
+              customEffects: { affPts: 15, chemDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "happy", text: `Fechado com o grupo!` }
+              ]
+            }
+          ]
+        },
+        {
+          id: "wlc_club_pride",
+          title: `Camisa Nova no ${teamName}`,
+          lines: [
+            { idx: 0, tone: "hype", text: `Vestir a camisa do ${teamName} depois de acompanhar essa campanha dá uma responsabilidade enorme. Podem cobrar entrega máxima de mim!` },
+            { idx: 1, tone: "praise", text: `Aqui a camisa pesa, ${jN}, mas quando o grupo joga unido ela empurra a gente pra frente.` }
+          ],
+          choices: [
+            {
+              label: `Fechar o pacto de vestiário dando total apoio ao ${jN}!`,
+              approachTag: "Bem-Vindo ao Time",
+              quality: "GREAT",
+              coachLine: `Você agora é um dos nossos, ${jN}. Ganha junto, sofre junto e comemora junto com o ${teamName}!`,
+              customEffects: { affPts: 20, chemDelta: 2, respectDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "fire", text: `Vou honrar cada minuto com essa camisa!` },
+                { idx: 1, tone: "hype", text: `Bora pra cima deles!!` }
+              ]
+            },
+            {
+              label: `Lembrar que trabalho em equipe vem sempre antes de tudo`,
+              approachTag: "União Primeiro",
+              quality: "GOOD",
+              coachLine: `Confiança total em você, ${jN}. Joga pro grupo que o grupo joga pra você.`,
+              customEffects: { affPts: 14, chemDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "calm", text: `Pode contar comigo, professor.` }
+              ]
+            }
+          ]
+        }
+      ];
+      return buildPoolScenarioChat(
+        "roster_welcome",
+        {
+          contextTrigger: "ROSTER_WELCOME",
+          noCoopLearn: true,
+          category: "ELOGIO",
+          categoryLabel: "Boas-Vindas",
+          categoryIcon: "🤝",
+          badgeClass: "cat-chem",
+          title: `Bem-vindo, ${jN}!`
+        },
+        core,
+        welcomeScenarios
+      );
+    }
+
+    // 1c. Despedida de jogador que saiu ou foi dispensado do elenco
+    if (kind === "ROSTER_FAREWELL" && ctx.departedPlayer) {
+      const dp = ctx.departedPlayer;
+      const depActor = {
+        id: dp.id || `dep_${Date.now()}`,
+        name: dp.name || "Companheiro",
+        fullName: dp.fullName || dp.name || "Companheiro",
+        slotId: null,
+        role: dp.role || dp.pos || "MF",
+        roleLabel: "Despedida",
+        archetypeLabel: "Ex-Elenco",
+        sprite: dp.sprite || "",
+        ovr: Number(dp.ovr) || 80,
+        pos: dp.pos || dp.role || "MF",
+        element: dp.element || "Vento"
+      };
+      const cap = pickFairActor((a) => a.isCaptain || resolveInazumaPersona(a).voice === "CAPTAIN_FIRE");
+      const buddy = pickOther([cap.id], (a) => a.role === depActor.role) || pickOther([cap.id]);
+      const core = [depActor, cap, buddy].filter((v, i, arr) => v && arr.findIndex((x) => x.id === v.id) === i);
+      if (core.length < 2) return null;
+      const dN = shortFirstName(core[0]);
+      const cN = shortFirstName(core[1]);
+      const repName = ctx.replacedByName ? shortFirstName(ctx.replacedByName) : null;
+      const farewellScenarios = [
+        {
+          id: "fwl_heartfelt",
+          title: `Até Logo, ${dN}`,
+          lines: [
+            { idx: 0, tone: "calm", text: `Pessoal, tô passando pra agradecer por cada treino e cada jogo lado a lado no ${teamName}. Carrego vocês comigo onde eu jogar.` },
+            { idx: 1, tone: "praise", text: `Vai fazer falta demais no vestiário, ${dN}... Obrigado por tudo que segurou com a gente até aqui!` },
+            ...(core[2] ? [{ idx: 2, tone: "calm", text: `As portas aqui sempre ficam abertas pro parceiro que honrou a camisa.` }] : [])
+          ],
+          choices: [
+            {
+              label: `Agradecer pela entrega e desejar sorte na próxima caminhada`,
+              approachTag: "Respeito Eterno",
+              quality: "GREAT",
+              coachLine: `Obrigado por tudo que você deu pelo ${teamName}, ${dN}. Sucesso onde você for — vai sempre ser parte da nossa história.`,
+              customEffects: { affPts: 16, chemDelta: 2, respectDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "happy", text: `Valeu, professor! Tamo na torcida por vocês levantarem essa taça!` },
+                { idx: 1, tone: "calm", text: `A gente vai honrar esse grupo por você também, ${dN}.` }
+              ]
+            },
+            {
+              label: `Fazer despedida rápida e manter o foco no próximo jogo`,
+              approachTag: "Ciclo Novo",
+              quality: "GOOD",
+              coachLine: `Ciclos mudam no futebol, ${dN}. Desejo o melhor no teu novo clube.`,
+              customEffects: { affPts: 10, chemDelta: 1 },
+              reactions: [
+                { idx: 0, tone: "calm", text: `Certo, professor. Arrebentem contra ${opp}!` }
+              ]
+            }
+          ]
+        },
+        {
+          id: "fwl_rival_promise",
+          title: `Nos Vemos em Campo, ${dN}`,
+          lines: [
+            { idx: 0, tone: "fire", text: `Não vou choramingar despedida não! Tô indo seguir meu caminho, mas se a gente se cruzar em campo um dia, não vou aliviar nem meio segundo pro ${teamName} kkk` },
+            { idx: 1, tone: "hype", text: `Ah é?! Então pode ir treinando dobrado lá fora, ${dN}, porque aqui o nível também não para de subir!` }
+          ],
+          choices: [
+            {
+              label: `Entrar no desafio e desejar grandes duelos pela frente!`,
+              approachTag: "Rivalidade Saudável",
+              quality: "GREAT",
+              coachLine: `Isso aí, ${dN}! Quero ver você brilhando — e se a gente se enfrentar um dia vai ser jogaço!`,
+              customEffects: { affPts: 14, xpAmt: 25, respectDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "fire", text: `Pode anotar que eu vou dar trabalho demais pra vocês!` },
+                { idx: 1, tone: "hype", text: `Até logo, parceiro — boa sorte lá!` }
+              ]
+            },
+            {
+              label: `Agradecer o espírito competitivo e encerrar o papo em paz`,
+              approachTag: "Até Breve",
+              quality: "GOOD",
+              coachLine: `Segue firme com essa garra, ${dN}. Obrigado pelo tempo com a gente.`,
+              customEffects: { affPts: 12 },
+              reactions: [
+                { idx: 0, tone: "calm", text: `Valeu, professor! Abraço a todos.` }
+              ]
+            }
+          ]
+        },
+        {
+          id: "fwl_passing_torch",
+          title: `Despedida de ${dN}`,
+          lines: [
+            { idx: 0, tone: "calm", text: `${repName ? `Cuida bem da vaga, ${repName}, e ` : ""}pessoal, não deixem a peteca cair contra ${opp}. Eu vi o quanto esse elenco rala todo dia pra vencer.` },
+            { idx: 1, tone: "calm", text: `Pode confiar, ${dN}. Cada dividida sua nos treinos ajudou a moldar esse grupo.` }
+          ],
+          choices: [
+            {
+              label: `Transformar a despedida em combustível para o grupo lutar ainda mais!`,
+              approachTag: "Homenagem em Campo",
+              quality: "GREAT",
+              coachLine: `Mudanças no elenco doem, mas também renovam o compromisso. Vamos lutar por cada companheiro que passou por aqui!`,
+              customEffects: { affPts: 16, chemDelta: 2, buffType: "MORALE_BOOST", respectDelta: 2 },
+              reactions: [
+                { idx: 1, tone: "fire", text: `Por todos que vestiram essa camisa! Bora vencer ${opp}!` },
+                { idx: 0, tone: "happy", text: `Vou estar assistindo e torcendo daqui!` }
+              ]
+            },
+            {
+              label: `Agradecer o profissionalismo do ${dN} até o último treino`,
+              approachTag: "Profissionalismo",
+              quality: "GOOD",
+              coachLine: `Exemplo de atleta até o último dia, ${dN}. Tudo de bom na sequência.`,
+              customEffects: { affPts: 12, respectDelta: 1 },
+              reactions: [
+                { idx: 0, tone: "calm", text: `Obrigado pelas palavras, professor.` }
+              ]
+            }
+          ]
+        },
+        {
+          id: "fwl_emotional",
+          title: `Faltou Palavra: ${dN}`,
+          lines: [
+            { idx: 1, tone: "tense", text: `Poxa, estranho olhar pro armário no vestiário e ver que o ${dN} tá saindo hoje... futebol às vezes tem dessas coisas.` },
+            { idx: 0, tone: "calm", text: `Faz parte da caminhada, ${cN}. Não abaixem o ritmo nem um segundo — vou sempre torcer pra ver vocês erguendo troféu.` }
+          ],
+          choices: [
+            {
+              label: `Reconhecer o sentimento do grupo e fechar todo mundo unido`,
+              approachTag: "Laço Forte",
+              quality: "GREAT",
+              coachLine: `Sentir a saída de um parceiro mostra que esse vestiário tem coração de verdade. Agora é transformar isso em união dentro de campo.`,
+              customEffects: { affPts: 18, chemDelta: 2, respectDelta: 2 },
+              reactions: [
+                { idx: 1, tone: "calm", text: `Tem razão, professor. Vamos seguir juntos e fortes.` },
+                { idx: 0, tone: "happy", text: `Orgulho de ter dividido vestiário com vocês.` }
+              ]
+            },
+            {
+              label: `Seguir o trabalho olhando para a frente`,
+              approachTag: "Seguir em Frente",
+              quality: "GOOD",
+              coachLine: `Agradecido demais ao ${dN}, mas o campeonato não espera. Vamos virar a chave pros treinos.`,
+              customEffects: { affPts: 10, xpAmt: 20 },
+              reactions: [
+                { idx: 0, tone: "calm", text: `É isso mesmo. Boa campanha pra vocês!` }
+              ]
+            }
+          ]
+        },
+        {
+          id: "fwl_locker_joke",
+          title: `Última Resenha do ${dN}`,
+          lines: [
+            { idx: 0, tone: "banter", text: `Antes de entregar a chave do armário, quero deixar registrado que nunca perdi no pingue-pongue da concentração pra ninguém aqui kkk` },
+            { idx: 1, tone: "banter", text: `Mentirosooo kkk semana passada você tomou virada de 11 a 2 e saiu correndo!! Vai fazer falta essa resenha, ${dN}!` }
+          ],
+          choices: [
+            {
+              label: `Deixar a leveza tomar conta e agradecer pelas risadas e entrega`,
+              approachTag: "Alto Astral",
+              quality: "GREAT",
+              coachLine: `Haha esse bom humor segurou muita pressão no grupo, ${dN}. Obrigado por tudo — volta pra visitar no fim da temporada!`,
+              customEffects: { affPts: 16, energyDelta: 4, chemDelta: 2, respectDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "happy", text: `Com certeza volto pra comemorar o título com vocês!` },
+                { idx: 1, tone: "happy", text: `Bora pra cima!!` }
+              ]
+            },
+            {
+              label: `Fechar a despedida desejando boa jornada`,
+              approachTag: "Boa Sorte",
+              quality: "GOOD",
+              coachLine: `Boa sorte na nova casa, ${dN}. As portas seguem abertas.`,
+              customEffects: { affPts: 12 },
+              reactions: [
+                { idx: 0, tone: "calm", text: `Valeu, professor!` }
+              ]
+            }
+          ]
+        }
+      ];
+      return buildPoolScenarioChat(
+        "roster_farewell",
+        {
+          contextTrigger: "ROSTER_FAREWELL",
+          noCoopLearn: true,
+          category: "RESENHA",
+          categoryLabel: "Despedida",
+          categoryIcon: "👋",
+          badgeClass: "cat-banter",
+          title: `Até Logo, ${dN}`
+        },
+        core,
+        farewellScenarios
+      );
+    }
+
+    // 1d. Atritos e Brigas Variadas de Vestiário (6 cenários distintos sem repetição!)
+    if (kind === "PROC_SQUAD_FRICTION") {
+      const hot = pickFairActor((a) => resolveInazumaPersona(a).voice === "HOTHEAD" || resolveInazumaPersona(a).voice === "REBEL_TROLL" || a.role === "FW");
+      const rival = pickOther([hot.id], (a) => a.role === "DF" || a.role === "MF" || a.id !== hot.id);
+      const med = pickOther([hot.id, rival.id], (a) => a.isCaptain || resolveInazumaPersona(a).voice === "TACTICIAN");
+      const core = [hot, rival, med].filter((v, i, arr) => v && arr.findIndex((x) => x.id === v.id) === i);
+      if (core.length < 2) return null;
+      const n0 = shortFirstName(core[0]);
+      const n1 = shortFirstName(core[1]);
+      const frictionScenarios = [
+        {
+          id: "frc_recomp",
+          title: `Faísca: ${n0} × ${n1}`,
+          lines: [
+            { idx: 1, tone: "toxic", text: `Não dá pra ficar correndo pelos dois lá atrás enquanto você fica plantado esperando a bola no pé, ${n0}!!` },
+            { idx: 0, tone: "toxic", text: `E se eu voltar até a minha bandeirinha toda hora, quem vai sobrar inteiro pra puxar o contra-ataque contra ${opp}?!` },
+            ...(core[2] ? [{ idx: 2, tone: "tense", text: `Ei, baixem o tom! Se a gente entrar rachado contra ${opp}, quem agradece são eles.` }] : [])
+          ],
+          choices: [
+            {
+              label: `Alinhar a cobertura: ataque aperta na saída e meio fecha a dobra!`,
+              approachTag: "Unir Setores",
+              quality: "GREAT",
+              coachLine: `Chega de apontar dedo! ${n0}, fecha a linha do passe na saída deles, e ${n1}, garante a sobra sem precisar dar pique dobrado.`,
+              customEffects: { affPts: 22, chemDelta: 2, setArc: "RECONCILIADOS", respectDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "calm", text: `Desse jeito faz sentido, professor. Fechado.` },
+                { idx: 1, tone: "calm", text: `Assim eu consigo cobrir sem estourar.` }
+              ]
+            },
+            {
+              label: `Cobrar sacrifício coletivo de todo mundo sem exceção`,
+              approachTag: "Cobrança Firme",
+              quality: "TRADEOFF",
+              coachLine: `Aqui todo mundo marca e todo mundo ataca. Não quero desculpa no vestiário antes de pegar ${opp}.`,
+              customEffects: { pwrDelta: 6, setArc: "TRETA_ABERTA", cityPlotLoc: "riverbank", affPts: -6, respectDelta: 1, note: "Clima segue tenso — resolver no Campinho" },
+              reactions: [
+                { idx: 0, tone: "tense", text: `Beleza... mas depois não reclama se faltar perna lá na frente.` },
+                { idx: 1, tone: "tense", text: `Quero só ver na hora do jogo.` }
+              ]
+            }
+          ]
+        },
+        {
+          id: "frc_setpiece",
+          title: `Disputa na Bola Parada`,
+          lines: [
+            { idx: 0, tone: "tense", text: `Na última falta perto da área eu já tava com a bola arrumada e o ${n1} veio tomar da minha mão!` },
+            { idx: 1, tone: "toxic", text: `Daquela distância minha batida entra muito mais limpa! Não vou entregar bola de ouro pra você isolar na arquibancada!` },
+            ...(core[2] ? [{ idx: 2, tone: "tense", text: `Professor, resolve logo quem bate as faltas porque os dois quase saíram no empurrão no treino!` }] : [])
+          ],
+          choices: [
+            {
+              label: `Definir rodízio inteligente por lado e fechar ensaio em dupla!`,
+              approachTag: "Ensaio em Dupla",
+              quality: "GREAT",
+              coachLine: `Parem de brigar por ego! Os dois têm ótima batida — vão treinar falta juntos enganando o goleiro de ${opp} sem saber quem bate!`,
+              customEffects: { affPts: 22, chemDelta: 3, setArc: "RECONCILIADOS", respectDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "hype", text: `O goleiro nunca vai saber qual dos dois vai bater!! Topa, ${n1}?` },
+                { idx: 1, tone: "calm", text: `Agora falou bonito. Bora ensaiar essa finta.` }
+              ]
+            },
+            {
+              label: `Escolher apenas um batedor oficial na marra`,
+              approachTag: "Ordem Seca",
+              quality: "POOR",
+              coachLine: `Acabou a discussão: bate quem eu mandar na hora do jogo e ponto final.`,
+              customEffects: { affPts: -8, setArc: "TRETA_ABERTA", cityPlotLoc: "ct", respectDelta: -2, note: "Atrito aberto no grupo (Treino/CT)" },
+              reactions: [
+                { idx: 1, tone: "toxic", text: `Tá bom então... depois a gente se acerta no vestiário.` }
+              ]
+            }
+          ]
+        },
+        {
+          id: "frc_pace_clash",
+          title: `Choque de Ideias: Ritmo`,
+          lines: [
+            { idx: 0, tone: "toxic", text: `Vocês ficam tocando bolinha pro lado no meio enquanto eu arranco em profundidade sozinho feito bobo!!` },
+            { idx: 1, tone: "tense", text: `Você corre feito trem desgovernado sem olhar onde tá o time, ${n0}! Se eu mandar ligação direta toda hora a gente perde a posse em dois segundos!` },
+            ...(core[2] ? [{ idx: 2, tone: "calm", text: `Dois estilos diferentes batendo cabeça... professor, qual é a nossa cara contra ${opp}?` }] : [])
+          ],
+          choices: [
+            {
+              label: `Unir os dois estilos: posse pra atrair e bola enfiada no espaço certo`,
+              approachTag: "Sinal Combinado",
+              quality: "GREAT",
+              tacticsPatch: { style: "balanced" },
+              coachLine: `Os dois têm razão pela metade! ${n1} segura a bola pra puxar o zagueiro deles, e quando levantar a cabeça o ${n0} dispara no espaço!`,
+              customEffects: { affPts: 20, chemDelta: 2, setArc: "RECONCILIADOS", respectDelta: 2 },
+              reactions: [
+                { idx: 1, tone: "calm", text: `Quando ele sai no tempo do meu passe, ninguém acompanha.` },
+                { idx: 0, tone: "hype", text: `Fechou então! Vou esperar seu giro pra arrancar!` }
+              ]
+            },
+            {
+              label: `Mandar o ataque parar de reclamar e obedecer o toque do meio`,
+              approachTag: "Engessar Frentes",
+              quality: "TRADEOFF",
+              tacticsPatch: { style: "possession" },
+              coachLine: `Quem dita o ritmo é o meio-campo. Segura a corrida aí na frente até a bola chegar.`,
+              customEffects: { affPts: -5, chemDelta: 1, setArc: "RIVALIDADE_FRIA" },
+              reactions: [
+                { idx: 0, tone: "tense", text: `Certo... vou ficar travado na linha mesmo.` }
+              ]
+            }
+          ]
+        },
+        {
+          id: "frc_hard_tackle",
+          title: `Entrada Dura no Coletivo`,
+          lines: [
+            { idx: 1, tone: "toxic", text: `Tá louco, ${n0}?! Chegar desse jeito por baixo em treino antes do jogo é querer me mandar pro departamento médico!!` },
+            { idx: 0, tone: "angry", text: `Eu fui na bola e tirei o pé no fim! Se contra ${opp} você cair fácil assim também, a gente tá perdido!` },
+            ...(core[2] ? [{ idx: 2, tone: "tense", text: `Separa agora! Não precisa arrancar a perna do colega pra mostrar raça!` }] : [])
+          ],
+          choices: [
+            {
+              label: `Exigir pedido de desculpas na hora e transformar firmeza em respeito!`,
+              approachTag: "Pacto de Respeito",
+              quality: "GREAT",
+              coachLine: `Treino é pra competir forte, nunca pra machucar companheiro! Apertem a mão agora e guardem essas divididas secas pro ${opp}.`,
+              customEffects: { affPts: 22, chemDelta: 2, setArc: "RECONCILIADOS", respectDelta: 3 },
+              reactions: [
+                { idx: 0, tone: "calm", text: `Foi mal pelo susto, ${n1}. Passei do ponto ali.` },
+                { idx: 1, tone: "calm", text: `Esquenta não... na próxima só avisa antes kkk tamo junto.` }
+              ]
+            },
+            {
+              label: `Dizer que treino pegado faz parte e deixar os dois se resolverem`,
+              approachTag: "Clima Ferveu",
+              quality: "POOR",
+              coachLine: `Quem não aguentar dividida dura no CT vai sofrer bem pior no campeonato.`,
+              customEffects: { affPts: -10, setArc: "TRETA_ABERTA", cityPlotLoc: "riverbank", respectDelta: -3, note: "Clima azedou após dividida no treino" },
+              reactions: [
+                { idx: 1, tone: "toxic", text: `Ah é? Então no próximo coletivo eu vou chegar igual.` },
+                { idx: 0, tone: "tense", text: `Quero ver então.` }
+              ]
+            }
+          ]
+        },
+        {
+          id: "frc_spotlight",
+          title: `Ego na Hora de Decidir`,
+          lines: [
+            { idx: 0, tone: "tense", text: `Engraçado que quando eu tô livre pra finalizar ninguém me procura, mas se o ${n1} levanta a mão a bola vai direto nele...` },
+            { idx: 1, tone: "toxic", text: `Talvez porque eu apareço pra tabela em vez de me esconder atrás do zagueiro! Se quer a bola, pede firme em campo!` },
+            ...(core[2] ? [{ idx: 2, tone: "tense", text: `Olha a conversa fiada no grupo... tem que cortar essa ciumeira antes de pegar ${opp}!` }] : [])
+          ],
+          choices: [
+            {
+              label: `Chamar os dois pra frente e lembrar que gol tem valor igual pra todo mundo`,
+              approachTag: "Sem Vaidade",
+              quality: "GREAT",
+              coachLine: `Camisa aqui não tem dono nem estrela intocável. Quem estiver melhor colocado recebe o passe — simples assim!`,
+              customEffects: { affPts: 20, chemDelta: 3, setArc: "RECONCILIADOS", respectDelta: 2 },
+              reactions: [
+                { idx: 0, tone: "calm", text: `É só isso que eu peço, professor. Jogo limpo entre nós.` },
+                { idx: 1, tone: "calm", text: `Fechado, ${n0}. Se abrir espaço eu te acho.` }
+              ]
+            },
+            {
+              label: `Deixar a disputa interna rolar pra ver quem responde com gols`,
+              approachTag: "Rivalidade Fria",
+              quality: "TRADEOFF",
+              coachLine: `Provem dentro das quatro linhas quem merece mais bolas no ataque.`,
+              customEffects: { affPts: -4, xpAmt: 25, setArc: "RIVALIDADE_FRIA" },
+              reactions: [
+                { idx: 0, tone: "tense", text: `Pode deixar que vou responder fazendo gol.` },
+                { idx: 1, tone: "tense", text: `Vamos ver então.` }
+              ]
+            }
+          ]
+        },
+        {
+          id: "frc_mistake_blame",
+          title: `Cobrança Pesada no Elenco`,
+          lines: [
+            { idx: 1, tone: "toxic", text: `Chega de passar pano! Se a gente repetir aqueles passes displicentes do treino contra ${opp}, toma gol logo aos dez minutos!` },
+            { idx: 0, tone: "angry", text: `Eu tentei acelerar a jogada pra sair do aperto! Ficar xingando colega na frente do grupo todo também não melhora nada!` }
+          ],
+          choices: [
+            {
+              label: `Transformar a cobrança dura em apoio construtivo dentro do treino`,
+              approachTag: "Cobrança & Apoio",
+              quality: "GREAT",
+              coachLine: `Cobrança é sinal de time que quer vencer, ${n1}, mas precisa ajudar o companheiro a corrigir, nunca humilhar. Agora ajustem juntos!`,
+              customEffects: { affPts: 20, chemDelta: 2, xpAmt: 20, setArc: "RECONCILIADOS", respectDelta: 2 },
+              reactions: [
+                { idx: 1, tone: "calm", text: `Falei quente demais mesmo. Tamo aqui pra acertar juntos, ${n0}.` },
+                { idx: 0, tone: "calm", text: `Valeu por reconhecer. Eu vou caprichar mais nesse passe.` }
+              ]
+            },
+            {
+              label: `Apoiar a cobrança dura sem aliviar o clima`,
+              approachTag: "Pressão Interna",
+              quality: "POOR",
+              coachLine: `Tem razão na crítica — não dá pra errar passe simples assim.`,
+              customEffects: { affPts: -8, setArc: "TRETA_ABERTA", cityPlotLoc: "hibiki", respectDelta: -2, note: "Ressentimento após cobrança no grupo" },
+              reactions: [
+                { idx: 0, tone: "toxic", text: `Ótimo... vou pro meu canto então.` }
+              ]
+            }
+          ]
+        }
+      ];
+      return buildPoolScenarioChat(
+        "squad_friction",
+        {
+          contextTrigger: "PROC_SQUAD_FRICTION",
+          noCoopLearn: true,
+          category: "RAIVA",
+          categoryLabel: "Atrito no Vestiário",
+          categoryIcon: "💢",
+          badgeClass: "cat-tension",
+          title: `Clima Quente: ${n0} × ${n1}`
+        },
+        core,
+        frictionScenarios
+      );
+    }
 
     // 2. Pós-jogo: Virada épica celebrada no grupo (8 variações sem repetição)
     if (kind === "POST_MATCH_COMEBACK") {
@@ -3183,6 +3875,7 @@
       ]);
       return baseResult({
         id: "proc_quest_learn_move",
+        noCoopLearn: true,
         category: "CRIAR_TECNICA",
         categoryLabel: "Despertar Técnico",
         categoryIcon: "⚡",
@@ -3209,46 +3902,82 @@
       const core = [cand, partner, cap].filter((v, i, arr) => v && arr.findIndex((x) => x.id === v.id) === i);
       const usedKeshins = new Set(Object.values(squadObj).map((p) => p?.keshin?.name).filter(Boolean));
       const keshin = resolvePlayerLatentKeshin(cand, findReal(cand), usedKeshins);
+      const pid = String(cand.id || cand.name);
+      const keshinProg = Number(typeof state !== "undefined" ? state.storyRun?.trainingProgress?.keshin?.[pid] : 0) || 0;
+      const canAwakenNow = keshinProg >= 80 || (Number(cand.ovr) >= 91 && Math.random() < 0.25);
+
       const openK = pickVariant([
         `Treinador, estranho falar isso, mas toda vez que divido bola forte sinto uma pressão quente nas costas... acho que o ${keshin.name} tá quase despertando!`,
-        `Senti uma aura pesada vibrando no treino de hoje, professor. Parece que o ${keshin.name} quer sair na hora do jogo contra ${opp}!`
+        `Senti uma aura pesada vibrando no treino de hoje, professor. Parece que o ${keshin.name} quer sair na hora que o bicho pegar contra ${opp}!`,
+        `Quando forço a passada no limite, professor, sinto o espírito de ${keshin.name} pulsando... falta só um empurrão em jogo de verdade!`,
+        `Tô sentindo o chamado da minha Incorporação 【${keshin.name}】 cada vez mais perto — no próximo confronto sinto que ela rompe de vez!`
+      ]);
+      const allyComment = pickVariant([
+        `Eu também senti o clima mudar no campo quando ${shortFirstName(cand)} partiu pro duelo hoje!`,
+        `Quando você cresceu na dividida hoje, ${shortFirstName(cand)}, até a defesa deu um passo pra trás!`,
+        `Essa pressão que tá saindo de você nos treinos não é comum — tá batendo na porta!`
       ]);
       const msgs = [
         makeProcMsg(core, 0, openK, "idea"),
-        makeProcMsg(core, 1, `Eu também senti a energia subir no último treino de ${shortFirstName(cand)}!`, "hype"),
-        ...(core[2] ? [makeProcMsg(core, 2, `Se invocar um Espírito Guerreiro no meio do jogo contra ${opp}, o estádio inteiro vai tremer!`, "hype")] : [])
+        makeProcMsg(core, 1, allyComment, "hype"),
+        ...(core[2] ? [makeProcMsg(core, 2, `Se você liberar um Espírito Guerreiro no meio do jogo — valendo taça ou até num amistoso forte — o estádio inteiro vai tremer!`, "hype")] : [])
       ];
+      const awakenChoice = canAwakenNow
+        ? {
+            label: `Puxar o limite agora e despertar 【${keshin.name}】 de vez!`,
+            approachTag: "Despertar Agora",
+            quality: "GREAT",
+            coachLine: `Não segura mais essa aura, ${shortFirstName(cand)}! Deixa ela romper agora mesmo — é seu momento de despertar 【${keshin.name}】!`,
+            customEffects: {
+              affPts: 18,
+              respectDelta: 2,
+              noCoopLearn: true,
+              awakenKeshinImmediate: { playerId: cand.id, keshin },
+              note: `Incorporação ${keshin.name} despertada!`
+            },
+            reactions: [
+              makeProcMsg(core, 0, `AÍ ESTÁ!! Consegui materializar 【${keshin.name}】!! Valeu por acreditar, professor!!`, "hype"),
+              makeProcMsg(core, 1, `CARAMBA!! Ele despertou o Espírito Guerreiro aqui mesmo na nossa frente!!`, "hype")
+            ]
+          }
+        : {
+            label: `Autorizar ${shortFirstName(cand)} a buscar a Incorporação 【${keshin.name}】 no próximo jogo ou amistoso!`,
+            approachTag: "Despertar em Campo",
+            quality: "GREAT",
+            questSpec: {
+              kind: "AWAKEN_KESHIN",
+              playerId: cand.id,
+              playerName: cand.name,
+              keshin
+            },
+            coachLine: `Não segura essa energia, ${shortFirstName(cand)}! Quando o próximo jogo — ou até um amistoso — pedir no fogo real, libera o ${keshin.name} em campo!`,
+            customEffects: {
+              affPts: 16,
+              respectDelta: 2,
+              noCoopLearn: true,
+              note: `Meta em campo: tentar despertar 【${keshin.name}】 no próximo jogo ou amistoso`
+            },
+            reactions: [
+              makeProcMsg(core, 0, `No próximo jogo — valendo ponto ou num amistoso pra testar no fogo real — eu vou romper esse limite e trazer o ${keshin.name} pro gramado!`, "hype"),
+              makeProcMsg(core, 1, `Ansioso demais pra ver essa aura explodir no jogo!!`, "hype")
+            ]
+          };
       const choices = shuffleChoices([
+        awakenChoice,
         {
-          label: `Autorizar ${shortFirstName(cand)} a buscar a Incorporação 【${keshin.name}】 na próxima partida!`,
-          approachTag: "Despertar Keshin",
-          quality: "GREAT",
-          questSpec: {
-            kind: "AWAKEN_KESHIN",
-            playerId: cand.id,
-            playerName: cand.name,
-            keshin
-          },
-          coachLine: `Não segura essa energia, ${shortFirstName(cand)}! Quando o jogo contra ${opp} pedir, libera o ${keshin.name} em campo!`,
-          customEffects: { affPts: 16, respectDelta: 2, note: `Missão ativa: Incorporação ${keshin.name} em campo!` },
-          reactions: [
-            makeProcMsg(core, 0, `Contra ${opp} eu vou romper esse limite e trazer o ${keshin.name} pro jogo!`, "hype"),
-            makeProcMsg(core, 1, `Ansioso demais pra ver essa aura em campo!!`, "hype")
-          ]
-        },
-        {
-          label: `Manter o ritmo estável sem sobrecarregar o físico nesta rodada`,
+          label: `Manter o ritmo estável e deixar a incorporação amadurecer naturalmente`,
           approachTag: "Ritmo Seguro",
           quality: "GOOD",
-          coachLine: `Vai com calma pra não travar a perna, ${shortFirstName(cand)}. A incorporação vem naturalmente com a sequência do time.`,
-          customEffects: { energyDelta: 4, chemDelta: 1 },
+          coachLine: `Vai com calma pra não travar a perna, ${shortFirstName(cand)}. A incorporação vem naturalmente quando o jogo pedir.`,
+          customEffects: { energyDelta: 4, chemDelta: 1, noCoopLearn: true },
           reactions: [
-            makeProcMsg(core, 0, `Entendido, professor. Vou guardar fôlego e jogar pro time.`, "calm")
+            makeProcMsg(core, 0, `Entendido, professor. Vou guardar fôlego e esperar a hora certa em campo.`, "calm")
           ]
         }
       ]);
       return baseResult({
         id: "proc_quest_keshin",
+        noCoopLearn: true,
         category: "CRIAR_TECNICA",
         categoryLabel: "Incorporação",
         categoryIcon: "🔥",
@@ -3283,12 +4012,12 @@
       ];
       const choices = shuffleChoices([
         {
-          label: `Mudar para ${targetForm} (-50% debuff fora de pos.) e abrir a prancheta!`,
+          label: `Mudar para ${targetForm} (menos desgaste improvisado) e abrir a prancheta!`,
           approachTag: `Formação ${targetForm}`,
           quality: "GREAT",
           tacticsPatch: { formation: targetForm },
           openFormationModal: true,
-          coachLine: `Fechado, vamos com a ideia de vocês no ${targetForm} contra ${opp}! Vou abrir a escalação, e quem jogar improvisado ali sofre só metade do debuff.`,
+          coachLine: `Fechado, vamos com a ideia de vocês no ${targetForm} contra ${opp}! Vou abrir a escalação, e quem precisar atuar fora de posição vai se adaptar muito mais rápido.`,
           reactions: [
             makeProcMsg(core, 0, `Boa!! Com o ${targetForm} encaixado e o grupo fechado, o meio de ${opp} vai ficar sem saída.`, "hype"),
             makeProcMsg(core, 1, `Tô pronto já! Só ajustar os nomes na prancheta e partir pro campo.`, "hype")
@@ -3844,8 +4573,8 @@
       const lowEnergy = teamEnergy < 70;
       const msgs = [
         makeProcMsg(core, 0, lowEnergy
-          ? `Vou mandar a real: com o elenco em ${teamEnergy}% de energia, sair correndo feito louco contra ${opp} pode quebrar a perna aos 60'!`
-          : `Mesmo com a perna boa agora (${teamEnergy}%), ${opp} costuma acelerar no segundo tempo. A gente aperta tudo no início ou dosa?`, "tense"),
+          ? `Vou mandar a real: com as pernas já pesando no elenco, sair correndo feito louco contra ${opp} pode quebrar todo mundo aos 60'!`
+          : `Mesmo com o grupo bem fisicamente agora, ${opp} costuma acelerar muito no segundo tempo. A gente aperta tudo no início ou dosa?`, "tense"),
         makeProcMsg(core, 1, `Se cansarmos cedo demais, a recomposição atrás abre buraco fácil. O ritmo do técnico vai fazer toda diferença.`, "calm")
       ];
       const choices = shuffleChoices([
@@ -3967,13 +4696,13 @@
           ]
         },
         {
-          label: `Explicar que ${itemTitle} soma combo pro time inteiro e cobrar resposta em campo.`,
-          approachTag: "+Química / +Poder",
+          label: `Explicar que ${itemTitle} fortalece o setor inteiro e cobrar resposta em campo.`,
+          approachTag: "+União / +Foco",
           quality: "GOOD",
           coachLine: `Cada item equipado fortalece o conjunto todo, inclusive quem dá cobertura no setor. Quero todo mundo focado no jogo!`,
           customEffects: { chemDelta: 2, pwrDelta: 8, affPts: 10, respectDelta: 1 },
           reactions: [
-            makeProcMsg(core, 1, `Verdade, o combo da loja puxa o grupo inteiro junto.`, "calm"),
+            makeProcMsg(core, 1, `Verdade, quando o setor sobe de patamar o grupo inteiro ganha confiança.`, "calm"),
             makeProcMsg(core, 0, `Entendido, professor. Vou fazer por merecer o próximo equipamento em campo.`, "calm")
           ]
         },
@@ -4041,9 +4770,9 @@
       const core = [requester, tact, third].filter((v, i, arr) => v && arr.findIndex((x) => x.id === v.id) === i);
       if (core.length < 2) return null;
       const msgs = [
-        makeProcMsg(core, 0, `Professor, passei pela vitrine das Lojas de Inazuma e vi ${wish.itemTitle}. Se encaixar no nosso setor, ativa o combo ${wish.combo}!`, "idea"),
-        makeProcMsg(core, 1, `Olhei os números dessa combinação também. Contra ${opp}, o salto de química com ${wish.combo} faz diferença nos duelos.`, "praise"),
-        ...(core[2] ? [makeProcMsg(core, 2, `Vale a pena guardar uma visita na cidade só pra fechar essa dupla de itens.`, "calm")] : [])
+        makeProcMsg(core, 0, `Professor, passei pela vitrine das Lojas de Inazuma e vi ${wish.itemTitle}. Se encaixar no nosso setor, deixa o time ainda mais forte!`, "idea"),
+        makeProcMsg(core, 1, `Também reparei nisso — com esse tipo de ajuste o nosso entrosamento contra ${opp} sobe rápido nos duelos.`, "praise"),
+        ...(core[2] ? [makeProcMsg(core, 2, `Vale a pena guardar uma visita na cidade só pra buscar isso.`, "calm")] : [])
       ];
       const choices = shuffleChoices([
         {
@@ -4053,19 +4782,19 @@
           coachLine: `Gostei da visão de elenco, ${shortFirstName(requester)}. Vamos buscar ${wish.itemTitle} e já sincronizar vocês em campo!`,
           customEffects: { affPts: 18, xpAmt: 24, chemDelta: 2, buffType: "COOP_SYNC" },
           reactions: [
-            makeProcMsg(core, 0, `Fechado! Quando pintar na roleta da cidade a gente já sabe onde encaixar.`, "hype"),
-            makeProcMsg(core, 1, `Com ${wish.combo} alinhado o time ganha outro padrão contra ${opp}.`, "praise")
+            makeProcMsg(core, 0, `Fechado! Quando pintar nas Lojas de Inazuma a gente já sabe quem equipa.`, "hype"),
+            makeProcMsg(core, 1, `Com o setor bem equipado o time ganha outro padrão contra ${opp}.`, "praise")
           ]
         },
         {
           label: `Focar primeiro na preparação tática para ${opp} e avaliar a compra depois.`,
-          approachTag: "Pragmático / +Poder",
+          approachTag: "Pragmático / +Foco",
           quality: "GOOD",
           coachLine: `Boa dica no radar! Primeiro fechamos o plano tático contra ${opp} e vemos o que aparece na loja.`,
           customEffects: { affPts: 12, respectDelta: 2, pwrDelta: 6 },
           reactions: [
-            makeProcMsg(core, 0, `Justo, professor! Se sobrar energia a gente dá um pulo lá.`, "calm"),
-            makeProcMsg(core, 1, `Sensato. Prioridade total nos três pontos agora.`, "calm")
+            makeProcMsg(core, 0, `Justo, professor! Se sobrar fôlego a gente dá um pulo lá.`, "calm"),
+            makeProcMsg(core, 1, `Sensato. Prioridade total na vitória agora.`, "calm")
           ]
         }
       ]);
@@ -4114,7 +4843,7 @@
           customEffects: { energyDelta: 5, xpAmt: 25, affPts: 12, buffType: "RIVAL_READ" },
           reactions: [
             makeProcMsg(core, 1, `Combinado, professor! Tigela rápida e olho no vídeo do rival.`, "calm"),
-            makeProcMsg(core, 2 || 0, `Energia em dia e plano na cabeça.`, "calm")
+            makeProcMsg(core, 2 || 0, `Fôlego em dia e plano na cabeça.`, "calm")
           ]
         }
       ]);
@@ -4144,12 +4873,12 @@
       const msgs = [
         makeProcMsg(core, 0, `Testei ${item0} no coletivo agora e a diferença na resposta em campo tá absurda!`, "hype"),
         makeProcMsg(core, 1, `Aqui também encaixou demais com ${item1}. Parece que o setor inteiro ganhou outra velocidade contra ${opp}.`, "praise"),
-        ...(core[2] ? [makeProcMsg(core, 2, `Se a gente juntar esse ganho de equipamento com disciplina tática, ninguém segura nossa transição.`, "idea")] : [])
+        ...(core[2] ? [makeProcMsg(core, 2, `Se a gente juntar esse ganho com disciplina tática, ninguém segura nossa transição.`, "idea")] : [])
       ];
       const choices = shuffleChoices([
         {
           label: `Pressionar ${opp} em ritmo alto aproveitando o embalo dos equipamentos!`,
-          approachTag: "+Poder / Pressão Alta",
+          approachTag: "+Pressão / +Ritmo",
           quality: "GREAT",
           tacticsPatch: { intensity: "high" },
           coachLine: `Então coloquem essa confiança pra correr! Contra ${opp} vamos subir a intensidade desde o apito inicial!`,
@@ -4184,7 +4913,7 @@
       });
     }
 
-    // 21. Resenha leve aleatória de vestiário (6 temas variados e sem COLD_ACE rindo com kkk!)
+    // 21. Resenha leve aleatória de vestiário (12 temas variados sem repetição!)
     const joker = pickFairActor((a) => {
       const v = resolveInazumaPersona(a).voice;
       return v === "CHILL_JOKER" || v === "REBEL_TROLL" || v === "CAPTAIN_FIRE";
@@ -4194,6 +4923,7 @@
     const core = [joker, buddy, third].filter((v, i, arr) => v && arr.findIndex((x) => x.id === v.id) === i);
     const topics = [
       {
+        id: "bn_boots",
         title: "Superstição de Chuteira",
         m0: `Confessem aí no grupo: quem mais amarra a chuteira direita antes da esquerda antes de pegar ${opp}? kkk`,
         m1: `Haha eu tenho minha meia da sorte lavada desde ontem! Sem julgar ninguém aqui hein!`,
@@ -4202,14 +4932,16 @@
         chemLine: `Sem neura com ritual, o importante é o treino que a gente já fez junto.`
       },
       {
+        id: "bn_ramen",
         title: "Lámen Pós-Jogo",
         m0: `Se a gente vencer ${opp} hoje sem susto, quem vai puxar o bonde pro lámen gigante depois do jogo? kkk`,
         m1: `Opa, se tiver comemoração eu já tô garantido! Só precisa fazer o dever em campo antes!`,
         c0: `Haha ganhem de ${opp} jogando bonito que eu mesmo pago a primeira rodada pra todo mundo!`,
         goodLine: `Podem sonhar com o lámen sim, grupo unido rende o dobro em campo!`,
-        chemLine: `Primeiro os três pontos contra ${opp}, depois a gente fecha o restaurante.`
+        chemLine: `Primeiro a vitória contra ${opp}, depois a gente fecha o restaurante.`
       },
       {
+        id: "bn_playlist",
         title: "Playlist do Vestiário",
         m0: `Quem mexeu na caixinha de som do vestiário hoje?! Colocaram uma música calma demais antes de encarar ${opp} kkk`,
         m1: `Foi mal haha achei que ia ajudar o pessoal a respirar fundo antes do aquecimento!`,
@@ -4218,6 +4950,7 @@
         chemLine: `Equilíbrio entre concentração e alegria é o ponto certo desse time.`
       },
       {
+        id: "bn_juggle",
         title: "Desafio das Embaixadinhas",
         m0: `Pessoal tá apostando aqui no fundo quem faz mais embaixadinhas de calcanhar antes do ônibus chegar kkk`,
         m1: `Eu já passei de quarenta ontem! Só quero ver o equilíbrio da galera quando o campo molhar.`,
@@ -4226,6 +4959,7 @@
         chemLine: `Show de técnica na resenha, agora vamo descansar pra amanhã.`
       },
       {
+        id: "bn_movie",
         title: "Filme na Concentração",
         m0: `Que filme vocês vão colocar na TV do alojamento hoje antes de enfrentar ${opp}? Nada de terror antes de dormir hein kkk`,
         m1: `Se deixarem na mão dos atacantes só sai filme de ação explodindo tudo haha`,
@@ -4234,15 +4968,70 @@
         chemLine: `Boa noite de descanso é metade da vitória amanhã.`
       },
       {
+        id: "bn_photo",
         title: "Foto Oficial do Elenco",
         m0: `O fotógrafo do torneio pediu uma pose nova pro ${teamName} antes do jogo contra ${opp}! Quem vai puxar a careta no fundo? kkk`,
         m1: `Haha eu juro que tentei ficar sério na última, mas sempre tem alguém piscando na hora!`,
         c0: `Haha podem caprichar na foto de equipe unida — só quero esse mesmo sorriso depois dos três apitos contra ${opp}!`,
         goodLine: `Essa foto vai entrar pra história da campanha!`,
         chemLine: `Foco e união na medida certa!`
+      },
+      {
+        id: "bn_rain",
+        title: "Treino na Chuva",
+        m0: `Começou a cair aquela garoa no campo bem na hora do rachão kkk alguém trouxe chuteira de trava alta?`,
+        m1: `Campo molhado deixa o passe ainda mais rápido! Se acertarmos a tabela hoje, contra ${opp} vai deslizar bonito!`,
+        c0: `Chuva é teste bom de controle de bola! Quero ver vocês rindo assim e vencendo cada dividida.`,
+        goodLine: `Clima raiz de futebol! Até deu vontade de jogar mais!`,
+        chemLine: `Anotado, professor — foco na precisão mesmo com gramado rápido.`
+      },
+      {
+        id: "bn_crossbar",
+        title: "Desafio do Travessão",
+        m0: `Fim de treino teve desafio do travessão lá no Campinho e ninguém acertou três seguidas ainda kkk quem vai encarar amanhã?`,
+        m1: `O vento tava contra, pô haha amanhã eu cravo duas seguidas fácil antes do aquecimento!`,
+        c0: `Haha capricho na mira nunca é demais! Só não quero ninguém acertando o travessão na cara do gol contra ${opp} hein!`,
+        goodLine: `Boaaa!! Contra ${opp} vai ser tudo lá dentro da rede!`,
+        chemLine: `Pontaria afiada pra decidir quando aparecer a chance.`
+      },
+      {
+        id: "bn_nicknames",
+        title: "Apelido Novo no Grupo",
+        m0: `Galera inventou um apelido novo pra todo mundo no vestiário depois da última corrida kkk se eu falar aqui vão querer me pegar!`,
+        m1: `Conta logo agora que já jogou a isca no grupo haha quem sofreu mais?`,
+        c0: `Haha vestiário leve assim mostra o quanto vocês confiam uns nos outros. Só mantenham esse espírito no campo!`,
+        goodLine: `O grupo tá fechado demais!! Ninguém quebra esse elenco.`,
+        chemLine: `Respeito e alegria sempre andam juntos por aqui.`
+      },
+      {
+        id: "bn_fans",
+        title: "Torcida no Portão",
+        m0: `Vocês viram a molecada da escola esperando no portão do CT pra pedir foto hoje? O pessoal tá acreditando demais no ${teamName}!`,
+        m1: `Vi sim! Dá um arrepio bom saber que tem torcida empurrando a gente antes mesmo de pegar ${opp}.`,
+        c0: `Isso mostra o tamanho do que vocês estão construindo aqui. Joguem com o coração por cada pessoa que acredita no time!`,
+        goodLine: `Vamos fazer a torcida voltar pra casa sorrindo!!`,
+        chemLine: `Orgulho de defender essa camisa todos os dias.`
+      },
+      {
+        id: "bn_busnap",
+        title: "Cochilo no Ônibus",
+        m0: `Tiraram foto minha roncando no fundo do ônibus depois do último treino kkk apaga isso antes que vire figurinha do grupo!!`,
+        m1: `Já foi tarde haha o grupo todo salvou pra mandar depois da vitória contra ${opp}!`,
+        c0: `Haha dormir bem mostra que vocês se entregam de corpo e alma no treino! Só acordem ligados pro jogo!`,
+        goodLine: `Descanso garantido e humor lá em cima kkk`,
+        chemLine: `Prometo que em campo não vou cochilar nem um segundo!`
+      },
+      {
+        id: "bn_refectory",
+        title: "Prato Favorito do CT",
+        m0: `Quem mais repetiu três vezes o arroz com curry do refeitório hoje? Depois reclama que a barriga pesou no aquecimento kkk`,
+        m1: `Comida daqui recarrega qualquer tanque vazio haha ainda mais em semana puxada!`,
+        c0: `Haha podem comer bem pra segurar o ritmo pesado, só respeitando a hora antes do jogo contra ${opp}!`,
+        goodLine: `Comida boa e vestiário feliz — receita de vitória!`,
+        chemLine: `Combustível em dia pro elenco correr os 90 minutos.`
       }
     ];
-    const tp = topics[Math.floor(Math.random() * topics.length)];
+    const tp = pickNonRepeatingPostMatchVariant("locker_banter", topics) || topics[0];
     const banterMsgs = [
       makeProcMsg(core, 0, tp.m0, "banter"),
       makeProcMsg(core, 1, tp.m1, "normal")
@@ -4271,7 +5060,8 @@
       }
     ]);
     return baseResult({
-      id: "proc_locker_banter_" + topics.indexOf(tp),
+      id: tp.id || ("proc_locker_banter_" + topics.indexOf(tp)),
+      noCoopLearn: true,
       category: "RESENHA",
       categoryLabel: "Vestiário",
       categoryIcon: "😄",

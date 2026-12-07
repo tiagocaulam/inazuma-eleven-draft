@@ -4822,7 +4822,7 @@ function getStoryNarrativeContextVars(t, sr, extra = {}) {
   };
 }
 
-function buildStoryEventChatObj({ t, sr, idSuffix, category, categoryLabel, categoryIcon, badgeClass, title, oppName, speakers, lines, choices, ctx = {} }) {
+function buildStoryEventChatObj({ t, sr, idSuffix, category, categoryLabel, categoryIcon, badgeClass, title, oppName, speakers, lines, choices, ctx = {}, noCoopLearn = false }) {
   const prep = t?.prep;
   if (!prep) return null;
   if (!Array.isArray(prep.teamChats)) prep.teamChats = [];
@@ -4915,7 +4915,8 @@ function buildStoryEventChatObj({ t, sr, idSuffix, category, categoryLabel, cate
     learnedCoop: null,
     grantedBuff: null,
     foundItem: null,
-    appliedConfigChanges: []
+    appliedConfigChanges: [],
+    noCoopLearn: Boolean(noCoopLearn)
   };
 
   prep.teamChats.push(chatObj);
@@ -5102,6 +5103,7 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
         t,
         sr,
         idSuffix: `keshin_${hero.player.id || "p"}_${rep.toAbs}`,
+        noCoopLearn: true,
         category: "INCORPORACAO",
         categoryLabel: "Incorporação Desperta",
         categoryIcon: "⚡",
@@ -5263,8 +5265,9 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
         t,
         sr,
         idSuffix: `move_${isCoop ? "coop" : "ind"}_${rep.toAbs}`,
+        noCoopLearn: !isCoop,
         category: "CRIAR_TECNICA",
-        categoryLabel: isCoop ? "Técnica Conjunta" : `Hissatsu de {cat}`,
+        categoryLabel: isCoop ? "Técnica Conjunta" : `Super Técnica de {cat}`,
         categoryIcon: isCoop ? "🤝" : "🔥",
         badgeClass: "cat-tech",
         title: pickFreshStoryTemplate(sr, "mv_title", [
@@ -5383,12 +5386,12 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
             categoryIcon: "🩹",
             badgeClass: "cat-warning",
             title: pickFreshStoryTemplate(sr, "fat_title", [
-              `{hero} no limite físico ({cond}%)`,
-              `Alerta no DM: {hero} em {cond}%`,
+              `{hero} no limite físico`,
+              `Perna pesada: {hero}`,
               `Gestão de fôlego · {hero}`,
               `Desgaste pesando em {hero}`,
-              `Perna pesada: {hero} pede pausa`,
-              `Recuperação para {hero} ({cond}%)`
+              `{hero} pedindo uma pausa`,
+              `Cuidado físico com {hero}`
             ], vars),
             oppName: vars.opp,
             speakers,
@@ -5398,37 +5401,37 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
                 tone: "tired",
                 text: pickFreshStoryPersonaLine(sr, "fat_open", tired, {
                   COLD_ACE: [
-                    `Não gosto de dar desculpa, mas minha perna tá travando em {cond}%. Se forçar demais antes de {opp}, posso estourar.`,
-                    `O fôlego caiu pra {cond}%. Consigo jogar no sacrifício, mas minha explosão já não responde igual.`
+                    `Não gosto de dar desculpa, mas minha perna tá travando depois dos treinos. Se forçar demais antes de {opp}, posso estourar.`,
+                    `O fôlego caiu bem. Consigo jogar no sacrifício, mas minha explosão já não responde igual.`
                   ],
                   CAPTAIN_FIRE: [
-                    `Tô tentando puxar o grupo na garra, só que senti o músculo pesar ({cond}%). Preciso ser sincero contigo, professor.`,
-                    `Não quero virar desfalque no DM, mas a carga bateu forte ({cond}%).`
+                    `Tô tentando puxar o grupo na garra, só que senti o músculo pesar bastante. Preciso ser sincero contigo, professor.`,
+                    `Não quero virar desfalque no DM, mas a sequência pesou forte nas pernas.`
                   ],
                   STOIC_WALL: [
-                    `Senti fisgada leve depois do treino ({cond}% fôlego). Dá pra recuperar bem se dosarmos antes de {stage}.`,
-                    `Minha musculatura tá cobrando a sequência ({cond}%). Melhor avisar cedo do que quebrar em campo.`
+                    `Senti fisgada leve depois do treino. Dá pra recuperar bem se dosarmos antes de {stage}.`,
+                    `Minha musculatura tá cobrando a sequência de jogos. Melhor avisar cedo do que quebrar em campo.`
                   ],
                   REBEL_TROLL: [
-                    `Pô professor, até eu tô pedindo água aqui ({cond}%) kkk hoje a perna virou chumbo.`,
-                    `Se eu tentar soltar uma hissatsu com {cond}% de fôlego vou sair carregado do campo kkk`
+                    `Pô professor, até eu tô pedindo água aqui kkk hoje a perna virou chumbo.`,
+                    `Se eu tentar puxar uma arrancada forte sem descansar antes vou sair carregado do campo kkk`
                   ],
                   SPEED_SPARK: [
-                    `Perdi arranque nas últimas arrancadas ({cond}%). Sem recuperar perna, não ganho na corrida contra {opp}.`,
-                    `O tanque baixou pra {cond}% — minha velocidade tá pedindo um respiro antes de {stage}.`
+                    `Perdi um pouco do arranque nas últimas corridas. Sem recuperar a perna, não ganho na corrida contra {opp}.`,
+                    `Minha perna tá pedindo um respiro antes de {stage} pra não perder velocidade.`
                   ],
                   DEFAULT: [
-                    `Professor, sendo franco: minhas pernas estão pesadas ({cond}% fôlego). A sequência {rankLine} tá cobrando o preço.`,
-                    `Tô sentindo o desgaste muscular bater ({cond}%). Hoje custou mais caro completar os piques.`,
-                    `Acordei com o corpo bem travado ({cond}%). Se não segurar um pouco, corro risco de ir pro DM.`,
-                    `A bateria desceu pra {cond}% depois dos últimos jogos. Vale pensar em recuperação ou troca para {stage}.`,
-                    `Sendo sincero com o elenco: tô operando no limite ({cond}%) e sem perna limpa pras técnicas.`,
-                    `Depois do treino pesado, meu fôlego fechou em {cond}%. Preciso de atenção médica ou descanso.`,
-                    `Não vou esconder — em {cond}%, se tiver duelo forte contra {opp}, vou perder na explosão.`,
-                    `Sentindo a panturrilha pesada hoje ({cond}%). Talvez o Lámen do Hibiki ou a Fisio ajude a virar a chave.`,
-                    `O ritmo da {div} acumulou nas minhas pernas ({cond}%). Melhor planejar o rodízio antes de {stage}.`,
-                    `Tô no vermelho ({cond}% fôlego). Posso até ir pro sacrifício, mas rendo metade do normal.`,
-                    `Se eu entrar sem descansar com {cond}%, qualquer dividida dura de {opp} pode me tirar de combate.`
+                    `Professor, sendo franco: minhas pernas estão bem pesadas. A sequência {rankLine} tá cobrando o preço.`,
+                    `Tô sentindo o desgaste muscular bater forte. Hoje custou mais caro completar os piques.`,
+                    `Acordei com o corpo bem travado. Se não segurar um pouco, corro risco de ir pro DM.`,
+                    `Senti o peso acumulado dos últimos jogos. Vale pensar em recuperação ou rodízio para {stage}.`,
+                    `Sendo sincero com o elenco: tô jogando no limite físico e sem perna limpa pras jogadas mais pesadas.`,
+                    `Depois do treino pesado, meu músculo fechou travado. Preciso de atenção médica ou descanso.`,
+                    `Não vou esconder — nesse desgaste, se tiver duelo forte contra {opp}, vou perder na explosão.`,
+                    `Sentindo a panturrilha pesada hoje. Talvez o Lámen do Hibiki ou a Fisio ajude a virar a chave.`,
+                    `O ritmo da {div} acumulou nas minhas pernas. Melhor planejar o rodízio antes de {stage}.`,
+                    `Tô no vermelho fisicamente. Posso até ir pro sacrifício, mas rendo metade do normal.`,
+                    `Se eu entrar sem descansar desse jeito, qualquer dividida dura de {opp} pode me tirar de combate.`
                   ]
                 }, vars)
               },
@@ -5441,7 +5444,7 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
                     `Se perdermos {hero} por lesão contra {opp}, vai pesar muito mais depois.`
                   ],
                   TACTICIAN: [
-                    `Jogador abaixo de 60% trava técnicas pesadas e abaixo de 30% só faz jogadas normais. Vale rodar ou poupar no Centro Técnico.`,
+                    `Sem perna inteira ele trava na hora de decidir as jogadas mais difíceis. Vale rodar o elenco ou poupar no CT.`,
                     `Fisio ou um lámen no Hibiki recupera {hero} a tempo de {stage}.`
                   ],
                   CHILL_JOKER: [
@@ -5649,23 +5652,37 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
         weight: 2.3,
         kindKey: "TRAIN_GRIND",
         fn: () => {
-          let trainLabel = "Treino Pesado no CT";
+          let trainKind = "general";
+          let trainLabel = "o trabalho pesado no CT";
           let trainBoost = null;
           let focusHero = null;
+          let latentKeshin = null;
           if (activeKeshEntries.length > 0) {
-            const [pid, pct] = activeKeshEntries[0];
+            const [pid] = activeKeshEntries[0];
             focusHero = allEntries.find((e) => String(e.player.id || e.player.name) === pid);
-            trainLabel = `Incorporação (${pct}%)`;
-            trainBoost = { kind: "keshin", key: pid, amt: 15 };
+            trainKind = "keshin";
+            trainLabel = "minha Incorporação";
+            trainBoost = { kind: "keshin", key: pid, amt: 18 };
+            if (focusHero?.player && !focusHero.player.keshin && typeof pickCanonicalKeshinForPlayer === "function") {
+              const usedK = new Set(allEntries.map((e) => e.player?.keshin?.name).filter(Boolean));
+              latentKeshin = pickCanonicalKeshinForPlayer(focusHero.player, focusHero.role || "MF", usedK, null);
+            }
           } else if (activeMoveEntries.length > 0) {
-            const [mKey, pct] = activeMoveEntries[0];
+            const [mKey] = activeMoveEntries[0];
             const [pid, cat] = mKey.split(":");
             focusHero = allEntries.find((e) => String(e.player.id || e.player.name) === pid);
-            trainLabel = `Técnica ${cat || "SH"} (${pct}%)`;
+            trainKind = "move";
+            trainLabel = ({
+              SH: "meu novo chute especial",
+              OF: "minha nova finta",
+              DF: "meu novo corte defensivo",
+              GK: "minha nova defesa especial"
+            }[cat || "SH"] || "minha nova Super Técnica");
             trainBoost = { kind: "move", key: mKey, amt: 16 };
           } else if (activeCoopEntries.length > 0) {
-            const [cKey, pct] = activeCoopEntries[0];
-            trainLabel = `Técnica Conjunta (${pct}%)`;
+            const [cKey] = activeCoopEntries[0];
+            trainKind = "coop";
+            trainLabel = "nossa jogada combinada";
             trainBoost = { kind: "coop", key: cKey, amt: 16 };
           }
           if (!focusHero) focusHero = starters[0];
@@ -5676,94 +5693,201 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
             heroEntry: focusHero,
             allyEntry: allies[0],
             ally2Entry: allies[1],
-            trainLabel
+            trainLabel,
+            keshin: latentKeshin?.name || "meu Espírito Guerreiro"
           });
+
+          const isKeshTrain = trainKind === "keshin";
+          const kName = latentKeshin?.name || "Espírito Guerreiro";
+          const trnTitles = isKeshTrain
+            ? [
+                `{hero} quase despertando {keshin}`,
+                `Aura pulsando em {hero}`,
+                `Espírito Guerreiro batendo na porta`,
+                `Chamado de {keshin}`
+              ]
+            : trainKind === "move"
+            ? [
+                `{hero} lapidando técnica nova`,
+                `Reta final: {hero} no Inabikari`,
+                `Ajuste fino antes de {stage}`,
+                `Nova arma chegando pro elenco`
+              ]
+            : [
+                `Reta final em equipe`,
+                `Sintonia alta no CT`,
+                `Bastidores: treino forte`,
+                `Preparação de alto nível`
+              ];
+
+          const trnChoices = isKeshTrain
+            ? [
+                ...(latentKeshin ? [{
+                  label: `Incentivar ${focusHero.player.name} a soltar 【${kName}】 no próximo jogo ou amistoso!`,
+                  hint: `+10% Progresso · Tenta despertar em campo`,
+                  quality: "GREAT",
+                  questSpec: {
+                    kind: "AWAKEN_KESHIN",
+                    playerId: focusHero.player.id,
+                    playerName: focusHero.player.name,
+                    keshin: latentKeshin
+                  },
+                  coachLine: pickFreshStoryTemplate(sr, "trn_k_match", [
+                    `Não segura mais essa aura, {hero}! No próximo jogo — ou num amistoso pra testar no fogo real — libera 【{keshin}】 de vez!`,
+                    `Você já chegou no limite do treino, {hero}. Agora falta o calor de campo — contra {opp} ou em um amistoso — para 【{keshin}】 despertar!`
+                  ], vars),
+                  customEffects: { trainingBoost: { kind: "keshin", key: trainBoost.key, amt: 10 }, affPts: 16, pwrDelta: 0, noCoopLearn: true },
+                  reactions: [{
+                    senderIdx: 0,
+                    tone: "fire",
+                    text: pickFreshStoryTemplate(sr, "trn_kr1", [
+                      `Fechado, professor! No próximo jogo ou num amistoso eu vou romper esse limite e trazer 【{keshin}】 pro gramado!`,
+                      `Era esse empurrão que faltava! Quando o duelo apertar em campo eu solto 【{keshin}】!`
+                    ], vars)
+                  }]
+                }] : []),
+                {
+                  label: "Ajustar concentração no treino até romper o limite",
+                  hint: "+18% Progresso na Incorporação · +25 XP",
+                  quality: "GREAT",
+                  coachLine: pickFreshStoryTemplate(sr, "trn_k_drill", [
+                    `Concentra a respiração no impacto e para de hesitar no último passo. Deixa a aura responder no seu ritmo!`,
+                    `Quando você parar de pensar no erro e confiar na tua força, o Espírito Guerreiro aparece inteiro!`
+                  ], vars),
+                  customEffects: { trainingBoost: trainBoost, xpAmt: 25, affPts: 14, pwrDelta: 0, noCoopLearn: true },
+                  reactions: [{
+                    senderIdx: 0,
+                    tone: "fire",
+                    text: pickFreshStoryTemplate(sr, "trn_kr2", [
+                      `Sentiu a pressão subir agora?! Tá quase rompendo de vez!!`,
+                      `Anotado, professor! Mais uma arrancada no foco certo e sai!`
+                    ], vars)
+                  }]
+                },
+                {
+                  label: "Cuidar do fôlego sem forçar além do limite hoje",
+                  hint: "+10% Fôlego individual · -10 desgaste",
+                  quality: "GOOD",
+                  coachLine: "Aura pesada cobra caro do corpo. Descansem bem pra estar inteiros quando o jogo pedir.",
+                  customEffects: { condDelta: 10, fatigueDelta: -10, affPts: 10, pwrDelta: 0, noCoopLearn: true },
+                  reactions: [{ senderIdx: 1, tone: "happy", text: "Boa gestão — cabeça tranquila faz despertar mais rápido." }]
+                }
+              ]
+            : [
+                ...(trainBoost ? [{
+                  label: "Passar orientação técnica avançada",
+                  hint: `+${trainBoost.amt}% Progresso · +25 XP`,
+                  quality: "GREAT",
+                  coachLine: pickFreshStoryTemplate(sr, "trn_c1", [
+                    `Solta o quadril no giro final e acelera o último passo antes da execução. Agora encaixa!`,
+                    `Não antecipa o movimento — espera o defensor piscar e aplica a força toda de uma vez.`
+                  ], vars),
+                  customEffects: { trainingBoost: trainBoost, xpAmt: 25, affPts: 14, pwrDelta: 0, ...(trainKind === "move" ? { noCoopLearn: true } : {}) },
+                  reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "trn_r1", [`Caramba, clareou tudo! Subiu muito o rendimento!`, `Era exatamente esse detalhe que faltava!`], vars) }]
+                }] : [{
+                  label: "Puxar desafio tático em equipe",
+                  hint: "+35 XP · +18 Sintonia",
+                  quality: "GREAT",
+                  coachLine: "Excelente dedicação nessa semana pesada! Agora transformem isso em movimentação coletiva.",
+                  customEffects: { xpAmt: 35, affPts: 18, pwrDelta: 0 },
+                  reactions: [{ senderIdx: 0, tone: "fire", text: "Valeu professor! Ninguém tá aliviando!" }]
+                }]),
+                {
+                  label: "Garantir que recuperem o fôlego depois",
+                  hint: "+10% Fôlego individual · -10 desgaste",
+                  quality: "GOOD",
+                  coachLine: "Progresso consistente pede descanso certo. Fechem bem e poupem a perna!",
+                  customEffects: { condDelta: 10, fatigueDelta: -10, affPts: 10, pwrDelta: 0, ...(trainKind === "move" ? { noCoopLearn: true } : {}) },
+                  reactions: [{ senderIdx: 1, tone: "happy", text: "Fechou! Amanhã o time volta ainda mais inteiro." }]
+                }
+              ];
+
           return buildStoryEventChatObj({
             t,
             sr,
-            idSuffix: `train_${rep.toAbs}`,
-            category: "CRIAR_TECNICA",
-            categoryLabel: "Bastidores do Treino",
-            categoryIcon: "🏋️",
+            idSuffix: `train_${trainKind}_${rep.toAbs}`,
+            noCoopLearn: trainKind === "keshin" || trainKind === "move",
+            category: trainKind === "keshin" ? "INCORPORACAO" : "CRIAR_TECNICA",
+            categoryLabel: trainKind === "keshin" ? "Despertar Keshin" : "Bastidores do Treino",
+            categoryIcon: trainKind === "keshin" ? "🔥" : "🏋️",
             badgeClass: "cat-tech",
-            title: pickFreshStoryTemplate(sr, "trn_title", [
-              `Reta final em {trainLabel}`,
-              `{hero} afinando {trainLabel}`,
-              `Bastidores: {trainLabel}`,
-              `Quase lá: {trainLabel}`
-            ], vars),
+            title: pickFreshStoryTemplate(sr, `trn_title_${trainKind}`, trnTitles, vars),
             oppName: vars.opp,
             speakers: [focusHero, ...allies],
             lines: [
               {
                 senderIdx: 0,
                 tone: "fire",
-                text: pickFreshStoryPersonaLine(sr, "trn_open", focusHero, {
-                  COLD_ACE: [
-                    `O movimento em 【{trainLabel}】 tá quase automático. Falta só refinar o último toque.`,
-                    `Hoje senti o encaixe em 【{trainLabel}】 chegando no ponto certo.`
-                  ],
-                  CAPTAIN_FIRE: [
-                    `Tô ralando no talo em 【{trainLabel}】! Mais um pouco e levo isso pra dentro de {stage}!`,
-                    `Dá pra sentir a evolução batendo na porta em 【{trainLabel}】!`
-                  ],
-                  DEFAULT: [
-                    `Tô sentindo que o trabalho em 【{trainLabel}】 tá bem perto de fechar de vez!`,
-                    `Cada repetição hoje em 【{trainLabel}】 deixou a execução mais firme!`,
-                    `O movimento de 【{trainLabel}】 começou travado, mas agora já tá saindo no reflexo!`,
-                    `Quase cravei 【{trainLabel}】 sem erro hoje — só falta aquele último ajuste fino.`,
-                    `Mais uma ou duas sessões em 【{trainLabel}】 e levo essa carta na manga para {stage}!`,
-                    `O desgaste do treino em 【{trainLabel}】 tá pesado, mas já vejo o resultado aparecendo.`
-                  ]
-                }, vars)
+                text: isKeshTrain
+                  ? pickFreshStoryPersonaLine(sr, "trn_k_open", focusHero, {
+                      COLD_ACE: [
+                        `Toda dividida pesada agora faz 【{keshin}】 vibrar nas costas. Falta só o instante certo — no treino ou em campo — pra romper de vez.`,
+                        `Sinto 【{keshin}】 batendo na porta. Se eu soltar num jogo de verdade ou num amistoso, ela sai.`
+                      ],
+                      CAPTAIN_FIRE: [
+                        `Tô sentindo o fogo da minha Incorporação subindo cada vez mais forte! Mais um empurrão e levo 【{keshin}】 pra dentro de campo!`,
+                        `Professor, parece que 【{keshin}】 quer despertar logo — seja no próximo confronto ou testando num amistoso!`
+                      ],
+                      DEFAULT: [
+                        `Professor, senti uma pressão absurda crescendo dentro de mim nos treinos! Acho que tô bem perto de despertar 【{keshin}】!`,
+                        `Cada disputa forte hoje fez 【{keshin}】 pulsar mais perto de sair! Falta muito pouco pra eu conseguir controlar essa aura.`,
+                        `Sinto que só preciso romper uma última trava pra invocar 【{keshin}】 em campo — talvez já no próximo jogo ou num amistoso!`
+                      ]
+                    }, vars)
+                  : pickFreshStoryPersonaLine(sr, "trn_open", focusHero, {
+                      COLD_ACE: [
+                        `Os movimentos em {trainLabel} tão quase automáticos. Falta só refinar o último toque.`,
+                        `Hoje senti o encaixe em {trainLabel} chegando no ponto certo.`
+                      ],
+                      CAPTAIN_FIRE: [
+                        `Tô ralando no talo com {trainLabel}! Mais um pouco e levo isso pra dentro de {stage}!`,
+                        `Dá pra sentir a evolução batendo na porta com {trainLabel}!`
+                      ],
+                      DEFAULT: [
+                        `Tô sentindo que {trainLabel} tá bem perto de sair limpa de vez!`,
+                        `Cada repetição hoje deixou a execução de {trainLabel} mais firme!`,
+                        `Começou travado, mas agora {trainLabel} já tá saindo quase no reflexo!`,
+                        `Quase cravei {trainLabel} sem erro hoje — só falta aquele último ajuste fino.`,
+                        `Mais um pouco de foco em {trainLabel} e levo essa carta na manga para {stage}!`,
+                        `O treino tá pesado, mas já vejo o resultado de {trainLabel} aparecendo.`
+                      ]
+                    }, vars)
               },
               {
                 senderIdx: 1,
                 tone: "calm",
-                text: pickFreshStoryPersonaLine(sr, "trn_ally", allies[0], {
-                  TACTICIAN: [
-                    `Se ajustar o apoio no último segundo, 【{trainLabel}】 fecha amanhã mesmo.`,
-                    `A diferença de ontem pra hoje já é visível — só falta o ajuste fino do técnico.`
-                  ],
-                  REBEL_TROLL: [
-                    `Tão perto assim e você ainda tá segurando?! Puxa logo o máximo desse treino kkk`,
-                    `Só falta uma dica do professor pra esse golpe sair rasgando tudo!`
-                  ],
-                  DEFAULT: [
-                    `Tá ficando bonito de ver! Mais um detalhe técnico e já vira arma real contra {opp}.`,
-                    `Vi seu treino hoje, {hero} — tá muito perto de destravar!`
-                  ]
-                }, vars)
+                text: isKeshTrain
+                  ? pickFreshStoryPersonaLine(sr, "trn_k_ally", allies[0], {
+                      TACTICIAN: [
+                        `Quando o Espírito Guerreiro chega perto assim, {hero}, às vezes basta a pressão de um jogo real pra destravar tudo.`,
+                        `Dá pra ver a aura rondando o treino todo — falta só um estímulo certeiro do técnico.`
+                      ],
+                      REBEL_TROLL: [
+                        `Tão perto de despertar e ainda tá segurando?! Solta logo no próximo jogo kkk`,
+                        `Quero ver quando você puxar 【{keshin}】 no meio do campo — vai assustar todo mundo!`
+                      ],
+                      DEFAULT: [
+                        `O ar até pesou quando você forçou a jogada hoje, {hero}! Falta só um passo pra incorporar de verdade.`,
+                        `Aposto que num duelo quente contra {opp} ou num amistoso forte essa aura explode de vez!`
+                      ]
+                    }, vars)
+                  : pickFreshStoryPersonaLine(sr, "trn_ally", allies[0], {
+                      TACTICIAN: [
+                        `Se ajustar o apoio no último segundo, {trainLabel} fecha logo.`,
+                        `A diferença de ontem pra hoje já é visível — só falta o ajuste fino do técnico.`
+                      ],
+                      REBEL_TROLL: [
+                        `Tão perto assim e você ainda tá segurando?! Puxa logo o máximo desse treino kkk`,
+                        `Só falta uma dica do professor pra esse golpe sair rasgando tudo!`
+                      ],
+                      DEFAULT: [
+                        `Tá ficando bonito de ver! Mais um detalhe técnico e já vira arma real contra {opp}.`,
+                        `Vi seu treino hoje, {hero} — tá muito perto de destravar!`
+                      ]
+                    }, vars)
               }
             ],
-            choices: [
-              ...(trainBoost ? [{
-                label: "Passar orientação técnica avançada",
-                hint: `+${trainBoost.amt}% Progresso no Inabikari · +25 XP`,
-                quality: "GREAT",
-                coachLine: pickFreshStoryTemplate(sr, "trn_c1", [
-                  `Solta o quadril no giro final e acelera o último passo antes da execução. Agora encaixa!`,
-                  `Não antecipa o movimento — espera o defensor piscar e aplica a força toda de uma vez.`
-                ], vars),
-                customEffects: { trainingBoost: trainBoost, xpAmt: 25, affPts: 14, pwrDelta: 0 },
-                reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "trn_r1", [`Caramba, clareou tudo! Subiu muito o rendimento!`, `Era exatamente esse detalhe que faltava!`], vars) }]
-              }] : [{
-                label: "Puxar desafio tático em equipe",
-                hint: "+35 XP · +18 Sintonia",
-                quality: "GREAT",
-                coachLine: "Excelente dedicação na carga pesada! Agora transformem isso em movimentação coletiva.",
-                customEffects: { xpAmt: 35, affPts: 18, pwrDelta: 0 },
-                reactions: [{ senderIdx: 0, tone: "fire", text: "Valeu professor! Ninguém tá aliviando!" }]
-              }]),
-              {
-                label: "Garantir que recuperem o fôlego depois",
-                hint: "+10% Fôlego individual · -10 desgaste",
-                quality: "GOOD",
-                coachLine: "Progresso consistente pede descanso certo. Fechem bem e poupem a perna!",
-                customEffects: { condDelta: 10, fatigueDelta: -10, affPts: 10, pwrDelta: 0 },
-                reactions: [{ senderIdx: 1, tone: "happy", text: "Fechou! Amanhã o time volta ainda mais inteiro." }]
-              }
-            ]
+            choices: trnChoices
           });
         }
       });
@@ -5976,6 +6100,22 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
               }
             ]
           });
+        }
+      });
+    }
+
+    // F) Faíscas e Brigas Orgânicas no Vestiário
+    if (!firedCycle.has("LOCKER_FRICTION") && typeof spawnProceduralBetaChat === "function") {
+      const prevLm = t.lastMatchMemory;
+      const postLossBoost = prevLm && !prevLm.won;
+      const fricWeight = rt.teamIntensity === "heavy" || postLossBoost ? 1.85 : 1.05;
+      candidates.push({
+        weight: fricWeight,
+        kindKey: "LOCKER_FRICTION",
+        fn: () => {
+          const ch = spawnProceduralBetaChat(t, "PROC_SQUAD_FRICTION", { allowBonusCap: true, forceSpawn: true });
+          if (ch) markFired("LOCKER_FRICTION");
+          return ch;
         }
       });
     }
@@ -7425,7 +7565,7 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
           <button type="button" class="ie-cmd-btn ie-cmd-gold scd-btn" data-story-mgr-action="sleep">
             <span>🌙 Dormir (Dia ${md.day + 1})</span>
           </button>
-          <button type="button" class="ie-cmd-btn ie-cmd-green scd-btn" id="btn-story-mgr-skip-matchday">
+          <button type="button" class="ie-cmd-btn ie-cmd-slate ie-cmd-secondary scd-btn" id="btn-story-mgr-skip-matchday">
             <span>⏭ Simular p/ Jogo</span>
           </button>
         </div>
@@ -8396,8 +8536,8 @@ function buildStoryManagerPickHTML(t = state.tournament) {
           </div>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
-          <button type="button" class="ie-cmd-btn ie-cmd-gold" data-story-mgr-action="sleep"><span>🌙 Encerrar Dia ${md.day} e Dormir</span></button>
-          <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-story-mgr-skip-matchday"><span>⏭ Simular até o Jogo</span></button>
+          <button type="button" class="ie-cmd-btn ie-cmd-green" data-story-mgr-action="sleep"><span>🌙 Encerrar Dia ${md.day} e Dormir</span></button>
+          <button type="button" class="ie-cmd-btn ie-cmd-slate ie-cmd-secondary" id="btn-story-mgr-skip-matchday"><span>⏭ Simular até o Jogo</span></button>
         </div>
       </div>
     `;
@@ -9245,6 +9385,12 @@ function finalizeStoryFriendlyMatch(st) {
         mgrSaved.log.unshift(resMsg);
         if (mgrSaved.log.length > 8) mgrSaved.log = mgrSaved.log.slice(0, 8);
       }
+    }
+    if (Array.isArray(st.betaMatchStats?.breakthroughs) && st.betaMatchStats.breakthroughs.length > 0 && state.tournament) {
+      state.tournament._pendingFriendlyBreakthrough = {
+        ...st.betaMatchStats.breakthroughs[0],
+        oppName: st.oppTeam?.name || "Convidado"
+      };
     }
   }
 }
@@ -11398,13 +11544,16 @@ function recruitFreeAgentToBench(starRecruit, replaceBenchIdx = null) {
   }
 
   let replacedName = "";
+  let replacedPlayer = null;
   if (typeof replaceBenchIdx === "number" && replaceBenchIdx >= 0 && replaceBenchIdx < sr.bench.length) {
-    replacedName = sr.bench[replaceBenchIdx]?.name || "reserva";
+    replacedPlayer = sr.bench[replaceBenchIdx] || null;
+    replacedName = replacedPlayer?.name || "reserva";
     sr.bench[replaceBenchIdx] = newP;
   } else if (sr.bench.length < 5) {
     sr.bench.push(newP);
   } else {
-    replacedName = sr.bench[4]?.name || "reserva";
+    replacedPlayer = sr.bench[4] || null;
+    replacedName = replacedPlayer?.name || "reserva";
     sr.bench[4] = newP;
   }
 
@@ -11430,6 +11579,16 @@ function recruitFreeAgentToBench(starRecruit, replaceBenchIdx = null) {
     ? `⭐ CONTRATAÇÃO PARA O BANCO! ${newP.name} (OVR ${newP.ovr} • Status ${newAttrAvg}) assumiu a vaga de ${replacedName} (${sr.bench.length}/5)!`
     : `⭐ CONTRATAÇÃO PARA O BANCO! O agente livre ${newP.name} (OVR ${newP.ovr} • Status ${newAttrAvg}) fechou contrato e ocupa a vaga ${sr.bench.length}/5 do banco!`;
   if (t.prepBonuses?.log) t.prepBonuses.log.push(`Banco 5x5: ${newP.name} (${sr.bench.length}/5)`);
+  if (typeof spawnRosterChangeInaZapChats === "function") {
+    spawnRosterChangeInaZapChats(t, {
+      joinedPlayer: newP,
+      joinedRole: targetRole,
+      joinedToBench: true,
+      departedPlayer: replacedPlayer,
+      departedRole: replacedPlayer?.pos || targetRole,
+      fromTeamName: starRecruit.teamName || "Peneira 5×5"
+    });
+  }
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
   renderAll();
 }
