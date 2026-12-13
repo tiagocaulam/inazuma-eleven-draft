@@ -293,8 +293,33 @@ function renderStartMenuScreen() {
 
   const stadiumStyle = UI.stadiumBg ? `background-image: url('${UI.stadiumBg}');` : "";
   const rankCfg = getRankingConfig();
-  const savedRun = loadActiveRunPreview();
+  const savedRuns = loadAllActiveRunPreviews();
   const isStorySelected = typeof isStoryMode === "function" && isStoryMode();
+  const savedOrder = isStorySelected ? ["historia", "relampago"] : ["relampago", "historia"];
+  const savedCardsHTML = savedOrder
+    .map((m) => savedRuns[m])
+    .filter(Boolean)
+    .map((entry) => {
+      const isHist = entry.mode === "historia";
+      const cardIcon = isHist
+        ? (uiAssetIconHTML("raimonEmblem", "", "mode-card-ie-icon") || buildInazumaBoltSVG("inline-svg-icon"))
+        : buildInazumaBoltSVG("inline-svg-icon");
+      const eyebrow = isHist ? "MODO HISTÓRIA · CARREIRA SALVA" : "MODO RELÂMPAGO · EM ANDAMENTO";
+      return `<div class="continue-run-banner ${isHist ? "is-story" : ""}" data-saved-mode="${entry.mode}">
+                <div class="continue-run-info">
+                  <div class="continue-run-eyebrow">${cardIcon} ${eyebrow}</div>
+                  <div class="continue-run-title">${escapeHtml(entry.preview.stageLabel)}</div>
+                  <div class="continue-run-meta">${escapeHtml(entry.preview.metaLine)}</div>
+                </div>
+                <div class="continue-run-actions">
+                  <button type="button" class="ie-cmd-btn ie-cmd-green continue-run-btn" data-continue-mode="${entry.mode}">
+                    <span>▶ Continuar</span>
+                  </button>
+                  <button type="button" class="continue-discard-btn" data-discard-mode="${entry.mode}" title="Descartar campanha salva" aria-label="Descartar campanha salva">✕</button>
+                </div>
+              </div>`;
+    })
+    .join("");
 
   container.innerHTML = `
     <div class="start-menu-card">
@@ -324,20 +349,8 @@ function renderStartMenuScreen() {
 
       <div class="start-body">
         ${
-          savedRun
-            ? `<div class="continue-run-banner" id="continue-run-banner">
-                <div class="continue-run-info">
-                  <div class="continue-run-eyebrow">${buildInazumaBoltSVG("inline-svg-icon")} CAMPANHA EM ANDAMENTO</div>
-                  <div class="continue-run-title">${escapeHtml(savedRun.preview.stageLabel)}</div>
-                  <div class="continue-run-meta">${escapeHtml(savedRun.preview.metaLine)}</div>
-                </div>
-                <div class="continue-run-actions">
-                  <button type="button" class="ie-cmd-btn ie-cmd-green continue-run-btn" id="btn-continue-saved-run">
-                    <span>▶ Continuar</span>
-                  </button>
-                  <button type="button" class="continue-discard-btn" id="btn-discard-saved-run" title="Descartar campanha salva" aria-label="Descartar campanha salva">✕</button>
-                </div>
-              </div>`
+          savedCardsHTML
+            ? `<div class="continue-runs-list" id="continue-run-banner">${savedCardsHTML}</div>`
             : ""
         }
         <div class="option-group" style="margin-top:0;">
@@ -470,24 +483,35 @@ function renderStartMenuScreen() {
     });
   });
 
-  const continueSavedBtn = document.getElementById("btn-continue-saved-run");
-  if (continueSavedBtn) {
-    continueSavedBtn.addEventListener("click", () => {
-      resumeSavedRunProgress();
+  container.querySelectorAll("[data-continue-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      resumeSavedRunProgress(btn.getAttribute("data-continue-mode"));
     });
-  }
+  });
 
-  const discardSavedBtn = document.getElementById("btn-discard-saved-run");
-  if (discardSavedBtn) {
-    discardSavedBtn.addEventListener("click", () => {
-      clearActiveRunProgress();
+  container.querySelectorAll("[data-discard-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const m = btn.getAttribute("data-discard-mode");
+      const modeLabel = m === "historia" ? "Modo História" : "Modo Relâmpago";
+      if (typeof window.confirm === "function") {
+        const ok = window.confirm(`Descartar o save salvo do ${modeLabel}?`);
+        if (!ok) return;
+      }
+      clearActiveRunProgress(m);
       renderStartMenuScreen();
     });
-  }
+  });
 
   document.getElementById("btn-start-game-now").addEventListener("click", () => {
+    const selectedMode = typeof isStoryMode === "function" && isStoryMode() ? "historia" : "relampago";
+    const existingModeSave = loadActiveRunPreview(selectedMode);
+    if (existingModeSave && typeof window.confirm === "function") {
+      const modeLabel = selectedMode === "historia" ? "Modo História" : "Modo Relâmpago";
+      const ok = window.confirm(`Você já tem um save no ${modeLabel}. Deseja substituir esse save e começar um novo?`);
+      if (!ok) return;
+    }
     clearRankingEscListener();
-    clearActiveRunProgress();
+    clearActiveRunProgress(selectedMode);
     clearTournamentTimers(false);
     if (state.spinTimerId) {
       clearTimeout(state.spinTimerId);
@@ -1609,9 +1633,50 @@ function deserializePrepFromSave(rawPrep, t) {
   return prep;
 }
 
-function clearActiveRunProgress() {
+function migrateLegacyActiveRunSaveIfNeeded() {
   try {
+    const raw = window.localStorage?.getItem(ACTIVE_RUN_SAVE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.v === 1 && (parsed.phase === "draft" || parsed.phase === "tournament") && parsed.preview) {
+      if (parsed.gameMode === "beta") {
+        parsed.gameMode = "relampago";
+      }
+      if (typeof parsed.preview.stageLabel === "string") {
+        parsed.preview.stageLabel = parsed.preview.stageLabel
+          .replace(/^\[BETA\]\s*/i, "")
+          .replace(/^\[HISTÓRIA WIP\]\s*/i, "");
+      }
+      const targetMode = normalizeSaveGameMode(parsed.gameMode);
+      const targetKey = getActiveRunSaveKey(targetMode);
+      if (!window.localStorage.getItem(targetKey)) {
+        window.localStorage.setItem(targetKey, JSON.stringify(parsed));
+      }
+    }
     window.localStorage?.removeItem(ACTIVE_RUN_SAVE_KEY);
+  } catch {
+    // ignora erro de armazenamento privado ou JSON corrompido
+  }
+}
+
+function clearActiveRunProgress(mode = null) {
+  try {
+    const targetMode = mode
+      ? normalizeSaveGameMode(mode)
+      : (typeof isStoryMode === "function" && isStoryMode() ? "historia" : "relampago");
+    window.localStorage?.removeItem(getActiveRunSaveKey(targetMode));
+    const legacyRaw = window.localStorage?.getItem(ACTIVE_RUN_SAVE_KEY);
+    if (legacyRaw) {
+      try {
+        const parsed = JSON.parse(legacyRaw);
+        const legacyMode = normalizeSaveGameMode(parsed?.gameMode === "beta" ? "relampago" : parsed?.gameMode);
+        if (legacyMode === targetMode) {
+          window.localStorage?.removeItem(ACTIVE_RUN_SAVE_KEY);
+        }
+      } catch {
+        window.localStorage?.removeItem(ACTIVE_RUN_SAVE_KEY);
+      }
+    }
   } catch {
     // ignora erro de armazenamento privado
   }
@@ -1622,7 +1687,8 @@ function saveActiveRunProgress() {
     if (state.phase === "menu" || state.phase === "story_intro") return;
     const isStorySave = typeof isStoryMode === "function" && isStoryMode();
     const saveModeKey = isStorySave ? "historia" : "relampago";
-    const modePrefix = isStorySave ? "[HISTÓRIA WIP] " : "";
+    const targetSaveKey = getActiveRunSaveKey(saveModeKey);
+    const modePrefix = "";
     if (state.phase === "draft") {
       const pickedCount = getPickedCount();
       if (pickedCount === 0 && !state.currentTeam) return;
@@ -1652,14 +1718,14 @@ function saveActiveRunProgress() {
           metaLine: `${state.formation} • Modo ${diffLabel} • ${draftPwrOrStatus}`
         }
       };
-      window.localStorage?.setItem(ACTIVE_RUN_SAVE_KEY, JSON.stringify(payload));
+      window.localStorage?.setItem(targetSaveKey, JSON.stringify(payload));
       return;
     }
 
     if (state.phase === "tournament" && state.tournament) {
       const t = state.tournament;
       if (isPermanentRunEnd(t)) {
-        clearActiveRunProgress();
+        clearActiveRunProgress(saveModeKey);
         return;
       }
       const curSt = t.stages?.[t.stageIndex];
@@ -1688,7 +1754,14 @@ function saveActiveRunProgress() {
       const powerOrStatusLabel = isStorySave
         ? `Status ${stats.avgAttr || stats.ovr || 80}`
         : `Poder ${Math.round(stats.power || 0).toLocaleString("pt-BR")}`;
-      const metaLine = `${powerOrStatusLabel} • Nv. ${stats.avgLevel || 1} • Energia ${Math.round(safeEnergy)}% • ${state.formation}`;
+      const storyClubName = isStorySave && typeof getActiveTeamName === "function" ? getActiveTeamName() : "";
+      const storyDivLabel = isStorySave && typeof getStoryActiveDivisionLabel === "function" ? getStoryActiveDivisionLabel(state.storyRun) : "Série B";
+      const storyYear = isStorySave ? (Number(state.storyRun?.seasonNumber) || 1) : 1;
+      const storyCal = isStorySave && typeof getStoryCalendarDateParts === "function" ? getStoryCalendarDateParts(state.storyRun) : null;
+      const storyDateTag = storyCal ? `M${storyCal.month}·D${storyCal.day}` : `Nv. ${stats.avgLevel || 1}`;
+      const metaLine = isStorySave
+        ? `${storyClubName || "Clube"} • ${storyDivLabel} (Ano ${storyYear}) • ${storyDateTag} • ${state.formation}`
+        : `${powerOrStatusLabel} • Nv. ${stats.avgLevel || 1} • Energia ${Math.round(safeEnergy)}% • ${state.formation}`;
 
       const compactStages = (t.stages || []).map((s) => ({
         stageName: s.stageName,
@@ -1820,16 +1893,17 @@ function saveActiveRunProgress() {
           metaLine
         }
       };
-      window.localStorage?.setItem(ACTIVE_RUN_SAVE_KEY, JSON.stringify(payload));
+      window.localStorage?.setItem(targetSaveKey, JSON.stringify(payload));
     }
   } catch {
     // ignora erro de armazenamento privado/quota
   }
 }
 
-function loadActiveRunPreview() {
+function readSavedRunSlot(targetMode) {
   try {
-    const raw = window.localStorage?.getItem(ACTIVE_RUN_SAVE_KEY);
+    const normalizedMode = normalizeSaveGameMode(targetMode);
+    const raw = window.localStorage?.getItem(getActiveRunSaveKey(normalizedMode));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || parsed.v !== 1 || (parsed.phase !== "draft" && parsed.phase !== "tournament") || !parsed.preview) {
@@ -1839,9 +1913,12 @@ function loadActiveRunPreview() {
       parsed.gameMode = "relampago";
     }
     if (typeof parsed.preview.stageLabel === "string") {
-      parsed.preview.stageLabel = parsed.preview.stageLabel.replace(/^\[BETA\]\s*/i, "");
+      parsed.preview.stageLabel = parsed.preview.stageLabel
+        .replace(/^\[BETA\]\s*/i, "")
+        .replace(/^\[HISTÓRIA WIP\]\s*/i, "");
     }
     return {
+      mode: normalizedMode,
       preview: parsed.preview,
       savedAt: parsed.savedAt || "",
       raw: parsed
@@ -1851,10 +1928,28 @@ function loadActiveRunPreview() {
   }
 }
 
-function resumeSavedRunProgress() {
-  const loaded = loadActiveRunPreview();
+function loadAllActiveRunPreviews() {
+  migrateLegacyActiveRunSaveIfNeeded();
+  return {
+    relampago: readSavedRunSlot("relampago"),
+    historia: readSavedRunSlot("historia")
+  };
+}
+
+function loadActiveRunPreview(mode = null) {
+  migrateLegacyActiveRunSaveIfNeeded();
+  if (mode) {
+    return readSavedRunSlot(mode);
+  }
+  const preferred = typeof isStoryMode === "function" && isStoryMode() ? "historia" : "relampago";
+  const fallback = preferred === "historia" ? "relampago" : "historia";
+  return readSavedRunSlot(preferred) || readSavedRunSlot(fallback);
+}
+
+function resumeSavedRunProgress(mode = null) {
+  const loaded = loadActiveRunPreview(mode);
   if (!loaded || !loaded.raw) {
-    clearActiveRunProgress();
+    clearActiveRunProgress(mode);
     renderStartMenuScreen();
     return;
   }
