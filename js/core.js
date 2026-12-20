@@ -88,64 +88,14 @@ function buildInazumaChatSVG(cls = "inline-svg-icon") {
 
 function buildGoalTopDownSVG(side = "left") {
   const isLeft = side === "left";
-  const netPatternId = isLeft ? "netGridLeft" : "netGridRight";
-  const postGradId = isLeft ? "postGradLeft" : "postGradRight";
-
-  // Gol 3D em perspectiva (encaixado na linha de fundo com postes erguidos e travessão elevado)
-  const frontX = isLeft ? 35 : 2;
-  const backX = isLeft ? 3 : 34;
-  const topY = 12;
-  const botY = 92;
-  // Topo do travessão elevado (deslocado para cima em Y e levemente para dentro em X para dar profundidade 3D)
-  const barTopX = isLeft ? 31 : 6;
-  const barTopY = 2;
-  const barBotY = 82;
-  const backTopY = 10;
-  const backBotY = 90;
-
   return `
-    <svg class="goal-topdown-svg side-${side}" viewBox="0 0 37 100" preserveAspectRatio="none">
-      <defs>
-        <linearGradient id="${postGradId}" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#cbd5e1"/>
-          <stop offset="35%" stop-color="#ffffff"/>
-          <stop offset="70%" stop-color="#f8fafc"/>
-          <stop offset="100%" stop-color="#64748b"/>
-        </linearGradient>
-        <pattern id="${netPatternId}" width="4.5" height="4.5" patternUnits="userSpaceOnUse">
-          <path d="M 4.5 0 L 0 0 0 4.5" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="0.75"/>
-        </pattern>
-      </defs>
-
-      <!-- Sombra projetada da trave e rede no gramado -->
-      <polygon points="${frontX},${topY} ${backX},${backTopY} ${backX},${backBotY} ${frontX},${botY}" fill="rgba(0, 14, 6, 0.48)" />
-
-      <!-- Rede traseira e teto da rede em perspectiva 3D -->
-      <polygon points="${barTopX},${barTopY} ${backX},${backTopY} ${backX},${backBotY} ${barTopX},${barBotY}" fill="url(#${netPatternId})" stroke="rgba(255,255,255,0.65)" stroke-width="1" />
-      <!-- Rede lateral superior -->
-      <polygon points="${frontX},${topY} ${barTopX},${barTopY} ${backX},${backTopY}" fill="url(#${netPatternId})" stroke="rgba(255,255,255,0.55)" stroke-width="0.9" />
-      <!-- Rede lateral inferior -->
-      <polygon points="${frontX},${botY} ${barTopX},${barBotY} ${backX},${backBotY}" fill="url(#${netPatternId})" stroke="rgba(255,255,255,0.55)" stroke-width="0.9" />
-
-      <!-- Hastes metálicas traseiras de sustentação -->
-      <line x1="${frontX}" y1="${topY}" x2="${backX}" y2="${backTopY}" stroke="#94a3b8" stroke-width="1.6" stroke-linecap="round"/>
-      <line x1="${frontX}" y1="${botY}" x2="${backX}" y2="${backBotY}" stroke="#94a3b8" stroke-width="1.6" stroke-linecap="round"/>
-      <line x1="${backX}" y1="${backTopY}" x2="${backX}" y2="${backBotY}" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/>
-      <line x1="${barTopX}" y1="${barTopY}" x2="${backX}" y2="${backTopY}" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round"/>
-      <line x1="${barTopX}" y1="${barBotY}" x2="${backX}" y2="${backBotY}" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round"/>
-
-      <!-- Postes verticais 3D erguidos da linha de fundo até o travessão elevado -->
-      <line x1="${frontX}" y1="${topY}" x2="${barTopX}" y2="${barTopY}" stroke="#e2e8f0" stroke-width="3.2" stroke-linecap="round"/>
-      <line x1="${frontX}" y1="${botY}" x2="${barTopX}" y2="${barBotY}" stroke="#e2e8f0" stroke-width="3.2" stroke-linecap="round"/>
-
-      <!-- Travessão elevado 3D -->
-      <line x1="${barTopX}" y1="${barTopY}" x2="${barTopX}" y2="${barBotY}" stroke="url(#${postGradId})" stroke-width="4" stroke-linecap="round"/>
-      <line x1="${barTopX}" y1="${barTopY}" x2="${barTopX}" y2="${barBotY}" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
-
-      <!-- Bases dos postes na linha de fundo -->
-      <circle cx="${frontX}" cy="${topY}" r="2.6" fill="#ffffff" stroke="#1e293b" stroke-width="1"/>
-      <circle cx="${frontX}" cy="${botY}" r="2.6" fill="#ffffff" stroke="#1e293b" stroke-width="1"/>
-    </svg>
+    <div class="goal-3d-wrap side-${isLeft ? "left" : "right"}" aria-hidden="true">
+      <div class="goal-3d-shadow"></div>
+      <div class="goal-3d-back goal-net-mesh"></div>
+      <div class="goal-3d-side-top goal-net-mesh"></div>
+      <div class="goal-3d-side-bot goal-net-mesh"></div>
+      <div class="goal-3d-roof goal-net-mesh"></div>
+    </div>
   `;
 }
 

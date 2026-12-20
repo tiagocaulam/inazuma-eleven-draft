@@ -18190,8 +18190,108 @@ body.phase-menu .screen-card,
 .pitch-goal-left,
 .pitch-goal-right {
   z-index: 8;
-  width: 4.5%;
-  filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.58));
+  width: 3.7%;
+  transform-style: preserve-3d;
+  filter: none;
+}
+
+.pitch-goal-left { left: 0.8%; }
+.pitch-goal-right { right: 0.8%; }
+
+.goal-3d-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+.goal-3d-shadow {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 12, 5, 0.48);
+  transform: translateZ(0.5px);
+}
+
+.goal-3d-roof,
+.goal-3d-back,
+.goal-3d-side-top,
+.goal-3d-side-bot {
+  position: absolute;
+  background-color: rgba(255, 255, 255, 0.08);
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.52) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.52) 0 1px, transparent 1px 6px);
+  box-sizing: border-box;
+}
+
+/* Rede superior (teto do gol a Z = 22px) + Travessão branco na boca do gol */
+.goal-3d-roof {
+  inset: 0;
+  transform: translateZ(22px);
+  border: 1.5px solid rgba(203, 213, 225, 0.85);
+}
+
+.goal-3d-wrap.side-left .goal-3d-roof {
+  border-right: 4px solid #ffffff;
+  box-shadow: 2px 0 6px rgba(0, 0, 0, 0.45);
+}
+
+.goal-3d-wrap.side-right .goal-3d-roof {
+  border-left: 4px solid #ffffff;
+  box-shadow: -2px 0 6px rgba(0, 0, 0, 0.45);
+}
+
+/* Rede traseira em pé (Z = 0 até Z = 22px) */
+.goal-3d-back {
+  top: 0;
+  bottom: 0;
+  width: 22px;
+  border: 1.5px solid rgba(148, 163, 184, 0.85);
+}
+
+.goal-3d-wrap.side-left .goal-3d-back {
+  left: 0;
+  transform-origin: 0 50%;
+  transform: rotateY(-90deg);
+}
+
+.goal-3d-wrap.side-right .goal-3d-back {
+  right: 0;
+  transform-origin: 100% 50%;
+  transform: rotateY(90deg);
+}
+
+/* Rede lateral superior + Poste superior em pé */
+.goal-3d-side-top {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22px;
+  transform-origin: 50% 0;
+  transform: rotateX(90deg);
+  border: 1.5px solid rgba(203, 213, 225, 0.8);
+}
+
+/* Rede lateral inferior + Poste inferior em pé */
+.goal-3d-side-bot {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22px;
+  transform-origin: 50% 100%;
+  transform: rotateX(-90deg);
+  border: 1.5px solid rgba(203, 213, 225, 0.8);
+}
+
+/* Postes frontais grossos na linha de fundo (Z = 0 até Z = 22px) */
+.goal-3d-wrap.side-left .goal-3d-side-top,
+.goal-3d-wrap.side-left .goal-3d-side-bot {
+  border-right: 4px solid #ffffff;
+}
+
+.goal-3d-wrap.side-right .goal-3d-side-top,
+.goal-3d-wrap.side-right .goal-3d-side-bot {
+  border-left: 4px solid #ffffff;
 }
 
 .pitch-pass-svg {
@@ -18284,7 +18384,11 @@ body.phase-menu .screen-card,
   border: 1px solid rgba(148, 163, 184, 0.45);
   padding: 1px 5px;
   border-radius: 2px;
-  max-width: 72px;
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
   margin-top: 2px;
   text-shadow: 0 1px 2px #000000;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
@@ -18318,7 +18422,10 @@ body.phase-menu .screen-card,
   }
   .pitch-token-name {
     font-size: 0.49rem;
-    max-width: 58px;
+    width: max-content;
+    max-width: none;
+    overflow: visible;
+    text-overflow: clip;
     padding: 0 4px;
   }
 }
