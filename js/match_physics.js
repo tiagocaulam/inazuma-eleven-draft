@@ -83,7 +83,7 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
             </span>
             <span class="tv-score-box">
               <span id="live-score-user">${st.userScore}</span>
-              <span class="tv-sep">-</span>
+              <span class="tv-sep">⚡</span>
               <span id="live-score-opp">${st.oppScore}</span>
             </span>
             <span class="tv-team is-opp">
@@ -103,8 +103,28 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
         `
             : ""
         }
-        <div class="pitch-world" id="live-pitch-world">
-          <div class="pitch-field-outline"></div>
+        <div class="pitch-side-aura is-left" aria-hidden="true"></div>
+        <div class="pitch-side-aura is-right" aria-hidden="true"></div>
+        <div class="pitch-3d-camera">
+          <div class="pitch-world" id="live-pitch-world">
+            <div class="pitch-stadium-apron" aria-hidden="true"></div>
+            <div class="pitch-adboards-top" aria-hidden="true">
+              <span>INAZUMA ELEVEN</span>
+              <span>FOOTBALL FRONTIER</span>
+              <span>DREAM TEAM</span>
+              <span>RAIMON ELEVEN</span>
+            </div>
+            <div class="pitch-adboards-bot" aria-hidden="true">
+              <span>DREAM TEAM</span>
+              <span>INAZUMA STADIUM</span>
+              <span>HISSATSU ARENA</span>
+              <span>KICKOFF!</span>
+            </div>
+            <div class="pitch-corner-flag is-tl" aria-hidden="true"></div>
+            <div class="pitch-corner-flag is-tr" aria-hidden="true"></div>
+            <div class="pitch-corner-flag is-bl" aria-hidden="true"></div>
+            <div class="pitch-corner-flag is-br" aria-hidden="true"></div>
+            <div class="pitch-field-outline"></div>
           <div class="pitch-line-mid"></div>
           <div class="pitch-center-circle"></div>
           <div class="pitch-center-dot"></div>
@@ -189,6 +209,7 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
           </div>
           <div id="pitch-coop-banner" class="pitch-coop-banner" style="display:none;"></div>
           <div id="pitch-float-badge" class="pitch-float-badge"></div>
+          </div>
         </div>
         <div id="pitch-center-callout" class="pitch-center-callout" style="display:none;"></div>
         <div id="shot-clash-slot" class="pitch-clash-modal" style="display:none;"></div>

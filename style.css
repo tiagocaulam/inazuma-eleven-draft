@@ -17847,3 +17847,459 @@ body.phase-menu .screen-card,
   background: rgba(15, 23, 42, 0.85);
 }
 
+
+
+/* ==========================================================================
+   INAZUMA ELEVEN BROADCAST UI & 3D STADIUM PITCH OVERHAUL
+   ========================================================================== */
+
+/* 1. Remoção de contornos arredondados genéricos -> Estética Inazuma Eleven */
+.topbar {
+  background:
+    repeating-linear-gradient(-45deg, rgba(56, 189, 248, 0.03) 0 8px, transparent 8px 16px),
+    linear-gradient(180deg, rgba(7, 17, 42, 0.98) 0%, rgba(4, 10, 26, 0.98) 100%);
+  border-bottom: 2px solid #1d4ed8;
+  box-shadow: 0 3px 0 rgba(2, 6, 23, 0.9), 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+.topbar-mode-tag,
+.topbar-comp-tag {
+  border-radius: 2px;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  padding-left: 11px;
+  padding-right: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ie-cmd-btn {
+  border-radius: 3px !important;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 3px 0 rgba(2, 6, 23, 0.78) !important;
+  letter-spacing: 0.03em;
+}
+
+.ie-section-bar {
+  background:
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.035) 0 7px, transparent 7px 14px),
+    linear-gradient(90deg, #1d4ed8 0%, #0f275c 58%, #081534 100%);
+  border-left: 5px solid var(--ie-gold);
+  border-top: 1px solid rgba(125, 211, 252, 0.45);
+  border-right: 1px solid rgba(56, 189, 248, 0.25);
+  border-bottom: 2px solid #020617;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 3px 0 rgba(2, 6, 23, 0.65);
+}
+
+.ovr-header-bar {
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(-45deg, rgba(56, 189, 248, 0.03) 0 8px, transparent 8px 16px),
+    linear-gradient(180deg, #0f234d 0%, #07132c 100%);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-top: 2px solid #38bdf8;
+  box-shadow: 0 4px 0 rgba(2, 6, 23, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.ovr-pill {
+  border-radius: 2px;
+  border-left: 2px solid rgba(56, 189, 248, 0.35);
+}
+
+.chemistry-bonds-bar,
+.bond-tag,
+.draft-team-name-bar,
+.start-menu-card,
+.mode-card,
+.diff-card,
+.form-pill,
+.roster-player-card,
+.broadcast-card,
+.live-pitch-card,
+.match-recap-card,
+.run-summary-card,
+.run-award-card,
+.run-roster-wrap,
+.settings-modal-card,
+.prep-loc-card,
+.prep-pick-card,
+.prep-roulette-box,
+.prep-reward-box,
+.prep-xp-player-card,
+.current-stage-opp-box,
+.narration-history-box,
+.pen-shootout-card,
+.story-hub-card,
+.story-panel,
+.story-card,
+.story-matchday-card,
+.story-modal-card,
+.story-shop-card,
+.story-club-card,
+.story-rank-card,
+.tactics-modal-card {
+  border-radius: 3px !important;
+}
+
+.mode-card,
+.diff-card,
+.roster-player-card,
+.prep-loc-card,
+.prep-pick-card,
+.settings-modal-card,
+.run-summary-card,
+.story-matchday-card {
+  background-image:
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.022) 0 8px, transparent 8px 16px),
+    linear-gradient(180deg, rgba(16, 36, 78, 0.96) 0%, rgba(7, 16, 38, 0.98) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  border-top: 2px solid rgba(56, 189, 248, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 0 rgba(2, 6, 23, 0.72);
+}
+
+.mode-card:hover,
+.roster-player-card:hover,
+.prep-loc-card:hover,
+.prep-pick-card:hover {
+  border-color: var(--ie-gold);
+  border-top-color: var(--ie-gold);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 0 rgba(2, 6, 23, 0.8), 0 0 14px rgba(250, 204, 21, 0.22);
+}
+
+.live-pitch-card {
+  background:
+    repeating-linear-gradient(-45deg, rgba(56, 189, 248, 0.025) 0 8px, transparent 8px 16px),
+    linear-gradient(180deg, #0b1b3d 0%, #050d20 100%);
+  border: 1.5px solid #1d4ed8;
+  border-top: 3px solid #38bdf8;
+  box-shadow: 0 5px 0 rgba(2, 6, 23, 0.82), 0 10px 24px rgba(0, 0, 0, 0.55);
+}
+
+.live-pitch-card.poss-user {
+  border-color: #2563eb;
+  border-top-color: #4ade80;
+}
+
+.live-pitch-card.poss-opp {
+  border-color: #b91c1c;
+  border-top-color: #f87171;
+}
+
+.pitch-action-ticker {
+  border-radius: 2px;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.95), rgba(30, 58, 138, 0.85), rgba(15, 23, 42, 0.95));
+  border-bottom: 1.5px solid rgba(250, 204, 21, 0.45);
+  padding: 4px 16px;
+}
+
+/* 2. Placar estilo Inazuma Eleven SD (Broadcast Azul vs Vermelho + Raio) */
+.pitch-tv-scoreboard-bug {
+  top: 7px;
+  left: 8px;
+  gap: 0;
+  padding: 0;
+  border-radius: 3px;
+  background: transparent;
+  border: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+  backdrop-filter: none;
+  overflow: visible;
+}
+
+.pitch-tv-scoreboard-bug .tv-team {
+  padding: 4px 9px;
+  background: linear-gradient(180deg, #2563eb 0%, #1e3a8a 100%);
+  border: 1.5px solid #93c5fd;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.pitch-tv-scoreboard-bug .tv-team.is-user {
+  border-right: none;
+  border-radius: 3px 0 0 3px;
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 52%, #172554 100%);
+  color: #ffffff;
+}
+
+.pitch-tv-scoreboard-bug .tv-team.is-opp {
+  border-left: none;
+  border-radius: 0 3px 3px 0;
+  border-color: #fca5a5;
+  background: linear-gradient(180deg, #dc2626 0%, #b91c1c 52%, #7f1d1d 100%);
+  color: #ffffff;
+}
+
+.pitch-tv-scoreboard-bug .tv-score-box {
+  padding: 3px 8px;
+  border-radius: 0;
+  background: linear-gradient(180deg, #1e293b 0%, #020617 100%);
+  border-top: 2px solid #cbd5e1;
+  border-bottom: 2px solid #475569;
+  font-size: 0.86rem;
+  letter-spacing: 0.5px;
+  gap: 5px;
+}
+
+.pitch-tv-scoreboard-bug .tv-sep {
+  color: #facc15;
+  font-size: 0.72rem;
+  filter: drop-shadow(0 0 4px rgba(250, 204, 21, 0.85));
+}
+
+.pitch-tv-scoreboard-bug .tv-clock-pill {
+  margin-left: 5px;
+  padding: 3px 7px;
+  border-radius: 2px;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  background: linear-gradient(180deg, #facc15 0%, #d97706 100%);
+  border: none;
+  color: #0f172a;
+  font-weight: 900;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* 3. Campo 3D Estilo Estádio Inazuma Eleven SD */
+.live-tactical-pitch {
+  height: 272px;
+  border-radius: 3px;
+  border: 2px solid #1e40af;
+  border-top: 2px solid #60a5fa;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(125, 211, 252, 0.28) 0%, rgba(15, 45, 92, 0.65) 34%, #0b3a1c 100%);
+  perspective: 760px;
+  perspective-origin: 50% 40%;
+  box-shadow:
+    inset 0 18px 34px rgba(4, 12, 28, 0.72),
+    inset 0 -16px 28px rgba(0, 0, 0, 0.48),
+    0 8px 22px rgba(0, 0, 0, 0.52);
+}
+
+.pitch-3d-camera {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(24deg) scale(1.06);
+  transform-origin: 50% 62%;
+  pointer-events: none;
+}
+
+.pitch-world {
+  transform-style: preserve-3d;
+  pointer-events: auto;
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(254, 249, 195, 0.14) 0%, rgba(74, 222, 128, 0.09) 46%, rgba(0, 0, 0, 0.22) 100%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 28px,
+      transparent 28px,
+      transparent 56px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      #167a3a 0px,
+      #167a3a 42px,
+      #1d9247 42px,
+      #1d9247 84px
+    );
+}
+
+/* Gramado externo / pista do estádio ao redor das 4 linhas */
+.pitch-stadium-apron {
+  position: absolute;
+  inset: 0;
+  border: 14px solid rgba(7, 36, 18, 0.55);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Placas de publicidade / estádio nas laterais superior e inferior */
+.pitch-adboards-top,
+.pitch-adboards-bot {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  display: flex;
+  justify-content: space-around;
+  gap: 12px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pitch-adboards-top {
+  top: 1.6%;
+}
+
+.pitch-adboards-bot {
+  bottom: 1.6%;
+}
+
+.pitch-adboards-top span,
+.pitch-adboards-bot span {
+  flex: 1;
+  max-width: 18%;
+  text-align: center;
+  font-size: 0.42rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: rgba(248, 250, 252, 0.78);
+  background: linear-gradient(180deg, #1e3a8a 0%, #0f172a 100%);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-top: 2px solid #facc15;
+  padding: 2px 4px;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Bandeirinhas de escanteio nos 4 cantos do campo */
+.pitch-corner-flag {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #facc15;
+  border: 1.5px solid #dc2626;
+  box-shadow: 0 0 6px rgba(250, 204, 21, 0.75);
+  pointer-events: none;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+}
+
+.pitch-corner-flag.is-tl { left: 4.5%; top: 6%; }
+.pitch-corner-flag.is-tr { left: 95.5%; top: 6%; }
+.pitch-corner-flag.is-bl { left: 4.5%; top: 94%; }
+.pitch-corner-flag.is-br { left: 95.5%; top: 94%; }
+
+.pitch-field-outline {
+  border: 2.5px solid rgba(255, 255, 255, 0.86);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.16), 0 0 4px rgba(0, 0, 0, 0.45);
+}
+
+.pitch-line-mid,
+.pitch-center-circle,
+.pitch-box-left,
+.pitch-box-right,
+.pitch-small-box-left,
+.pitch-small-box-right,
+.pitch-arc-left,
+.pitch-arc-right {
+  border-color: rgba(255, 255, 255, 0.8);
+}
+
+.pitch-goal-left,
+.pitch-goal-right {
+  filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.55));
+}
+
+/* Barras laterais de aura/energia (azul usuário vs vermelho adversário) */
+.pitch-side-aura {
+  position: absolute;
+  top: 44px;
+  bottom: 10px;
+  width: 6px;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0.82;
+}
+
+.pitch-side-aura.is-left {
+  left: 3px;
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.15) 0%, #3b82f6 35%, #38bdf8 65%, rgba(56, 189, 248, 0.15) 100%);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+  border-radius: 2px;
+}
+
+.pitch-side-aura.is-right {
+  right: 3px;
+  background: linear-gradient(180deg, rgba(248, 113, 113, 0.15) 0%, #ef4444 35%, #f97316 65%, rgba(248, 113, 113, 0.15) 100%);
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.75);
+  border-radius: 2px;
+}
+
+/* Tokens dos jogadores em pé no campo 3D + sombra projetada no gramado */
+.pitch-player-token {
+  transform-style: preserve-3d;
+  transform-origin: 50% 82%;
+  transform: translate(-50%, -64%) rotateX(-24deg);
+}
+
+.pitch-player-token::before {
+  content: "";
+  position: absolute;
+  left: 52%;
+  top: 76%;
+  width: 28px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.24) 55%, transparent 78%);
+  transform: translate(-50%, -50%) rotateX(24deg) skewX(-22deg);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.pitch-player-token.has-ball {
+  transform: translate(-50%, -66%) rotateX(-24deg) scale(1.16);
+}
+
+.pitch-player-token.is-challenger {
+  transform: translate(-50%, -65%) rotateX(-24deg) scale(1.08);
+}
+
+.pitch-player-token.is-dashing {
+  transform: translate(-50%, -66%) rotateX(-24deg) scale(1.24);
+}
+
+.pitch-player-token.is-receiving-dash {
+  transform: translate(-50%, -65%) rotateX(-24deg) scale(1.16);
+}
+
+.pitch-player-token.side-user .pitch-token-avatar {
+  border: 2.5px solid #3b82f6;
+  box-shadow: 0 0 0 1.5px #ffffff, 0 4px 8px rgba(0, 0, 0, 0.65);
+}
+
+.pitch-player-token.side-opp .pitch-token-avatar {
+  border: 2.5px solid #ef4444;
+  box-shadow: 0 0 0 1.5px #ffffff, 0 4px 8px rgba(0, 0, 0, 0.65);
+}
+
+.pitch-player-token.has-ball .pitch-token-avatar {
+  border-color: #facc15;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 14px rgba(250, 204, 21, 0.95), 0 0 24px rgba(239, 68, 68, 0.55);
+}
+
+.pitch-ball-dot {
+  transform-style: preserve-3d;
+}
+
+.pitch-ball-svg,
+.pitch-ball-spin-svg {
+  transform: rotateX(-24deg);
+}
+
+@media (min-width: 900px) {
+  .live-tactical-pitch {
+    height: 336px;
+  }
+}
+
+@media (max-width: 640px) {
+  .live-tactical-pitch {
+    height: 224px;
+    perspective: 620px;
+  }
+  .pitch-tv-scoreboard-bug .tv-team {
+    padding: 3px 6px;
+  }
+  .pitch-tv-scoreboard-bug .tv-score-box {
+    padding: 2px 6px;
+    font-size: 0.78rem;
+  }
+  .pitch-player-token::before {
+    width: 22px;
+    height: 9px;
+  }
+}
