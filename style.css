@@ -17935,7 +17935,15 @@ body.phase-menu .screen-card,
 .story-shop-card,
 .story-club-card,
 .story-rank-card,
-.tactics-modal-card {
+.tactics-modal-card,
+.pitch-possession-bar,
+.pitch-stat-pill,
+.match-finish-bar,
+.prep-banner-notice,
+.story-tab-btn,
+.story-bench-card,
+.story-res-card,
+.story-award-card {
   border-radius: 3px !important;
 }
 
@@ -17985,10 +17993,9 @@ body.phase-menu .screen-card,
 
 .pitch-action-ticker {
   border-radius: 2px;
-  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
   background: linear-gradient(90deg, rgba(15, 23, 42, 0.95), rgba(30, 58, 138, 0.85), rgba(15, 23, 42, 0.95));
   border-bottom: 1.5px solid rgba(250, 204, 21, 0.45);
-  padding: 4px 16px;
+  padding: 4px 12px;
 }
 
 /* 2. Placar estilo Inazuma Eleven SD (Broadcast Azul vs Vermelho + Raio) */
@@ -18047,11 +18054,10 @@ body.phase-menu .screen-card,
 
 .pitch-tv-scoreboard-bug .tv-clock-pill {
   margin-left: 5px;
-  padding: 3px 7px;
+  padding: 3px 8px;
   border-radius: 2px;
-  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
   background: linear-gradient(180deg, #facc15 0%, #d97706 100%);
-  border: none;
+  border: 1px solid #fef08a;
   color: #0f172a;
   font-weight: 900;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
@@ -18189,14 +18195,20 @@ body.phase-menu .screen-card,
 
 .pitch-goal-left,
 .pitch-goal-right {
+  --goal-h: 28px;
   z-index: 8;
-  width: 3.7%;
+  width: 4.2%;
   transform-style: preserve-3d;
-  filter: none;
+  filter: none !important;
 }
 
-.pitch-goal-left { left: 0.8%; }
-.pitch-goal-right { right: 0.8%; }
+.pitch-goal-left { left: 0.3%; }
+.pitch-goal-right { right: 0.3%; }
+
+.pitch-goal-left.goal-flash,
+.pitch-goal-right.goal-flash {
+  filter: none !important;
+}
 
 .goal-3d-wrap {
   position: relative;
@@ -18208,7 +18220,7 @@ body.phase-menu .screen-card,
 .goal-3d-shadow {
   position: absolute;
   inset: 0;
-  background: rgba(0, 12, 5, 0.48);
+  background: rgba(0, 12, 5, 0.52);
   transform: translateZ(0.5px);
 }
 
@@ -18217,36 +18229,25 @@ body.phase-menu .screen-card,
 .goal-3d-side-top,
 .goal-3d-side-bot {
   position: absolute;
-  background-color: rgba(255, 255, 255, 0.08);
+  background-color: rgba(255, 255, 255, 0.12);
   background-image:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.52) 0 1px, transparent 1px 6px),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.52) 0 1px, transparent 1px 6px);
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.68) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.68) 0 1px, transparent 1px 6px);
   box-sizing: border-box;
+  border: 1px solid rgba(203, 213, 225, 0.85);
 }
 
-/* Rede superior (teto do gol a Z = 22px) + Travessão branco na boca do gol */
+/* Rede superior (teto do gol a Z = var(--goal-h)) */
 .goal-3d-roof {
   inset: 0;
-  transform: translateZ(22px);
-  border: 1.5px solid rgba(203, 213, 225, 0.85);
+  transform: translateZ(var(--goal-h));
 }
 
-.goal-3d-wrap.side-left .goal-3d-roof {
-  border-right: 4px solid #ffffff;
-  box-shadow: 2px 0 6px rgba(0, 0, 0, 0.45);
-}
-
-.goal-3d-wrap.side-right .goal-3d-roof {
-  border-left: 4px solid #ffffff;
-  box-shadow: -2px 0 6px rgba(0, 0, 0, 0.45);
-}
-
-/* Rede traseira em pé (Z = 0 até Z = 22px) */
+/* Rede traseira em pé (Z = 0 até Z = var(--goal-h)) */
 .goal-3d-back {
   top: 0;
   bottom: 0;
-  width: 22px;
-  border: 1.5px solid rgba(148, 163, 184, 0.85);
+  width: var(--goal-h);
 }
 
 .goal-3d-wrap.side-left .goal-3d-back {
@@ -18261,42 +18262,103 @@ body.phase-menu .screen-card,
   transform: rotateY(90deg);
 }
 
-/* Rede lateral superior + Poste superior em pé */
+/* Rede lateral superior em pé */
 .goal-3d-side-top {
   left: 0;
   right: 0;
   top: 0;
-  height: 22px;
+  height: var(--goal-h);
   transform-origin: 50% 0;
   transform: rotateX(90deg);
-  border: 1.5px solid rgba(203, 213, 225, 0.8);
 }
 
-/* Rede lateral inferior + Poste inferior em pé */
+/* Rede lateral inferior em pé */
 .goal-3d-side-bot {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 22px;
+  height: var(--goal-h);
   transform-origin: 50% 100%;
   transform: rotateX(-90deg);
-  border: 1.5px solid rgba(203, 213, 225, 0.8);
 }
 
-/* Postes frontais grossos na linha de fundo (Z = 0 até Z = 22px) */
-.goal-3d-wrap.side-left .goal-3d-side-top,
-.goal-3d-wrap.side-left .goal-3d-side-bot {
-  border-right: 4px solid #ffffff;
+/* Postes metálicos verticais na linha de fundo (Z = 0 até Z = var(--goal-h)) */
+.goal-3d-post-top,
+.goal-3d-post-bot {
+  position: absolute;
+  width: 5px;
+  height: var(--goal-h);
+  background: linear-gradient(90deg, #cbd5e1 0%, #ffffff 42%, #f8fafc 68%, #64748b 100%);
+  border: 1px solid #334155;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.55);
+  box-sizing: border-box;
 }
 
-.goal-3d-wrap.side-right .goal-3d-side-top,
-.goal-3d-wrap.side-right .goal-3d-side-bot {
-  border-left: 4px solid #ffffff;
+.goal-3d-post-top {
+  top: 0;
+  transform-origin: 50% 0;
+  transform: rotateX(90deg);
+}
+
+.goal-3d-post-bot {
+  bottom: 0;
+  transform-origin: 50% 100%;
+  transform: rotateX(-90deg);
+}
+
+.goal-3d-wrap.side-left .goal-3d-post-top,
+.goal-3d-wrap.side-left .goal-3d-post-bot {
+  right: -2px;
+}
+
+.goal-3d-wrap.side-right .goal-3d-post-top,
+.goal-3d-wrap.side-right .goal-3d-post-bot {
+  left: -2px;
+}
+
+/* Travessão metálico elevado (Z = var(--goal-h)) */
+.goal-3d-crossbar {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 5px;
+  transform: translateZ(var(--goal-h));
+  background: linear-gradient(90deg, #cbd5e1 0%, #ffffff 40%, #f8fafc 68%, #64748b 100%);
+  border: 1px solid #334155;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.5);
+  box-sizing: border-box;
+}
+
+.goal-3d-wrap.side-left .goal-3d-crossbar {
+  right: -2px;
+}
+
+.goal-3d-wrap.side-right .goal-3d-crossbar {
+  left: -2px;
+}
+
+/* Flash dourado de gol preservando o 3D (sem filter no container) */
+.pitch-goal-left.goal-flash .goal-3d-crossbar,
+.pitch-goal-right.goal-flash .goal-3d-crossbar,
+.pitch-goal-left.goal-flash .goal-3d-post-top,
+.pitch-goal-right.goal-flash .goal-3d-post-top,
+.pitch-goal-left.goal-flash .goal-3d-post-bot,
+.pitch-goal-right.goal-flash .goal-3d-post-bot {
+  background: #fef08a;
+  border-color: #f59e0b;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.95), 0 0 24px rgba(250, 204, 21, 0.7);
+}
+
+.pitch-goal-left.goal-flash .goal-net-mesh,
+.pitch-goal-right.goal-flash .goal-net-mesh {
+  background-color: rgba(254, 240, 138, 0.35) !important;
+  border-color: #fef08a !important;
 }
 
 .pitch-pass-svg {
   z-index: 7;
   overflow: visible;
+  transform: translateZ(1.5px);
 }
 
 /* Barras laterais de aura/energia (azul usuário vs vermelho adversário) */
@@ -18327,38 +18389,42 @@ body.phase-menu .screen-card,
 /* Tokens dos jogadores em pé no campo 3D + sombra projetada no gramado */
 .pitch-player-token {
   transform-style: preserve-3d;
-  transform-origin: 50% 82%;
-  transform: translate(-50%, -64%) rotateX(-24deg);
+  transform-origin: 50% 100%;
+  transform: translate(-50%, -88%) translateZ(2px) rotateX(-24deg);
 }
 
 .pitch-player-token::before {
   content: "";
   position: absolute;
   left: 52%;
-  top: 76%;
+  top: 100%;
   width: 28px;
   height: 12px;
   border-radius: 50%;
   background: radial-gradient(ellipse, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.24) 55%, transparent 78%);
-  transform: translate(-50%, -50%) rotateX(24deg) skewX(-22deg);
+  transform: translate(-50%, -50%) translateZ(-1.5px) rotateX(24deg) skewX(-22deg);
   pointer-events: none;
   z-index: -1;
 }
 
 .pitch-player-token.has-ball {
-  transform: translate(-50%, -66%) rotateX(-24deg) scale(1.16);
+  transform: translate(-50%, -88%) translateZ(2px) rotateX(-24deg) scale(1.16);
 }
 
 .pitch-player-token.is-challenger {
-  transform: translate(-50%, -65%) rotateX(-24deg) scale(1.08);
+  transform: translate(-50%, -88%) translateZ(2px) rotateX(-24deg) scale(1.08);
 }
 
 .pitch-player-token.is-dashing {
-  transform: translate(-50%, -66%) rotateX(-24deg) scale(1.24);
+  transform: translate(-50%, -88%) translateZ(2px) rotateX(-24deg) scale(1.24);
 }
 
 .pitch-player-token.is-receiving-dash {
-  transform: translate(-50%, -65%) rotateX(-24deg) scale(1.16);
+  transform: translate(-50%, -88%) translateZ(2px) rotateX(-24deg) scale(1.16);
+}
+
+.pitch-player-token.is-jumping {
+  transform: translate(-50%, -88%) translateZ(2px) rotateX(-24deg) scale(var(--jump-scale, 1.18)) !important;
 }
 
 .pitch-player-token.side-user .pitch-token-avatar {
@@ -18396,6 +18462,11 @@ body.phase-menu .screen-card,
 
 .pitch-ball-dot {
   transform-style: preserve-3d;
+  transform-origin: 50% 100%;
+}
+
+.pitch-ball-shadow {
+  z-index: 6;
 }
 
 @media (min-width: 900px) {
@@ -18419,6 +18490,10 @@ body.phase-menu .screen-card,
   .pitch-player-token::before {
     width: 22px;
     height: 9px;
+  }
+  .pitch-goal-left,
+  .pitch-goal-right {
+    --goal-h: 20px;
   }
   .pitch-token-name {
     font-size: 0.49rem;

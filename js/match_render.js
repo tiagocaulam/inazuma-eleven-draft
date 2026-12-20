@@ -3211,7 +3211,7 @@ function renderPitchDOMFrame(pitch, st, now) {
   if (ballEl) {
     ballEl.style.left = `${visBallX.toFixed(2)}%`;
     ballEl.style.top = `${liftedY.toFixed(2)}%`;
-    ballEl.style.transform = `${ballTransform} rotateX(-24deg)`;
+    ballEl.style.transform = `${ballTransform} translateZ(3px) rotateX(-24deg)`;
     ballEl.style.zIndex = ballZVis > 0.45 ? "16" : "9";
 
     const specialShotFlame = Boolean(betaOn && isShotBall && pitch.ballFlight?.isSpecial);

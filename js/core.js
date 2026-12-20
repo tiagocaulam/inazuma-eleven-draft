@@ -95,6 +95,9 @@ function buildGoalTopDownSVG(side = "left") {
       <div class="goal-3d-side-top goal-net-mesh"></div>
       <div class="goal-3d-side-bot goal-net-mesh"></div>
       <div class="goal-3d-roof goal-net-mesh"></div>
+      <div class="goal-3d-post-top"></div>
+      <div class="goal-3d-post-bot"></div>
+      <div class="goal-3d-crossbar"></div>
     </div>
   `;
 }
