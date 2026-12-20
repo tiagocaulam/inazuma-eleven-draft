@@ -3091,7 +3091,7 @@ function renderPitchDOMFrame(pitch, st, now) {
     }
   }
 
-  const BETA_BALL_LIFT_MULT = 7.6;
+  const BETA_BALL_LIFT_MULT = 9.2;
   let ballScale = 1;
   let ballTransform = "translate(-50%, -50%)";
   let ballSvgSpinDeg = null;
@@ -3211,7 +3211,7 @@ function renderPitchDOMFrame(pitch, st, now) {
   if (ballEl) {
     ballEl.style.left = `${visBallX.toFixed(2)}%`;
     ballEl.style.top = `${liftedY.toFixed(2)}%`;
-    ballEl.style.transform = ballTransform;
+    ballEl.style.transform = `${ballTransform} rotateX(-24deg)`;
     ballEl.style.zIndex = ballZVis > 0.45 ? "16" : "9";
 
     const specialShotFlame = Boolean(betaOn && isShotBall && pitch.ballFlight?.isSpecial);
