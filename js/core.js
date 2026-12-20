@@ -41,7 +41,7 @@ function ffLogoIconHTML(extraCls = "") {
 }
 
 function buildMiniBallSVG(cls = "mini-ball-svg") {
-  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="#f8fafc" stroke="#0f172a" stroke-width="1.8"/><polygon points="12,7.2 15.8,10 14.3,14.5 9.7,14.5 8.2,10" fill="#0f172a"/><line x1="12" y1="7.2" x2="12" y2="2" stroke="#0f172a" stroke-width="1.4"/><line x1="15.8" y1="10" x2="21.2" y2="8.2" stroke="#0f172a" stroke-width="1.4"/><line x1="8.2" y1="10" x2="2.8" y2="8.2" stroke="#0f172a" stroke-width="1.4"/><line x1="14.3" y1="14.5" x2="18.2" y2="20" stroke="#0f172a" stroke-width="1.4"/><line x1="9.7" y1="14.5" x2="5.8" y2="20" stroke="#0f172a" stroke-width="1.4"/></svg>`;
+  return `<svg class="${cls}" viewBox="0 0 28 28" aria-hidden="true"><defs><radialGradient id="ieBall3d" cx="34%" cy="28%" r="72%"><stop offset="0%" stop-color="#ffffff"/><stop offset="48%" stop-color="#f1f5f9"/><stop offset="80%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#64748b"/></radialGradient></defs><circle cx="14" cy="14" r="12.2" fill="url(#ieBall3d)" stroke="#0f172a" stroke-width="1.8"/><polygon points="14,8.6 18.6,12 16.8,17.4 11.2,17.4 9.4,12" fill="#0f172a"/><path d="M14 8.6 L14 2.2 M18.6 12 L24.8 9.6 M9.4 12 L3.2 9.6 M16.8 17.4 L21.4 23.8 M11.2 17.4 L6.6 23.8" stroke="#0f172a" stroke-width="1.4" stroke-linecap="round"/><ellipse cx="9.6" cy="8.2" rx="3.4" ry="1.9" transform="rotate(-28 9.6 8.2)" fill="rgba(255,255,255,0.72)"/></svg>`;
 }
 
 function buildClipboardIconSVG(cls = "tactics-clip-svg") {

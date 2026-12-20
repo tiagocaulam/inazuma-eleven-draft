@@ -3886,6 +3886,45 @@ function stepContinuousPhysics(st, pitch, dt) {
   steerNodes(pitch.userNodes);
   steerNodes(pitch.oppNodes);
 
+  // Colisão posicional suave entre jogadores para evitar sobreposição visual no campo
+  const activeColNodes = [...pitch.userNodes, ...pitch.oppNodes].filter(
+    (n) => !n.sentOff && n.uid !== pitch.dashFx?.uid
+  );
+  for (let i = 0; i < activeColNodes.length; i++) {
+    const a = activeColNodes[i];
+    for (let j = i + 1; j < activeColNodes.length; j++) {
+      const b = activeColNodes[j];
+      const isDuelPair =
+        (a.uid === pitch.carrierUid && b.uid === pitch.challengerUid) ||
+        (b.uid === pitch.carrierUid && a.uid === pitch.challengerUid);
+      const rxMin = isDuelPair ? 3.6 : 4.8;
+      const ryMin = isDuelPair ? 5.6 : 7.6;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const nx = dx / rxMin;
+      const ny = dy / ryMin;
+      const d = Math.hypot(nx, ny);
+      if (d > 0.001 && d < 1) {
+        const ov = (1 - d) * 0.55;
+        let wa = 0.5;
+        let wb = 0.5;
+        if (a.role === "GK" || a.uid === pitch.carrierUid) {
+          wa = 0.2;
+          wb = 0.8;
+        } else if (b.role === "GK" || b.uid === pitch.carrierUid) {
+          wa = 0.8;
+          wb = 0.2;
+        }
+        const pushX = (nx / d) * ov * rxMin;
+        const pushY = (ny / d) * ov * ryMin;
+        a.x = Math.max(a.role === "GK" ? 4 : 8, Math.min(a.role === "GK" ? 96 : 92, a.x - pushX * wa));
+        a.y = Math.max(9, Math.min(91, a.y - pushY * wa));
+        b.x = Math.max(b.role === "GK" ? 4 : 8, Math.min(b.role === "GK" ? 96 : 92, b.x + pushX * wb));
+        b.y = Math.max(9, Math.min(91, b.y + pushY * wb));
+      }
+    }
+  }
+
   const attIsUser = pitch.ballSide === "user";
   const attNodes = attIsUser ? pitch.userNodes : pitch.oppNodes;
   const defNodes = attIsUser ? pitch.oppNodes : pitch.userNodes;
@@ -3927,8 +3966,8 @@ function stepContinuousPhysics(st, pitch, dt) {
     carrier.decisionTimer -= dt;
 
     const weave = Math.sin(pitch.simTime * 8.5) * 0.42;
-    const footX = carrier.x + (attIsUser ? 1.8 : -1.8);
-    const footY = carrier.y + 0.9 + weave;
+    const footX = carrier.x + (attIsUser ? 2.6 : -2.6);
+    const footY = carrier.y + 1.3 + weave;
     // Domínio suave sem teleporte: puxa a bola naturalmente do ponto de contato até o pé de condução
     if (!pitch.ballFlight) {
       const betaSoft = true;
