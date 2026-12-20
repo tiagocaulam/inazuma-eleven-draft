@@ -18551,8 +18551,8 @@ body.phase-menu .screen-card,
 }
 
 .pitch-ball-dot {
-  width: 21px;
-  height: 21px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   transform-style: flat;
   transform-origin: 50% 50%;
@@ -18562,6 +18562,14 @@ body.phase-menu .screen-card,
 
 .pitch-ball-dot.is-elem-flame {
   filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.85)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)) !important;
+}
+
+.pitch-ball-dot.is-elem-flame .pitch-ball-svg {
+  opacity: 0.48;
+}
+
+.pitch-ball-dot.is-elem-flame .pitch-ball-3d-shade {
+  opacity: 0.35;
 }
 
 .pitch-ball-svg {
@@ -18650,7 +18658,7 @@ body.phase-menu .screen-card,
     padding: 0 3px;
   }
   .pitch-ball-dot {
-    width: 19px;
-    height: 19px;
+    width: 14px;
+    height: 14px;
   }
 }
