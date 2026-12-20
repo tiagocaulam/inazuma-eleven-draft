@@ -3082,7 +3082,7 @@ function renderPitchDOMFrame(pitch, st, now) {
       if (typeof gb.y === "number") {
         goalBurstEl.style.top = `${mapPitchY(pitch, gb.y).toFixed(1)}%`;
       }
-      goalBurstEl.style.transform = `translate(-15%, -50%) scaleX(${dirScaleX}) scale(${scale.toFixed(3)})`;
+      goalBurstEl.style.transform = `translate(-15%, -50%) translateZ(14px) rotateX(-24deg) scaleX(${dirScaleX}) scale(${scale.toFixed(3)})`;
       goalBurstEl.style.opacity = opacity.toFixed(3);
     } else {
       pitch.goalBurstFx = null;
@@ -3093,7 +3093,7 @@ function renderPitchDOMFrame(pitch, st, now) {
 
   const BETA_BALL_LIFT_MULT = 9.2;
   let ballScale = 1;
-  let ballTransform = "translate(-50%, -50%)";
+  let ballLocalTransform = "";
   let ballSvgSpinDeg = null;
   let isShotBall = false;
   if (pitch.ballMode === "CARRIED" && !pitch.ballFlight) {
@@ -3104,7 +3104,7 @@ function renderPitchDOMFrame(pitch, st, now) {
         pitch.ballVz = 0;
       }
       const carryScale = zCushion > 0.008 ? 1 + zCushion * 0.24 : 1;
-      ballTransform = carryScale !== 1 ? `translate(-50%, -50%) scale(${carryScale.toFixed(2)})` : "translate(-50%, -50%)";
+      ballLocalTransform = carryScale !== 1 ? `scale(${carryScale.toFixed(2)})` : "";
       ballSvgSpinDeg = null;
     } else {
       pitch.ballZ = 0;
@@ -3135,11 +3135,11 @@ function renderPitchDOMFrame(pitch, st, now) {
       const flightIntensity = f.linear ? 0.65 + 0.35 * Math.sin(t * Math.PI) : Math.sin(t * Math.PI);
       const stretch = 1.0 + flightIntensity * 0.72;
       const squash = Math.max(0.62, 1.0 - flightIntensity * 0.32);
-      ballTransform = `translate(-50%, -50%) rotate(${angleDeg.toFixed(1)}deg) scale(${stretch.toFixed(2)}, ${squash.toFixed(2)})`;
+      ballLocalTransform = `rotate(${angleDeg.toFixed(1)}deg) scale(${stretch.toFixed(2)}, ${squash.toFixed(2)})`;
       ballSvgSpinDeg = null;
     } else {
       ballScale = betaOn ? 1 + (pitch.ballZ || 0) * 0.24 + Math.sin(t * Math.PI) * 0.06 : 1 + Math.sin(t * Math.PI) * 0.26;
-      ballTransform = `translate(-50%, -50%) scale(${ballScale.toFixed(2)})`;
+      ballLocalTransform = `scale(${ballScale.toFixed(2)})`;
       ballSvgSpinDeg = null;
     }
     if (pitch.passTrail) {
@@ -3163,7 +3163,7 @@ function renderPitchDOMFrame(pitch, st, now) {
       : zHeight > 0.01
       ? 1 + zHeight * 0.24
       : 1 + Math.sin(pitch.passState.progress * Math.PI) * 0.04;
-    ballTransform = `translate(-50%, -50%) scale(${ballScale.toFixed(2)})`;
+    ballLocalTransform = `scale(${ballScale.toFixed(2)})`;
     ballSvgSpinDeg = null;
     if (pitch.passTrail) {
       pitch.passTrail.curX = pitch.ballX;
@@ -3176,10 +3176,10 @@ function renderPitchDOMFrame(pitch, st, now) {
     if (betaOn) {
       const zLoose = Math.max(0, Number(pitch.ballZ) || 0);
       ballScale = 1 + zLoose * 0.24;
-      ballTransform = `translate(-50%, -50%) scale(${ballScale.toFixed(2)})`;
+      ballLocalTransform = `scale(${ballScale.toFixed(2)})`;
       ballSvgSpinDeg = null;
     } else {
-      ballTransform = "translate(-50%, -50%)";
+      ballLocalTransform = "";
       ballSvgSpinDeg = null;
     }
   } else if (pitch.holdBallPos && !pitch.carrierUid) {
@@ -3199,10 +3199,12 @@ function renderPitchDOMFrame(pitch, st, now) {
       const shScale = Math.max(0.48, 1 - ballZVis * 0.28);
       const shAlpha = Math.max(0.22, 0.72 - ballZVis * 0.28);
       ballShadowEl.style.opacity = shAlpha.toFixed(2);
-      ballShadowEl.style.transform = `translate(-50%, -50%) scale(${shScale.toFixed(2)})`;
+      ballShadowEl.style.transform = `translate(-50%, -50%) translateZ(1px) scale(${shScale.toFixed(2)})`;
       ballShadowEl.style.filter = `blur(${(0.6 + ballZVis * 1.4).toFixed(1)}px)`;
     } else {
-      ballShadowEl.style.opacity = "0";
+      ballShadowEl.style.opacity = isShotBall ? "0.48" : "0.52";
+      ballShadowEl.style.transform = `translate(-50%, -50%) translateZ(1px) scale(${isShotBall ? "0.82" : "0.95"})`;
+      ballShadowEl.style.filter = isShotBall ? "blur(1.2px)" : "blur(0.4px)";
     }
   }
 
@@ -3211,7 +3213,10 @@ function renderPitchDOMFrame(pitch, st, now) {
   if (ballEl) {
     ballEl.style.left = `${visBallX.toFixed(2)}%`;
     ballEl.style.top = `${liftedY.toFixed(2)}%`;
-    ballEl.style.transform = `${ballTransform} translateZ(3px) rotateX(-24deg)`;
+    const ballZPx = isShotBall
+      ? 11 + (pitch.ballFlight ? Math.sin(Math.min(1, Math.max(0, (now - pitch.ballFlight.start) / pitch.ballFlight.duration)) * Math.PI) : 0.5) * 14
+      : 8 + ballZVis * 16;
+    ballEl.style.transform = `translate(-50%, -50%) translateZ(${ballZPx.toFixed(1)}px) rotateX(-24deg)${ballLocalTransform ? " " + ballLocalTransform : ""}`;
     ballEl.style.zIndex = ballZVis > 0.45 ? "16" : "9";
 
     const specialShotFlame = Boolean(betaOn && isShotBall && pitch.ballFlight?.isSpecial);
@@ -3237,6 +3242,7 @@ function renderPitchDOMFrame(pitch, st, now) {
 
   const lineGlow = document.getElementById("pitch-pass-glow");
   const lineMain = document.getElementById("pitch-pass-line");
+  const lineShadow = document.getElementById("pitch-pass-shadow-line");
   if (lineGlow && lineMain) {
     const tr = pitch.passTrail;
     if (tr && now < tr.fadeUntil) {
@@ -3328,10 +3334,30 @@ function renderPitchDOMFrame(pitch, st, now) {
         (isShotBall || tr.isShot || (tr.isDash && tr.waypoints)) ? "" : (betaOn && tr.isAerial) ? "3.4 2.2" : "2.2 1.6"
       );
       lineMain.style.opacity = (0.94 * remain).toFixed(2);
+
+      if (lineShadow) {
+        const groundEndY = Number.isFinite(rawEndY) ? mapPitchY(pitch, rawEndY) : fromY;
+        let groundPathD = "";
+        if (Number.isFinite(tr.ctrlX) && Number.isFinite(tr.ctrlY)) {
+          const u = Number.isFinite(tr.u) ? Math.max(0.02, Math.min(1, tr.u)) : 1;
+          const rawSubCx = rawFromX + (tr.ctrlX - rawFromX) * u;
+          const rawSubCy = rawFromY + (tr.ctrlY - rawFromY) * u;
+          const subCx = mapPitchX(pitch, rawSubCx);
+          const subCy = mapPitchY(pitch, rawSubCy);
+          groundPathD = `M ${fromX.toFixed(1)} ${fromY.toFixed(1)} Q ${subCx.toFixed(1)} ${subCy.toFixed(1)} ${endX.toFixed(1)} ${groundEndY.toFixed(1)}`;
+        } else {
+          groundPathD = `M ${fromX.toFixed(1)} ${fromY.toFixed(1)} L ${endX.toFixed(1)} ${groundEndY.toFixed(1)}`;
+        }
+        lineShadow.setAttribute("d", groundPathD);
+        lineShadow.style.opacity = (0.52 * remain).toFixed(2);
+      }
     } else {
       pitch.passTrail = null;
       lineGlow.style.opacity = "0";
       lineMain.style.opacity = "0";
+      if (lineShadow) {
+        lineShadow.style.opacity = "0";
+      }
     }
   }
   if (typeof document !== "undefined" && typeof document.querySelector === "function") {

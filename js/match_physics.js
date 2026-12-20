@@ -139,6 +139,9 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
           <div class="pitch-goal-left" id="pitch-goal-left">${buildGoalTopDownSVG("left")}</div>
           <div class="pitch-goal-right" id="pitch-goal-right">${buildGoalTopDownSVG("right")}</div>
 
+          <svg class="pitch-pass-shadow-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path id="pitch-pass-shadow-line" d="M50 50" fill="none" stroke="rgba(2,6,23,0.46)" stroke-width="1.5" stroke-dasharray="2.2 1.8" stroke-linecap="round" style="opacity:0;" />
+          </svg>
           <svg class="pitch-pass-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
             <path id="pitch-pass-glow" d="M50 50" fill="none" stroke="#facc15" stroke-width="2.2" stroke-linecap="round" style="opacity:0;" />
             <path id="pitch-pass-line" d="M50 50" fill="none" stroke="#facc15" stroke-width="0.9" stroke-dasharray="2.5 1.8" stroke-linecap="round" style="opacity:0;" />

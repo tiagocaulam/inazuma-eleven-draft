@@ -18355,10 +18355,21 @@ body.phase-menu .screen-card,
   border-color: #fef08a !important;
 }
 
+.pitch-pass-shadow-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+  overflow: visible;
+  transform: translateZ(1.2px);
+}
+
 .pitch-pass-svg {
   z-index: 7;
   overflow: visible;
-  transform: translateZ(1.5px);
+  transform: translateZ(8px);
 }
 
 /* Barras laterais de aura/energia (azul usuário vs vermelho adversário) */
@@ -18390,41 +18401,41 @@ body.phase-menu .screen-card,
 .pitch-player-token {
   transform-style: preserve-3d;
   transform-origin: 50% 100%;
-  transform: translate(-50%, -88%) translateZ(2px) rotateX(-24deg);
+  transform: translate(-50%, -86%) translateZ(7px) rotateX(-24deg);
 }
 
 .pitch-player-token::before {
   content: "";
   position: absolute;
-  left: 52%;
-  top: 100%;
+  left: 50%;
+  top: 82%;
   width: 28px;
   height: 12px;
   border-radius: 50%;
   background: radial-gradient(ellipse, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.24) 55%, transparent 78%);
-  transform: translate(-50%, -50%) translateZ(-1.5px) rotateX(24deg) skewX(-22deg);
+  transform: translate(-50%, -50%) translateZ(-6px) rotateX(24deg) skewX(-18deg);
   pointer-events: none;
   z-index: -1;
 }
 
 .pitch-player-token.has-ball {
-  transform: translate(-50%, -88%) translateZ(2px) rotateX(-24deg) scale(1.16);
+  transform: translate(-50%, -86%) translateZ(7px) rotateX(-24deg) scale(1.16);
 }
 
 .pitch-player-token.is-challenger {
-  transform: translate(-50%, -88%) translateZ(2px) rotateX(-24deg) scale(1.08);
+  transform: translate(-50%, -86%) translateZ(7px) rotateX(-24deg) scale(1.08);
 }
 
 .pitch-player-token.is-dashing {
-  transform: translate(-50%, -88%) translateZ(2px) rotateX(-24deg) scale(1.24);
+  transform: translate(-50%, -86%) translateZ(7px) rotateX(-24deg) scale(1.24);
 }
 
 .pitch-player-token.is-receiving-dash {
-  transform: translate(-50%, -88%) translateZ(2px) rotateX(-24deg) scale(1.16);
+  transform: translate(-50%, -86%) translateZ(7px) rotateX(-24deg) scale(1.16);
 }
 
 .pitch-player-token.is-jumping {
-  transform: translate(-50%, -88%) translateZ(2px) rotateX(-24deg) scale(var(--jump-scale, 1.18)) !important;
+  transform: translate(-50%, -86%) translateZ(7px) rotateX(-24deg) scale(var(--jump-scale, 1.18)) !important;
 }
 
 .pitch-player-token.side-user .pitch-token-avatar {
@@ -18461,8 +18472,17 @@ body.phase-menu .screen-card,
 }
 
 .pitch-ball-dot {
-  transform-style: preserve-3d;
-  transform-origin: 50% 100%;
+  transform-style: flat;
+  transform-origin: 50% 50%;
+}
+
+.pitch-shockwave,
+.pitch-save-ring {
+  transform: translate(-50%, -50%) translateZ(4px);
+}
+
+.pitch-goal-burst {
+  transform-origin: 20% 50%;
 }
 
 .pitch-ball-shadow {
