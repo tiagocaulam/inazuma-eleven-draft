@@ -18091,7 +18091,7 @@ body.phase-menu .screen-card,
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
-  transform: rotateX(24deg) scale(1.06);
+  transform: rotateX(22deg) scale(1.05);
   transform-origin: 50% 62%;
   pointer-events: none;
 }
@@ -18100,20 +18100,20 @@ body.phase-menu .screen-card,
   transform-style: preserve-3d;
   pointer-events: auto;
   background:
-    radial-gradient(ellipse at 50% 46%, rgba(254, 249, 195, 0.14) 0%, rgba(74, 222, 128, 0.09) 46%, rgba(0, 0, 0, 0.22) 100%),
+    radial-gradient(ellipse at 50% 46%, rgba(254, 249, 195, 0.1) 0%, rgba(74, 222, 128, 0.06) 46%, rgba(0, 0, 0, 0.22) 100%),
     repeating-linear-gradient(
       0deg,
-      rgba(255, 255, 255, 0.018) 0px,
-      rgba(255, 255, 255, 0.018) 28px,
+      rgba(255, 255, 255, 0.015) 0px,
+      rgba(255, 255, 255, 0.015) 28px,
       transparent 28px,
       transparent 56px
     ),
     repeating-linear-gradient(
       90deg,
-      #167a3a 0px,
-      #167a3a 42px,
-      #1d9247 42px,
-      #1d9247 84px
+      #19783b 0px,
+      #19783b 42px,
+      #1f8944 42px,
+      #1f8944 84px
     );
 }
 
@@ -18237,12 +18237,12 @@ body.phase-menu .screen-card,
 .goal-3d-side-top,
 .goal-3d-side-bot {
   position: absolute;
-  background-color: rgba(255, 255, 255, 0.12);
+  background-color: rgba(255, 255, 255, 0.05);
   background-image:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.68) 0 1px, transparent 1px 6px),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.68) 0 1px, transparent 1px 6px);
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.44) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.44) 0 1px, transparent 1px 6px);
   box-sizing: border-box;
-  border: 1px solid rgba(203, 213, 225, 0.85);
+  border: 1px solid rgba(203, 213, 225, 0.65);
 }
 
 /* Rede superior (teto do gol a Z = var(--goal-h)) */
@@ -18424,7 +18424,7 @@ body.phase-menu .screen-card,
 .pitch-player-token {
   transform-style: preserve-3d;
   transform-origin: 50% 100%;
-  transform: translate(-50%, -58%) translateZ(4px) rotateX(-24deg);
+  transform: translate(-50%, -58%) translateZ(4px) rotateX(-22deg);
 }
 
 .pitch-player-token::before {
@@ -18435,30 +18435,30 @@ body.phase-menu .screen-card,
   width: 28px;
   height: 12px;
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.24) 55%, transparent 78%);
-  transform: translate(-50%, -50%) translateZ(-3px) rotateX(24deg) skewX(-18deg);
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.56) 0%, rgba(0, 0, 0, 0.2) 55%, transparent 78%);
+  transform: translate(-50%, -50%) translateZ(-3px) rotateX(22deg) skewX(-18deg);
   pointer-events: none;
   z-index: -1;
 }
 
 .pitch-player-token.has-ball {
-  transform: translate(-50%, -58%) translateZ(4px) rotateX(-24deg) scale(1.16);
+  transform: translate(-50%, -58%) translateZ(4px) rotateX(-22deg) scale(1.12);
 }
 
 .pitch-player-token.is-challenger {
-  transform: translate(-50%, -58%) translateZ(4px) rotateX(-24deg) scale(1.08);
+  transform: translate(-50%, -58%) translateZ(4px) rotateX(-22deg) scale(1.06);
 }
 
 .pitch-player-token.is-dashing {
-  transform: translate(-50%, -58%) translateZ(4px) rotateX(-24deg) scale(1.24);
+  transform: translate(-50%, -58%) translateZ(4px) rotateX(-22deg) scale(1.2);
 }
 
 .pitch-player-token.is-receiving-dash {
-  transform: translate(-50%, -58%) translateZ(4px) rotateX(-24deg) scale(1.16);
+  transform: translate(-50%, -58%) translateZ(4px) rotateX(-22deg) scale(1.12);
 }
 
 .pitch-player-token.is-jumping {
-  transform: translate(-50%, -58%) translateZ(4px) rotateX(-24deg) scale(var(--jump-scale, 1.18)) !important;
+  transform: translate(-50%, -58%) translateZ(4px) rotateX(-22deg) scale(var(--jump-scale, 1.16)) !important;
 }
 
 .pitch-token-action-badge {
@@ -18480,33 +18480,50 @@ body.phase-menu .screen-card,
 
 .pitch-float-badge {
   border-radius: 3px;
-  transform: translate(-50%, -135%) translateZ(18px) rotateX(-24deg);
+  transform: translate(-50%, -135%) translateZ(18px) rotateX(-22deg);
 }
 
 .pitch-float-badge.is-visible {
-  transform: translate(-50%, -155%) translateZ(18px) rotateX(-24deg);
+  transform: translate(-50%, -155%) translateZ(18px) rotateX(-22deg);
 }
 
 .pitch-player-token.side-user .pitch-token-avatar {
-  border: 2.5px solid #3b82f6;
-  box-shadow: 0 0 0 1.5px #ffffff, 0 4px 8px rgba(0, 0, 0, 0.65);
+  border: 1.5px solid #38bdf8;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.55);
 }
 
 .pitch-player-token.side-opp .pitch-token-avatar {
-  border: 2.5px solid #ef4444;
-  box-shadow: 0 0 0 1.5px #ffffff, 0 4px 8px rgba(0, 0, 0, 0.65);
+  border: 1.5px solid #f87171;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.55);
 }
 
 .pitch-player-token.has-ball .pitch-token-avatar {
-  border-color: #facc15;
-  box-shadow: 0 0 0 2px #ffffff, 0 0 14px rgba(250, 204, 21, 0.95), 0 0 24px rgba(239, 68, 68, 0.55);
+  border: 1.5px solid #facc15;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.55), 0 2px 5px rgba(0, 0, 0, 0.6);
+}
+
+.pitch-player-token.is-challenger .pitch-token-avatar {
+  border: 1.5px solid #7dd3fc;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.5);
+}
+
+.pitch-token-stamina {
+  opacity: 0.38;
+  transition: opacity 0.2s ease;
+}
+
+.pitch-player-token.has-ball .pitch-token-stamina,
+.pitch-player-token.is-challenger .pitch-token-stamina,
+.pitch-player-token.is-tired .pitch-token-stamina {
+  opacity: 1;
 }
 
 .pitch-token-name {
-  font-size: 0.48rem;
+  opacity: 0.62;
+  font-size: 0.45rem;
   font-weight: 800;
-  color: rgba(241, 245, 249, 0.84);
-  background: rgba(4, 10, 26, 0.66);
+  color: rgba(241, 245, 249, 0.88);
+  background: rgba(4, 10, 26, 0.52);
   border: none;
   padding: 0 4px;
   border-radius: 2px;
@@ -18518,26 +18535,69 @@ body.phase-menu .screen-card,
   margin-top: 2px;
   text-shadow: 0 1px 2px #000000;
   box-shadow: none;
+  transition: opacity 0.2s ease;
 }
 
 .pitch-player-token.has-ball .pitch-token-name,
 .pitch-player-token.is-challenger .pitch-token-name {
-  background: rgba(6, 15, 36, 0.94);
-  border: 1px solid #facc15;
+  opacity: 1;
+  background: rgba(6, 15, 36, 0.9);
+  border: 1px solid rgba(250, 204, 21, 0.8);
   color: #ffffff;
-  font-size: 0.54rem;
+  font-size: 0.52rem;
   font-weight: 900;
   padding: 1px 5px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.72);
 }
 
 .pitch-ball-dot {
-  width: 22px;
-  height: 22px;
+  width: 21px;
+  height: 21px;
   border-radius: 50%;
   transform-style: flat;
   transform-origin: 50% 50%;
-  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85), 0 0 12px rgba(250, 204, 21, 0.9);
+  box-shadow: none !important;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55)) !important;
+}
+
+.pitch-ball-dot.is-elem-flame {
+  filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.85)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)) !important;
+}
+
+.pitch-ball-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  will-change: transform;
+}
+
+.pitch-ball-3d-shade {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 32% 28%,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.12) 28%,
+    rgba(0, 0, 0, 0) 55%,
+    rgba(2, 6, 23, 0.42) 100%
+  );
+  box-shadow: inset -2px -2px 4px rgba(0, 0, 0, 0.35);
+}
+
+.pitch-pass-target-ring {
+  transform: translate(-50%, -50%) translateZ(1.5px);
+}
+
+.pitch-side-dir {
+  opacity: 0.72;
+  font-size: 0.58rem;
+}
+
+.pitch-live-stats {
+  padding: 3px 6px;
+  gap: 4px;
 }
 
 .pitch-shockwave,

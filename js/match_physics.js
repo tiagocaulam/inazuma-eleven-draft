@@ -103,24 +103,10 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
         `
             : ""
         }
-        <div class="pitch-side-aura is-left" aria-hidden="true"></div>
-        <div class="pitch-side-aura is-right" aria-hidden="true"></div>
         <div class="pitch-3d-stage">
           <div class="pitch-3d-camera">
           <div class="pitch-world" id="live-pitch-world">
             <div class="pitch-stadium-apron" aria-hidden="true"></div>
-            <div class="pitch-adboards-top" aria-hidden="true">
-              <span>INAZUMA ELEVEN</span>
-              <span>FOOTBALL FRONTIER</span>
-              <span>DREAM TEAM</span>
-              <span>RAIMON ELEVEN</span>
-            </div>
-            <div class="pitch-adboards-bot" aria-hidden="true">
-              <span>DREAM TEAM</span>
-              <span>INAZUMA STADIUM</span>
-              <span>HISSATSU ARENA</span>
-              <span>KICKOFF!</span>
-            </div>
             <div class="pitch-corner-flag is-tl" aria-hidden="true"></div>
             <div class="pitch-corner-flag is-tr" aria-hidden="true"></div>
             <div class="pitch-corner-flag is-bl" aria-hidden="true"></div>
@@ -210,6 +196,7 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
               <path d="M21 10.2 C27 9.6, 32.5 13.5, 33 20.2 C31.5 17.5, 29.2 15.8, 26.5 15.4" fill="none" stroke="rgba(250,204,21,0.88)" stroke-width="1.4" stroke-linecap="round" transform="rotate(240 18 18)"/>
             </svg>
             ${buildMiniBallSVG("pitch-ball-svg")}
+            <span class="pitch-ball-3d-shade" aria-hidden="true"></span>
           </div>
           <div id="pitch-float-badge" class="pitch-float-badge"></div>
           </div>

@@ -3082,7 +3082,7 @@ function renderPitchDOMFrame(pitch, st, now) {
       if (typeof gb.y === "number") {
         goalBurstEl.style.top = `${mapPitchY(pitch, gb.y).toFixed(1)}%`;
       }
-      goalBurstEl.style.transform = `translate(-15%, -50%) translateZ(14px) rotateX(-24deg) scaleX(${dirScaleX}) scale(${scale.toFixed(3)})`;
+      goalBurstEl.style.transform = `translate(-15%, -50%) translateZ(14px) rotateX(-22deg) scaleX(${dirScaleX}) scale(${scale.toFixed(3)})`;
       goalBurstEl.style.opacity = opacity.toFixed(3);
     } else {
       pitch.goalBurstFx = null;
@@ -3216,7 +3216,7 @@ function renderPitchDOMFrame(pitch, st, now) {
     const ballZPx = isShotBall
       ? 22 + (pitch.ballFlight ? Math.sin(Math.min(1, Math.max(0, (now - pitch.ballFlight.start) / pitch.ballFlight.duration)) * Math.PI) : 0.5) * 14
       : 18 + ballZVis * 20;
-    ballEl.style.transform = `translate(-50%, -50%) translateZ(${ballZPx.toFixed(1)}px) rotateX(-24deg)${ballLocalTransform ? " " + ballLocalTransform : ""}`;
+    ballEl.style.transform = `translate(-50%, -50%) translateZ(${ballZPx.toFixed(1)}px) rotateX(-22deg)${ballLocalTransform ? " " + ballLocalTransform : ""}`;
     ballEl.style.zIndex = ballZVis > 0.45 ? "16" : "9";
 
     const specialShotFlame = Boolean(betaOn && isShotBall && pitch.ballFlight?.isSpecial);
@@ -3224,9 +3224,18 @@ function renderPitchDOMFrame(pitch, st, now) {
     ballEl.classList.toggle("is-elem-flame", specialShotFlame);
     ballEl.classList.toggle("is-anime-spin", false);
     ballEl.classList.toggle("is-spin-ccw", false);
+    const prevBX = Number.isFinite(pitch._prevBallVisX) ? pitch._prevBallVisX : visBallX;
+    const prevBY = Number.isFinite(pitch._prevBallVisY) ? pitch._prevBallVisY : visBallY;
+    const dmx = visBallX - prevBX;
+    const dmy = visBallY - prevBY;
+    const stepDist = Math.hypot(dmx, dmy);
+    pitch._prevBallVisX = visBallX;
+    pitch._prevBallVisY = visBallY;
+    const spinRate = isShotBall ? 48 : (pitch.ballMode === "PASS_FLIGHT" ? 36 : 28);
+    pitch._ballSpinDeg = ((pitch._ballSpinDeg || 0) + stepDist * (dmx >= 0 ? spinRate : -spinRate)) % 360;
     const ballSvgEl = typeof ballEl.querySelector === "function" ? ballEl.querySelector(".pitch-ball-svg") : null;
     if (ballSvgEl) {
-      ballSvgEl.style.transform = "";
+      ballSvgEl.style.transform = `rotate(${pitch._ballSpinDeg.toFixed(1)}deg)`;
     }
     const elemSlug = specialShotFlame
       ? String(pitch.ballFlight?.elem || "Fogo")
@@ -3323,9 +3332,10 @@ function renderPitchDOMFrame(pitch, st, now) {
         tr.frozenPathD = pathD;
         tr.frozenSwapped = visSwapped;
       }
+      const isHighTrail = Boolean(isShotBall || tr.isShot || (betaOn && tr.isAerial) || (tr.isDash && tr.waypoints));
       lineGlow.setAttribute("d", pathD);
       lineGlow.setAttribute("stroke", tr.color);
-      lineGlow.style.opacity = (0.36 * remain).toFixed(2);
+      lineGlow.style.opacity = ((isHighTrail ? 0.34 : 0.14) * remain).toFixed(2);
 
       lineMain.setAttribute("d", pathD);
       lineMain.setAttribute("stroke", tr.color);
@@ -3333,7 +3343,7 @@ function renderPitchDOMFrame(pitch, st, now) {
         "stroke-dasharray",
         (isShotBall || tr.isShot || (tr.isDash && tr.waypoints)) ? "" : (betaOn && tr.isAerial) ? "3.4 2.2" : "2.2 1.6"
       );
-      lineMain.style.opacity = (0.94 * remain).toFixed(2);
+      lineMain.style.opacity = ((isHighTrail ? 0.92 : 0.44) * remain).toFixed(2);
 
       if (lineShadow) {
         const groundEndY = Number.isFinite(rawEndY) ? mapPitchY(pitch, rawEndY) : fromY;
