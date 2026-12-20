@@ -18071,12 +18071,20 @@ body.phase-menu .screen-card,
   border-top: 2px solid #60a5fa;
   background:
     radial-gradient(ellipse at 50% 0%, rgba(125, 211, 252, 0.28) 0%, rgba(15, 45, 92, 0.65) 34%, #0b3a1c 100%);
-  perspective: 760px;
-  perspective-origin: 50% 40%;
   box-shadow:
     inset 0 18px 34px rgba(4, 12, 28, 0.72),
     inset 0 -16px 28px rgba(0, 0, 0, 0.48),
     0 8px 22px rgba(0, 0, 0, 0.52);
+}
+
+.pitch-3d-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 1;
+  isolation: isolate;
+  perspective: 760px;
+  perspective-origin: 50% 40%;
 }
 
 .pitch-3d-camera {
@@ -18369,7 +18377,7 @@ body.phase-menu .screen-card,
 .pitch-pass-svg {
   z-index: 7;
   overflow: visible;
-  transform: translateZ(8px);
+  transform: translateZ(6px);
 }
 
 /* Barras laterais de aura/energia (azul usuário vs vermelho adversário) */
@@ -18378,9 +18386,24 @@ body.phase-menu .screen-card,
   top: 44px;
   bottom: 10px;
   width: 6px;
-  z-index: 20;
+  z-index: 15;
   pointer-events: none;
   opacity: 0.82;
+}
+
+.pitch-center-callout {
+  z-index: 30;
+  border-radius: 3px;
+}
+
+.pitch-coop-banner {
+  top: 42px;
+  z-index: 32;
+  border-radius: 3px;
+}
+
+.pitch-clash-modal {
+  z-index: 45;
 }
 
 .pitch-side-aura.is-left {
@@ -18401,41 +18424,67 @@ body.phase-menu .screen-card,
 .pitch-player-token {
   transform-style: preserve-3d;
   transform-origin: 50% 100%;
-  transform: translate(-50%, -86%) translateZ(7px) rotateX(-24deg);
+  transform: translate(-50%, -58%) translateZ(10px) rotateX(-24deg);
 }
 
 .pitch-player-token::before {
   content: "";
   position: absolute;
   left: 50%;
-  top: 82%;
+  top: 62%;
   width: 28px;
   height: 12px;
   border-radius: 50%;
   background: radial-gradient(ellipse, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.24) 55%, transparent 78%);
-  transform: translate(-50%, -50%) translateZ(-6px) rotateX(24deg) skewX(-18deg);
+  transform: translate(-50%, -50%) translateZ(-9px) rotateX(24deg) skewX(-18deg);
   pointer-events: none;
   z-index: -1;
 }
 
 .pitch-player-token.has-ball {
-  transform: translate(-50%, -86%) translateZ(7px) rotateX(-24deg) scale(1.16);
+  transform: translate(-50%, -58%) translateZ(10px) rotateX(-24deg) scale(1.16);
 }
 
 .pitch-player-token.is-challenger {
-  transform: translate(-50%, -86%) translateZ(7px) rotateX(-24deg) scale(1.08);
+  transform: translate(-50%, -58%) translateZ(10px) rotateX(-24deg) scale(1.08);
 }
 
 .pitch-player-token.is-dashing {
-  transform: translate(-50%, -86%) translateZ(7px) rotateX(-24deg) scale(1.24);
+  transform: translate(-50%, -58%) translateZ(10px) rotateX(-24deg) scale(1.24);
 }
 
 .pitch-player-token.is-receiving-dash {
-  transform: translate(-50%, -86%) translateZ(7px) rotateX(-24deg) scale(1.16);
+  transform: translate(-50%, -58%) translateZ(10px) rotateX(-24deg) scale(1.16);
 }
 
 .pitch-player-token.is-jumping {
-  transform: translate(-50%, -86%) translateZ(7px) rotateX(-24deg) scale(var(--jump-scale, 1.18)) !important;
+  transform: translate(-50%, -58%) translateZ(10px) rotateX(-24deg) scale(var(--jump-scale, 1.18)) !important;
+}
+
+.pitch-token-action-badge {
+  border-radius: 3px;
+  transform: translateX(-50%) translateZ(4px) scale(0.9);
+}
+
+.pitch-token-action-badge.is-visible {
+  transform: translateX(-50%) translateZ(4px) scale(1);
+}
+
+.pitch-token-action-badge.pos-left {
+  transform: translateX(-8%) translateZ(4px) scale(1);
+}
+
+.pitch-token-action-badge.pos-right {
+  transform: translateX(8%) translateZ(4px) scale(1);
+}
+
+.pitch-float-badge {
+  border-radius: 3px;
+  transform: translate(-50%, -135%) translateZ(18px) rotateX(-24deg);
+}
+
+.pitch-float-badge.is-visible {
+  transform: translate(-50%, -155%) translateZ(18px) rotateX(-24deg);
 }
 
 .pitch-player-token.side-user .pitch-token-avatar {
@@ -18498,6 +18547,8 @@ body.phase-menu .screen-card,
 @media (max-width: 640px) {
   .live-tactical-pitch {
     height: 224px;
+  }
+  .pitch-3d-stage {
     perspective: 620px;
   }
   .pitch-tv-scoreboard-bug .tv-team {

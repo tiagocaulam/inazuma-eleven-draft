@@ -105,7 +105,8 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
         }
         <div class="pitch-side-aura is-left" aria-hidden="true"></div>
         <div class="pitch-side-aura is-right" aria-hidden="true"></div>
-        <div class="pitch-3d-camera">
+        <div class="pitch-3d-stage">
+          <div class="pitch-3d-camera">
           <div class="pitch-world" id="live-pitch-world">
             <div class="pitch-stadium-apron" aria-hidden="true"></div>
             <div class="pitch-adboards-top" aria-hidden="true">
@@ -210,10 +211,11 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
             </svg>
             ${buildMiniBallSVG("pitch-ball-svg")}
           </div>
-          <div id="pitch-coop-banner" class="pitch-coop-banner" style="display:none;"></div>
           <div id="pitch-float-badge" class="pitch-float-badge"></div>
           </div>
+          </div>
         </div>
+        <div id="pitch-coop-banner" class="pitch-coop-banner" style="display:none;"></div>
         <div id="pitch-center-callout" class="pitch-center-callout" style="display:none;"></div>
         <div id="shot-clash-slot" class="pitch-clash-modal" style="display:none;"></div>
       </div>

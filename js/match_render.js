@@ -3214,8 +3214,8 @@ function renderPitchDOMFrame(pitch, st, now) {
     ballEl.style.left = `${visBallX.toFixed(2)}%`;
     ballEl.style.top = `${liftedY.toFixed(2)}%`;
     const ballZPx = isShotBall
-      ? 11 + (pitch.ballFlight ? Math.sin(Math.min(1, Math.max(0, (now - pitch.ballFlight.start) / pitch.ballFlight.duration)) * Math.PI) : 0.5) * 14
-      : 8 + ballZVis * 16;
+      ? 9 + (pitch.ballFlight ? Math.sin(Math.min(1, Math.max(0, (now - pitch.ballFlight.start) / pitch.ballFlight.duration)) * Math.PI) : 0.5) * 14
+      : 6 + ballZVis * 18;
     ballEl.style.transform = `translate(-50%, -50%) translateZ(${ballZPx.toFixed(1)}px) rotateX(-24deg)${ballLocalTransform ? " " + ballLocalTransform : ""}`;
     ballEl.style.zIndex = ballZVis > 0.45 ? "16" : "9";
 
