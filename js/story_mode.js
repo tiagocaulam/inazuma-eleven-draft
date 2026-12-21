@@ -2437,7 +2437,98 @@ function getStoryInjuryBannerHTML() {
   return parts.join("");
 }
 
-function performStoryInMatchSub(st, slotId, benchIdx) {
+function getStorySubbedOutIdSet(st) {
+  const set = new Set();
+  const list = Array.isArray(st?.storySubbedOut) ? st.storySubbedOut : [];
+  list.forEach((e) => {
+    if (e?.player?.id != null) set.add(String(e.player.id));
+  });
+  return set;
+}
+
+function getStorySubbedOutMinute(st, playerId) {
+  if (playerId == null) return null;
+  const list = Array.isArray(st?.storySubbedOut) ? st.storySubbedOut : [];
+  const found = list.find((e) => e?.player?.id != null && String(e.player.id) === String(playerId));
+  return found && Number.isFinite(found.minute) ? found.minute : null;
+}
+
+function queueStoryInMatchSub(st, slotId, benchIdx) {
+  if (typeof isStoryMode !== "function" || !isStoryMode()) return false;
+  const sr = state.storyRun;
+  const pitch = st?.pitch;
+  if (!sr || !st || !pitch || st.finished) return false;
+  const maxSubs = st.storyMaxSubs || 5;
+  st.pendingSubs = Array.isArray(st.pendingSubs) ? st.pendingSubs : [];
+  if ((st.storySubsUsed || 0) + st.pendingSubs.length >= maxSubs) return false;
+
+  const starter = state.squad?.[slotId];
+  const benchP = sr.bench?.[benchIdx];
+  if (!starter || !benchP) return false;
+  if (benchP.injury && Number(benchP.injury.gamesLeft) > 0) return false;
+  const subbedOutIds = getStorySubbedOutIdSet(st);
+  if (subbedOutIds.has(String(benchP.id))) return false;
+
+  const node = (pitch.userNodes || []).find((n) => n.slotId === slotId);
+  if (!node || node.sentOff) return false;
+
+  if (st.pendingSubs.some((q) => q.slotId === slotId || String(q.inId) === String(benchP.id))) {
+    return false;
+  }
+
+  st.pendingSubs.push({
+    id: `${Date.now()}_${slotId}_${benchIdx}`,
+    slotId,
+    benchIdx,
+    outId: String(starter.id),
+    outName: starter.name,
+    inId: String(benchP.id),
+    inName: benchP.name,
+    inPos: benchP.pos || node.role,
+    queuedAtMin: st.minute || 0
+  });
+  if (typeof syncLivePitchDOM === "function") syncLivePitchDOM(st);
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  return true;
+}
+
+function cancelQueuedStorySub(st, slotIdOrBenchId) {
+  if (!st || !Array.isArray(st.pendingSubs)) return false;
+  const key = String(slotIdOrBenchId);
+  const before = st.pendingSubs.length;
+  st.pendingSubs = st.pendingSubs.filter((q) => q.slotId !== key && String(q.inId) !== key && String(q.id) !== key);
+  if (st.pendingSubs.length !== before) {
+    if (typeof syncLivePitchDOM === "function") syncLivePitchDOM(st);
+    if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+    return true;
+  }
+  return false;
+}
+
+function flushPendingStorySubs(st, reasonLabel = "Parada") {
+  if (!st || !Array.isArray(st.pendingSubs) || st.pendingSubs.length === 0) return 0;
+  const sr = state.storyRun;
+  if (!sr || !Array.isArray(sr.bench)) {
+    st.pendingSubs = [];
+    return 0;
+  }
+  const queue = st.pendingSubs.slice();
+  st.pendingSubs = [];
+  let executed = 0;
+  queue.forEach((item) => {
+    const curBenchIdx = sr.bench.findIndex((bp) => bp && String(bp.id) === String(item.inId));
+    if (curBenchIdx < 0) return;
+    if (performStoryInMatchSub(st, item.slotId, curBenchIdx, { showBoard: true, reasonLabel })) {
+      executed++;
+    }
+  });
+  if (executed > 0 && typeof syncLivePitchDOM === "function") {
+    syncLivePitchDOM(st);
+  }
+  return executed;
+}
+
+function performStoryInMatchSub(st, slotId, benchIdx, opts = {}) {
   if (typeof isStoryMode !== "function" || !isStoryMode()) return false;
   const sr = state.storyRun;
   const pitch = st?.pitch;
@@ -2449,6 +2540,7 @@ function performStoryInMatchSub(st, slotId, benchIdx) {
   const benchP = sr.bench?.[benchIdx];
   if (!starter || !benchP) return false;
   if (benchP.injury && Number(benchP.injury.gamesLeft) > 0) return false;
+  if (getStorySubbedOutIdSet(st).has(String(benchP.id))) return false;
 
   const node = (pitch.userNodes || []).find((n) => n.slotId === slotId);
   if (!node || node.sentOff) return false;
@@ -2457,6 +2549,7 @@ function performStoryInMatchSub(st, slotId, benchIdx) {
   st.storySubbedOut.push({
     player: starter,
     role: node.role,
+    minute: st.minute || 0,
     endStam: Math.max(0, Math.min(100, Number(node.stamina ?? 75)))
   });
 
@@ -2485,6 +2578,7 @@ function performStoryInMatchSub(st, slotId, benchIdx) {
   node.keshinTimer = 0;
   node.yellowCards = 0;
   node.sentOff = false;
+  node.subbedInMinute = st.minute || 0;
 
   // Garante histórico separado nas notas 0–10 para quem saiu e quem entrou!
   const nextStatKey = `${node.uid}__sub${st.storySubsUsed}`;
@@ -2508,7 +2602,9 @@ function performStoryInMatchSub(st, slotId, benchIdx) {
     };
   }
 
-  if (typeof resolveDynamicNodeSprite === "function") {
+  if (typeof refreshPitchTokenChibiDOM === "function") {
+    refreshPitchTokenChibiDOM(node, pitch, st.oppTeam);
+  } else if (typeof resolveDynamicNodeSprite === "function") {
     const dynSprite = resolveDynamicNodeSprite(node, pitch);
     node._renderedSprite = dynSprite;
     const tokEl = typeof document !== "undefined" ? document.getElementById(`pnode-${node.uid}`) : null;
@@ -2523,99 +2619,220 @@ function performStoryInMatchSub(st, slotId, benchIdx) {
   pitch.matchSupportInitialized = false;
   if (typeof ensureMatchSupport === "function") ensureMatchSupport(st, pitch);
   if (typeof prependNarrationLine === "function") {
+    const reasonTag = opts?.reasonLabel ? ` (${opts.reasonLabel})` : "";
     prependNarrationLine(
       st,
       "nar-pass",
-      `${st.minute}' 🔄 [Substituição ${st.storySubsUsed}/${maxSubs}] Sai ${starter.name} e entra ${benchP.name} (${benchP.pos || node.role})!`,
+      `${st.minute}' 🔄 [Substituição ${st.storySubsUsed}/${maxSubs}${reasonTag}] Sai ${starter.name} e entra ${benchP.name} (${benchP.pos || node.role})!`,
       { name: benchP.name, sprite: getPlayerFormSprite(benchP, node.role), side: "user" },
       null,
       "FF"
     );
+  }
+  if (opts?.showBoard !== false && typeof showMatchSubBoard === "function") {
+    const activeTeam = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Time";
+    showMatchSubBoard(pitch, "user", benchP, starter, st.minute || 0, activeTeam);
   }
   if (typeof syncLivePitchDOM === "function") syncLivePitchDOM(st);
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
   return true;
 }
 
-function buildStoryInMatchSubPanelHTML(st, contextId = "tac") {
+function buildLiveBenchStripHTML(st, mode = "queue") {
   if (typeof isStoryMode !== "function" || !isStoryMode() || !state.storyRun) return "";
   const bench = Array.isArray(state.storyRun.bench) ? state.storyRun.bench : [];
+  const used = st?.storySubsUsed || 0;
+  const maxSubs = st?.storyMaxSubs || 5;
+  const pending = Array.isArray(st?.pendingSubs) ? st.pendingSubs : [];
+  const remaining = Math.max(0, maxSubs - used - (mode === "queue" ? pending.length : 0));
+  const subbedOutIds = getStorySubbedOutIdSet(st);
+  const selIdx = typeof state.storySubPickIdx === "number" ? state.storySubPickIdx : null;
+  const selStarterSlot = typeof state.swapSlotId === "string" ? state.swapSlotId : null;
+
   if (bench.length === 0) {
     return `
-      <div class="story-live-sub-box is-empty">
-        <strong>Substituições (0/${st.storyMaxSubs || 5}):</strong> Contrate reservas no 5x5 do Campinho ou Olheiro para poder substituir em jogo!
+      <div class="live-bench-strip is-empty">
+        <div class="live-bench-head">
+          <strong>Banco de Reservas (${used}/${maxSubs})</strong>
+          <small>Contrate reservas no Campinho (5x5) ou no Olheiro para substituir em jogo.</small>
+        </div>
       </div>
     `;
   }
-  const used = st?.storySubsUsed || 0;
-  const maxSubs = st?.storyMaxSubs || 5;
-  const selIdx = typeof state.storySubPickIdx === "number" ? state.storySubPickIdx : null;
-  const nodes = st?.pitch?.userNodes || [];
 
-  const benchBtns = bench.map((bp, i) => {
-    if (!bp) return "";
-    const inj = bp.injury && Number(bp.injury.gamesLeft) > 0;
-    const activeCls = selIdx === i ? "is-picked" : "";
-    const attrs = typeof calcPlayerAttributes === "function" ? calcPlayerAttributes(bp, bp.pos || "MF") : { for: 80, tec: 80, def: 80, vel: 80, fis: 80 };
-    const mainVal = attrs[attrs.primaryKey || "tec"] || bp.ovr;
-    return `
-      <button type="button" class="story-live-bench-btn ${activeCls}" data-story-live-bench="${i}" ${inj || used >= maxSubs ? "disabled" : ""}>
-        <img src="${getPlayerFormSprite(bp, bp.pos || "MF")}" alt="" />
-        <div>
-          <strong>${escapeHtml(bp.name)}</strong>
-          <small>${bp.pos} · OVR ${bp.ovr} · ${String(attrs.primaryKey || "tec").toUpperCase()} ${mainVal}${inj ? ` · 🏥${bp.injury.gamesLeft}J` : ""}</small>
-        </div>
-      </button>
-    `;
-  }).join("");
+  const pendingBarHTML =
+    mode === "queue" && pending.length > 0
+      ? `<div class="live-pending-subs-bar">
+          ${pending
+            .map(
+              (q) => `
+              <div class="live-pending-sub-chip">
+                <span>⏳ Sai <strong>${escapeHtml(q.outName)}</strong> ➔ Entra <strong>${escapeHtml(q.inName)}</strong></span>
+                <button type="button" class="live-pending-cancel-btn" data-cancel-queued-sub="${q.id}" title="Cancelar substituição">✕</button>
+              </div>
+            `
+            )
+            .join("")}
+        </div>`
+      : "";
 
-  const starterBtns = selIdx !== null ? `
-    <div class="story-live-sub-targets">
-      <div class="story-live-sub-prompt">Escolha o titular que sai para entrar <strong>${escapeHtml(bench[selIdx]?.name || "")}</strong>:</div>
-      <div class="story-live-starter-grid">
-        ${nodes.map((n) => `
-          <button type="button" class="story-live-starter-btn" data-story-live-out="${n.slotId}" ${n.sentOff ? "disabled" : ""}>
-            <span>[${n.role}] ${escapeHtml(n.player?.name || n.slotId)}</span>
-            <small>${Math.round(n.stamina)}%⚡${n.sentOff ? " · 🟥Exp" : ""}</small>
-          </button>
-        `).join("")}
-      </div>
-    </div>
-  ` : "";
+  const cardsHTML = bench
+    .map((bp, i) => {
+      if (!bp) return "";
+      const inj = bp.injury && Number(bp.injury.gamesLeft) > 0;
+      const wasSubbedOut = subbedOutIds.has(String(bp.id));
+      const outMin = wasSubbedOut ? getStorySubbedOutMinute(st, bp.id) : null;
+      const isQueued = pending.some((q) => String(q.inId) === String(bp.id));
+      const isPicked = selIdx === i;
+      const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(bp) : 100;
+      const condColor = cond >= 70 ? "#4ade80" : cond >= 45 ? "#facc15" : "#ef4444";
+      const disabled = inj || wasSubbedOut || isQueued || (remaining <= 0 && !isPicked);
+      const statusTag = inj
+        ? `<span class="lbc-tag is-inj">🏥 ${bp.injury.gamesLeft}J</span>`
+        : wasSubbedOut
+        ? `<span class="lbc-tag is-out">▼ Saiu${outMin !== null ? ` ${outMin}'` : ""}</span>`
+        : isQueued
+        ? `<span class="lbc-tag is-queued">⏳ Entra</span>`
+        : `<span class="lbc-tag is-cond" style="color:${condColor};">⚡${cond}%</span>`;
+      const cls = [
+        "live-bench-card",
+        isPicked ? "is-picked" : "",
+        wasSubbedOut ? "is-subbed-out" : "",
+        isQueued ? "is-queued" : "",
+        inj ? "is-injured" : ""
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return `
+        <button type="button" class="${cls}" data-story-live-bench="${i}" ${disabled ? "disabled" : ""}>
+          <img src="${getPlayerFormSprite(bp, bp.pos || "MF")}" alt="${escapeHtml(bp.name)}" />
+          <div class="lbc-info">
+            <div class="lbc-name">${posIconHTML(bp.pos || "MF", true)} <span>${escapeHtml(bp.name)}</span></div>
+            <div class="lbc-meta">OVR ${bp.ovr} · ${statusTag}</div>
+          </div>
+        </button>
+      `;
+    })
+    .join("");
+
+  let hintTxt = mode === "queue"
+    ? "A substituição acontece na próxima parada do jogo (gol, falta, impedimento, escanteio ou reposição)."
+    : "No intervalo, as substituições entram em vigor imediatamente.";
+  if (remaining <= 0 && selIdx === null) {
+    hintTxt = pending.length > 0 ? "Limite atingido (aguardando parada)." : "Todas as substituições utilizadas.";
+  } else if (selIdx !== null && bench[selIdx]) {
+    hintTxt = mode === "queue"
+      ? `Toque em um titular na formação acima para agendar a entrada de ${escapeHtml(bench[selIdx].name)}.`
+      : `Toque em um titular na formação acima para colocar ${escapeHtml(bench[selIdx].name)} agora.`;
+  } else if (selStarterSlot && state.squad?.[selStarterSlot]) {
+    hintTxt = `Toque em outro titular para inverter ou em um reserva abaixo para substituir ${escapeHtml(state.squad[selStarterSlot].name)}.`;
+  }
 
   return `
-    <div class="story-live-sub-box" id="story-live-sub-box-${contextId}">
-      <div class="story-live-sub-head">
-        <strong>🔄 Banco &amp; Substituições (${used}/${maxSubs})</strong>
-        <small>${used >= maxSubs ? "Limite atingido" : selIdx !== null ? "Selecione quem sai abaixo" : "Clique em um reserva para substituir"}</small>
+    <div class="live-bench-strip" id="live-bench-strip-${mode}">
+      <div class="live-bench-head">
+        <strong>Banco de Reservas (${used}/${maxSubs}${mode === "queue" && pending.length > 0 ? ` · +${pending.length}⏳` : ""})</strong>
+        <small>${hintTxt}</small>
       </div>
-      <div class="story-live-bench-row">${benchBtns}</div>
-      ${starterBtns}
+      ${pendingBarHTML}
+      <div class="live-bench-grid">${cardsHTML}</div>
     </div>
   `;
 }
 
-function bindStoryInMatchSubPanel(rootEl, st, onAfterSub) {
+function bindLiveBenchStrip(rootEl, st, mode = "queue", onChange = null) {
   if (!rootEl || !st) return;
   rootEl.querySelectorAll("[data-story-live-bench]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const idx = Number(btn.getAttribute("data-story-live-bench"));
       if (!Number.isFinite(idx)) return;
+      if (state.swapSlotId) {
+        const ok =
+          mode === "instant"
+            ? performStoryInMatchSub(st, state.swapSlotId, idx, { showBoard: false, reasonLabel: "Intervalo" })
+            : queueStoryInMatchSub(st, state.swapSlotId, idx);
+        if (ok) {
+          state.swapSlotId = null;
+          state.storySubPickIdx = null;
+          if (typeof playSfx === "function") playSfx("prep_reward");
+          if (typeof onChange === "function") onChange(true);
+          return;
+        }
+      }
       state.storySubPickIdx = state.storySubPickIdx === idx ? null : idx;
-      if (typeof onAfterSub === "function") onAfterSub(false);
+      if (typeof onChange === "function") onChange(false);
     });
   });
-  rootEl.querySelectorAll("[data-story-live-out]").forEach((btn) => {
+  rootEl.querySelectorAll("[data-cancel-queued-sub]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const slotId = btn.getAttribute("data-story-live-out");
-      const bIdx = state.storySubPickIdx;
-      if (slotId && typeof bIdx === "number" && performStoryInMatchSub(st, slotId, bIdx)) {
-        state.storySubPickIdx = null;
-        if (typeof playSfx === "function") playSfx("prep_reward");
-        if (typeof onAfterSub === "function") onAfterSub(true);
+      const qId = btn.getAttribute("data-cancel-queued-sub");
+      if (qId && cancelQueuedStorySub(st, qId)) {
+        if (typeof onChange === "function") onChange(false);
       }
     });
   });
+}
+
+function buildStoryHalftimeSquadAndBenchHTML(st) {
+  if (typeof isStoryMode !== "function" || !isStoryMode() || !state.storyRun) return "";
+  const stamMap = typeof getLiveStaminaMapForStage === "function" ? getLiveStaminaMapForStage(st) : null;
+  const liveMeta = typeof getLivePitchMetaForStage === "function" ? getLivePitchMetaForStage(st) : null;
+  return `
+    <div class="ht-squad-bench-wrap">
+      <div class="ht-pitch-compact">${typeof buildPitchHTML === "function" ? buildPitchHTML(true, stamMap, liveMeta) : ""}</div>
+      ${buildLiveBenchStripHTML(st, "instant")}
+    </div>
+  `;
+}
+
+function bindStoryHalftimeSquadAndBench(rootEl, st, onRefresh) {
+  if (!rootEl || !st) return;
+  rootEl.querySelectorAll("[data-slot]").forEach((nodeEl) => {
+    nodeEl.addEventListener("click", () => {
+      const slotId = nodeEl.getAttribute("data-slot");
+      if (!slotId || !state.squad[slotId]) return;
+      if (typeof state.storySubPickIdx === "number") {
+        if (performStoryInMatchSub(st, slotId, state.storySubPickIdx, { showBoard: false, reasonLabel: "Intervalo" })) {
+          state.storySubPickIdx = null;
+          state.swapSlotId = null;
+          if (typeof playSfx === "function") playSfx("prep_reward");
+        }
+      } else if (!state.swapSlotId) {
+        state.swapSlotId = slotId;
+      } else {
+        if (state.swapSlotId !== slotId) {
+          const tmp = state.squad[state.swapSlotId];
+          state.squad[state.swapSlotId] = state.squad[slotId];
+          state.squad[slotId] = tmp;
+          const nodes = st.pitch?.userNodes || [];
+          nodes.forEach((n) => {
+            if (n.slotId === slotId || n.slotId === state.swapSlotId) {
+              const p = state.squad[n.slotId];
+              if (p) {
+                n.player = p;
+                n.effOvr = getEffectiveOvr(p, n.role);
+                if (typeof refreshPitchTokenChibiDOM === "function") refreshPitchTokenChibiDOM(n, st.pitch, st.oppTeam);
+              }
+            }
+          });
+          if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+        }
+        state.swapSlotId = null;
+      }
+      if (typeof onRefresh === "function") onRefresh();
+    });
+  });
+  bindLiveBenchStrip(rootEl, st, "instant", () => {
+    if (typeof onRefresh === "function") onRefresh();
+  });
+}
+
+function buildStoryInMatchSubPanelHTML(st, contextId = "tac") {
+  return buildLiveBenchStripHTML(st, contextId === "ht" ? "instant" : "queue");
+}
+
+function bindStoryInMatchSubPanel(rootEl, st, onAfterSub) {
+  return bindLiveBenchStrip(rootEl, st, "queue", onAfterSub);
 }
 
 // ============================================================================

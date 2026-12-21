@@ -439,7 +439,11 @@ function showRefereeWhistleModal(st, type, onProceed) {
       }
 
       ${halftimeLockerHTML}
-      ${isHalftime && typeof isStoryMode === "function" && isStoryMode() && typeof buildStoryInMatchSubPanelHTML === "function" ? `<div id="halftime-story-sub-slot">${buildStoryInMatchSubPanelHTML(st, "ht")}</div>` : ""}
+      ${isHalftime && typeof isStoryMode === "function" && isStoryMode() && typeof buildStoryHalftimeSquadAndBenchHTML === "function"
+        ? `<div id="halftime-story-sub-slot">${buildStoryHalftimeSquadAndBenchHTML(st)}</div>`
+        : isHalftime && typeof isStoryMode === "function" && isStoryMode() && typeof buildStoryInMatchSubPanelHTML === "function"
+        ? `<div id="halftime-story-sub-slot">${buildStoryInMatchSubPanelHTML(st, "ht")}</div>`
+        : ""}
 
       <button class="ie-cmd-btn ie-cmd-gold referee-proceed-btn" id="btn-referee-proceed">
         <span class="btn-inline-flex">${buttonHTML}</span>
@@ -533,7 +537,13 @@ function showRefereeWhistleModal(st, type, onProceed) {
   }
 
   const htSubSlot = document.getElementById("halftime-story-sub-slot");
-  if (htSubSlot && typeof bindStoryInMatchSubPanel === "function") {
+  if (htSubSlot && typeof bindStoryHalftimeSquadAndBench === "function" && typeof buildStoryHalftimeSquadAndBenchHTML === "function") {
+    const bindHtSub = () => {
+      htSubSlot.innerHTML = buildStoryHalftimeSquadAndBenchHTML(st);
+      bindStoryHalftimeSquadAndBench(htSubSlot, st, () => bindHtSub());
+    };
+    bindHtSub();
+  } else if (htSubSlot && typeof bindStoryInMatchSubPanel === "function") {
     const bindHtSub = () => {
       htSubSlot.innerHTML = buildStoryInMatchSubPanelHTML(st, "ht");
       bindStoryInMatchSubPanel(htSubSlot, st, () => bindHtSub());
@@ -593,6 +603,9 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
     st.halftimeHandled = true;
     st.running = false;
     clearTournamentTimers(false);
+    if (typeof flushPendingStorySubs === "function" && Array.isArray(st.pendingSubs) && st.pendingSubs.length > 0) {
+      flushPendingStorySubs(st, "Intervalo");
+    }
     const isStoryHt = typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive();
     const htCfg = typeof getIntervalRechargeConfig === "function"
       ? getIntervalRechargeConfig("HALFTIME")
@@ -641,6 +654,9 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
     st.maxMinute = 120;
     st.running = false;
     clearTournamentTimers(false);
+    if (typeof flushPendingStorySubs === "function" && Array.isArray(st.pendingSubs) && st.pendingSubs.length > 0) {
+      flushPendingStorySubs(st, "Fim do Tempo Normal");
+    }
     const isStoryEt = typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive();
     const etCfg = typeof getIntervalRechargeConfig === "function"
       ? getIntervalRechargeConfig("EXTRA_TIME")
@@ -684,6 +700,9 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
     st.etHalftimeHandled = true;
     clearTournamentTimers(false);
     st.running = false;
+    if (typeof flushPendingStorySubs === "function" && Array.isArray(st.pendingSubs) && st.pendingSubs.length > 0) {
+      flushPendingStorySubs(st, "Virada da Prorrogação");
+    }
     const isStoryEtHt = typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive();
     const etHtCfg = typeof getIntervalRechargeConfig === "function"
       ? getIntervalRechargeConfig("ET_HALFTIME")
@@ -1280,6 +1299,12 @@ function initMatchPitchState(st, stageIdx) {
   });
 
   const oppNodes = buildOpponentLineup(st.oppTeam, stageIdx);
+  const oppStarterIds = new Set(oppNodes.map((n) => String(n.player?.id || n.player?.name || "")));
+  const oppBaseLvl = oppNodes[0]?.level || 1;
+  const oppBench = (Array.isArray(st.oppTeam?.players) ? st.oppTeam.players : [])
+    .filter((p) => p && !oppStarterIds.has(String(p.id || p.name || "")))
+    .slice(0, 5)
+    .map((p) => ({ ...p, level: p._storyLiving ? Math.max(1, Number(p.level) || 1) : oppBaseLvl }));
   const startSide = Math.random() < 0.55 ? "user" : "opp";
   const startPool = (startSide === "user" ? userNodes : oppNodes).filter((n) => n.role === "MF");
   const startNode = startPool[0] || (startSide === "user" ? userNodes[5] : oppNodes[5]);
@@ -1295,6 +1320,10 @@ function initMatchPitchState(st, stageIdx) {
     is5v5: false,
     userNodes,
     oppNodes,
+    oppBench,
+    oppSubsUsed: 0,
+    oppMaxSubs: 3,
+    oppLastSubMin: 0,
     oppTeamName: st.oppTeam.name,
     oppTeamEmblem: st.oppTeam.emblem || "",
     userTeamChem: userStats?.chem ?? 50,
@@ -1359,6 +1388,8 @@ function initMatchPitchState(st, stageIdx) {
       yellowCards: 0,
       redCards: 0,
       penaltiesAwarded: 0,
+      userCorners: 0,
+      oppCorners: 0,
       playerStats: (() => {
         const map = {};
         userNodes.forEach((n) => {
@@ -2766,6 +2797,47 @@ function triggerPitchCameraFx(pitch, kind) {
   pitch.camFx = { kind, start: now, duration: dur };
 }
 
+function showMatchSubBoard(pitch, side, inPlayer, outPlayer, minute, teamLabel) {
+  if (!pitch || typeof document === "undefined" || (typeof state !== "undefined" && state.simSpeed === 4)) return;
+  const boardEl = document.getElementById("pitch-sub-board");
+  if (!boardEl) return;
+  const inName = inPlayer?.name || "Reserva";
+  const outName = outPlayer?.name || "Titular";
+  const inSprite = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(inPlayer, inPlayer?.pos || "MF") : (inPlayer?.sprite || "");
+  const outSprite = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(outPlayer, outPlayer?.pos || "MF") : (outPlayer?.sprite || "");
+  const safeSide = side === "opp" ? "is-opp" : "is-user";
+  const safeTeam = typeof escapeHtml === "function" ? escapeHtml(teamLabel || (side === "opp" ? pitch.oppTeamName || "Rival" : "Time")) : (teamLabel || "Time");
+  const safeIn = typeof escapeHtml === "function" ? escapeHtml(inName) : inName;
+  const safeOut = typeof escapeHtml === "function" ? escapeHtml(outName) : outName;
+
+  boardEl.className = `pitch-sub-board ${safeSide} is-visible`;
+  boardEl.innerHTML = `
+    <div class="sub-board-head">
+      <span>🔄 SUBSTITUIÇÃO • ${minute}' • ${safeTeam}</span>
+    </div>
+    <div class="sub-board-rows">
+      <div class="sub-board-row is-in">
+        <span class="sub-board-arrow">▲</span>
+        ${inSprite ? `<img src="${inSprite}" alt="" />` : ""}
+        <strong>${safeIn}</strong>
+      </div>
+      <div class="sub-board-row is-out">
+        <span class="sub-board-arrow">▼</span>
+        ${outSprite ? `<img src="${outSprite}" alt="" />` : ""}
+        <span>${safeOut}</span>
+      </div>
+    </div>
+  `;
+  boardEl.style.display = "block";
+  if (pitch._subBoardTimer) clearTimeout(pitch._subBoardTimer);
+  const durMs = typeof state !== "undefined" && state.simSpeed === 2 ? 1200 : 2500;
+  pitch._subBoardTimer = setTimeout(() => {
+    boardEl.classList.remove("is-visible");
+    boardEl.style.display = "none";
+    pitch._subBoardTimer = null;
+  }, durMs);
+}
+
 function showPitchBadge(pitch, x, y, text, cls = "badge-pass", durationMs = 750, iconCat = null) {
   if (!pitch) return;
   const keepFloat =
@@ -2880,6 +2952,56 @@ function getSpeedMultiplier() {
   if (state.simSpeed === 4) return 7.0;
   if (state.simSpeed === 2) return 2.4;
   return 1.0;
+}
+
+function refreshPitchTokenChibiDOM(node, pitch, oppTeam = null) {
+  if (!node || typeof document === "undefined") return;
+  const tokEl = document.getElementById(`pnode-${node.uid}`);
+  if (!tokEl) return;
+  const dynSprite = typeof resolveDynamicNodeSprite === "function" ? resolveDynamicNodeSprite(node, pitch) : (node.player?.sprite || "");
+  node._renderedSprite = dynSprite;
+  const avEl = tokEl.querySelector(".pitch-token-avatar");
+  const nmEl = tokEl.querySelector(".pitch-token-name");
+  const shortName = (node.player?.name || node.label || "").split(" ").slice(-1)[0];
+  if (avEl) {
+    avEl.src = dynSprite;
+    avEl.alt = shortName;
+  }
+  if (nmEl) nmEl.textContent = shortName;
+
+  if (typeof resolvePlayerChibiProfile === "function" && typeof buildChibiBodySVG === "function") {
+    const teamRef = oppTeam || (typeof state !== "undefined" ? state.tournament?.stages?.[state.tournament?.stageIndex]?.oppTeam : null) || { name: pitch?.oppTeamName || "" };
+    const chibi = resolvePlayerChibiProfile(node.player, node.role, node.side, teamRef);
+    tokEl.classList.remove(
+      "build-small", "build-normal", "build-tall", "build-heavy",
+      "is-gk", "has-cape",
+      "elem-fogo", "elem-vento", "elem-floresta", "elem-montanha"
+    );
+    tokEl.classList.add("has-chibi-body", `build-${chibi.build}`);
+    if (chibi.isGk) tokEl.classList.add("is-gk");
+    if (chibi.hasCape) tokEl.classList.add("has-cape");
+    if (chibi.elemSlug) tokEl.classList.add(`elem-${chibi.elemSlug}`);
+
+    const bodyGroup = tokEl.querySelector(".pitch-chibi-body-group");
+    if (bodyGroup) {
+      const oldSvg = bodyGroup.querySelector(".pitch-chibi-svg");
+      const tmp = document.createElement("div");
+      tmp.innerHTML = buildChibiBodySVG(chibi);
+      const nextSvg = tmp.firstElementChild;
+      if (nextSvg) {
+        if (oldSvg) oldSvg.replaceWith(nextSvg);
+        else bodyGroup.appendChild(nextSvg);
+      }
+    }
+  }
+  node._lastPose = "";
+  const stamBar = tokEl.querySelector(".pitch-token-stamina-fill");
+  if (stamBar) {
+    const stamTh = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds() : { green: 70, red: 45 };
+    const stVal = Math.round(node.stamina ?? 100);
+    stamBar.style.width = `${stVal}%`;
+    stamBar.style.backgroundColor = stVal >= stamTh.green ? "#4ade80" : stVal >= stamTh.red ? "#facc15" : "#ef4444";
+  }
 }
 
 function resolveDynamicNodeSprite(node, pitch) {
@@ -4292,6 +4414,8 @@ function syncLivePitchDOM(st) {
       el.classList.toggle("is-keshin-exhausted", node.keshinState === "EXHAUSTED");
       el.classList.toggle("is-captain-node", !pitch.is5v5 && node.side === "user" && Boolean(capId && node.player?.id === capId));
       el.classList.toggle("is-marked-opp", !pitch.is5v5 && node.side === "opp" && node.role !== "GK" && Boolean(markedOppId && node.player?.id === markedOppId));
+      el.classList.toggle("has-yellow-card", (node.yellowCards || 0) === 1 && !node.sentOff);
+      el.classList.toggle("is-sent-off", Boolean(node.sentOff));
 
       const stamBar = el.querySelector(".pitch-token-stamina-fill");
       if (stamBar) {
@@ -4309,6 +4433,17 @@ function syncLivePitchDOM(st) {
   updateNodeState(pitch.userNodes);
   updateNodeState(pitch.oppNodes);
   syncNodeBadgesDOM(pitch, performance.now());
+
+  const pendingPillEl = document.getElementById("pitch-pending-subs-pill");
+  if (pendingPillEl) {
+    const qCount = Array.isArray(st?.pendingSubs) ? st.pendingSubs.length : 0;
+    if (qCount > 0) {
+      pendingPillEl.style.display = "inline-flex";
+      pendingPillEl.textContent = `🔄 ${qCount} sub${qCount > 1 ? "s" : ""} aguardando parada`;
+    } else {
+      pendingPillEl.style.display = "none";
+    }
+  }
 
   const hBtn = document.getElementById("btn-activate-hissatsu-tactic");
   const hHint = document.getElementById("pitch-coach-hint");
@@ -4483,6 +4618,11 @@ function buildMatchRecapBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats 
               : "—"
           }</span>
         </div>
+      </div>
+      <div class="recap-extra-row">
+        <span>Escanteios: <strong>${s.userCorners || 0} × ${s.oppCorners || 0}</strong></span>
+        ${(s.fouls || 0) > 0 || (s.yellowCards || 0) > 0 || (s.redCards || 0) > 0 ? `<span>Faltas: <strong>${s.fouls || 0}</strong>${(s.yellowCards || 0) > 0 ? ` · 🟨 ${s.yellowCards}` : ""}${(s.redCards || 0) > 0 ? ` · 🟥 ${s.redCards}` : ""}</span>` : ""}
+        ${(st.storySubsUsed || 0) > 0 || (pitch?.oppSubsUsed || 0) > 0 ? `<span>Substituições: <strong>${st.storySubsUsed || 0} × ${pitch?.oppSubsUsed || 0}</strong></span>` : ""}
       </div>
       ${typeof buildStoryRecapRatingsHTML === "function" ? buildStoryRecapRatingsHTML(st) : ""}
     </div>

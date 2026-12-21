@@ -414,9 +414,38 @@ function getLiveStaminaMapForStage(st) {
   return map;
 }
 
-function buildPitchHTML(isComplete = false, liveStaminaByPlayerId = null) {
+function getLivePitchMetaForStage(st) {
+  if (!st?.pitch?.userNodes) return null;
+  const meta = {};
+  const pendingBySlot = {};
+  if (Array.isArray(st.pendingSubs)) {
+    st.pendingSubs.forEach((q) => {
+      if (q?.slotId) pendingBySlot[q.slotId] = q.inName || "Reserva";
+    });
+  }
+  st.pitch.userNodes.forEach((n) => {
+    if (!n?.slotId) return;
+    meta[n.slotId] = {
+      stamina: typeof n.stamina === "number" ? Math.round(n.stamina) : null,
+      yellowCards: n.yellowCards || 0,
+      sentOff: Boolean(n.sentOff),
+      subbedInMinute: Number.isFinite(n.subbedInMinute) ? n.subbedInMinute : null,
+      pendingSubInName: pendingBySlot[n.slotId] || null
+    };
+  });
+  return meta;
+}
+
+function buildPitchHTML(isComplete = false, liveStaminaByPlayerId = null, liveMeta = null) {
   const slots = getSlots();
   const sel = state.selectedPlayer;
+  const pickedBenchPlayer =
+    liveMeta &&
+    typeof state.storySubPickIdx === "number" &&
+    Array.isArray(state.storyRun?.bench) &&
+    state.storyRun.bench[state.storySubPickIdx]
+      ? state.storyRun.bench[state.storySubPickIdx]
+      : null;
   const adjPairs = getAdjacentSlotPairs(slots);
   const squadStats = calcSquadStats();
   const elemColors = {
@@ -515,13 +544,35 @@ function buildPitchHTML(isComplete = false, liveStaminaByPlayerId = null) {
         ? `OVR ${effOvr}`
         : `${buildPowerBoltSVG("inline-svg-icon")} ${pPwr.toLocaleString("pt-BR")}`;
 
+      const slotMeta = liveMeta && liveMeta[slot.id] ? liveMeta[slot.id] : null;
+      const statusBadgeParts = [];
+      if (slotMeta?.sentOff) statusBadgeParts.push(`<span class="node-live-card-badge is-red" title="Expulso">🟥</span>`);
+      else if (slotMeta?.yellowCards === 1) statusBadgeParts.push(`<span class="node-live-card-badge is-yellow" title="Cartão Amarelo">🟨</span>`);
+      if (slotMeta?.pendingSubInName) statusBadgeParts.push(`<span class="node-live-card-badge is-pending-out" title="Sairá para entrada de ${escapeHtml(slotMeta.pendingSubInName)}">⏳ Sai</span>`);
+      else if (slotMeta?.subbedInMinute !== null && slotMeta?.subbedInMinute !== undefined) statusBadgeParts.push(`<span class="node-live-card-badge is-subbed-in" title="Entrou aos ${slotMeta.subbedInMinute}'">▲${slotMeta.subbedInMinute}'</span>`);
+
+      const subTargetCls = pickedBenchPlayer
+        ? slotMeta?.sentOff
+          ? "is-sent-off-slot"
+          : slotMeta?.pendingSubInName
+          ? "is-pending-sub-out"
+          : playerMatchesRole(pickedBenchPlayer, slot.role)
+          ? "sub-target-natural"
+          : "sub-target-improv"
+        : slotMeta?.sentOff
+        ? "is-sent-off-slot"
+        : slotMeta?.pendingSubInName
+        ? "is-pending-sub-out"
+        : "";
+
       return `
-        <div class="field-node occupied ${isSwap ? "swap-active" : ""}"
+        <div class="field-node occupied ${isSwap ? "swap-active" : ""} ${subTargetCls}"
              style="left:${slot.x}%; top:${renderY}%;"
              data-slot="${slot.id}"
              title="${nodeTooltip}">
           <span class="node-lvl-chip" title="${nodeTooltip}">Nv.${pLvl}</span>
           <div class="node-ovr ${ovrTierCls}" title="${nodeTooltip}">${effOvr}</div>
+          ${statusBadgeParts.length > 0 ? `<div class="node-live-badges-row">${statusBadgeParts.join("")}</div>` : ""}
           <div class="node-avatar-wrap">
             <img class="node-avatar" src="${nodeSprite}" alt="${p.name}" />
             ${elemIconHTML(p.element, "node-elem-mini")}

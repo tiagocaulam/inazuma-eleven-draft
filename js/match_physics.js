@@ -218,6 +218,8 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
           </div>
         </div>
         <div id="pitch-coop-banner" class="pitch-coop-banner" style="display:none;"></div>
+        <div id="pitch-pending-subs-pill" class="pitch-pending-subs-pill" style="display:none;"></div>
+        <div id="pitch-sub-board" class="pitch-sub-board" style="display:none;"></div>
         <div id="pitch-center-callout" class="pitch-center-callout" style="display:none;"></div>
         <div id="shot-clash-slot" class="pitch-clash-modal" style="display:none;"></div>
       </div>
@@ -784,7 +786,7 @@ function triggerStealShockwave(pitch, centerX, centerY, stealerUid, tackledUid =
   pitch.interceptTweens = [];
 
   [...pitch.userNodes, ...pitch.oppNodes].forEach((n) => {
-    if (n.uid === stealerUid || n.role === "GK") return;
+    if (n.uid === stealerUid || n.role === "GK" || n.sentOff) return;
     const dx = n.x - centerX;
     const dy = n.y - centerY;
     const dist = Math.hypot(dx, dy);
@@ -836,6 +838,148 @@ function triggerGoalLightningBurst(pitch, goalSide, targetX = null, targetY = 50
   };
 }
 
+function processStoppageSubstitutions(st, pitch, reasonLabel = "Parada") {
+  if (!st || !pitch || st.finished || pitch.is5v5) return;
+  if (typeof flushPendingStorySubs === "function" && Array.isArray(st.pendingSubs) && st.pendingSubs.length > 0) {
+    flushPendingStorySubs(st, reasonLabel);
+  }
+  if (
+    Array.isArray(pitch.oppBench) &&
+    pitch.oppBench.length > 0 &&
+    (pitch.oppSubsUsed || 0) < (pitch.oppMaxSubs || 3) &&
+    (st.minute || 0) >= 55 &&
+    (st.minute || 0) - (pitch.oppLastSubMin || 0) >= 7
+  ) {
+    const oppOutfield = (pitch.oppNodes || []).filter((n) => n && n.role !== "GK" && !n.sentOff);
+    const tiredThreshold = (st.minute || 0) >= 68 ? 60 : 52;
+    const tiredNode = oppOutfield
+      .slice()
+      .sort((a, b) => (a.stamina ?? 100) - (b.stamina ?? 100))[0];
+    if (tiredNode && (tiredNode.stamina ?? 100) < tiredThreshold) {
+      let bestIdx = pitch.oppBench.findIndex((bp) => bp && (bp.pos === tiredNode.role || bp.role === tiredNode.role));
+      if (bestIdx < 0) {
+        bestIdx = pitch.oppBench
+          .map((bp, idx) => ({ bp, idx }))
+          .filter((x) => x.bp && (x.bp.pos !== "GK" && x.bp.role !== "GK"))
+          .sort((a, b) => (b.bp.ovr || 0) - (a.bp.ovr || 0))[0]?.idx ?? -1;
+      }
+      if (bestIdx >= 0) {
+        const subP = pitch.oppBench.splice(bestIdx, 1)[0];
+        const oldP = tiredNode.player;
+        if (subP && oldP) {
+          pitch.oppSubsUsed = (pitch.oppSubsUsed || 0) + 1;
+          pitch.oppLastSubMin = st.minute || 0;
+          tiredNode.player = subP;
+          tiredNode.aiProfile = null;
+          tiredNode.effOvr = typeof getEffectiveOvr === "function" ? getEffectiveOvr(subP, tiredNode.role, true) : (subP.ovr || tiredNode.effOvr);
+          tiredNode.level = subP._storyLiving ? Math.max(1, Number(subP.level) || 1) : (tiredNode.level || 1);
+          tiredNode.indivPower = typeof calcIndividualPlayerPower === "function" ? calcIndividualPlayerPower(subP, tiredNode.role, tiredNode.level) : tiredNode.indivPower;
+          tiredNode.attrs = typeof calcPlayerAttributes === "function" ? calcPlayerAttributes(subP, tiredNode.role, tiredNode.level) : tiredNode.attrs;
+          tiredNode.spd = tiredNode.attrs?.vel || tiredNode.spd;
+          tiredNode.maxSpeed = typeof calcNodeBaseSpeed === "function" ? calcNodeBaseSpeed(tiredNode.tacticalRole, tiredNode.effOvr, subP) : tiredNode.maxSpeed;
+          tiredNode.stamina = 96;
+          tiredNode.keshinUsed = false;
+          tiredNode.keshinState = null;
+          tiredNode.keshinTimer = 0;
+          tiredNode.yellowCards = 0;
+          if (typeof refreshPitchTokenChibiDOM === "function") {
+            refreshPitchTokenChibiDOM(tiredNode, pitch, st.oppTeam);
+          }
+          if (typeof prependNarrationLine === "function") {
+            prependNarrationLine(
+              st,
+              "nar-pass",
+              `${st.minute}' 🔄 [Substituição Rival] ${st.oppTeam?.name || "Adversário"}: sai ${oldP.name} e entra ${subP.name}!`,
+              { name: subP.name, sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(subP, tiredNode.role) : subP.sprite, side: "opp" },
+              null,
+              "FF"
+            );
+          }
+          if (typeof showMatchSubBoard === "function") {
+            showMatchSubBoard(pitch, "opp", subP, oldP, st.minute || 0, st.oppTeam?.name || "Rival");
+          }
+        }
+      }
+    }
+  }
+}
+
+function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDiff) {
+  if (!st || !pitch || pitch.is5v5) return false;
+  const attNodes = attIsUser ? (pitch.userNodes || []) : (pitch.oppNodes || []);
+  const defNodes = attIsUser ? (pitch.oppNodes || []) : (pitch.userNodes || []);
+  const activeAtt = attNodes.filter((n) => n && n.role !== "GK" && !n.sentOff);
+  if (activeAtt.length < 2) return false;
+
+  if (attIsUser) pitch.stats.userCorners = (pitch.stats.userCorners || 0) + 1;
+  else pitch.stats.oppCorners = (pitch.stats.oppCorners || 0) + 1;
+
+  processStoppageSubstitutions(st, pitch, "Escanteio");
+
+  const cornerX = attIsUser ? 94 : 6;
+  const cornerY = (shotGoalY ?? 50) < 50 ? 10 : 90;
+  const taker = activeAtt
+    .slice()
+    .sort((a, b) => (b.attrs?.tec || b.effOvr || 70) - (a.attrs?.tec || a.effOvr || 70))[0];
+  const receiverCandidates = activeAtt.filter((n) => n.uid !== taker.uid);
+  const targetBox = receiverCandidates
+    .slice()
+    .sort((a, b) => (b.attrs?.fis || b.effOvr || 70) - (a.attrs?.fis || a.effOvr || 70))[0] || receiverCandidates[0];
+
+  taker.x = cornerX;
+  taker.y = cornerY;
+  taker.vx = 0;
+  taker.vy = 0;
+  taker.duelCooldown = 0.8;
+  pitch.ballX = cornerX;
+  pitch.ballY = cornerY;
+  pitch.ballZ = 0;
+  pitch.ballSide = attIsUser ? "user" : "opp";
+  pitch.ballMode = "CARRIED";
+  pitch.carrierUid = taker.uid;
+  pitch.challengerUid = null;
+  pitch.holdBallPos = null;
+  pitch.ballFlight = null;
+  pitch.passState = null;
+  pitch.looseState = null;
+  pitch.lastPasserUid = null;
+  pitch.justKickedOff = false;
+
+  const boxX = attIsUser ? 84.5 : 15.5;
+  receiverCandidates.slice(0, 3).forEach((n, idx) => {
+    n.x = boxX - (attIsUser ? idx * 3.5 : -idx * 3.5);
+    n.y = 42 + idx * 8;
+    n.vx = 0;
+    n.vy = 0;
+  });
+
+  if (typeof showPitchBadge === "function") {
+    showPitchBadge(pitch, cornerX, cornerY, "ESCANTEIO!", "badge-pass", 1100, "BALL");
+  }
+  pitch.ticker = `${st.minute}' 🚩 Escanteio! ${gkNode?.player?.name || "Goleiro"} espalmou pela linha de fundo!`;
+  if (typeof prependNarrationLine === "function") {
+    prependNarrationLine(
+      st,
+      "nar-pass",
+      `${st.minute}' 🚩 [Escanteio] ${gkNode?.player?.name || "O goleiro"} espalmou pela linha de fundo! ${taker.player.name} vai bater o escanteio!`,
+      { name: taker.player.name, sprite: taker.player.sprite, side: taker.side },
+      null,
+      "BALL"
+    );
+  }
+  if (targetBox) {
+    launchContinuousPass(st, pitch, taker, attNodes, defNodes, false, true, false, {
+      targetReceiver: targetBox,
+      isCross: true
+    });
+  }
+  if (typeof syncLivePitchDOM === "function") syncLivePitchDOM(st);
+  if (state.simSpeed === 1) {
+    pauseForPitchBeat(st, "", "", 650, ovrDiff, null);
+  }
+  return true;
+}
+
 function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, wonDribble, ovrDiff) {
   if (!st || !pitch || pitch.is5v5 || st.finished || st.inMatchPenalty) return false;
   if (typeof isStoryMode !== "function" || !isStoryMode()) return false;
@@ -860,12 +1004,36 @@ function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, w
     return true;
   }
 
-  // Falta normal fora da área com chance balanceada de cartão
+  // Falta normal fora da área com chance balanceada de cartão + distância regulamentar
   carrier.duelCooldown = 1.4;
   marker.duelCooldown = 1.8;
   marker.staggerTimer = 2.0;
   carrier.carryTime = 0.25;
   carrier.decisionTimer = 0.35;
+  pitch.ballX = carrier.x;
+  pitch.ballY = carrier.y;
+  pitch.ballZ = 0;
+  const fNow = performance.now();
+  const defSideList = attIsUser ? (pitch.oppNodes || []) : (pitch.userNodes || []);
+  defSideList.forEach((d) => {
+    if (!d || d.role === "GK" || d.sentOff) return;
+    const dx = d.x - carrier.x;
+    const dy = d.y - carrier.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 0.1 && dist < 9.0) {
+      const pushR = 9.2;
+      const toX = Math.max(8, Math.min(92, carrier.x + (dx / dist) * pushR));
+      const toY = Math.max(10, Math.min(90, carrier.y + (dy / dist) * pushR));
+      if (state.simSpeed === 1) {
+        pitch.pushTweens = pitch.pushTweens || [];
+        pitch.pushTweens.push({ node: d, fromX: d.x, fromY: d.y, toX, toY, start: fNow, duration: 420 });
+      } else {
+        d.x = toX;
+        d.y = toY;
+      }
+    }
+  });
+  processStoppageSubstitutions(st, pitch, "Falta");
 
   let cardTag = "";
   if (Math.random() < 0.38) {
@@ -2422,6 +2590,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       const nowInstant = forceInstant || state.simSpeed !== 1;
       if (isGoal) {
         const doKickoffReset = () => {
+          processStoppageSubstitutions(st, pitch, "Gol");
           resetPitchForKickoff(pitch, concedingSide, true, true);
           const kickName = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
           const gkGoalRecNote = (typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive()) ? "" : " Goleiros recuperam fôlego.";
@@ -2539,11 +2708,15 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         return true;
       }
 
-      // Cenário de DEFESA: transfere sempre a posse limpa para o goleiro (mesmo se mudou para 2x/4x durante o duelo!)
+      // Cenário de DEFESA: chance realista de espalmar pela linha de fundo -> ESCANTEIO!
       pitch.interceptTweens = [];
       curGkNode.x = Math.max(4.5, Math.min(95.5, duelX));
       curGkNode.y = Math.max(9, Math.min(91, duelY));
       commitSaveOutcome();
+      const canCorner = !pitch.is5v5 && (activeIsHissatsu || Math.random() < 0.14);
+      if (canCorner && Math.random() < 0.22 && triggerCornerKickRestart(st, pitch, curAttIsUser, shotGoalY, curGkNode, ovrDiff)) {
+        return true;
+      }
       pitch.ballSide = curAttIsUser ? "opp" : "user";
       pitch.ballMode = "CARRIED";
       pitch.carrierUid = curGkNode.uid;
@@ -3738,7 +3911,10 @@ function stepContinuousPhysics(st, pitch, dt) {
         pitch.stoppageTicks = (pitch.stoppageTicks || 0) + 1;
         pitch.minuteFloat = nextMin - 0.55;
         const clockEl = document.getElementById("live-clock-text");
-        if (clockEl) clockEl.textContent = `${nextMin}+${pitch.stoppageTicks}'`;
+        if (clockEl) {
+          clockEl.textContent = `${nextMin}+${pitch.stoppageTicks}'`;
+          clockEl.classList.add("is-stoppage");
+        }
         if (pitch.stoppageTicks === 1) {
           pitch.ticker = `${nextMin}+1' Acréscimo! O árbitro aguarda o desfecho do ataque!`;
           syncLivePitchDOM(st);
@@ -3750,7 +3926,10 @@ function stepContinuousPhysics(st, pitch, dt) {
       st.minute = nextMin;
       const clockEl = document.getElementById("live-clock-text");
       const barEl = document.getElementById("live-bar-fill");
-      if (clockEl) clockEl.textContent = `${st.minute}'`;
+      if (clockEl) {
+        clockEl.textContent = `${st.minute}'`;
+        clockEl.classList.remove("is-stoppage");
+      }
       if (barEl) {
         const pct = Math.min(100, Math.round((st.minute / st.maxMinute) * 100));
         barEl.style.width = `${pct}%`;
@@ -4042,6 +4221,15 @@ function stepContinuousPhysics(st, pitch, dt) {
     }
 
     const oppGk = defNodes.find((d) => d.role === "GK");
+
+    // Executa substituições agendadas em reposição de goleiro ou após espera máxima de 4 minutos
+    if (!pitch.is5v5 && Array.isArray(st.pendingSubs) && st.pendingSubs.length > 0) {
+      const oldestWait = (st.minute || 0) - (st.pendingSubs[0].queuedAtMin || 0);
+      const inOwnSafe = attIsUser ? carrier.x < 70 : carrier.x > 30;
+      if ((carrier.role === "GK" && carrier.carryTime >= 0.14) || (oldestWait >= 4 && inOwnSafe)) {
+        processStoppageSubstitutions(st, pitch, carrier.role === "GK" ? "Reposição" : "Parada");
+      }
+    }
 
     // 1) Checa saída/abafa do Goleiro na área ANTES do cooldown de drible: se o atacante colar, o GK rouba com a mão!
     if (carrier.role !== "GK" && !pitch.justKickedOff) {
@@ -4895,6 +5083,7 @@ function stepContinuousPhysics(st, pitch, dt) {
     pitch.pushTweens = [];
 
     [...pitch.userNodes, ...pitch.oppNodes].forEach((n) => {
+      if (n.sentOff) return;
       n.vx = 0;
       n.vy = 0;
       n.duelCooldown = 0.9;
@@ -4965,6 +5154,7 @@ function stepContinuousPhysics(st, pitch, dt) {
       "BALL"
     );
     pitch.ticker = `${st.minute}' 🚩 Impedimento contra ${catcher.player.name}! Times se reestruturando para a cobrança...`;
+    processStoppageSubstitutions(st, pitch, "Impedimento");
     syncLivePitchDOM(st);
     pauseForPitchBeat(st, "", "", 1250, ovrDiff, applyReorganizedCoords);
   };

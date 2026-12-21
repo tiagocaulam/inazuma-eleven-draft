@@ -1865,13 +1865,14 @@ function renderTournamentScreen() {
       !st.finished && !st.penalties
         ? (() => {
           const isStoryLive = typeof isStoryMode === "function" && isStoryMode() && Boolean(state.storyRun);
+          const qCountInit = Array.isArray(st.pendingSubs) ? st.pendingSubs.length : 0;
+          const sqLabelInit = isStoryLive
+            ? `Escalação & Banco (${st.storySubsUsed || 0}/5${qCountInit > 0 ? `+${qCountInit}⏳` : ""})`
+            : `Formação (${state.formation})`;
           const liveTabs = [
             { key: "tactics", label: "Táticas" },
-            { key: "squad", label: `Formação (${state.formation})` }
+            { key: "squad", label: sqLabelInit }
           ];
-          if (isStoryLive) {
-            liveTabs.push({ key: "subs", label: `Substituições (${st.storySubsUsed || 0}/5)` });
-          }
           const liveTabsBarHTML = typeof buildGameTopTabsBarHTML === "function"
             ? buildGameTopTabsBarHTML(liveTabs, "tactics", {
                 wrapperClass: "is-modal-tabs",
@@ -1911,16 +1912,10 @@ function renderTournamentScreen() {
           <div id="live-tac-pane-squad" style="display:none;">
             ${buildFormationSelectorStripHTML()}
             <div id="live-tac-pitch-body">
-              ${buildPitchHTML(true, getLiveStaminaMapForStage(st))}
+              ${buildPitchHTML(true, getLiveStaminaMapForStage(st), typeof getLivePitchMetaForStage === "function" ? getLivePitchMetaForStage(st) : null)}
             </div>
+            ${isStoryLive ? `<div id="live-tac-story-sub-slot">${typeof buildLiveBenchStripHTML === "function" ? buildLiveBenchStripHTML(st, "queue") : ""}</div>` : ""}
           </div>
-          ${
-            isStoryLive
-              ? `<div id="live-tac-pane-subs" style="display:none;">
-                  <div id="live-tac-story-sub-slot">${typeof buildStoryInMatchSubPanelHTML === "function" ? buildStoryInMatchSubPanelHTML(st, "live") : ""}</div>
-                </div>`
-              : ""
-          }
         </div>
       </div>
     `;
@@ -1948,15 +1943,14 @@ function renderTournamentScreen() {
 
     const syncLiveTabLabels = () => {
       if (!tacModal) return;
+      const isStoryNow = typeof isStoryMode === "function" && isStoryMode() && Boolean(state.storyRun);
+      const qCount = Array.isArray(st.pendingSubs) ? st.pendingSubs.length : 0;
       const sqTab = tacModal.querySelector('#live-tac-tabs-bar [data-game-tab="squad"]');
       if (sqTab) {
         const lbl = sqTab.querySelector(".gtab-label") || sqTab;
-        lbl.textContent = `Formação (${state.formation})`;
-      }
-      const subTab = tacModal.querySelector('#live-tac-tabs-bar [data-game-tab="subs"]');
-      if (subTab) {
-        const lbl = subTab.querySelector(".gtab-label") || subTab;
-        lbl.textContent = `Substituições (${st.storySubsUsed || 0}/5)`;
+        lbl.textContent = isStoryNow
+          ? `Escalação & Banco (${st.storySubsUsed || 0}/5${qCount > 0 ? `+${qCount}⏳` : ""})`
+          : `Formação (${state.formation})`;
       }
     };
 
@@ -2080,20 +2074,43 @@ function renderTournamentScreen() {
             ovr: n.effOvr
           };
         }
-        const dynSprite = resolveDynamicNodeSprite(n, st.pitch);
-        n._renderedSprite = dynSprite;
-        const tokEl = document.getElementById(`pnode-${n.uid}`);
-        if (tokEl) {
-          const avEl = tokEl.querySelector(".pitch-token-avatar");
-          const nmEl = tokEl.querySelector(".pitch-token-name");
-          if (avEl) avEl.src = dynSprite;
-          if (nmEl) nmEl.textContent = (p.name || n.label).split(" ").slice(-1)[0];
+        if (typeof refreshPitchTokenChibiDOM === "function") {
+          refreshPitchTokenChibiDOM(n, st.pitch, st.oppTeam);
+        } else {
+          const dynSprite = resolveDynamicNodeSprite(n, st.pitch);
+          n._renderedSprite = dynSprite;
+          const tokEl = document.getElementById(`pnode-${n.uid}`);
+          if (tokEl) {
+            const avEl = tokEl.querySelector(".pitch-token-avatar");
+            const nmEl = tokEl.querySelector(".pitch-token-name");
+            if (avEl) avEl.src = dynSprite;
+            if (nmEl) nmEl.textContent = (p.name || n.label).split(" ").slice(-1)[0];
+          }
         }
       });
       recomputePitchTargets(st.pitch);
       st.pitch.matchSupportInitialized = false;
       ensureMatchSupport(st, st.pitch);
       syncLivePitchDOM(st);
+    };
+
+    const refreshLiveSquadAndBenchUI = () => {
+      const pitchBody = document.getElementById("live-tac-pitch-body");
+      if (pitchBody) {
+        const meta = typeof getLivePitchMetaForStage === "function" ? getLivePitchMetaForStage(st) : null;
+        pitchBody.innerHTML = buildPitchHTML(true, getLiveStaminaMapForStage(st), meta);
+        bindLiveTacPitch();
+      }
+      const subSlot = document.getElementById("live-tac-story-sub-slot");
+      if (subSlot && typeof isStoryMode === "function" && isStoryMode() && typeof buildLiveBenchStripHTML === "function" && typeof bindLiveBenchStrip === "function") {
+        subSlot.innerHTML = buildLiveBenchStripHTML(st, "queue");
+        bindLiveBenchStrip(subSlot, st, "queue", () => {
+          refreshLiveSquadAndBenchUI();
+        });
+      }
+      syncLiveTabLabels();
+      renderHeaderAndBonds();
+      syncLiveModalUserMeta();
     };
 
     const bindLiveTacPitch = () => {
@@ -2103,7 +2120,13 @@ function renderTournamentScreen() {
         nodeEl.addEventListener("click", () => {
           const slotId = nodeEl.getAttribute("data-slot");
           if (!slotId || !state.squad[slotId]) return;
-          if (!state.swapSlotId) {
+          if (typeof state.storySubPickIdx === "number" && typeof queueStoryInMatchSub === "function") {
+            if (queueStoryInMatchSub(st, slotId, state.storySubPickIdx)) {
+              state.storySubPickIdx = null;
+              state.swapSlotId = null;
+              if (typeof playSfx === "function") playSfx("prep_reward");
+            }
+          } else if (!state.swapSlotId) {
             state.swapSlotId = slotId;
           } else {
             if (state.swapSlotId !== slotId) {
@@ -2115,10 +2138,7 @@ function renderTournamentScreen() {
             }
             state.swapSlotId = null;
           }
-          pitchBody.innerHTML = buildPitchHTML(true, getLiveStaminaMapForStage(st));
-          bindLiveTacPitch();
-          renderHeaderAndBonds();
-          syncLiveModalUserMeta();
+          refreshLiveSquadAndBenchUI();
         });
       });
     };
@@ -2126,14 +2146,7 @@ function renderTournamentScreen() {
     if (tacModal) {
       bindTacticsControls(tacModal, () => {
         syncLivePitchNodesFromSquad(true);
-        syncLiveTabLabels();
-        const pitchBody = document.getElementById("live-tac-pitch-body");
-        if (pitchBody) {
-          pitchBody.innerHTML = buildPitchHTML(true, getLiveStaminaMapForStage(st));
-          bindLiveTacPitch();
-        }
-        renderHeaderAndBonds();
-        syncLiveModalUserMeta();
+        refreshLiveSquadAndBenchUI();
       });
     }
 
@@ -2145,34 +2158,11 @@ function renderTournamentScreen() {
       st.running = false;
       clearTournamentTimers(true);
       state.swapSlotId = null;
+      state.storySubPickIdx = null;
       const minEl = document.getElementById("live-tactics-modal-min");
       if (minEl) minEl.textContent = `${st.minute}'`;
       syncTeamEnergyBarDOM("live-modal", st.minute);
-      syncLiveModalUserMeta();
-      const subSlot = document.getElementById("live-tac-story-sub-slot");
-      if (subSlot && typeof isStoryMode === "function" && isStoryMode() && typeof buildStoryInMatchSubPanelHTML === "function" && typeof bindStoryInMatchSubPanel === "function") {
-        const refreshLiveSub = (didSwap) => {
-          subSlot.innerHTML = buildStoryInMatchSubPanelHTML(st, "live");
-          bindStoryInMatchSubPanel(subSlot, st, refreshLiveSub);
-          syncLiveTabLabels();
-          if (didSwap) {
-            const pBody = document.getElementById("live-tac-pitch-body");
-            if (pBody) {
-              pBody.innerHTML = buildPitchHTML(true, getLiveStaminaMapForStage(st));
-              bindLiveTacPitch();
-            }
-            syncLiveModalUserMeta();
-            renderHeaderAndBonds();
-          }
-        };
-        refreshLiveSub(false);
-      }
-      syncLiveTabLabels();
-      const pitchBody = document.getElementById("live-tac-pitch-body");
-      if (pitchBody) {
-        pitchBody.innerHTML = buildPitchHTML(true, getLiveStaminaMapForStage(st));
-        bindLiveTacPitch();
-      }
+      refreshLiveSquadAndBenchUI();
       setLiveTacTab("tactics");
       if (tacModal) {
         tacModal.classList.add("is-open");
@@ -2181,6 +2171,7 @@ function renderTournamentScreen() {
     };
     const resumeFromTactics = () => {
       state.swapSlotId = null;
+      state.storySubPickIdx = null;
       hideBondPlayersTooltip();
       if (tacModal) tacModal.classList.remove("is-open");
       if (!st.finished) {
