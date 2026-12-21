@@ -575,6 +575,13 @@
     steal: 145,
     shot: 170,
     hissatsu: 240,
+    clash_power: 260,
+    guard_break: 220,
+    special_save: 220,
+    block_stop: 180,
+    slide_tackle: 150,
+    foul_whistle: 320,
+    offside_whistle: 320,
     goal: 450,
     goal_concede: 450,
     near_miss: 300,
@@ -599,6 +606,10 @@
     "unlock",
     "post",
     "save",
+    "special_save",
+    "guard_break",
+    "foul_whistle",
+    "offside_whistle",
     "miss",
     "fail",
     "defeat",
@@ -1005,6 +1016,191 @@
         });
         break;
       }
+
+      case "clash_power": {
+        const el = String(opts.elem || "Montanha").toLowerCase();
+        // Tensão grave sustentada + faíscas elétricas do duelo de poder
+        playNoiseSweep(ctx, satCurveNode || dest, {
+          noiseType: "brown",
+          filterType: "lowpass",
+          freqStart: 190,
+          freqMid: 340,
+          freqEnd: 120,
+          q: 1.2,
+          dur: 0.62,
+          attack: 0.04,
+          gain: 0.28
+        });
+        [0, 0.14, 0.30, 0.46].forEach((d, idx) => {
+          playNoiseSweep(ctx, dest, {
+            noiseType: "white",
+            filterType: "bandpass",
+            freqStart: 2200 + idx * 350,
+            freqEnd: 980,
+            q: 2.8,
+            dur: 0.065,
+            attack: 0.003,
+            gain: 0.14,
+            delay: d
+          });
+        });
+        if (el.includes("fog")) {
+          playNoiseSweep(ctx, satCurveNode || dest, {
+            noiseType: "brown",
+            filterType: "lowpass",
+            freqStart: 260,
+            freqMid: 820,
+            freqEnd: 210,
+            q: 1.1,
+            dur: 0.56,
+            attack: 0.03,
+            gain: 0.24
+          });
+        } else if (el.includes("vent")) {
+          playNoiseSweep(ctx, dest, {
+            noiseType: "pink",
+            filterType: "bandpass",
+            freqStart: 580,
+            freqMid: 1950,
+            freqEnd: 680,
+            q: 2.4,
+            dur: 0.56,
+            attack: 0.03,
+            gain: 0.20
+          });
+        } else if (el.includes("flor")) {
+          playTone(ctx, dest, { type: "sine", freq: 680, freqEnd: 920, dur: 0.52, attack: 0.05, gain: 0.10 });
+          playTone(ctx, dest, { type: "triangle", freq: 440, freqEnd: 660, dur: 0.48, delay: 0.06, attack: 0.04, gain: 0.08 });
+        } else {
+          playTone(ctx, dest, { type: "sine", freq: 110, freqEnd: 65, dur: 0.58, attack: 0.02, gain: 0.22 });
+        }
+        break;
+      }
+
+      case "guard_break":
+        // Quebra dramática da defesa/bloqueio especial: impacto grave + estilhaços cristalinos
+        playKickTransient(ctx, dest, {
+          subStart: 165,
+          subEnd: 28,
+          subDur: 0.11,
+          slapFreq: 1600,
+          slapDur: 0.032,
+          slapGain: 0.42,
+          punchGain: 0.72,
+          saturate: true
+        });
+        [
+          { d: 0.0, fs: 2800, fe: 950, dur: 0.11, g: 0.26 },
+          { d: 0.035, fs: 3600, fe: 1400, dur: 0.13, g: 0.22 },
+          { d: 0.08, fs: 2200, fe: 700, dur: 0.16, g: 0.20 }
+        ].forEach((b) => {
+          playNoiseSweep(ctx, dest, {
+            noiseType: "white",
+            filterType: "bandpass",
+            freqStart: b.fs,
+            freqEnd: b.fe,
+            q: 2.6,
+            dur: b.dur,
+            attack: 0.002,
+            gain: b.g,
+            delay: b.d
+          });
+        });
+        playTone(ctx, dest, { type: "triangle", freq: 1480, freqEnd: 420, dur: 0.24, attack: 0.003, gain: 0.18 });
+        playTone(ctx, dest, { type: "triangle", freq: 960, freqEnd: 210, dur: 0.24, delay: 0.025, attack: 0.003, gain: 0.15 });
+        break;
+
+      case "special_save":
+        // Defesa especial confirmada: impacto firme + acorde brilhante da aura + dissipação + "uhh" da torcida
+        playKickTransient(ctx, dest, {
+          subStart: 130,
+          subEnd: 40,
+          subDur: 0.072,
+          slapFreq: 1050,
+          slapDur: 0.028,
+          slapGain: 0.34,
+          punchGain: 0.50,
+          saturate: true
+        });
+        playTone(ctx, dest, { type: "sine", freq: 440, freqEnd: 880, dur: 0.22, delay: 0.03, attack: 0.008, gain: 0.16 });
+        playTone(ctx, dest, { type: "triangle", freq: 659.25, freqEnd: 1318.5, dur: 0.22, delay: 0.045, attack: 0.008, gain: 0.14 });
+        playNoiseSweep(ctx, dest, {
+          noiseType: "pink",
+          filterType: "bandpass",
+          freqStart: 1800,
+          freqEnd: 480,
+          q: 1.5,
+          dur: 0.26,
+          attack: 0.015,
+          gain: 0.18,
+          delay: 0.02
+        });
+        playSampleClip(ctx, masterGain, "near_miss", { maxDur: 1.4, fadeDur: 0.55, gain: 0.62, delay: 0.06 });
+        break;
+
+      case "block_stop":
+        // Bloqueio firme de corpo/muralha
+        playKickTransient(ctx, dest, {
+          subStart: 150,
+          subEnd: 38,
+          subDur: 0.078,
+          slapFreq: 720,
+          slapDur: 0.026,
+          slapGain: 0.34,
+          punchGain: 0.56,
+          saturate: true
+        });
+        playNoiseSweep(ctx, dest, {
+          noiseType: "brown",
+          filterType: "lowpass",
+          freqStart: 420,
+          freqEnd: 90,
+          q: 1.0,
+          dur: 0.16,
+          attack: 0.006,
+          gain: 0.24
+        });
+        break;
+
+      case "slide_tackle":
+        // Carrinho arrastando na grama + impacto da chuteira
+        playNoiseSweep(ctx, dest, {
+          noiseType: "pink",
+          filterType: "bandpass",
+          freqStart: 1400,
+          freqEnd: 380,
+          q: 1.25,
+          dur: 0.21,
+          attack: 0.008,
+          gain: 0.28
+        });
+        playKickTransient(ctx, dest, {
+          subStart: 115,
+          subEnd: 44,
+          subDur: 0.045,
+          slapFreq: 1320,
+          slapDur: 0.022,
+          slapGain: 0.26,
+          punchGain: 0.36,
+          delay: 0.05
+        });
+        break;
+
+      case "foul_whistle":
+        if (opts.card === "red") {
+          playPeaWhistle(ctx, dest, { dur: 0.14, delay: 0 });
+          playPeaWhistle(ctx, dest, { dur: 0.14, delay: 0.18 });
+          playPeaWhistle(ctx, dest, { dur: 0.34, delay: 0.36 });
+        } else {
+          playPeaWhistle(ctx, dest, { dur: 0.16, delay: 0 });
+          playPeaWhistle(ctx, dest, { dur: 0.24, delay: 0.21 });
+        }
+        break;
+
+      case "offside_whistle":
+        playPeaWhistle(ctx, dest, { dur: 0.12, delay: 0 });
+        playPeaWhistle(ctx, dest, { dur: 0.26, delay: 0.17 });
+        break;
 
       case "roulette_stop":
         // Trava mecânica da roleta + acorde brilhante da revelação do time

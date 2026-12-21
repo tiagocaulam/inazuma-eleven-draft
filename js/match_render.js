@@ -2878,10 +2878,24 @@ function buildGkTechFxSVG(fx) {
   const sc = fx.shotColor || "#f97316";
   const phase = fx.phase || "SAVE_WIN";
   const elem = ["fogo", "vento", "floresta", "montanha"].includes(fx.elem) ? fx.elem : "montanha";
+  const shotSpecial = fx.shotSpecial !== false;
+  const defSpecial = fx.defSpecial !== false;
 
   if (phase === "CLASH") {
+    if (!defSpecial && !shotSpecial) {
+      return `<svg viewBox="0 0 120 120" class="gk-tech-svg fx-clash fx-neutral" aria-hidden="true">
+      <circle cx="60" cy="60" r="34" fill="#f8fafc" opacity="0.14"/>
+      <circle class="clash-ring-inner" cx="60" cy="60" r="24" fill="none" stroke="#f8fafc" stroke-width="2.0" stroke-dasharray="10 7" opacity="0.82"/>
+      <path d="M24 44 L44 54 M24 76 L44 66 M96 44 L76 54 M96 76 L76 66" fill="none" stroke="#f8fafc" stroke-width="2.4" stroke-linecap="round" opacity="0.78"/>
+      <circle class="clash-core-pulse" cx="60" cy="60" r="10" fill="#ffffff" opacity="0.82"/>
+    </svg>`;
+    }
     let elemAura = "";
-    if (elem === "fogo") {
+    if (!defSpecial) {
+      elemAura = `<circle cx="60" cy="60" r="36" fill="#f8fafc" opacity="0.10"/>
+      <circle class="clash-ring-inner" cx="60" cy="60" r="26" fill="none" stroke="#f8fafc" stroke-width="2.0" stroke-dasharray="8 6" opacity="0.76"/>
+      <path d="M20 46 L42 56 M20 74 L42 64" fill="none" stroke="#f8fafc" stroke-width="2.2" stroke-linecap="round" opacity="0.72"/>`;
+    } else if (elem === "fogo") {
       elemAura = `<circle cx="60" cy="60" r="46" fill="${s}" opacity="0.24"/>
       <path class="elem-flame-flare" d="M60 6 L68 24 L84 14 L78 34 L98 28 L86 48 L108 54 L88 64 L104 82 L82 78 L88 100 L68 88 L60 112 L52 88 L32 100 L38 78 L16 82 L32 64 L12 54 L34 48 L22 28 L42 34 L36 14 L52 24 Z" fill="${p}" opacity="0.34" stroke="${c}" stroke-width="1.2"/>
       <circle class="clash-ring-outer" cx="60" cy="60" r="38" fill="none" stroke="${p}" stroke-width="3.0" stroke-dasharray="16 6" opacity="0.92"/>
@@ -2917,13 +2931,19 @@ function buildGkTechFxSVG(fx) {
       <path d="M14 84 L32 72 L28 65 L49 62" fill="none" stroke="${p}" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M36 10 L46 30 L39 36 L54 48" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
-    return `<svg viewBox="0 0 120 120" class="gk-tech-svg fx-clash fx-elem-${elem}" aria-hidden="true">
-      ${elemAura}
-      <path d="M110 34 L88 45 L95 53 L72 58" fill="none" stroke="${sc}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    const shotLayer = shotSpecial
+      ? `<path d="M110 34 L88 45 L95 53 L72 58" fill="none" stroke="${sc}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M108 86 L86 73 L91 65 L71 62" fill="none" stroke="${sc}" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M84 12 L74 32 L80 38 L66 49" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
       <circle class="clash-core-pulse" cx="60" cy="60" r="14" fill="${c}" opacity="0.88"/>
-      <circle cx="60" cy="60" r="21" fill="none" stroke="${sc}" stroke-width="2" opacity="0.78"/>
+      <circle cx="60" cy="60" r="21" fill="none" stroke="${sc}" stroke-width="2" opacity="0.78"/>`
+      : `<path d="M98 44 L76 54 M98 76 L76 66 M84 26 L68 46" fill="none" stroke="#f8fafc" stroke-width="2.2" stroke-linecap="round" opacity="0.72"/>
+      <circle class="clash-core-pulse" cx="60" cy="60" r="13" fill="${defSpecial ? c : "#ffffff"}" opacity="0.86"/>
+      <circle cx="60" cy="60" r="19" fill="none" stroke="#f8fafc" stroke-width="1.8" opacity="0.65"/>`;
+    const clashClass = defSpecial ? `fx-elem-${elem}` : "fx-neutral";
+    return `<svg viewBox="0 0 120 120" class="gk-tech-svg fx-clash ${clashClass}" aria-hidden="true">
+      ${elemAura}
+      ${shotLayer}
     </svg>`;
   }
 
@@ -2950,8 +2970,10 @@ function buildGkTechFxSVG(fx) {
   </svg>`;
 }
 
-function triggerGkClashFx(pitch, gkNode, moveName, shotElem = "Fogo", durationMs = 1350) {
+function triggerGkClashFx(pitch, gkNode, moveName, shotElem = "Fogo", durationMs = 1350, opts = {}) {
   if (!pitch || !gkNode || (typeof state !== "undefined" && state.simSpeed === 4)) return;
+  const shotSpecial = opts.shotSpecial !== undefined ? Boolean(opts.shotSpecial) : true;
+  const defSpecial = opts.defSpecial !== undefined ? Boolean(opts.defSpecial) : true;
   const gkPal = resolveElemPalette(gkNode.player?.element, moveName);
   const shotPal = resolveElemPalette(shotElem, "");
   pitch.gkTechFx = {
@@ -2960,12 +2982,14 @@ function triggerGkClashFx(pitch, gkNode, moveName, shotElem = "Fogo", durationMs
     facingLeft: Boolean(gkNode._facingLeft),
     phase: "CLASH",
     elem: gkPal.elem,
+    shotSpecial,
+    defSpecial,
     style: resolveGkTechVisual(moveName, gkNode.player?.element).style,
     primary: gkPal.primary,
     secondary: gkPal.secondary,
     core: gkPal.core,
-    shotColor: shotPal.primary,
-    key: `CLASH|${gkPal.elem}|${gkPal.primary}|${shotPal.primary}`,
+    shotColor: shotSpecial ? shotPal.primary : "#f8fafc",
+    key: `CLASH|${gkPal.elem}|${defSpecial ? 1 : 0}|${shotSpecial ? 1 : 0}|${gkPal.primary}|${shotSpecial ? shotPal.primary : "neutral"}`,
     start: performance.now(),
     duration: durationMs
   };
@@ -3036,7 +3060,7 @@ function showPitchBadge(pitch, x, y, text, cls = "badge-pass", durationMs = 750,
   const keepFloat =
     cls === "badge-goal" ||
     cls === "badge-keshin" ||
-    /GOOOL|IMPEDIMENTO|CONTRA-ATAQUE/i.test(String(text || ""));
+    /GOOOL|IMPEDIMENTO|CONTRA-ATAQUE|ESCANTEIO|FALTA|CART[ÃA]O|EXPULSO|P[ÊE]NALTI|TIRO LIVRE/i.test(String(text || ""));
   if (!keepFloat) return;
   pitch.floatBadge = {
     x: Math.max(12, Math.min(88, x)),
@@ -3567,6 +3591,8 @@ function renderPitchDOMFrame(pitch, st, now) {
         gkFxEl.innerHTML = buildGkTechFxSVG(gfx);
       }
       const fxElem = gfx.elem || "montanha";
+      const isNeutralFx = gfx.defSpecial === false && gfx.shotSpecial === false;
+      const showDefElem = gfx.defSpecial !== false;
       gkFxEl.style.left = `${mapPitchX(pitch, gfx.x).toFixed(1)}%`;
       gkFxEl.style.top = `${mapPitchY(pitch, gfx.y).toFixed(1)}%`;
       gkFxEl.style.opacity = opacity.toFixed(2);
@@ -3574,14 +3600,15 @@ function renderPitchDOMFrame(pitch, st, now) {
       gkFxEl.classList.toggle("fx-phase-clash", phase === "CLASH");
       gkFxEl.classList.toggle("fx-phase-shatter", phase === "SHATTER");
       gkFxEl.classList.toggle("fx-phase-save-win", phase === "SAVE_WIN");
-      gkFxEl.classList.toggle("fx-elem-fogo", fxElem === "fogo");
-      gkFxEl.classList.toggle("fx-elem-vento", fxElem === "vento");
-      gkFxEl.classList.toggle("fx-elem-floresta", fxElem === "floresta");
-      gkFxEl.classList.toggle("fx-elem-montanha", fxElem === "montanha");
+      gkFxEl.classList.toggle("fx-neutral", isNeutralFx || (!showDefElem && phase === "CLASH"));
+      gkFxEl.classList.toggle("fx-elem-fogo", showDefElem && fxElem === "fogo");
+      gkFxEl.classList.toggle("fx-elem-vento", showDefElem && fxElem === "vento");
+      gkFxEl.classList.toggle("fx-elem-floresta", showDefElem && fxElem === "floresta");
+      gkFxEl.classList.toggle("fx-elem-montanha", showDefElem && fxElem === "montanha");
       gkFxEl.classList.add("is-active");
     } else {
       pitch.gkTechFx = null;
-      gkFxEl.classList.remove("is-active", "fx-phase-clash", "fx-phase-shatter", "fx-phase-save-win", "fx-elem-fogo", "fx-elem-vento", "fx-elem-floresta", "fx-elem-montanha");
+      gkFxEl.classList.remove("is-active", "fx-phase-clash", "fx-phase-shatter", "fx-phase-save-win", "fx-neutral", "fx-elem-fogo", "fx-elem-vento", "fx-elem-floresta", "fx-elem-montanha");
       gkFxEl.style.opacity = "0";
     }
   }
@@ -3749,9 +3776,10 @@ function renderPitchDOMFrame(pitch, st, now) {
     ballEl.style.zIndex = String(Math.max(26, 22 + Math.round(visBallY) + (isShotBall ? 45 : ballZVis > 0.3 ? 38 : 6)));
 
     const clashActive = Boolean(pitch.gkClashActive);
-    const specialShotFlame = Boolean((betaOn && isShotBall && pitch.ballFlight?.isSpecial) || clashActive);
+    const clashIsSpecialShot = Boolean(clashActive && pitch.gkClashActive?.isSpecialShot);
+    const specialShotFlame = Boolean((betaOn && isShotBall && pitch.ballFlight?.isSpecial) || clashIsSpecialShot);
     ballEl.classList.toggle("is-elem-flame", specialShotFlame);
-    ballEl.classList.toggle("is-clash-spin", clashActive);
+    ballEl.classList.toggle("is-clash-spin", clashIsSpecialShot);
     ballEl.classList.toggle("is-anime-spin", false);
     ballEl.classList.toggle("is-spin-ccw", false);
     const prevBX = Number.isFinite(pitch._prevBallVisX) ? pitch._prevBallVisX : visBallX;

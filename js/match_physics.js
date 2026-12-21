@@ -1013,14 +1013,30 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
     clearInterval(state.tournament.timerId);
     state.tournament.timerId = null;
   }
+  const cornerCalloutEl = typeof document !== "undefined" ? document.getElementById("pitch-center-callout") : null;
+  if (cornerCalloutEl) {
+    cornerCalloutEl.className = "pitch-center-callout callout-corner";
+    cornerCalloutEl.innerHTML = `<span class="callout-tag">🚩 ESCANTEIO!</span><strong>${taker.player.name}</strong><span>Cobrança pela linha de fundo</span>`;
+    cornerCalloutEl.style.display = "flex";
+  }
   if (typeof syncLivePitchDOM === "function") syncLivePitchDOM(st);
 
   let cornerResolved = false;
   let phase = 1;
 
+  const clearCornerCallout = () => {
+    const cEl = typeof document !== "undefined" ? document.getElementById("pitch-center-callout") : null;
+    if (cEl && cEl.classList.contains("callout-corner")) {
+      cEl.innerHTML = "";
+      cEl.style.display = "none";
+      cEl.className = "pitch-center-callout";
+    }
+  };
+
   const finishCornerKick = (skipDelay = false) => {
     if (cornerResolved) return;
     cornerResolved = true;
+    clearCornerCallout();
     state.tournament.pendingNetFlightFinish = null;
     if (state.tournament.netFlightTimer) {
       clearTimeout(state.tournament.netFlightTimer);
@@ -1169,10 +1185,12 @@ function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, w
   processStoppageSubstitutions(st, pitch, "Falta");
 
   let cardTag = "";
+  let cardKind = null;
   if (Math.random() < 0.38) {
     marker.yellowCards = (marker.yellowCards || 0) + 1;
     pitch.stats.yellowCards = (pitch.stats.yellowCards || 0) + 1;
     if (marker.yellowCards >= 2) {
+      cardKind = "red";
       marker.sentOff = true;
       marker.x = 50;
       marker.y = -12;
@@ -1180,11 +1198,32 @@ function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, w
       cardTag = " — 🟥 2º Amarelo (EXPULSO!)";
       showNodeBadge(pitch, marker.uid, "🟥 EXPULSO!", "badge-lost", 2200);
     } else {
+      cardKind = "yellow";
       cardTag = " — 🟨 Cartão Amarelo!";
       showNodeBadge(pitch, marker.uid, "🟨 Cartão Amarelo", "badge-lost", 1700);
     }
   } else {
     showNodeBadge(pitch, carrier.uid, "Falta marcada!", "badge-dribble", 1400);
+  }
+
+  if (typeof triggerNodeAnim === "function") {
+    triggerNodeAnim(marker, "tackle", 460);
+    triggerNodeAnim(carrier, "knockdown", 820);
+  }
+  if (typeof spawnPitchVfx === "function") {
+    spawnPitchVfx(pitch, "tackle", marker.x, marker.y);
+    spawnPitchVfx(pitch, "dust", carrier.x, carrier.y);
+  }
+  if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
+  if (typeof showPitchBadge === "function") {
+    showPitchBadge(
+      pitch,
+      carrier.x,
+      carrier.y,
+      cardKind === "red" ? "🟥 EXPULSO!" : cardKind === "yellow" ? "🟨 CARTÃO AMARELO!" : "⚠️ FALTA!",
+      "badge-lost",
+      1300
+    );
   }
 
   if (typeof prependNarrationLine === "function") {
@@ -1199,8 +1238,16 @@ function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, w
   }
   pitch.ticker = `${st.minute}' Falta de ${marker.player.name} sobre ${carrier.player.name}${cardTag}`;
   syncLivePitchDOM(st);
-  if (typeof playSfx === "function") playSfx("whistle");
-  pauseForPitchBeat(st, "", "", 780, ovrDiff);
+  if (typeof playSfx === "function") {
+    playSfx("slide_tackle");
+    playSfx("foul_whistle", { card: cardKind });
+  }
+  const foulCalloutCls =
+    cardKind === "red" ? "callout-card-red" : cardKind === "yellow" ? "callout-card-yellow" : "callout-foul";
+  const foulTag =
+    cardKind === "red" ? "🟥 EXPULSO!" : cardKind === "yellow" ? "🟨 CARTÃO AMARELO!" : "⚠️ FALTA MARCADA!";
+  const foulCalloutHTML = `<span class="callout-tag">${foulTag}</span><strong>${marker.player.name}</strong><span>sobre ${carrier.player.name}${cardKind === "red" ? " · 2º Amarelo" : ""}</span>`;
+  pauseForPitchBeat(st, foulCalloutHTML, foulCalloutCls, 1150, ovrDiff);
   return true;
 }
 
@@ -1416,7 +1463,7 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
     pitch.lastPasserUid = null;
     pitch.lastAction = "STEAL";
     pitch.teamConsecutivePasses = 0;
-    if (typeof playSfx === "function") playSfx("steal");
+    if (typeof playSfx === "function") playSfx("slide_tackle");
     marker.carryTime = 0;
     marker.decisionTimer = 0.25;
     marker.vx = -dir * marker.maxSpeed * 0.85;
@@ -1437,8 +1484,14 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
     pitch.ballZ = 0;
     pitch.ballVz = 0;
     triggerStealShockwave(pitch, marker.x, marker.y, marker.uid, carrier.uid);
-    if (typeof triggerNodeAnim === "function") triggerNodeAnim(marker, "tackle", 440);
-    if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "tackle", marker.x, marker.y);
+    if (typeof triggerNodeAnim === "function") {
+      triggerNodeAnim(marker, "tackle", 440);
+      triggerNodeAnim(carrier, "stagger", 520);
+    }
+    if (typeof spawnPitchVfx === "function") {
+      spawnPitchVfx(pitch, "tackle", marker.x, marker.y);
+      spawnPitchVfx(pitch, "dust", marker.x, marker.y);
+    }
     if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
     showNodeBadge(pitch, carrier.uid, "Perdeu a bola", "badge-lost", 1500);
     showNodeBadge(pitch, marker.uid, dfPick.move ? `Roubou • ${dfMove}` : "Roubou (Sem técnica)", "badge-steal", 1500, dfPick.move ? "DF" : null);
@@ -2657,7 +2710,9 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
     const commitSaveOutcome = () => {
       if (impactApplied) return;
       impactApplied = true;
-      if (typeof playSfx === "function") playSfx("save");
+      if (typeof playSfx === "function") {
+        playSfx(gkPick.move ? "special_save" : "save", { elem: curGkNode?.player?.element });
+      }
 
       if (!curAttIsUser) {
         pitch.stats.userSaves++;
@@ -2788,6 +2843,9 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         // 1) Defesa quebra em estilhaços + goleiro cai para trás na grama!
         if (typeof triggerGkBreakFx === "function") {
           triggerGkBreakFx(pitch, curGkNode, gkPick.move ? gkMoveName : "Defesa");
+        }
+        if ((gkPick.move || activeIsHissatsu) && typeof playSfx === "function") {
+          playSfx("guard_break", { elem: curGkNode?.player?.element });
         }
         if (typeof triggerNodeAnim === "function") {
           triggerNodeAnim(curGkNode, "knockdown", 950);
@@ -2967,13 +3025,17 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         x: curGkNode.x,
         y: curGkNode.y,
         attIsUser: curAttIsUser,
-        elem: activeShooter?.player?.element || "Fogo"
+        elem: activeShooter?.player?.element || "Fogo",
+        isSpecialShot: Boolean(activeIsHissatsu)
       };
       if (gkPick.move) {
         showNodeBadge(pitch, curGkNode.uid, gkMoveName, "badge-save", clashMs + 700, "GK");
       }
       if (typeof triggerGkClashFx === "function") {
-        triggerGkClashFx(pitch, curGkNode, gkPick.move ? gkMoveName : "Defesa", activeShooter?.player?.element || "Fogo", clashMs);
+        triggerGkClashFx(pitch, curGkNode, gkPick.move ? gkMoveName : "Defesa", activeShooter?.player?.element || "Fogo", clashMs, {
+          shotSpecial: Boolean(activeIsHissatsu),
+          defSpecial: Boolean(gkPick.move)
+        });
       }
       if (typeof triggerNodeAnim === "function") {
         triggerNodeAnim(curGkNode, "clash", clashMs);
@@ -2982,7 +3044,11 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         triggerPitchCameraFx(pitch, "clash-rumble", clashMs);
       }
       if (typeof playSfx === "function") {
-        playSfx("hissatsu", { elem: curGkNode?.player?.element });
+        if (activeIsHissatsu || gkPick.move) {
+          playSfx("clash_power", { elem: gkPick.move ? curGkNode?.player?.element : activeShooter?.player?.element });
+        } else {
+          playSfx("block_stop");
+        }
       }
       pitch.ticker = `${st.minute}' ⚡ ${curGkNode.player.name} (${gkMoveName}) tenta segurar 【${activeShotLabel}】!`;
       syncLivePitchDOM(st);
@@ -3411,15 +3477,19 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         x: counterNode.x,
         y: counterNode.y,
         attIsUser: origAttIsUser,
-        elem: shooterNode.player?.element || "Fogo"
+        elem: shooterNode.player?.element || "Fogo",
+        isSpecialShot: Boolean(shotInfo.isHissatsu)
       };
       showNodeBadge(pitch, counterNode.uid, cPick.move, "badge-counter", clashMs + 650, "SH");
       if (typeof triggerGkClashFx === "function") {
-        triggerGkClashFx(pitch, counterNode, cPick.move, shooterNode.player?.element || "Fogo", clashMs);
+        triggerGkClashFx(pitch, counterNode, cPick.move, shooterNode.player?.element || "Fogo", clashMs, {
+          shotSpecial: Boolean(shotInfo.isHissatsu),
+          defSpecial: true
+        });
       }
       if (typeof triggerNodeAnim === "function") triggerNodeAnim(counterNode, "clash", clashMs);
       if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "clash-rumble", clashMs);
-      if (typeof playSfx === "function") playSfx("hissatsu", { elem: counterNode?.player?.element });
+      if (typeof playSfx === "function") playSfx("clash_power", { elem: counterNode?.player?.element });
 
       const finishCounterClash = (instantFinish = false) => {
         if (state.tournament.shotFlightTimer) {
@@ -3433,9 +3503,11 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
             if (typeof triggerGkSaveWinFx === "function") triggerGkSaveWinFx(pitch, counterNode, cPick.move);
             if (typeof triggerNodeAnim === "function") triggerNodeAnim(counterNode, "flip", 520);
             if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "kick", duelX, duelY, { color: "#38bdf8", big: true });
+            if (typeof playSfx === "function") playSfx("special_save", { elem: counterNode?.player?.element });
           } else {
             if (typeof triggerGkBreakFx === "function") triggerGkBreakFx(pitch, counterNode, cPick.move);
             if (typeof triggerNodeAnim === "function") triggerNodeAnim(counterNode, "knockdown", 850);
+            if (typeof playSfx === "function") playSfx("guard_break", { elem: counterNode?.player?.element });
           }
         }
         applyCounterImpact();
@@ -3663,13 +3735,17 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       x: blockerNode.x,
       y: blockerNode.y,
       attIsUser: origAttIsUser,
-      elem: shooterNode.player?.element || "Fogo"
+      elem: shooterNode.player?.element || "Fogo",
+      isSpecialShot: Boolean(shotInfo.isHissatsu)
     };
     if (blockPick.move) {
       showNodeBadge(pitch, blockerNode.uid, blockMoveName, "badge-steal", clashMs + 650, "DF");
     }
     if (typeof triggerGkClashFx === "function") {
-      triggerGkClashFx(pitch, blockerNode, blockPick.move ? blockMoveName : "Bloqueio", shooterNode.player?.element || "Fogo", clashMs);
+      triggerGkClashFx(pitch, blockerNode, blockPick.move ? blockMoveName : "Bloqueio", shooterNode.player?.element || "Fogo", clashMs, {
+        shotSpecial: Boolean(shotInfo.isHissatsu),
+        defSpecial: Boolean(blockPick.move)
+      });
     }
     if (typeof triggerNodeAnim === "function") {
       triggerNodeAnim(blockerNode, "clash", clashMs);
@@ -3680,7 +3756,13 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       }
     }
     if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "clash-rumble", clashMs);
-    if (typeof playSfx === "function") playSfx("hissatsu", { elem: blockerNode?.player?.element });
+    if (typeof playSfx === "function") {
+      if (blockPick.move || shotInfo.isHissatsu) {
+        playSfx("clash_power", { elem: blockPick.move ? blockerNode?.player?.element : shooterNode?.player?.element });
+      } else {
+        playSfx("block_stop");
+      }
+    }
 
     const finishBlockerClash = (instantFinish = false) => {
       if (state.tournament.shotFlightTimer) {
@@ -3695,9 +3777,15 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
             triggerGkBreakFx(pitch, blockerNode, blockPick.move ? blockMoveName : "Bloqueio");
           }
           if (typeof triggerNodeAnim === "function") triggerNodeAnim(blockerNode, "knockdown", 850);
+          if ((blockPick.move || shotInfo.isHissatsu) && typeof playSfx === "function") {
+            playSfx("guard_break", { elem: blockerNode?.player?.element });
+          }
         } else {
           if (typeof triggerGkSaveWinFx === "function") {
             triggerGkSaveWinFx(pitch, blockerNode, blockPick.move ? blockMoveName : "Bloqueio");
+          }
+          if (typeof playSfx === "function") {
+            playSfx(blockPick.move ? "special_save" : "block_stop", { elem: blockerNode?.player?.element });
           }
           const pushDirX = blockerNode._facingLeft ? -1 : 1;
           const dragX = Math.max(4, Math.min(96, blockerNode.x + pushDirX * 2.2));
@@ -4664,7 +4752,7 @@ function stepContinuousPhysics(st, pitch, dt) {
               pitch.ballY = recFootY;
             }
             triggerStealShockwave(pitch, closestDef.x, closestDef.y, closestDef.uid, carrier.uid);
-            if (typeof playSfx === "function") playSfx("steal");
+            if (typeof playSfx === "function") playSfx("slide_tackle");
             showNodeBadge(pitch, closestDef.uid, `⚡ Recuperação (+${Math.abs(spdDiff)} VEL)`, "badge-steal", 1500, "DF");
             showNodeBadge(pitch, carrier.uid, "Alcançado!", "badge-lost", 1500);
             pitch.ticker = `${st.minute}' Recuperação Veloz: ${closestDef.player.name} (VEL ${defSpd}) desarmou ${carrier.player.name} (VEL ${carrierSpd}) na corrida!`;
@@ -5429,6 +5517,8 @@ function stepContinuousPhysics(st, pitch, dt) {
 
     showNodeBadge(pitch, catcher.uid, "🚩 Impedimento!", "badge-lost", 1700);
     showPitchBadge(pitch, foulX, foulY, "IMPEDIMENTO", "badge-lost", 1350);
+    if (typeof triggerNodeAnim === "function") triggerNodeAnim(catcher, "stagger", 700);
+    if (typeof playSfx === "function") playSfx("offside_whistle");
     prependNarrationLine(
       st,
       "nar-steal",
@@ -5440,7 +5530,14 @@ function stepContinuousPhysics(st, pitch, dt) {
     pitch.ticker = `${st.minute}' 🚩 Impedimento contra ${catcher.player.name}! Times se reestruturando para a cobrança...`;
     processStoppageSubstitutions(st, pitch, "Impedimento");
     syncLivePitchDOM(st);
-    pauseForPitchBeat(st, "", "", 1250, ovrDiff, applyReorganizedCoords);
+    pauseForPitchBeat(
+      st,
+      `<span class="callout-tag">🚩 IMPEDIMENTO!</span><strong>${catcher.player.name}</strong><span>Posição irregular · Posse revertida</span>`,
+      "callout-offside",
+      1250,
+      ovrDiff,
+      applyReorganizedCoords
+    );
   };
 
   const completeAttackingPassCatch = (playMeta, catcher) => {
@@ -5799,7 +5896,7 @@ function stepContinuousPhysics(st, pitch, dt) {
             "BALL"
           );
           syncLivePitchDOM(st);
-          if (typeof playSfx === "function") playSfx("steal");
+          if (typeof playSfx === "function") playSfx("slide_tackle");
           pauseForPitchBeat(st, "", "", 950, ovrDiff);
           return;
         } else {
@@ -5870,7 +5967,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           }
           pitch.ticker = `${st.minute}' ${airDef.player.name} interceptou o lançamento pelo alto!`;
           syncLivePitchDOM(st);
-          if (typeof playSfx === "function") playSfx("steal");
+          if (typeof playSfx === "function") playSfx("slide_tackle");
           pauseForPitchBeat(st, "", "", 780, ovrDiff);
           return;
         }
@@ -6041,7 +6138,7 @@ function stepContinuousPhysics(st, pitch, dt) {
         }
         pitch.ticker = `${st.minute}' ${bestCollector.player.name} ganhou a disputa na corrida e ficou com a bola!`;
         syncLivePitchDOM(st);
-        if (typeof playSfx === "function") playSfx("steal");
+        if (typeof playSfx === "function") playSfx("slide_tackle");
       }
     }
     return;
