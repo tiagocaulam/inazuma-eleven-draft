@@ -2848,10 +2848,10 @@ function resolveGkTechVisual(moveName, element = "Montanha") {
   let style = "AURA";
   if (/(mão|mao|punho|garra|palma|hand|fist|knuckle|majin|demônio|demonio|fantasma|deus|justiça|justica|dimensional)/i.test(name)) {
     style = "HAND";
-  } else if (/(muralha|escudo|barreira|parede|torre|rede|gaiola|coliseu|defesa|wall|shield|guard|iron|ferro|montanha|rocha)/i.test(name)) {
-    style = "SHIELD";
   } else if (/(tornado|redemoinho|vórtice|vortice|buraco|espiral|ciclone|tempestade|storm|vortex|wormhole|nevasca|gelo)/i.test(name)) {
     style = "VORTEX";
+  } else if (/(muralha|escudo|barreira|parede|torre|\brede\b|gaiola|coliseu|defesa|wall|shield|guard|iron|ferro|montanha|rocha)/i.test(name)) {
+    style = "SHIELD";
   }
 
   let primary = "#fde047";
