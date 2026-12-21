@@ -44,6 +44,77 @@ function buildMiniBallSVG(cls = "mini-ball-svg") {
   return `<svg class="${cls}" viewBox="0 0 28 28" aria-hidden="true"><defs><radialGradient id="ieBall3d" cx="34%" cy="28%" r="72%"><stop offset="0%" stop-color="#ffffff"/><stop offset="48%" stop-color="#f1f5f9"/><stop offset="80%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#64748b"/></radialGradient></defs><circle cx="14" cy="14" r="12.2" fill="url(#ieBall3d)" stroke="#0f172a" stroke-width="1.8"/><polygon points="14,8.6 18.6,12 16.8,17.4 11.2,17.4 9.4,12" fill="#0f172a"/><path d="M14 8.6 L14 2.2 M18.6 12 L24.8 9.6 M9.4 12 L3.2 9.6 M16.8 17.4 L21.4 23.8 M11.2 17.4 L6.6 23.8" stroke="#0f172a" stroke-width="1.4" stroke-linecap="round"/><ellipse cx="9.6" cy="8.2" rx="3.4" ry="1.9" transform="rotate(-28 9.6 8.2)" fill="rgba(255,255,255,0.72)"/></svg>`;
 }
 
+function resolvePlayerChibiProfile(player, role, side, oppTeam) {
+  const nameKey = `${player?.name || ""} ${player?.fullName || ""}`.toLowerCase();
+  const teamKey = `${oppTeam?.id || ""} ${oppTeam?.name || ""}`.toLowerCase();
+  const isGk = role === "GK";
+
+  let build = "normal";
+  if (
+    /kabeyama|someoka|hijikata|genda|sangoku|amagi|kurosaki|saginuma|desarm|terumi/.test(nameKey) ||
+    (role === "DF" && player?.element === "Montanha")
+  ) {
+    build = "heavy";
+  } else if (/shourin|kurimatsu|\bmax\b|matsuno|kogure|tachimukai|toramaru|shinsuke|tenma|kageno/.test(nameKey)) {
+    build = "small";
+  }
+
+  const skin = /kabeyama|hijikata|rococo|saginuma|someoka|amagi|sangoku/.test(nameKey) ? "#d89b72" : "#fbd3b6";
+
+  let kit;
+  if (side === "user") {
+    kit = isGk
+      ? { main: "#f97316", accent: "#1e3a8a", short: "#0f172a", sock: "#f97316", boot: "#38bdf8" }
+      : { main: "#facc15", accent: "#1d4ed8", short: "#1e3a8a", sock: "#facc15", boot: "#f8fafc" };
+  } else if (isGk) {
+    kit = { main: "#0d9488", accent: "#0f172a", short: "#0f172a", sock: "#14b8a6", boot: "#facc15" };
+  } else if (/teikoku|imperial/.test(teamKey)) {
+    kit = { main: "#14532d", accent: "#f8fafc", short: "#0f172a", sock: "#14532d", boot: "#ef4444" };
+  } else if (/zeus/.test(teamKey)) {
+    kit = { main: "#f8fafc", accent: "#eab308", short: "#e2e8f0", sock: "#f8fafc", boot: "#eab308" };
+  } else if (/occult|shadow/.test(teamKey)) {
+    kit = { main: "#312e81", accent: "#c084fc", short: "#0f172a", sock: "#312e81", boot: "#a855f7" };
+  } else if (/gemini|epsilon|genesis|alius|chaos|prominence|diamond/.test(teamKey)) {
+    kit = { main: "#1e1b4b", accent: "#38bdf8", short: "#0f172a", sock: "#1d4ed8", boot: "#f43f5e" };
+  } else {
+    kit = { main: "#dc2626", accent: "#f8fafc", short: "#111827", sock: "#dc2626", boot: "#f8fafc" };
+  }
+
+  return { build, skin, isGk, kit };
+}
+
+function buildChibiBodySVG(profile) {
+  const { kit, skin, isGk } = profile;
+  const handColor = isGk ? "#facc15" : skin;
+  const handR = isGk ? "2.6" : "1.8";
+  return `<svg class="pitch-chibi-svg" viewBox="0 0 32 30" aria-hidden="true">
+    <g class="chibi-leg-l">
+      <rect x="10.2" y="16.5" width="4.4" height="5.2" rx="1.4" fill="${skin}" stroke="#0f172a" stroke-width="1.2"/>
+      <rect x="10.1" y="20.4" width="4.6" height="4.4" rx="1.2" fill="${kit.sock}" stroke="#0f172a" stroke-width="1.2"/>
+      <ellipse cx="13.2" cy="25.8" rx="3.1" ry="1.9" fill="${kit.boot}" stroke="#0f172a" stroke-width="1.2"/>
+    </g>
+    <g class="chibi-leg-r">
+      <rect x="17.4" y="16.5" width="4.4" height="5.2" rx="1.4" fill="${skin}" stroke="#0f172a" stroke-width="1.2"/>
+      <rect x="17.3" y="20.4" width="4.6" height="4.4" rx="1.2" fill="${kit.sock}" stroke="#0f172a" stroke-width="1.2"/>
+      <ellipse cx="20.4" cy="25.8" rx="3.1" ry="1.9" fill="${kit.boot}" stroke="#0f172a" stroke-width="1.2"/>
+    </g>
+    <path d="M9.4 13.2 H22.6 L23.5 18.8 H16.8 L16 16.4 L15.2 18.8 H8.5 Z" fill="${kit.short}" stroke="#0f172a" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M9.8 2.2 H22.2 L23.2 13.8 H8.8 Z" fill="${kit.main}" stroke="#0f172a" stroke-width="1.35" stroke-linejoin="round"/>
+    <rect x="14.2" y="2.6" width="3.6" height="10.8" fill="${kit.accent}" opacity="0.95"/>
+    <path d="M12.2 2.2 Q16 5.1 19.8 2.2" fill="none" stroke="${kit.accent}" stroke-width="1.6" stroke-linecap="round"/>
+    <g class="chibi-arm-l">
+      <path d="M9.8 3.2 L6.0 7.6 L8.6 9.8 L10.6 6.8 Z" fill="${kit.main}" stroke="#0f172a" stroke-width="1.2" stroke-linejoin="round"/>
+      <line x1="7.2" y1="8.9" x2="5.6" y2="12.2" stroke="${skin}" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="5.4" cy="12.8" r="${handR}" fill="${handColor}" stroke="#0f172a" stroke-width="1.1"/>
+    </g>
+    <g class="chibi-arm-r">
+      <path d="M22.2 3.2 L26.0 7.6 L23.4 9.8 L21.4 6.8 Z" fill="${kit.main}" stroke="#0f172a" stroke-width="1.2" stroke-linejoin="round"/>
+      <line x1="24.8" y1="8.9" x2="26.4" y2="12.2" stroke="${skin}" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="26.6" cy="12.8" r="${handR}" fill="${handColor}" stroke="#0f172a" stroke-width="1.1"/>
+    </g>
+  </svg>`;
+}
+
 function buildClipboardIconSVG(cls = "tactics-clip-svg") {
   return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="18" rx="2.5" fill="rgba(15,23,42,0.55)"/><path d="M9 4.5h6a1 1 0 0 0 1-1V2.8a.8.8 0 0 0-.8-.8H8.8a.8.8 0 0 0-.8.8v.7a1 1 0 0 0 1 1z" fill="currentColor"/><path d="M8.5 10.5l2 2m0-2l-2 2"/><circle cx="15.2" cy="11.5" r="1.35"/><path d="M8.5 16.8c2-1.8 4.4-1.8 6.5-.2"/><path d="M13.5 17.2l2-.4-.4-2"/></svg>`;
 }

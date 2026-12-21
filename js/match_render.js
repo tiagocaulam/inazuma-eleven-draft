@@ -2965,6 +2965,26 @@ function renderPitchDOMFrame(pitch, st, now) {
       el.classList.toggle("is-dribble-zdash", dashStyle === "Z_DASH");
       el.classList.toggle("is-dribble-phantom", dashStyle === "PHANTOM_SPLIT");
       el.classList.toggle("is-receiving-dash", isReceiveDash);
+
+      const speedMag = Math.hypot(node.vx || 0, node.vy || 0);
+      const isRunning = speedMag > 2.2 || isDribbleDash || isReceiveDash;
+      if (Math.abs(node.vx || 0) > 1.2) {
+        node._facingLeft = (pitch.sidesSwapped ? -node.vx : node.vx) < 0;
+      } else if (node._facingLeft === undefined) {
+        node._facingLeft = (node.side === "user") === Boolean(pitch.sidesSwapped);
+      }
+      if (pitch._prevCarrierUid && pitch._prevCarrierUid !== pitch.carrierUid && (pitch.ballFlight || pitch.passState)) {
+        pitch._lastKickerUid = pitch._prevCarrierUid;
+        pitch._lastKickUntil = now + 340;
+      }
+      pitch._prevCarrierUid = pitch.carrierUid || null;
+      const isKicking =
+        (pitch.ballFlight && pitch.ballFlight.fromUid === node.uid && now - pitch.ballFlight.start < 240) ||
+        (pitch.passState && pitch.passState.fromUid === node.uid && pitch.passState.progress < 0.25) ||
+        (node.uid === pitch._lastKickerUid && now < (pitch._lastKickUntil || 0));
+      el.classList.toggle("is-running", isRunning);
+      el.classList.toggle("is-facing-left", Boolean(node._facingLeft));
+      el.classList.toggle("is-kicking", Boolean(isKicking));
       if (node.player?.formSprites) {
         const nextSprite = resolveDynamicNodeSprite(node, pitch);
         if (nextSprite && node._renderedSprite !== nextSprite) {

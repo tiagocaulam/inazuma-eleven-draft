@@ -31,11 +31,16 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
       const sentOffCls = node.sentOff ? "is-sent-off" : "";
       const visX = typeof mapPitchX === "function" ? mapPitchX(pitch, node.x) : node.x;
       const visY = typeof mapPitchY === "function" ? mapPitchY(pitch, node.y) : node.y;
+      const chibi = typeof resolvePlayerChibiProfile === "function" ? resolvePlayerChibiProfile(node.player, node.role, node.side, oppTeam) : null;
+      const chibiCls = chibi ? `has-chibi-body build-${chibi.build} ${chibi.isGk ? "is-gk" : ""}` : "";
       return `
-        <div id="pnode-${node.uid}" class="pitch-player-token ${sideCls} ${ballCls} ${chalCls} ${tiredCls} ${keshinCls} ${sentOffCls}" style="left:${visX}%; top:${visY}%;">
+        <div id="pnode-${node.uid}" class="pitch-player-token ${sideCls} ${ballCls} ${chalCls} ${tiredCls} ${keshinCls} ${sentOffCls} ${chibiCls}" style="left:${visX}%; top:${visY}%;">
           <div class="keshin-flame-aura" aria-hidden="true"></div>
           <div id="pbadge-${node.uid}" class="pitch-token-action-badge"></div>
-          <img class="pitch-token-avatar" src="${initSprite}" alt="${shortName}" />
+          <div class="pitch-chibi-wrap">
+            <img class="pitch-token-avatar" src="${initSprite}" alt="${shortName}" />
+            ${chibi && typeof buildChibiBodySVG === "function" ? buildChibiBodySVG(chibi) : ""}
+          </div>
           <div class="pitch-token-stamina">
             <div class="pitch-token-stamina-fill" style="width:${Math.round(node.stamina)}%; background:${stamColor};"></div>
           </div>

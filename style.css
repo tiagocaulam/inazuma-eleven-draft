@@ -18662,3 +18662,184 @@ body.phase-menu .screen-card,
     height: 14px;
   }
 }
+
+
+/* ==========================================================================
+   PROTOTIPO CORPO CHIBI ESTILO INAZUMA ELEVEN DS
+   ========================================================================== */
+.pitch-chibi-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  z-index: 3;
+  transition: transform 0.12s ease;
+}
+
+.pitch-player-token.has-chibi-body {
+  transform: translate(-50%, -74%) translateZ(4px) rotateX(-22deg);
+}
+
+.pitch-player-token.has-chibi-body.has-ball {
+  transform: translate(-50%, -74%) translateZ(4px) rotateX(-22deg) scale(1.1);
+}
+
+.pitch-player-token.has-chibi-body.is-challenger {
+  transform: translate(-50%, -74%) translateZ(4px) rotateX(-22deg) scale(1.05);
+}
+
+.pitch-player-token.has-chibi-body.is-dashing {
+  transform: translate(-50%, -74%) translateZ(4px) rotateX(-22deg) scale(1.16);
+}
+
+.pitch-player-token.has-chibi-body.is-receiving-dash {
+  transform: translate(-50%, -74%) translateZ(4px) rotateX(-22deg) scale(1.1);
+}
+
+.pitch-player-token.has-chibi-body.is-jumping {
+  transform: translate(-50%, -74%) translateZ(4px) rotateX(-22deg) scale(var(--jump-scale, 1.16)) !important;
+}
+
+.pitch-player-token.has-chibi-body::before {
+  top: 76%;
+  width: 24px;
+  height: 10px;
+  transform: translate(-50%, -50%) translateZ(-3px) rotateX(22deg) skewX(-18deg);
+}
+
+.pitch-player-token.has-chibi-body .pitch-token-avatar {
+  width: 22px;
+  height: 22px;
+  margin-bottom: -4px;
+  position: relative;
+  z-index: 4;
+  border-width: 1.2px;
+}
+
+.pitch-chibi-svg {
+  width: 24px;
+  height: 20px;
+  display: block;
+  overflow: visible;
+  position: relative;
+  z-index: 3;
+}
+
+.pitch-player-token.build-small .pitch-chibi-svg {
+  transform: scale(0.88, 0.86);
+  transform-origin: 50% 0%;
+}
+
+.pitch-player-token.build-heavy .pitch-chibi-svg {
+  transform: scale(1.18, 1.06);
+  transform-origin: 50% 0%;
+}
+
+.pitch-player-token.is-facing-left .pitch-chibi-wrap {
+  transform: scaleX(-1);
+}
+
+.chibi-leg-l,
+.chibi-leg-r,
+.chibi-arm-l,
+.chibi-arm-r {
+  transform-box: fill-box;
+  transition: transform 0.08s ease;
+}
+
+.chibi-leg-l { transform-origin: 50% 10%; }
+.chibi-leg-r { transform-origin: 50% 10%; }
+.chibi-arm-l { transform-origin: 85% 15%; }
+.chibi-arm-r { transform-origin: 15% 15%; }
+
+.pitch-player-token.is-running .chibi-leg-l {
+  animation: chibiRunLegL 0.34s infinite alternate ease-in-out;
+}
+.pitch-player-token.is-running .chibi-leg-r {
+  animation: chibiRunLegR 0.34s infinite alternate ease-in-out;
+}
+.pitch-player-token.is-running .chibi-arm-l {
+  animation: chibiRunArmL 0.34s infinite alternate ease-in-out;
+}
+.pitch-player-token.is-running .chibi-arm-r {
+  animation: chibiRunArmR 0.34s infinite alternate ease-in-out;
+}
+.pitch-player-token.is-running .pitch-chibi-wrap {
+  animation: chibiRunBob 0.34s infinite alternate ease-in-out;
+}
+
+.pitch-player-token.has-ball.is-running .chibi-leg-l,
+.pitch-player-token.is-dashing .chibi-leg-l {
+  animation-duration: 0.24s;
+}
+.pitch-player-token.has-ball.is-running .chibi-leg-r,
+.pitch-player-token.is-dashing .chibi-leg-r {
+  animation-duration: 0.24s;
+}
+.pitch-player-token.has-ball.is-running .chibi-arm-l,
+.pitch-player-token.is-dashing .chibi-arm-l {
+  animation-duration: 0.24s;
+}
+.pitch-player-token.has-ball.is-running .chibi-arm-r,
+.pitch-player-token.is-dashing .chibi-arm-r {
+  animation-duration: 0.24s;
+}
+.pitch-player-token.has-ball .pitch-chibi-svg {
+  transform: skewX(-6deg);
+}
+.pitch-player-token.build-small.has-ball .pitch-chibi-svg {
+  transform: scale(0.88, 0.86) skewX(-6deg);
+}
+.pitch-player-token.build-heavy.has-ball .pitch-chibi-svg {
+  transform: scale(1.18, 1.06) skewX(-6deg);
+}
+
+.pitch-player-token.is-kicking .chibi-leg-r {
+  animation: none !important;
+  transform: rotate(-44deg);
+}
+.pitch-player-token.is-kicking .chibi-leg-l {
+  animation: none !important;
+  transform: rotate(22deg);
+}
+.pitch-player-token.is-kicking .chibi-arm-l {
+  animation: none !important;
+  transform: rotate(-30deg);
+}
+.pitch-player-token.is-kicking .chibi-arm-r {
+  animation: none !important;
+  transform: rotate(32deg);
+}
+
+@keyframes chibiRunLegL {
+  from { transform: rotate(-24deg); }
+  to { transform: rotate(24deg); }
+}
+@keyframes chibiRunLegR {
+  from { transform: rotate(24deg); }
+  to { transform: rotate(-24deg); }
+}
+@keyframes chibiRunArmL {
+  from { transform: rotate(26deg); }
+  to { transform: rotate(-24deg); }
+}
+@keyframes chibiRunArmR {
+  from { transform: rotate(-24deg); }
+  to { transform: rotate(26deg); }
+}
+@keyframes chibiRunBob {
+  from { translate: 0 0; }
+  to { translate: 0 -1.5px; }
+}
+
+@media (max-width: 640px) {
+  .pitch-player-token.has-chibi-body .pitch-token-avatar {
+    width: 18px;
+    height: 18px;
+    margin-bottom: -3px;
+  }
+  .pitch-chibi-svg {
+    width: 20px;
+    height: 17px;
+  }
+}
