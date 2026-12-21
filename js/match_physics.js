@@ -152,6 +152,7 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
 
           <div id="pitch-shockwave" class="pitch-shockwave"></div>
           <div id="pitch-save-ring" class="pitch-save-ring"></div>
+          <div id="pitch-gk-tech-fx" class="pitch-gk-tech-fx" aria-hidden="true"></div>
           <div id="pitch-goal-burst" class="pitch-goal-burst">
             <svg viewBox="0 0 160 140" fill="none" class="pitch-lightning-svg">
               <defs>
@@ -904,7 +905,7 @@ function processStoppageSubstitutions(st, pitch, reasonLabel = "Parada") {
   }
 }
 
-function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDiff) {
+function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDiff, gkMoveName = null) {
   if (!st || !pitch || pitch.is5v5) return false;
   const attNodes = attIsUser ? (pitch.userNodes || []) : (pitch.oppNodes || []);
   const defNodes = attIsUser ? (pitch.oppNodes || []) : (pitch.userNodes || []);
@@ -914,10 +915,12 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
   if (attIsUser) pitch.stats.userCorners = (pitch.stats.userCorners || 0) + 1;
   else pitch.stats.oppCorners = (pitch.stats.oppCorners || 0) + 1;
 
-  processStoppageSubstitutions(st, pitch, "Escanteio");
+  const cornerSideTop = (shotGoalY ?? 50) < 50;
+  const outX = attIsUser ? 98.5 : 1.5;
+  const outY = cornerSideTop ? 18 : 82;
+  const cornerX = attIsUser ? 95 : 5;
+  const cornerY = cornerSideTop ? 8 : 92;
 
-  const cornerX = attIsUser ? 94 : 6;
-  const cornerY = (shotGoalY ?? 50) < 50 ? 10 : 90;
   const taker = activeAtt
     .slice()
     .sort((a, b) => (b.attrs?.tec || b.effOvr || 70) - (a.attrs?.tec || a.effOvr || 70))[0];
@@ -925,36 +928,57 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
   const targetBox = receiverCandidates
     .slice()
     .sort((a, b) => (b.attrs?.fis || b.effOvr || 70) - (a.attrs?.fis || a.effOvr || 70))[0] || receiverCandidates[0];
+  const defBoxCandidates = defNodes
+    .filter((n) => n && n.role !== "GK" && !n.sentOff && n.uid !== taker.uid)
+    .slice()
+    .sort((a, b) => (attIsUser ? b.x - a.x : a.x - b.x));
 
-  taker.x = cornerX;
-  taker.y = cornerY;
-  taker.vx = 0;
-  taker.vy = 0;
-  taker.duelCooldown = 0.8;
-  pitch.ballX = cornerX;
-  pitch.ballY = cornerY;
-  pitch.ballZ = 0;
-  pitch.ballSide = attIsUser ? "user" : "opp";
-  pitch.ballMode = "CARRIED";
-  pitch.carrierUid = taker.uid;
-  pitch.challengerUid = null;
-  pitch.holdBallPos = null;
-  pitch.ballFlight = null;
-  pitch.passState = null;
-  pitch.looseState = null;
-  pitch.lastPasserUid = null;
-  pitch.justKickedOff = false;
+  if (gkNode) {
+    if (typeof triggerNodeAnim === "function") triggerNodeAnim(gkNode, "dive", 520);
+    if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "save", gkNode.x, gkNode.y);
+    if (gkMoveName && typeof triggerGkTechniqueFx === "function") {
+      triggerGkTechniqueFx(pitch, gkNode, gkMoveName);
+    }
+  }
 
-  const boxX = attIsUser ? 84.5 : 15.5;
-  receiverCandidates.slice(0, 3).forEach((n, idx) => {
-    n.x = boxX - (attIsUser ? idx * 3.5 : -idx * 3.5);
-    n.y = 42 + idx * 8;
-    n.vx = 0;
-    n.vy = 0;
-  });
+  const executeFastCorner = () => {
+    processStoppageSubstitutions(st, pitch, "Escanteio");
+    taker.x = cornerX;
+    taker.y = cornerY;
+    taker.vx = 0;
+    taker.vy = 0;
+    taker.duelCooldown = 0.8;
+    const boxX = attIsUser ? 84.5 : 15.5;
+    receiverCandidates.slice(0, 3).forEach((n, idx) => {
+      n.x = boxX - (attIsUser ? idx * 3.5 : -idx * 3.5);
+      n.y = 40 + idx * 9;
+      n.vx = 0;
+      n.vy = 0;
+    });
+    pitch.ballX = cornerX;
+    pitch.ballY = cornerY;
+    pitch.ballZ = 0;
+    pitch.ballSide = attIsUser ? "user" : "opp";
+    pitch.ballMode = "CARRIED";
+    pitch.carrierUid = taker.uid;
+    pitch.challengerUid = null;
+    pitch.holdBallPos = null;
+    pitch.ballFlight = null;
+    pitch.passState = null;
+    pitch.looseState = null;
+    pitch.lastPasserUid = null;
+    pitch.justKickedOff = false;
+    if (targetBox) {
+      launchContinuousPass(st, pitch, taker, attNodes, defNodes, false, true, false, {
+        targetReceiver: targetBox,
+        isCross: true
+      });
+    }
+    if (typeof syncLivePitchDOM === "function") syncLivePitchDOM(st);
+  };
 
   if (typeof showPitchBadge === "function") {
-    showPitchBadge(pitch, cornerX, cornerY, "ESCANTEIO!", "badge-pass", 1100, "BALL");
+    showPitchBadge(pitch, outX, outY, "ESCANTEIO!", "badge-pass", 1100, "BALL");
   }
   pitch.ticker = `${st.minute}' 🚩 Escanteio! ${gkNode?.player?.name || "Goleiro"} espalmou pela linha de fundo!`;
   if (typeof prependNarrationLine === "function") {
@@ -967,16 +991,125 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
       "BALL"
     );
   }
-  if (targetBox) {
-    launchContinuousPass(st, pitch, taker, attNodes, defNodes, false, true, false, {
-      targetReceiver: targetBox,
-      isCross: true
-    });
+
+  if (state.simSpeed !== 1) {
+    executeFastCorner();
+    return true;
+  }
+
+  // Fase 1 (340ms): bola voa visivelmente espalmada para fora pela linha de fundo
+  const fromX = gkNode ? gkNode.x : (attIsUser ? 92 : 8);
+  const fromY = gkNode ? gkNode.y : (shotGoalY ?? 50);
+  const deflectMs = 340;
+  const setupMs = 760;
+  pitch.ballMode = "HOLD";
+  pitch.carrierUid = null;
+  pitch.challengerUid = null;
+  pitch.passState = null;
+  pitch.looseState = null;
+  pitch.holdBallPos = { x: outX, y: outY };
+  startBallFlight(pitch, fromX, fromY, outX, outY, deflectMs, 1.4, "PASS", "#38bdf8", { linear: false });
+  if (state.tournament.timerId) {
+    clearInterval(state.tournament.timerId);
+    state.tournament.timerId = null;
   }
   if (typeof syncLivePitchDOM === "function") syncLivePitchDOM(st);
-  if (state.simSpeed === 1) {
-    pauseForPitchBeat(st, "", "", 650, ovrDiff, null);
-  }
+
+  let cornerResolved = false;
+  let phase = 1;
+
+  const finishCornerKick = (skipDelay = false) => {
+    if (cornerResolved) return;
+    cornerResolved = true;
+    state.tournament.pendingNetFlightFinish = null;
+    if (state.tournament.netFlightTimer) {
+      clearTimeout(state.tournament.netFlightTimer);
+      state.tournament.netFlightTimer = null;
+    }
+    if (st.finished) return;
+    if (skipDelay || phase === 1) {
+      executeFastCorner();
+    } else {
+      pitch.pushTweens = [];
+      taker.x = cornerX;
+      taker.y = cornerY;
+      taker.vx = 0;
+      taker.vy = 0;
+      pitch.ballX = cornerX;
+      pitch.ballY = cornerY;
+      pitch.ballZ = 0;
+      pitch.ballSide = attIsUser ? "user" : "opp";
+      pitch.ballMode = "CARRIED";
+      pitch.carrierUid = taker.uid;
+      pitch.holdBallPos = null;
+      if (typeof triggerNodeAnim === "function") triggerNodeAnim(taker, "kick", 320);
+      if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "kick", cornerX, cornerY, { color: "#f8fafc" });
+      if (targetBox) {
+        launchContinuousPass(st, pitch, taker, attNodes, defNodes, false, true, false, {
+          targetReceiver: targetBox,
+          isCross: true
+        });
+      }
+      if (typeof syncLivePitchDOM === "function") syncLivePitchDOM(st);
+    }
+    if (!handleMinuteEndBoundaries(st, ovrDiff) && st.running && !st.finished) {
+      startMatchInterval();
+    }
+  };
+
+  state.tournament.pendingNetFlightFinish = finishCornerKick;
+  state.tournament.netFlightTimer = setTimeout(() => {
+    if (cornerResolved || st.finished) return;
+    phase = 2;
+    // Fase 2 (760ms): substituições de parada + corrida suave do cobrador e jogadores até a área (ZERO teleporte)
+    processStoppageSubstitutions(st, pitch, "Escanteio");
+    const tNow = performance.now();
+    pitch.pushTweens = [];
+    pitch.pushTweens.push({
+      node: taker,
+      fromX: taker.x,
+      fromY: taker.y,
+      toX: cornerX,
+      toY: cornerY,
+      start: tNow,
+      duration: setupMs - 80
+    });
+    const boxX = attIsUser ? 84.5 : 15.5;
+    receiverCandidates.slice(0, 3).forEach((n, idx) => {
+      pitch.pushTweens.push({
+        node: n,
+        fromX: n.x,
+        fromY: n.y,
+        toX: boxX - (attIsUser ? idx * 3.5 : -idx * 3.5),
+        toY: 40 + idx * 9,
+        start: tNow,
+        duration: setupMs - 80
+      });
+    });
+    defBoxCandidates.slice(0, 3).forEach((n, idx) => {
+      pitch.pushTweens.push({
+        node: n,
+        fromX: n.x,
+        fromY: n.y,
+        toX: boxX + (attIsUser ? 2.6 : -2.6),
+        toY: 38 + idx * 11,
+        start: tNow,
+        duration: setupMs - 80
+      });
+    });
+    pitch.ballFlight = null;
+    pitch.ballX = cornerX;
+    pitch.ballY = cornerY;
+    pitch.ballZ = 0;
+    pitch.holdBallPos = { x: cornerX, y: cornerY };
+    if (typeof syncLivePitchDOM === "function") syncLivePitchDOM(st);
+
+    // Fase 3: cobra o escanteio quando o cobrador chega à bandeirinha
+    state.tournament.netFlightTimer = setTimeout(() => {
+      finishCornerKick(false);
+    }, setupMs);
+  }, deflectMs);
+
   return true;
 }
 
@@ -2241,6 +2374,42 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
     ? evaluateCoopMoveSupport(shotInfo.label, "SH", shooterNode, origAttNodes, pitch, true)
     : { partners: [], bonusScore: 0, summaryTag: "" };
 
+  const triggerShotTeamAnim = (primaryNode, isHissatsu, partnersList = null) => {
+    const faceLeftDir = primaryNode?.side === "user" ? Boolean(pitch.sidesSwapped) : !Boolean(pitch.sidesSwapped);
+    const list = Array.isArray(partnersList) ? partnersList : (coopShot.partners || []);
+    if (primaryNode) {
+      primaryNode._facingLeft = faceLeftDir;
+      if (typeof triggerNodeAnim === "function") {
+        triggerNodeAnim(primaryNode, isHissatsu ? "flip" : "kick", isHissatsu ? 560 : 420);
+      }
+      if (typeof spawnPitchVfx === "function") {
+        spawnPitchVfx(pitch, "kick", primaryNode.x, primaryNode.y, { color: isHissatsu ? "#facc15" : "#e2e8f0", big: Boolean(isHissatsu) });
+      }
+    }
+    if (list.length > 0 && primaryNode) {
+      list.forEach((pt) => {
+        const pn = pt?.node || pt;
+        if (!pn || pn.uid === primaryNode.uid || !pn.uid) return;
+        pn._facingLeft = faceLeftDir;
+        if (typeof triggerNodeAnim === "function") {
+          triggerNodeAnim(pn, isHissatsu ? "flip" : "kick", isHissatsu ? 560 : 420);
+        }
+        if (typeof spawnPitchVfx === "function") {
+          spawnPitchVfx(pitch, "kick", pn.x, pn.y, { color: "#facc15", big: false });
+        }
+      });
+      if (isHissatsu) {
+        pitch.synergyLinkFx = {
+          fromUid: primaryNode.uid,
+          toUids: list.map((pt) => (pt?.node || pt)?.uid).filter(Boolean),
+          color: "#facc15",
+          start: performance.now(),
+          duration: 850
+        };
+      }
+    }
+  };
+
   // Vantagem elemental contra o goleiro (calculada diretamente para o chute contra o GK)
   const baseShotScore =
     calcNodeDuelScore(shooterNode, attSupport, origGkNode?.player?.element, "SH") +
@@ -2386,18 +2555,13 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       isSpecial: Boolean(activeIsHissatsu),
       elem: activeShooter?.player?.element || "Fogo"
     });
-    if (typeof triggerNodeAnim === "function") {
-      triggerNodeAnim(activeShooter, activeIsHissatsu ? "flip" : "kick", activeIsHissatsu ? 560 : 420);
-    }
-    if (typeof spawnPitchVfx === "function") {
-      spawnPitchVfx(pitch, "kick", activeShooter.x, activeShooter.y, { color: activeIsHissatsu ? "#facc15" : "#e2e8f0", big: Boolean(activeIsHissatsu) });
-    }
+    triggerShotTeamAnim(activeShooter, activeIsHissatsu, activeShooter.uid === shooterNode.uid ? coopShot.partners : []);
     if (activeIsHissatsu && typeof triggerPitchCameraFx === "function") {
       triggerPitchCameraFx(pitch, "zoom-punch");
     }
     startNodeInterceptTween(pitch, curGkNode, duelX, duelY, Math.round(flightMs * 0.88), instantMode);
-    if (!weakenedByBlocker) {
-      showPitchBadge(pitch, fromX, fromY, activeShotLabel, specialContext?.isChain ? "badge-goal" : "badge-shot", instantMode ? 600 : 1750, "SH");
+    if (!weakenedByBlocker && activeIsHissatsu) {
+      showNodeBadge(pitch, activeShooter.uid, activeShotLabel, specialContext?.isChain ? "badge-goal" : "badge-shot", 1650, "SH");
     }
     pitch.ticker = `${st.minute}' CHUTE! ${activeShooter.player.name} (${activeShotLabel}) vs ${curGkNode.player.name}!`;
     syncLivePitchDOM(st);
@@ -2580,8 +2744,8 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
           if (typeof triggerNodeAnim === "function") triggerNodeAnim(curGkNode, "dive", 540);
           if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "save", curGkNode.x, curGkNode.y);
           if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
-          showPitchBadge(pitch, curGkNode.x, curGkNode.y, gkMoveName, "badge-steal", 900, "GK");
-          showNodeBadge(pitch, curGkNode.uid, `Defendeu • ${gkMoveName}`, "badge-steal", 900, "GK");
+          if (gkPick.move && typeof triggerGkTechniqueFx === "function") triggerGkTechniqueFx(pitch, curGkNode, gkMoveName);
+          if (gkPick.move) showNodeBadge(pitch, curGkNode.uid, gkMoveName, "badge-save", 1550, "GK");
         }
       }
     };
@@ -2713,8 +2877,8 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       curGkNode.x = Math.max(4.5, Math.min(95.5, duelX));
       curGkNode.y = Math.max(9, Math.min(91, duelY));
       commitSaveOutcome();
-      const canCorner = !pitch.is5v5 && (activeIsHissatsu || Math.random() < 0.14);
-      if (canCorner && Math.random() < 0.22 && triggerCornerKickRestart(st, pitch, curAttIsUser, shotGoalY, curGkNode, ovrDiff)) {
+      const canCorner = !pitch.is5v5 && (activeIsHissatsu || Math.random() < 0.16);
+      if (canCorner && Math.random() < 0.24 && triggerCornerKickRestart(st, pitch, curAttIsUser, shotGoalY, curGkNode, ovrDiff, gkPick.move ? gkMoveName : null)) {
         return true;
       }
       pitch.ballSide = curAttIsUser ? "opp" : "user";
@@ -2740,15 +2904,15 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       if (typeof triggerNodeAnim === "function") triggerNodeAnim(curGkNode, "dive", 540);
       if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "save", curGkNode.x, curGkNode.y);
       if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
-      showPitchBadge(pitch, curGkNode.x, curGkNode.y, `DEFESA! • ${gkMoveName}`, "badge-steal", 1100, "GK");
-      showNodeBadge(pitch, curGkNode.uid, `Defendeu • ${gkMoveName}`, "badge-steal", 1200, "GK");
+      if (gkPick.move && typeof triggerGkTechniqueFx === "function") triggerGkTechniqueFx(pitch, curGkNode, gkMoveName);
+      if (gkPick.move) showNodeBadge(pitch, curGkNode.uid, gkMoveName, "badge-save", 1650, "GK");
       syncLivePitchDOM(st);
 
       if (skipRestart || nowInstant) {
         return false;
       }
 
-      pauseForPitchBeat(st, "", "", 750, ovrDiff, null);
+      pauseForPitchBeat(st, "", "", 540, ovrDiff, null);
       return true;
     };
 
@@ -2756,6 +2920,12 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       state.tournament.shotFlightTimer = null;
       state.tournament.pendingShotFlightFinish = null;
 
+      // Fluxo 100% dinâmico direto no gramado (sem modal pausando o jogo!)
+      if (gkPick.move && !skipModal && state.simSpeed === 1) {
+        showNodeBadge(pitch, curGkNode.uid, gkMoveName, "badge-save", 1650, "GK");
+        if (typeof triggerGkTechniqueFx === "function") triggerGkTechniqueFx(pitch, curGkNode, gkMoveName);
+      }
+      if (typeof triggerNodeAnim === "function") triggerNodeAnim(curGkNode, "dive", 540);
       if (skipModal || forceInstant || state.simSpeed !== 1) {
         applyShotImpact();
         onShotModalClosed(true);
@@ -2763,44 +2933,13 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         handleMinuteEndBoundaries(st, ovrDiff);
         return true;
       }
-
-      const roleTag = specialContext?.isChain
-        ? "CHUTE EM CADEIA!"
-        : specialContext?.isCounter
-        ? "CONTRA-CHUTE!"
-        : isLongShotPlay
-        ? "CHUTE LONGO"
-        : weakenedByBlocker
-        ? "CHUTE (-FORÇA)"
-        : "CHUTE";
-
-      const curTeamNodes = curAttIsUser ? pitch.userNodes : pitch.oppNodes;
-      const shooterCoopInfo = activeIsHissatsu
-        ? evaluateCoopMoveSupport(activeShotLabel, "SH", activeShooter, curTeamNodes, pitch, false)
-        : { partners: [], summaryTag: "" };
-      const shooterPartners = shooterCoopInfo.partners;
-
-      playShotClashAndContinue(
-        st,
-        {
-          kind: "SHOT",
-          dir: curAttIsUser ? "ltr" : "rtl",
-          userPlayer: curAttIsUser
-            ? { name: activeShooter.player.name, sprite: resolveDynamicNodeSprite(activeShooter, pitch), roleText: roleTag, partners: shooterPartners, coopTag: shooterCoopInfo.summaryTag }
-            : { name: curGkNode.player.name, sprite: resolveDynamicNodeSprite(curGkNode, pitch), roleText: "GOLEIRO" },
-          oppPlayer: curAttIsUser
-            ? { name: curGkNode.player.name, sprite: resolveDynamicNodeSprite(curGkNode, pitch), roleText: "GOLEIRO" }
-            : { name: activeShooter.player.name, sprite: resolveDynamicNodeSprite(activeShooter, pitch), roleText: roleTag, partners: shooterPartners, coopTag: shooterCoopInfo.summaryTag },
-          topMoveName: weakenedByBlocker ? `${activeShotLabel} (Enfraquecido)` : activeShotLabel,
-          bottomMoveName: gkMoveName,
-          bottomIcon: "GK",
-          outcomePositive: isGoal ? curAttIsUser : !curAttIsUser,
-          resultBannerText: isGoal ? "GOOOL!!" : "DEFENDEU!"
-        },
-        applyShotImpact,
-        ovrDiff,
-        onShotModalClosed
-      );
+      const beatOwned = onShotModalClosed(false);
+      syncLivePitchDOM(st);
+      if (!beatOwned) {
+        if (!handleMinuteEndBoundaries(st, ovrDiff) && st.running && !st.finished) {
+          startMatchInterval();
+        }
+      }
       return true;
     };
 
@@ -3081,6 +3220,8 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       isSpecial: Boolean(shotInfo.isHissatsu),
       elem: shooterNode.player?.element || "Fogo"
     });
+    triggerShotTeamAnim(shooterNode, shotInfo.isHissatsu, coopShot.partners);
+    if (shotInfo.isHissatsu) showNodeBadge(pitch, shooterNode.uid, shotInfo.label, "badge-shot", 1500, "SH");
     startNodeInterceptTween(pitch, counterNode, duelX, duelY, Math.round(cFlightMs * 0.88), state.simSpeed !== 1);
     showNodeBadge(pitch, counterNode.uid, `🔄 Contra-Chute!`, "badge-counter", 1400, cPick.isShCounter ? "SH" : "DF");
     pitch.ticker = `${st.minute}' CONTRA-CHUTE! ${counterNode.player.name} tenta rebater ${shotInfo.label} com ${cPick.move}!`;
@@ -3187,32 +3328,17 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         if (!beatOwned) handleMinuteEndBoundaries(st, ovrDiff);
         return;
       }
-      const origTeamNodes = origAttIsUser ? pitch.userNodes : pitch.oppNodes;
-      const shooterCoopC = shotInfo.isHissatsu
-        ? evaluateCoopMoveSupport(shotInfo.label, "SH", shooterNode, origTeamNodes, pitch, false)
-        : { partners: [], summaryTag: "" };
-      const shooterPartners = shooterCoopC.partners;
-      playShotClashAndContinue(
-        st,
-        {
-          kind: "SHOT",
-          dir: origAttIsUser ? "ltr" : "rtl",
-          userPlayer: origAttIsUser
-            ? { name: shooterNode.player.name, sprite: resolveDynamicNodeSprite(shooterNode, pitch), roleText: "CHUTE", partners: shooterPartners, coopTag: shooterCoopC.summaryTag }
-            : { name: counterNode.player.name, sprite: resolveDynamicNodeSprite(counterNode, pitch), roleText: "CONTRA-CHUTE" },
-          oppPlayer: origAttIsUser
-            ? { name: counterNode.player.name, sprite: resolveDynamicNodeSprite(counterNode, pitch), roleText: "CONTRA-CHUTE" }
-            : { name: shooterNode.player.name, sprite: resolveDynamicNodeSprite(shooterNode, pitch), roleText: "CHUTE", partners: shooterPartners, coopTag: shooterCoopC.summaryTag },
-          topMoveName: shotInfo.label,
-          bottomMoveName: `Contra-Chute: ${cPick.move}`,
-          bottomIcon: cPick.isShCounter ? "SH" : "DF",
-          outcomePositive: counterSuccess ? !origAttIsUser : origAttIsUser,
-          resultBannerText: counterSuccess ? "CONTRA-CHUTE!!" : "FUROU O CONTRA-CHUTE!"
-        },
-        applyCounterImpact,
-        ovrDiff,
-        onCounterModalClosed
-      );
+      // Fluxo dinâmico sem modal: contra-chute direto no gramado!
+      if (typeof triggerNodeAnim === "function") triggerNodeAnim(counterNode, "flip", 520);
+      if (typeof triggerGkTechniqueFx === "function") triggerGkTechniqueFx(pitch, counterNode, cPick.move);
+      if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "kick", duelX, duelY, { color: "#38bdf8", big: true });
+      showNodeBadge(pitch, counterNode.uid, cPick.move, "badge-counter", 1550, "SH");
+      applyCounterImpact();
+      const beatOwned = onCounterModalClosed(false);
+      syncLivePitchDOM(st);
+      if (!beatOwned && !handleMinuteEndBoundaries(st, ovrDiff) && st.running && !st.finished) {
+        startMatchInterval();
+      }
     };
 
     if (forceGatherInstant || state.simSpeed !== 1) {
@@ -3294,17 +3420,12 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
     isSpecial: Boolean(shotInfo.isHissatsu),
     elem: shooterNode.player?.element || "Fogo"
   });
-  if (typeof triggerNodeAnim === "function") {
-    triggerNodeAnim(shooterNode, shotInfo.isHissatsu ? "flip" : "kick", shotInfo.isHissatsu ? 560 : 420);
-  }
-  if (typeof spawnPitchVfx === "function") {
-    spawnPitchVfx(pitch, "kick", shooterNode.x, shooterNode.y, { color: shotInfo.isHissatsu ? "#facc15" : "#e2e8f0", big: Boolean(shotInfo.isHissatsu) });
-  }
+  triggerShotTeamAnim(shooterNode, shotInfo.isHissatsu, coopShot.partners);
   if (shotInfo.isHissatsu && typeof triggerPitchCameraFx === "function") {
     triggerPitchCameraFx(pitch, "zoom-punch");
   }
   startNodeInterceptTween(pitch, blockerNode, duelX, duelY, Math.round(blockFlightMs * 0.88), state.simSpeed !== 1);
-  showPitchBadge(pitch, shotOriginX, shotOriginY, shotInfo.label, "badge-shot", state.simSpeed === 1 ? 1600 : 600, "SH");
+  if (shotInfo.isHissatsu) showNodeBadge(pitch, shooterNode.uid, shotInfo.label, "badge-shot", 1500, "SH");
   pitch.ticker = `${st.minute}' CHUTE! ${shooterNode.player.name} (${shotInfo.label}) enfrenta bloqueio de ${blockerNode.player.name}!`;
   syncLivePitchDOM(st);
 
@@ -3418,32 +3539,18 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       if (!beatOwned) handleMinuteEndBoundaries(st, ovrDiff);
       return;
     }
-    const origTeamNodes = origAttIsUser ? pitch.userNodes : pitch.oppNodes;
-    const shooterCoopB = shotInfo.isHissatsu
-      ? evaluateCoopMoveSupport(shotInfo.label, "SH", shooterNode, origTeamNodes, pitch, false)
-      : { partners: [], summaryTag: "" };
-    const shooterPartners = shooterCoopB.partners;
-    playShotClashAndContinue(
-      st,
-      {
-        kind: "SHOT",
-        dir: origAttIsUser ? "ltr" : "rtl",
-        userPlayer: origAttIsUser
-          ? { name: shooterNode.player.name, sprite: resolveDynamicNodeSprite(shooterNode, pitch), roleText: "CHUTE", partners: shooterPartners, coopTag: shooterCoopB.summaryTag }
-          : { name: blockerNode.player.name, sprite: resolveDynamicNodeSprite(blockerNode, pitch), roleText: blockRoleLabel, partners: coopBlock.partners, coopTag: coopBlock.summaryTag },
-        oppPlayer: origAttIsUser
-          ? { name: blockerNode.player.name, sprite: resolveDynamicNodeSprite(blockerNode, pitch), roleText: blockRoleLabel, partners: coopBlock.partners, coopTag: coopBlock.summaryTag }
-          : { name: shooterNode.player.name, sprite: resolveDynamicNodeSprite(shooterNode, pitch), roleText: "CHUTE", partners: shooterPartners, coopTag: shooterCoopB.summaryTag },
-        topMoveName: shotInfo.label,
-        bottomMoveName: blockMoveName,
-        bottomIcon: "DF",
-        outcomePositive: passedBlocker ? origAttIsUser : !origAttIsUser,
-        resultBannerText: passedBlocker ? "PASSOU • PERDEU FORÇA!" : "CHUTE BLOQUEADO!"
-      },
-      applyBlockerImpact,
-      ovrDiff,
-      onBlockerModalClosed
-    );
+    // Fluxo dinâmico sem modal: bloqueio direto no gramado!
+    if (blockPick.move) {
+      showNodeBadge(pitch, blockerNode.uid, blockMoveName, "badge-steal", 1500, "DF");
+      if (typeof triggerGkTechniqueFx === "function") triggerGkTechniqueFx(pitch, blockerNode, blockMoveName);
+    }
+    if (typeof triggerNodeAnim === "function") triggerNodeAnim(blockerNode, "tackle", 460);
+    applyBlockerImpact();
+    const beatOwned = onBlockerModalClosed(false);
+    syncLivePitchDOM(st);
+    if (!beatOwned && !handleMinuteEndBoundaries(st, ovrDiff) && st.running && !st.finished) {
+      startMatchInterval();
+    }
   };
 
   if (forceGatherInstant || state.simSpeed !== 1) {

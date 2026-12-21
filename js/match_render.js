@@ -2838,6 +2838,107 @@ function showMatchSubBoard(pitch, side, inPlayer, outPlayer, minute, teamLabel) 
   }, durMs);
 }
 
+function resolveGkTechVisual(moveName, element = "Montanha") {
+  const name = String(moveName || "").toLowerCase();
+  const elem = String(element || "Montanha")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  let style = "AURA";
+  if (/(mão|mao|punho|garra|palma|hand|fist|knuckle|majin|demônio|demonio|fantasma|deus|justiça|justica|dimensional)/i.test(name)) {
+    style = "HAND";
+  } else if (/(muralha|escudo|barreira|parede|torre|rede|gaiola|coliseu|defesa|wall|shield|guard|iron|ferro|montanha|rocha)/i.test(name)) {
+    style = "SHIELD";
+  } else if (/(tornado|redemoinho|vórtice|vortice|buraco|espiral|ciclone|tempestade|storm|vortex|wormhole|nevasca|gelo)/i.test(name)) {
+    style = "VORTEX";
+  }
+
+  let primary = "#fde047";
+  let secondary = "#f59e0b";
+  let core = "#fffbeb";
+  if (elem === "fogo") {
+    primary = "#fb923c";
+    secondary = "#ef4444";
+    core = "#fef08a";
+  } else if (elem === "vento") {
+    primary = "#38bdf8";
+    secondary = "#0284c7";
+    core = "#e0f2fe";
+  } else if (elem === "floresta") {
+    primary = "#4ade80";
+    secondary = "#a855f7";
+    core = "#dcfce7";
+  }
+
+  if (style === "HAND") {
+    if (/(fantasma|deus|justiça|justica|majin|solar|ouro|dourad)/i.test(name)) {
+      primary = "#fde047";
+      secondary = "#f59e0b";
+      core = "#fffbeb";
+    } else if (/(sombri|dimensional|treva|demônio|demonio|negra|shadow|dark)/i.test(name)) {
+      primary = "#c084fc";
+      secondary = "#4f46e5";
+      core = "#f3e8ff";
+    }
+  }
+
+  return { style, primary, secondary, core, elem };
+}
+
+function buildGkTechFxSVG(fx) {
+  const p = fx.primary || "#fde047";
+  const s = fx.secondary || "#f59e0b";
+  const c = fx.core || "#fffbeb";
+  if (fx.style === "HAND") {
+    return `<svg viewBox="0 0 88 88" class="gk-tech-svg fx-hand" aria-hidden="true">
+      <circle cx="44" cy="44" r="34" fill="${s}" opacity="0.24"/>
+      <circle cx="44" cy="44" r="24" fill="none" stroke="${p}" stroke-width="3" stroke-dasharray="10 6" opacity="0.88"/>
+      <path d="M27 52 L25 32 Q25 26 29 26 Q33 26 33 32 L34 40 L34 22 Q34 16 39 16 Q43 16 43 22 L43 38 L45 19 Q45 13 50 13 Q54 13 54 19 L53 39 L56 24 Q56 18 61 19 Q65 20 64 26 L61 48 Q64 46 68 43 Q72 40 74 44 Q76 48 70 55 L58 68 Q50 75 40 74 Q30 72 27 60 Z" fill="${p}" stroke="${c}" stroke-width="2.4" stroke-linejoin="round" opacity="0.92"/>
+      <ellipse cx="46" cy="54" rx="11" ry="9" fill="${c}" opacity="0.72"/>
+      <path d="M16 44 L23 44 M65 44 L72 44 M44 4 L44 11 M44 77 L44 84" stroke="${c}" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/>
+    </svg>`;
+  }
+  if (fx.style === "SHIELD") {
+    return `<svg viewBox="0 0 88 88" class="gk-tech-svg fx-shield" aria-hidden="true">
+      <polygon points="44,8 74,24 74,64 44,80 14,64 14,24" fill="${s}" opacity="0.28" stroke="${p}" stroke-width="3.2"/>
+      <polygon points="44,18 65,29 65,59 44,70 23,59 23,29" fill="none" stroke="${c}" stroke-width="2.2" opacity="0.9"/>
+      <line x1="23" y1="44" x2="65" y2="44" stroke="${p}" stroke-width="2" opacity="0.75"/>
+      <line x1="44" y1="18" x2="44" y2="70" stroke="${p}" stroke-width="2" opacity="0.75"/>
+    </svg>`;
+  }
+  if (fx.style === "VORTEX") {
+    return `<svg viewBox="0 0 88 88" class="gk-tech-svg fx-vortex" aria-hidden="true">
+      <circle cx="44" cy="44" r="34" fill="none" stroke="${s}" stroke-width="4" stroke-dasharray="28 14" opacity="0.82"/>
+      <circle cx="44" cy="44" r="24" fill="none" stroke="${p}" stroke-width="3.6" stroke-dasharray="20 12" opacity="0.92"/>
+      <circle cx="44" cy="44" r="14" fill="none" stroke="${c}" stroke-width="2.8" stroke-dasharray="12 8" opacity="0.95"/>
+      <circle cx="44" cy="44" r="7" fill="${c}" opacity="0.7"/>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 88 88" class="gk-tech-svg fx-aura" aria-hidden="true">
+    <circle cx="44" cy="44" r="36" fill="${s}" opacity="0.24"/>
+    <path d="M44 6 L51 28 L72 18 L59 38 L82 44 L59 50 L72 70 L51 60 L44 82 L37 60 L16 70 L29 50 L6 44 L29 38 L16 18 L37 28 Z" fill="${p}" stroke="${c}" stroke-width="2" stroke-linejoin="round" opacity="0.86"/>
+    <circle cx="44" cy="44" r="15" fill="${c}" opacity="0.58"/>
+  </svg>`;
+}
+
+function triggerGkTechniqueFx(pitch, node, moveName, opts = {}) {
+  if (!pitch || !node || !moveName || (typeof state !== "undefined" && state.simSpeed === 4)) return;
+  const vis = resolveGkTechVisual(moveName, node.player?.element);
+  pitch.gkTechFx = {
+    x: node.x,
+    y: node.y,
+    facingLeft: Boolean(node._facingLeft),
+    style: vis.style,
+    primary: vis.primary,
+    secondary: vis.secondary,
+    core: vis.core,
+    key: `${vis.style}|${vis.primary}|${vis.secondary}`,
+    start: performance.now(),
+    duration: opts.duration || (typeof state !== "undefined" && state.simSpeed === 2 ? 380 : 820)
+  };
+}
+
 function showPitchBadge(pitch, x, y, text, cls = "badge-pass", durationMs = 750, iconCat = null) {
   if (!pitch) return;
   const keepFloat =
@@ -2858,13 +2959,18 @@ function showPitchBadge(pitch, x, y, text, cls = "badge-pass", durationMs = 750,
 function showNodeBadge(pitch, uid, text, cls = "badge-dribble", durationMs = 1450, iconCat = null) {
   if (!pitch || !uid) return;
   const rawText = String(text || "").trim();
+  if (/^Defesa sem t[eé]cnica|^Bloqueio sem t[eé]cnica|^Defesa Direta$|^Bloqueio de Corpo$/i.test(rawText)) return;
   const isNoisy = /^(Avançou|Roubou \(Sem|Perdeu a bola|Abafado|Saída de Bola|De Primeira|Passe p\/|Virada de Jogo|⚡ Dash|⚡ Tabela|Cruzamento|Recuperou|Interceptou|Interceptado|Adiantou|Alcançado|Passe Forte|Ganhou no Alto|Passou pelo Goleiro|Pegou com as mãos|Saída Corajosa|Saída pelo Alto|⚡ Arranque|⚡ Recuperação|💢 Ignorou|😤 Segurou|Falta marcada|★ Passe do Cap|⚡ Avançou|✨ De Primeira)/i.test(rawText);
   if (isNoisy) return;
   const cleanText = rawText.replace(/^(Defendeu|Bloqueou|Roubou|GOOOL!)\s*•\s*/i, "").trim();
   if (!cleanText) return;
+  const finalDuration =
+    iconCat === "GK" || iconCat === "SH" || iconCat === "DF"
+      ? Math.max(durationMs, 1550)
+      : durationMs;
   if (!pitch.nodeBadges) pitch.nodeBadges = {};
   const scaled =
-    state.simSpeed === 4 ? Math.min(340, durationMs) : state.simSpeed === 2 ? Math.round(durationMs * 0.5) : durationMs;
+    state.simSpeed === 4 ? Math.min(340, finalDuration) : state.simSpeed === 2 ? Math.round(finalDuration * 0.5) : finalDuration;
   pitch.nodeBadges[uid] = {
     text: cleanText,
     iconCat,
@@ -3340,6 +3446,30 @@ function renderPitchDOMFrame(pitch, st, now) {
       pitch.saveRingFx = null;
       saveRingEl.classList.remove("is-active");
       saveRingEl.style.opacity = "0";
+    }
+  }
+
+  const gkFxEl = document.getElementById("pitch-gk-tech-fx");
+  if (gkFxEl) {
+    const gfx = pitch.gkTechFx;
+    if (gfx && now - gfx.start < gfx.duration) {
+      const t = Math.max(0, Math.min(1, (now - gfx.start) / gfx.duration));
+      const scale = 0.48 + Math.sin(Math.min(1, t * 1.45) * Math.PI * 0.5) * 0.72;
+      const opacity = t < 0.16 ? t / 0.16 : t > 0.72 ? Math.max(0, (1 - t) / 0.28) : 1;
+      const fxKey = gfx.key || `${gfx.style}|${gfx.primary}`;
+      if (gkFxEl.dataset.fxKey !== fxKey) {
+        gkFxEl.dataset.fxKey = fxKey;
+        gkFxEl.innerHTML = buildGkTechFxSVG(gfx);
+      }
+      gkFxEl.style.left = `${mapPitchX(pitch, gfx.x).toFixed(1)}%`;
+      gkFxEl.style.top = `${mapPitchY(pitch, gfx.y).toFixed(1)}%`;
+      gkFxEl.style.opacity = opacity.toFixed(2);
+      gkFxEl.style.transform = `translate(-50%, -62%) translateZ(14px) rotateX(-22deg) scaleX(${gfx.facingLeft ? -1 : 1}) scale(${scale.toFixed(2)})`;
+      gkFxEl.classList.add("is-active");
+    } else {
+      pitch.gkTechFx = null;
+      gkFxEl.classList.remove("is-active");
+      gkFxEl.style.opacity = "0";
     }
   }
 

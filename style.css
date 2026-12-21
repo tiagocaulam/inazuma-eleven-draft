@@ -19830,3 +19830,89 @@ body.phase-menu .screen-card,
     min-width: 146px;
   }
 }
+
+/* ==========================================================================
+   VFX TEMÁTICO DE TÉCNICAS EM CAMPO (MÃO FANTASMA, MURALHA, VÓRTICE, AURA)
+   ========================================================================== */
+.pitch-gk-tech-fx {
+  position: absolute;
+  width: 78px;
+  height: 78px;
+  pointer-events: none;
+  z-index: 125;
+  opacity: 0;
+  transform-origin: 50% 55%;
+  transform: translate(-50%, -62%) translateZ(14px) rotateX(-22deg);
+  filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.72));
+}
+
+.pitch-gk-tech-fx.is-active {
+  opacity: 1;
+}
+
+.gk-tech-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.gk-tech-svg.fx-hand {
+  animation: gkHandThrust 0.65s cubic-bezier(0.18, 0.85, 0.28, 1);
+}
+
+.gk-tech-svg.fx-shield {
+  animation: gkShieldExpand 0.65s ease-out;
+}
+
+.gk-tech-svg.fx-vortex {
+  animation: gkVortexSpin 0.72s linear;
+}
+
+.gk-tech-svg.fx-aura {
+  animation: gkAuraPulse 0.65s ease-out;
+}
+
+@keyframes gkHandThrust {
+  0% { transform: scale(0.55) translateX(-10px); }
+  40% { transform: scale(1.16) translateX(6px); }
+  100% { transform: scale(1.0) translateX(0); }
+}
+
+@keyframes gkShieldExpand {
+  0% { transform: scale(0.45); opacity: 0.7; }
+  45% { transform: scale(1.14); opacity: 1; }
+  100% { transform: scale(1.02); opacity: 0.9; }
+}
+
+@keyframes gkVortexSpin {
+  0% { transform: rotate(0deg) scale(0.6); }
+  100% { transform: rotate(360deg) scale(1.12); }
+}
+
+@keyframes gkAuraPulse {
+  0% { transform: scale(0.5) rotate(-18deg); }
+  50% { transform: scale(1.18) rotate(10deg); }
+  100% { transform: scale(1.04) rotate(0deg); }
+}
+
+.pitch-token-action-badge.badge-save {
+  background: linear-gradient(90deg, rgba(120, 53, 15, 0.96), rgba(180, 83, 9, 0.96)) !important;
+  border: 1.5px solid #fde047 !important;
+  color: #fef9c3 !important;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.7), 0 2px 6px rgba(0, 0, 0, 0.78) !important;
+}
+
+.pitch-token-action-badge.badge-shot {
+  background: linear-gradient(90deg, rgba(124, 45, 18, 0.96), rgba(194, 65, 12, 0.96)) !important;
+  border: 1.5px solid #fdba74 !important;
+  color: #ffedd5 !important;
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.65), 0 2px 6px rgba(0, 0, 0, 0.78) !important;
+}
+
+@media (max-width: 640px) {
+  .pitch-gk-tech-fx {
+    width: 62px;
+    height: 62px;
+  }
+}
