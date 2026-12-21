@@ -251,6 +251,88 @@ function warmEmblemKitCache(emblemSrc, seedKey = "", onReady = null) {
   img.src = emblemSrc;
 }
 
+const HEAD_NORM_CACHE = new Map();
+const HEAD_NORM_PENDING = new Map();
+
+function applyHeadNormTransform(imgEl, norm) {
+  if (!imgEl || !norm) return;
+  if (norm.scale > 1.03 || norm.shiftY !== 0) {
+    imgEl.style.transformOrigin = "50% 62%";
+    imgEl.style.transform = `translateY(${norm.shiftY}px) scale(${norm.scale.toFixed(2)})`;
+  } else {
+    imgEl.style.transform = "";
+  }
+}
+
+function scanHeadNormFromImage(img) {
+  try {
+    const size = 32;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return { scale: 1, shiftY: 0 };
+    ctx.clearRect(0, 0, size, size);
+    ctx.drawImage(img, 0, 0, size, size);
+    const data = ctx.getImageData(0, 0, size, size).data;
+
+    const maxScanY = Math.floor(size * 0.78);
+    let minX = size, maxX = -1, minY = size, maxY = -1;
+    for (let y = 0; y < maxScanY; y++) {
+      for (let x = 0; x < size; x++) {
+        if (data[(y * size + x) * 4 + 3] > 120) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < minX || maxY < minY) return { scale: 1, shiftY: 0 };
+
+    const headW = (maxX - minX + 1) / size;
+    const headH = (maxY - minY + 1) / size;
+    const maxDim = Math.max(headW, headH);
+    const centerY = (minY + maxY) / (size * 2);
+
+    const scale = maxDim < 0.76 ? Math.min(1.26, Math.max(1.0, 0.78 / Math.max(0.54, maxDim))) : 1.0;
+    const shiftY = Math.max(-3, Math.min(3, Math.round((0.42 - centerY) * 10)));
+    return { scale, shiftY };
+  } catch {
+    return { scale: 1, shiftY: 0 };
+  }
+}
+
+function applyChibiHeadNormalization(imgEl, spriteSrc) {
+  if (!imgEl || !spriteSrc || typeof document === "undefined" || typeof Image === "undefined") return;
+  if (imgEl.dataset && imgEl.dataset.normSrc === spriteSrc) return;
+  if (imgEl.dataset) imgEl.dataset.normSrc = spriteSrc;
+
+  if (HEAD_NORM_CACHE.has(spriteSrc)) {
+    applyHeadNormTransform(imgEl, HEAD_NORM_CACHE.get(spriteSrc));
+    return;
+  }
+  if (HEAD_NORM_PENDING.has(spriteSrc)) {
+    HEAD_NORM_PENDING.get(spriteSrc).push(imgEl);
+    return;
+  }
+  HEAD_NORM_PENDING.set(spriteSrc, [imgEl]);
+  const probe = new Image();
+  probe.onload = () => {
+    const norm = scanHeadNormFromImage(probe);
+    HEAD_NORM_CACHE.set(spriteSrc, norm);
+    const list = HEAD_NORM_PENDING.get(spriteSrc) || [];
+    HEAD_NORM_PENDING.delete(spriteSrc);
+    list.forEach((el) => {
+      if (el && (!el.dataset || el.dataset.normSrc === spriteSrc)) applyHeadNormTransform(el, norm);
+    });
+  };
+  probe.onerror = () => {
+    HEAD_NORM_PENDING.delete(spriteSrc);
+  };
+  probe.src = spriteSrc;
+}
+
 function resolvePlayerChibiProfile(player, role, side, oppTeam) {
   const nameKey = `${player?.name || ""} ${player?.fullName || ""}`.toLowerCase();
   const teamKey = `${oppTeam?.id || ""} ${oppTeam?.name || ""}`.toLowerCase();
@@ -731,6 +813,7 @@ function buildChibiBodySVG(profile) {
   const svgCls = `pitch-chibi-svg${isCaptain ? " is-canon-captain" : ""}${isGk ? " is-gk-svg" : ""}`;
 
   return `<svg class="${svgCls}" viewBox="0 0 32 28" shape-rendering="geometricPrecision" aria-hidden="true">
+    <ellipse class="cb-foot-shadow" cx="16" cy="26.4" rx="9.4" ry="2.0" fill="rgba(2,6,23,0.46)"/>
     ${capeHTML}
     <g class="cb-arm-back">
       <path d="M11.6 5.6 L8.6 7.4 L7.7 12.6 L10.6 12.8 L11.8 8.2 Z" fill="${longSleeve ? ms : skinShade}" stroke="${o}" stroke-width="1.05" stroke-linejoin="round"/>
@@ -750,6 +833,7 @@ function buildChibiBodySVG(profile) {
       <path d="M10.2 5.4 Q16 3.8 21.8 5.4 L22.5 14.9 Q16 16.0 9.5 14.9 Z" fill="${m}" stroke="${o}" stroke-width="1.15" stroke-linejoin="round"/>
       ${jerseyPattern}
       <path d="M10.2 5.4 L12.5 5.0 L12.1 14.8 L9.6 14.8 Z" fill="${ms}" opacity="0.34"/>
+      <path d="M12.2 6.0 Q16 5.0 19.8 6.0" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="0.85" stroke-linecap="round"/>
       <path d="M19.8 5.3 Q21.1 5.6 21.6 7.0" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="1.0" stroke-linecap="round"/>
       ${collarHTML}
       <path d="M9.6 13.9 L22.4 13.9 L22.8 18.2 L17.3 18.4 L16 16.6 L14.7 18.4 L9.2 18.2 Z" fill="${sh}" stroke="${o}" stroke-width="1.15" stroke-linejoin="round"/>

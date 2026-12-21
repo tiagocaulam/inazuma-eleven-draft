@@ -3189,6 +3189,7 @@ function refreshPitchTokenChibiDOM(node, pitch, oppTeam = null) {
   if (avEl) {
     avEl.src = dynSprite;
     avEl.alt = shortName;
+    if (typeof applyChibiHeadNormalization === "function") applyChibiHeadNormalization(avEl, dynSprite);
   }
   if (nmEl) nmEl.textContent = shortName;
 
@@ -4711,6 +4712,11 @@ function syncLivePitchDOM(st) {
       el.classList.toggle("has-yellow-card", (node.yellowCards || 0) === 1 && !node.sentOff);
       el.classList.toggle("is-sent-off", Boolean(node.sentOff));
 
+      const avEl = el.querySelector(".pitch-token-avatar");
+      if (avEl && typeof applyChibiHeadNormalization === "function") {
+        const sp = node._renderedSprite || node.player?.sprite || "";
+        if (sp && avEl.dataset?.normSrc !== sp) applyChibiHeadNormalization(avEl, sp);
+      }
       const stamBar = el.querySelector(".pitch-token-stamina-fill");
       if (stamBar) {
         stamBar.style.width = `${Math.round(node.stamina)}%`;

@@ -18821,46 +18821,54 @@ body.phase-menu .screen-card,
   display: none;
 }
 
-/* Anel tático 3D assentado no gramado + sombra de contato */
+/* Anel tático 3D assentado exatamente sob as chuteiras + sombra de contato */
 .pitch-ground-ring {
   position: absolute;
   left: 50%;
-  top: 76%;
-  width: 28px;
-  height: 12px;
+  top: 41px;
+  width: 26px;
+  height: 9px;
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(2, 6, 23, 0.54) 0%, rgba(2, 6, 23, 0.22) 56%, transparent 78%);
-  border: 1.5px solid rgba(56, 189, 248, 0.56);
-  transform: translate(-50%, -50%) translateZ(-2px) rotateX(22deg);
+  background: radial-gradient(ellipse, rgba(2, 6, 23, 0.62) 0%, rgba(2, 6, 23, 0.28) 54%, transparent 78%);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  transform: translate(-50%, -50%) rotateX(22deg);
   pointer-events: none;
   z-index: 1;
 }
 
+.pitch-player-token.build-small .pitch-ground-ring {
+  top: 39px;
+}
+
+.pitch-player-token.build-tall .pitch-ground-ring {
+  top: 43px;
+}
+
 .pitch-player-token.side-opp .pitch-ground-ring {
-  border-color: rgba(248, 113, 113, 0.58);
+  border-color: rgba(248, 113, 113, 0.28);
 }
 
 .pitch-player-token.is-captain-node .pitch-ground-ring {
-  border-color: rgba(250, 204, 21, 0.78);
-  box-shadow: 0 0 6px rgba(250, 204, 21, 0.45);
+  border: 1.2px solid rgba(250, 204, 21, 0.65);
+  box-shadow: 0 0 6px rgba(250, 204, 21, 0.35);
 }
 
 .pitch-player-token.has-ball .pitch-ground-ring {
-  width: 32px;
-  height: 14px;
-  border: 2px solid #facc15;
-  box-shadow: 0 0 10px rgba(250, 204, 21, 0.75);
+  width: 30px;
+  height: 11px;
+  border: 1.8px solid #facc15;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.72);
   animation: groundRingPulse 0.9s ease-in-out infinite alternate;
 }
 
 .pitch-player-token.is-challenger .pitch-ground-ring {
-  border: 2px solid #38bdf8;
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.72);
+  border: 1.8px solid #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.68);
 }
 
 @keyframes groundRingPulse {
-  0% { transform: translate(-50%, -50%) translateZ(-2px) rotateX(22deg) scale(0.96); opacity: 0.85; }
-  100% { transform: translate(-50%, -50%) translateZ(-2px) rotateX(22deg) scale(1.12); opacity: 1; }
+  0% { transform: translate(-50%, -50%) rotateX(22deg) scale(0.96); opacity: 0.86; }
+  100% { transform: translate(-50%, -50%) rotateX(22deg) scale(1.10); opacity: 1; }
 }
 
 /* Indicador triangular dourado sutil acima do portador da bola */
@@ -18928,22 +18936,22 @@ body.phase-menu .screen-card,
   height: 24px;
 }
 
-/* Junção perfeita do rosto sem ombros/gola: máscara elíptica focada na cabeça */
+/* Junção perfeita do rosto sem ombros/gola: cabeça proporcional + máscara suave */
 .pitch-chibi-head-anchor {
   position: relative;
   z-index: 4;
-  margin-bottom: -9px;
+  margin-bottom: -8px;
   transform-origin: 50% 85%;
   line-height: 0;
 }
 
 .pitch-player-token.has-chibi-body .pitch-token-avatar {
   image-rendering: auto;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   display: block;
-  object-fit: cover;
-  object-position: 50% 18%;
+  object-fit: contain;
+  object-position: 50% 62%;
   background: transparent !important;
   border: none !important;
   padding: 0 !important;
@@ -18951,9 +18959,15 @@ body.phase-menu .screen-card,
   box-shadow: none !important;
   backface-visibility: hidden;
   filter: drop-shadow(0 1px 0 rgba(15, 23, 42, 0.95));
-  -webkit-mask-image: radial-gradient(ellipse 50% 46% at 50% 41%, #000 72%, transparent 96%);
-  mask-image: radial-gradient(ellipse 50% 46% at 50% 41%, #000 72%, transparent 96%);
+  -webkit-mask-image: radial-gradient(ellipse 62% 54% at 50% 44%, #000 74%, transparent 98%);
+  mask-image: radial-gradient(ellipse 62% 54% at 50% 44%, #000 74%, transparent 98%);
   transition: none;
+}
+
+.pitch-player-token.has-chibi-body.build-heavy .pitch-token-avatar,
+.pitch-player-token.has-chibi-body.build-tall .pitch-token-avatar {
+  width: 30px;
+  height: 30px;
 }
 
 /* Gota de suor discreta para jogador exausto */
@@ -19470,13 +19484,24 @@ body.phase-menu .screen-card,
   filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.95)) brightness(1.2);
 }
 
-/* Ajuste limpo do nome/estamina abaixo do corpinho SD */
+/* Ajuste limpo e conciso do nome/estamina abaixo do corpinho SD */
 .pitch-player-token.has-chibi-body .pitch-token-stamina {
-  margin-top: 2px;
+  width: 22px;
+  height: 2.5px;
+  margin-top: 1px;
+  border-radius: 999px;
+  opacity: 0.92;
 }
 
 .pitch-player-token.has-chibi-body .pitch-token-name {
   margin-top: 1px;
+  padding: 0 4px;
+  font-size: 0.54rem;
+  line-height: 1.25;
+  border-radius: 4px;
+  background: rgba(2, 6, 23, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  letter-spacing: 0.01em;
 }
 
 @media (max-width: 640px) {
@@ -19484,11 +19509,16 @@ body.phase-menu .screen-card,
     width: 40px;
   }
   .pitch-chibi-head-anchor {
-    margin-bottom: -8px;
+    margin-bottom: -7px;
   }
   .pitch-player-token.has-chibi-body .pitch-token-avatar {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
+  }
+  .pitch-player-token.has-chibi-body.build-heavy .pitch-token-avatar,
+  .pitch-player-token.has-chibi-body.build-tall .pitch-token-avatar {
+    width: 26px;
+    height: 26px;
   }
   .pitch-chibi-svg {
     width: 24px;
@@ -19507,12 +19537,22 @@ body.phase-menu .screen-card,
     height: 20px;
   }
   .pitch-ground-ring {
-    width: 23px;
-    height: 10px;
+    top: 34px;
+    width: 22px;
+    height: 8px;
+  }
+  .pitch-player-token.build-small .pitch-ground-ring {
+    top: 32px;
+  }
+  .pitch-player-token.build-tall .pitch-ground-ring {
+    top: 36px;
   }
   .pitch-player-token.has-ball .pitch-ground-ring {
-    width: 27px;
-    height: 11px;
+    width: 26px;
+    height: 10px;
+  }
+  .pitch-player-token.has-chibi-body .pitch-token-name {
+    font-size: 0.48rem;
   }
   .pitch-stadium-rail {
     font-size: 0.36rem;
