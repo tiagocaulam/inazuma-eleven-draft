@@ -2877,15 +2877,48 @@ function buildGkTechFxSVG(fx) {
   const c = fx.core || "#fffbeb";
   const sc = fx.shotColor || "#f97316";
   const phase = fx.phase || "SAVE_WIN";
+  const elem = ["fogo", "vento", "floresta", "montanha"].includes(fx.elem) ? fx.elem : "montanha";
 
   if (phase === "CLASH") {
-    return `<svg viewBox="0 0 120 120" class="gk-tech-svg fx-clash" aria-hidden="true">
-      <circle cx="60" cy="60" r="46" fill="${s}" opacity="0.20"/>
-      <circle class="clash-ring-outer" cx="60" cy="60" r="42" fill="none" stroke="${p}" stroke-width="2.6" stroke-dasharray="14 8" opacity="0.9"/>
-      <circle class="clash-ring-inner" cx="60" cy="60" r="28" fill="none" stroke="${c}" stroke-width="2.2" stroke-dasharray="9 6" opacity="0.95"/>
-      <path d="M10 38 L29 46 L23 54 L46 58" fill="none" stroke="${p}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M14 84 L32 72 L28 65 L49 62" fill="none" stroke="${p}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M36 10 L46 30 L39 36 L54 48" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    let elemAura = "";
+    if (elem === "fogo") {
+      elemAura = `<circle cx="60" cy="60" r="46" fill="${s}" opacity="0.24"/>
+      <path class="elem-flame-flare" d="M60 6 L68 24 L84 14 L78 34 L98 28 L86 48 L108 54 L88 64 L104 82 L82 78 L88 100 L68 88 L60 112 L52 88 L32 100 L38 78 L16 82 L32 64 L12 54 L34 48 L22 28 L42 34 L36 14 L52 24 Z" fill="${p}" opacity="0.34" stroke="${c}" stroke-width="1.2"/>
+      <circle class="clash-ring-outer" cx="60" cy="60" r="38" fill="none" stroke="${p}" stroke-width="3.0" stroke-dasharray="16 6" opacity="0.92"/>
+      <path d="M12 36 L30 46 L24 55 L46 58" fill="none" stroke="${p}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M16 86 L34 72 L28 64 L49 62" fill="none" stroke="${c}" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>`;
+    } else if (elem === "vento") {
+      elemAura = `<circle cx="60" cy="60" r="44" fill="${s}" opacity="0.18"/>
+      <g class="elem-wind-blades">
+        <path d="M60 12 A48 48 0 0 1 106 52 L92 50 A34 34 0 0 0 58 24 Z" fill="${p}" opacity="0.82"/>
+        <path d="M104 80 A48 48 0 0 1 42 106 L48 92 A34 34 0 0 0 92 74 Z" fill="${c}" opacity="0.86"/>
+        <path d="M18 68 A48 48 0 0 1 46 16 L50 28 A34 34 0 0 0 30 66 Z" fill="${p}" opacity="0.78"/>
+      </g>
+      <circle class="clash-ring-inner" cx="60" cy="60" r="31" fill="none" stroke="${c}" stroke-width="2.2" stroke-dasharray="12 5" opacity="0.96"/>
+      <path d="M14 40 Q32 48 46 56" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M14 78 Q34 70 48 64" fill="none" stroke="${p}" stroke-width="2.8" stroke-linecap="round"/>`;
+    } else if (elem === "floresta") {
+      elemAura = `<circle cx="60" cy="60" r="45" fill="${s}" opacity="0.22"/>
+      <g class="elem-forest-spiral">
+        <path d="M60 18 C82 18 98 34 94 56 C90 76 72 88 54 84 C36 80 26 62 32 46 C38 30 56 26 68 36" fill="none" stroke="${p}" stroke-width="3.2" stroke-linecap="round" opacity="0.9"/>
+        <path d="M22 30 Q40 42 48 54" fill="none" stroke="${s}" stroke-width="3.0" stroke-linecap="round"/>
+        <path d="M20 88 Q38 76 48 66" fill="none" stroke="${p}" stroke-width="3.0" stroke-linecap="round"/>
+        <path d="M56 12 Q62 30 58 46" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M64 108 Q58 90 62 74" fill="none" stroke="${s}" stroke-width="2.6" stroke-linecap="round"/>
+      </g>
+      <circle class="clash-ring-inner" cx="60" cy="60" r="28" fill="none" stroke="${c}" stroke-width="2.0" stroke-dasharray="6 6" opacity="0.92"/>`;
+    } else {
+      elemAura = `<circle cx="60" cy="60" r="46" fill="${s}" opacity="0.20"/>
+      <g class="elem-mountain-prism">
+        <polygon points="60,10 100,32 100,88 60,110 20,88 20,32" fill="${s}" fill-opacity="0.16" stroke="${p}" stroke-width="3.0"/>
+        <polygon points="60,24 88,40 88,80 60,96 32,80 32,40" fill="none" stroke="${c}" stroke-width="2.0" stroke-dasharray="10 6" opacity="0.9"/>
+      </g>
+      <path d="M10 38 L29 46 L23 54 L46 58" fill="none" stroke="${p}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M14 84 L32 72 L28 65 L49 62" fill="none" stroke="${p}" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M36 10 L46 30 L39 36 L54 48" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    return `<svg viewBox="0 0 120 120" class="gk-tech-svg fx-clash fx-elem-${elem}" aria-hidden="true">
+      ${elemAura}
       <path d="M110 34 L88 45 L95 53 L72 58" fill="none" stroke="${sc}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M108 86 L86 73 L91 65 L71 62" fill="none" stroke="${sc}" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M84 12 L74 32 L80 38 L66 49" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -2895,7 +2928,7 @@ function buildGkTechFxSVG(fx) {
   }
 
   if (phase === "SHATTER") {
-    return `<svg viewBox="0 0 120 120" class="gk-tech-svg fx-shatter" aria-hidden="true">
+    return `<svg viewBox="0 0 120 120" class="gk-tech-svg fx-shatter fx-elem-${elem}" aria-hidden="true">
       <circle cx="60" cy="60" r="18" fill="#ffffff" opacity="0.95"/>
       <circle cx="60" cy="60" r="34" fill="${s}" opacity="0.34"/>
       <polygon points="58,8 66,30 52,26" fill="${p}" stroke="${c}" stroke-width="1.2"/>
@@ -2908,7 +2941,7 @@ function buildGkTechFxSVG(fx) {
     </svg>`;
   }
 
-  return `<svg viewBox="0 0 120 120" class="gk-tech-svg fx-save-win" aria-hidden="true">
+  return `<svg viewBox="0 0 120 120" class="gk-tech-svg fx-save-win fx-elem-${elem}" aria-hidden="true">
     <circle cx="60" cy="60" r="44" fill="${s}" opacity="0.22"/>
     <circle cx="60" cy="60" r="36" fill="none" stroke="${p}" stroke-width="4.2" opacity="0.95"/>
     <circle cx="60" cy="60" r="24" fill="none" stroke="${c}" stroke-width="2.4" opacity="0.88"/>
@@ -2926,12 +2959,13 @@ function triggerGkClashFx(pitch, gkNode, moveName, shotElem = "Fogo", durationMs
     y: gkNode.y,
     facingLeft: Boolean(gkNode._facingLeft),
     phase: "CLASH",
+    elem: gkPal.elem,
     style: resolveGkTechVisual(moveName, gkNode.player?.element).style,
     primary: gkPal.primary,
     secondary: gkPal.secondary,
     core: gkPal.core,
     shotColor: shotPal.primary,
-    key: `CLASH|${gkPal.primary}|${shotPal.primary}`,
+    key: `CLASH|${gkPal.elem}|${gkPal.primary}|${shotPal.primary}`,
     start: performance.now(),
     duration: durationMs
   };
@@ -2945,12 +2979,13 @@ function triggerGkBreakFx(pitch, gkNode, moveName) {
     y: gkNode.y,
     facingLeft: Boolean(gkNode._facingLeft),
     phase: "SHATTER",
+    elem: gkPal.elem,
     style: "SHATTER",
     primary: gkPal.primary,
     secondary: gkPal.secondary,
     core: gkPal.core,
     shotColor: "#ffffff",
-    key: `SHATTER|${gkPal.primary}`,
+    key: `SHATTER|${gkPal.elem}|${gkPal.primary}`,
     start: performance.now(),
     duration: 540
   };
@@ -2964,12 +2999,13 @@ function triggerGkSaveWinFx(pitch, gkNode, moveName) {
     y: gkNode.y,
     facingLeft: Boolean(gkNode._facingLeft),
     phase: "SAVE_WIN",
+    elem: gkPal.elem,
     style: "SAVE_WIN",
     primary: gkPal.primary,
     secondary: gkPal.secondary,
     core: gkPal.core,
     shotColor: gkPal.core,
-    key: `SAVE_WIN|${gkPal.primary}`,
+    key: `SAVE_WIN|${gkPal.elem}|${gkPal.primary}`,
     start: performance.now(),
     duration: 580
   };
@@ -2983,12 +3019,13 @@ function triggerGkTechniqueFx(pitch, node, moveName, opts = {}) {
     y: node.y,
     facingLeft: Boolean(node._facingLeft),
     phase: "SAVE_WIN",
+    elem: gkPal.elem,
     style: "SAVE_WIN",
     primary: gkPal.primary,
     secondary: gkPal.secondary,
     core: gkPal.core,
     shotColor: gkPal.core,
-    key: `SAVE_WIN|${gkPal.primary}`,
+    key: `SAVE_WIN|${gkPal.elem}|${gkPal.primary}`,
     start: performance.now(),
     duration: opts.duration || (typeof state !== "undefined" && state.simSpeed === 2 ? 380 : 620)
   };
@@ -3524,11 +3561,12 @@ function renderPitchDOMFrame(pitch, st, now) {
         phase === "CLASH"
           ? t < 0.08 ? t / 0.08 : 0.95
           : t < 0.14 ? t / 0.14 : t > 0.68 ? Math.max(0, (1 - t) / 0.32) : 1;
-      const fxKey = gfx.key || `${phase}|${gfx.primary}`;
+      const fxKey = gfx.key || `${phase}|${gfx.elem || "montanha"}|${gfx.primary}`;
       if (gkFxEl.dataset.fxKey !== fxKey) {
         gkFxEl.dataset.fxKey = fxKey;
         gkFxEl.innerHTML = buildGkTechFxSVG(gfx);
       }
+      const fxElem = gfx.elem || "montanha";
       gkFxEl.style.left = `${mapPitchX(pitch, gfx.x).toFixed(1)}%`;
       gkFxEl.style.top = `${mapPitchY(pitch, gfx.y).toFixed(1)}%`;
       gkFxEl.style.opacity = opacity.toFixed(2);
@@ -3536,10 +3574,14 @@ function renderPitchDOMFrame(pitch, st, now) {
       gkFxEl.classList.toggle("fx-phase-clash", phase === "CLASH");
       gkFxEl.classList.toggle("fx-phase-shatter", phase === "SHATTER");
       gkFxEl.classList.toggle("fx-phase-save-win", phase === "SAVE_WIN");
+      gkFxEl.classList.toggle("fx-elem-fogo", fxElem === "fogo");
+      gkFxEl.classList.toggle("fx-elem-vento", fxElem === "vento");
+      gkFxEl.classList.toggle("fx-elem-floresta", fxElem === "floresta");
+      gkFxEl.classList.toggle("fx-elem-montanha", fxElem === "montanha");
       gkFxEl.classList.add("is-active");
     } else {
       pitch.gkTechFx = null;
-      gkFxEl.classList.remove("is-active", "fx-phase-clash", "fx-phase-shatter", "fx-phase-save-win");
+      gkFxEl.classList.remove("is-active", "fx-phase-clash", "fx-phase-shatter", "fx-phase-save-win", "fx-elem-fogo", "fx-elem-vento", "fx-elem-floresta", "fx-elem-montanha");
       gkFxEl.style.opacity = "0";
     }
   }

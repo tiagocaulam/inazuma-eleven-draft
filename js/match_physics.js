@@ -3392,23 +3392,64 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       state.tournament.shotFlightTimer = null;
       state.tournament.pendingShotFlightFinish = null;
       if (skipModal || state.simSpeed !== 1) {
+        pitch.gkClashActive = null;
         applyCounterImpact();
         const beatOwned = onCounterModalClosed(true);
         syncLivePitchDOM(st);
         if (!beatOwned) handleMinuteEndBoundaries(st, ovrDiff);
         return;
       }
-      // Fluxo dinâmico sem modal: contra-chute direto no gramado!
-      if (typeof triggerNodeAnim === "function") triggerNodeAnim(counterNode, "flip", 520);
-      if (typeof triggerGkTechniqueFx === "function") triggerGkTechniqueFx(pitch, counterNode, cPick.move);
-      if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "kick", duelX, duelY, { color: "#38bdf8", big: true });
-      showNodeBadge(pitch, counterNode.uid, cPick.move, "badge-counter", 1550, "SH");
-      applyCounterImpact();
-      const beatOwned = onCounterModalClosed(false);
-      syncLivePitchDOM(st);
-      if (!beatOwned && !handleMinuteEndBoundaries(st, ovrDiff) && st.running && !st.finished) {
-        startMatchInterval();
+      // Duelo dramático de poder no contra-chute antes de devolver ou quebrar!
+      const clashMs = 820;
+      counterNode.x = duelX;
+      counterNode.y = duelY;
+      counterNode._facingLeft = origAttIsUser ? !Boolean(pitch.sidesSwapped) : Boolean(pitch.sidesSwapped);
+      pitch.ballMode = "GK_CLASH";
+      pitch.ballFlight = null;
+      pitch.gkClashActive = {
+        gkUid: counterNode.uid,
+        x: counterNode.x,
+        y: counterNode.y,
+        attIsUser: origAttIsUser,
+        elem: shooterNode.player?.element || "Fogo"
+      };
+      showNodeBadge(pitch, counterNode.uid, cPick.move, "badge-counter", clashMs + 650, "SH");
+      if (typeof triggerGkClashFx === "function") {
+        triggerGkClashFx(pitch, counterNode, cPick.move, shooterNode.player?.element || "Fogo", clashMs);
       }
+      if (typeof triggerNodeAnim === "function") triggerNodeAnim(counterNode, "clash", clashMs);
+      if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "clash-rumble", clashMs);
+      if (typeof playSfx === "function") playSfx("hissatsu", { elem: counterNode?.player?.element });
+
+      const finishCounterClash = (instantFinish = false) => {
+        if (state.tournament.shotFlightTimer) {
+          clearTimeout(state.tournament.shotFlightTimer);
+          state.tournament.shotFlightTimer = null;
+        }
+        state.tournament.pendingShotFlightFinish = null;
+        pitch.gkClashActive = null;
+        if (!instantFinish && state.simSpeed === 1) {
+          if (counterSuccess) {
+            if (typeof triggerGkSaveWinFx === "function") triggerGkSaveWinFx(pitch, counterNode, cPick.move);
+            if (typeof triggerNodeAnim === "function") triggerNodeAnim(counterNode, "flip", 520);
+            if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "kick", duelX, duelY, { color: "#38bdf8", big: true });
+          } else {
+            if (typeof triggerGkBreakFx === "function") triggerGkBreakFx(pitch, counterNode, cPick.move);
+            if (typeof triggerNodeAnim === "function") triggerNodeAnim(counterNode, "knockdown", 850);
+          }
+        }
+        applyCounterImpact();
+        const beatOwned = onCounterModalClosed(instantFinish);
+        syncLivePitchDOM(st);
+        if (!beatOwned && !handleMinuteEndBoundaries(st, ovrDiff) && st.running && !st.finished) {
+          startMatchInterval();
+        }
+      };
+
+      state.tournament.pendingShotFlightFinish = () => finishCounterClash(true);
+      state.tournament.shotFlightTimer = setTimeout(() => {
+        finishCounterClash(false);
+      }, clashMs);
     };
 
     if (forceGatherInstant || state.simSpeed !== 1) {
@@ -3603,24 +3644,90 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
     state.tournament.shotFlightTimer = null;
     state.tournament.pendingShotFlightFinish = null;
     if (skipModal || state.simSpeed !== 1) {
+      pitch.gkClashActive = null;
       applyBlockerImpact();
       const beatOwned = onBlockerModalClosed(true);
       syncLivePitchDOM(st);
       if (!beatOwned) handleMinuteEndBoundaries(st, ovrDiff);
       return;
     }
-    // Fluxo dinâmico sem modal: bloqueio direto no gramado!
+    // Duelo dramático de poder no bloqueio com variação elemental!
+    const clashMs = (blockPick.move || shotInfo.isHissatsu) ? 1050 : 560;
+    blockerNode.x = duelX;
+    blockerNode.y = duelY;
+    blockerNode._facingLeft = origAttIsUser ? !Boolean(pitch.sidesSwapped) : Boolean(pitch.sidesSwapped);
+    pitch.ballMode = "GK_CLASH";
+    pitch.ballFlight = null;
+    pitch.gkClashActive = {
+      gkUid: blockerNode.uid,
+      x: blockerNode.x,
+      y: blockerNode.y,
+      attIsUser: origAttIsUser,
+      elem: shooterNode.player?.element || "Fogo"
+    };
     if (blockPick.move) {
-      showNodeBadge(pitch, blockerNode.uid, blockMoveName, "badge-steal", 1500, "DF");
-      if (typeof triggerGkTechniqueFx === "function") triggerGkTechniqueFx(pitch, blockerNode, blockMoveName);
+      showNodeBadge(pitch, blockerNode.uid, blockMoveName, "badge-steal", clashMs + 650, "DF");
     }
-    if (typeof triggerNodeAnim === "function") triggerNodeAnim(blockerNode, "tackle", 460);
-    applyBlockerImpact();
-    const beatOwned = onBlockerModalClosed(false);
-    syncLivePitchDOM(st);
-    if (!beatOwned && !handleMinuteEndBoundaries(st, ovrDiff) && st.running && !st.finished) {
-      startMatchInterval();
+    if (typeof triggerGkClashFx === "function") {
+      triggerGkClashFx(pitch, blockerNode, blockPick.move ? blockMoveName : "Bloqueio", shooterNode.player?.element || "Fogo", clashMs);
     }
+    if (typeof triggerNodeAnim === "function") {
+      triggerNodeAnim(blockerNode, "clash", clashMs);
+      if (coopBlock && Array.isArray(coopBlock.partners)) {
+        coopBlock.partners.forEach((p) => {
+          if (p) triggerNodeAnim(p, "clash", clashMs);
+        });
+      }
+    }
+    if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "clash-rumble", clashMs);
+    if (typeof playSfx === "function") playSfx("hissatsu", { elem: blockerNode?.player?.element });
+
+    const finishBlockerClash = (instantFinish = false) => {
+      if (state.tournament.shotFlightTimer) {
+        clearTimeout(state.tournament.shotFlightTimer);
+        state.tournament.shotFlightTimer = null;
+      }
+      state.tournament.pendingShotFlightFinish = null;
+      pitch.gkClashActive = null;
+      if (!instantFinish && state.simSpeed === 1) {
+        if (passedBlocker) {
+          if (typeof triggerGkBreakFx === "function") {
+            triggerGkBreakFx(pitch, blockerNode, blockPick.move ? blockMoveName : "Bloqueio");
+          }
+          if (typeof triggerNodeAnim === "function") triggerNodeAnim(blockerNode, "knockdown", 850);
+        } else {
+          if (typeof triggerGkSaveWinFx === "function") {
+            triggerGkSaveWinFx(pitch, blockerNode, blockPick.move ? blockMoveName : "Bloqueio");
+          }
+          const pushDirX = blockerNode._facingLeft ? -1 : 1;
+          const dragX = Math.max(4, Math.min(96, blockerNode.x + pushDirX * 2.2));
+          if (!pitch.pushTweens) pitch.pushTweens = [];
+          pitch.pushTweens.push({
+            uid: blockerNode.uid,
+            fromX: blockerNode.x,
+            fromY: blockerNode.y,
+            toX: dragX,
+            toY: blockerNode.y,
+            start: performance.now(),
+            duration: 320
+          });
+          if (typeof spawnPitchVfx === "function") {
+            spawnPitchVfx(pitch, "dust", blockerNode.x, blockerNode.y, { color: "rgba(255,255,255,0.75)", big: false });
+          }
+        }
+      }
+      applyBlockerImpact();
+      const beatOwned = onBlockerModalClosed(instantFinish);
+      syncLivePitchDOM(st);
+      if (!beatOwned && !handleMinuteEndBoundaries(st, ovrDiff) && st.running && !st.finished) {
+        startMatchInterval();
+      }
+    };
+
+    state.tournament.pendingShotFlightFinish = () => finishBlockerClash(true);
+    state.tournament.shotFlightTimer = setTimeout(() => {
+      finishBlockerClash(false);
+    }, clashMs);
   };
 
   if (forceGatherInstant || state.simSpeed !== 1) {

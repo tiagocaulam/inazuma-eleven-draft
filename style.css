@@ -19854,6 +19854,22 @@ body.phase-menu .screen-card,
   filter: drop-shadow(0 0 14px rgba(250, 204, 21, 0.92)) drop-shadow(0 0 22px rgba(249, 115, 22, 0.65));
 }
 
+.pitch-gk-tech-fx.fx-phase-clash.fx-elem-fogo {
+  filter: drop-shadow(0 0 16px rgba(251, 146, 60, 0.96)) drop-shadow(0 0 24px rgba(239, 68, 68, 0.78));
+}
+
+.pitch-gk-tech-fx.fx-phase-clash.fx-elem-vento {
+  filter: drop-shadow(0 0 16px rgba(56, 189, 248, 0.96)) drop-shadow(0 0 24px rgba(2, 132, 199, 0.72));
+}
+
+.pitch-gk-tech-fx.fx-phase-clash.fx-elem-floresta {
+  filter: drop-shadow(0 0 16px rgba(74, 222, 128, 0.94)) drop-shadow(0 0 24px rgba(168, 85, 247, 0.72));
+}
+
+.pitch-gk-tech-fx.fx-phase-clash.fx-elem-montanha {
+  filter: drop-shadow(0 0 16px rgba(253, 224, 71, 0.96)) drop-shadow(0 0 24px rgba(245, 158, 11, 0.74));
+}
+
 .pitch-gk-tech-fx.fx-phase-shatter {
   filter: drop-shadow(0 0 16px rgba(255, 255, 255, 0.95));
 }
@@ -19882,6 +19898,48 @@ body.phase-menu .screen-card,
 .gk-tech-svg.fx-clash .clash-core-pulse {
   transform-origin: 60px 60px;
   animation: gkCoreFlicker 0.14s ease-in-out infinite alternate;
+}
+
+/* Variações elementais da animação de duelo (Fogo, Vento, Floresta, Montanha) */
+.gk-tech-svg.fx-clash.fx-elem-fogo .elem-flame-flare {
+  transform-origin: 60px 60px;
+  animation: gkFlameClash 0.22s ease-in-out infinite alternate;
+}
+
+.gk-tech-svg.fx-clash.fx-elem-vento .elem-wind-blades {
+  transform-origin: 60px 60px;
+  animation: gkWindSlash 0.34s linear infinite;
+}
+
+.gk-tech-svg.fx-clash.fx-elem-floresta .elem-forest-spiral {
+  transform-origin: 60px 60px;
+  animation: gkForestPulse 0.72s ease-in-out infinite alternate;
+}
+
+.gk-tech-svg.fx-clash.fx-elem-montanha .elem-mountain-prism {
+  transform-origin: 60px 60px;
+  animation: gkMountainQuake 0.13s ease-in-out infinite alternate;
+}
+
+@keyframes gkFlameClash {
+  0% { transform: scale(0.92) rotate(-5deg); opacity: 0.76; }
+  100% { transform: scale(1.10) rotate(5deg); opacity: 1; }
+}
+
+@keyframes gkWindSlash {
+  0% { transform: rotate(0deg) scale(0.96); }
+  50% { transform: rotate(180deg) scale(1.06); }
+  100% { transform: rotate(360deg) scale(0.96); }
+}
+
+@keyframes gkForestPulse {
+  0% { transform: rotate(-16deg) scale(0.90); opacity: 0.80; }
+  100% { transform: rotate(18deg) scale(1.08); opacity: 1; }
+}
+
+@keyframes gkMountainQuake {
+  0% { transform: translate(-1.8px, 1.2px) scale(0.97); }
+  100% { transform: translate(1.8px, -1.2px) scale(1.03); }
 }
 
 .gk-tech-svg.fx-shatter {
