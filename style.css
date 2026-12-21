@@ -18089,9 +18089,9 @@ body.phase-menu .screen-card,
 
 .pitch-3d-camera {
   position: absolute;
-  inset: 0;
+  inset: -3%;
   transform-style: preserve-3d;
-  transform: rotateX(22deg) scale(1.05);
+  transform: rotateX(22deg);
   transform-origin: 50% 62%;
   pointer-events: none;
 }
@@ -18743,23 +18743,24 @@ body.phase-menu .screen-card,
 .pitch-player-token.has-chibi-body {
   width: 48px;
   transform: translate(-50%, -78%) translateZ(4px) rotateX(-22deg);
+  will-change: auto;
   transition: none;
 }
 
 .pitch-player-token.has-chibi-body.has-ball {
-  transform: translate(-50%, -78%) translateZ(4px) rotateX(-22deg) scale(1.06);
+  transform: translate(-50%, -78%) translateZ(4px) rotateX(-22deg);
 }
 
 .pitch-player-token.has-chibi-body.is-challenger {
-  transform: translate(-50%, -78%) translateZ(4px) rotateX(-22deg) scale(1.03);
+  transform: translate(-50%, -78%) translateZ(4px) rotateX(-22deg);
 }
 
 .pitch-player-token.has-chibi-body.is-dashing {
-  transform: translate(-50%, -78%) translateZ(4px) rotateX(-22deg) scale(1.11);
+  transform: translate(-50%, -78%) translateZ(4px) rotateX(-22deg);
 }
 
 .pitch-player-token.has-chibi-body.is-receiving-dash {
-  transform: translate(-50%, -78%) translateZ(4px) rotateX(-22deg) scale(1.06);
+  transform: translate(-50%, -78%) translateZ(4px) rotateX(-22deg);
 }
 
 .pitch-player-token.has-chibi-body.is-jumping {
@@ -18860,22 +18861,24 @@ body.phase-menu .screen-card,
   align-items: center;
   position: relative;
   transform-origin: 50% 82%;
-  will-change: transform;
 }
 
-.pitch-player-token.build-small .pitch-chibi-body-group {
-  scale: 0.90 0.88;
+.pitch-player-token.build-small .pitch-chibi-svg {
+  width: 24px;
+  height: 22px;
 }
 
-.pitch-player-token.build-tall .pitch-chibi-body-group {
-  scale: 1.00 1.08;
+.pitch-player-token.build-tall .pitch-chibi-svg {
+  width: 28px;
+  height: 26px;
 }
 
-.pitch-player-token.build-heavy .pitch-chibi-body-group {
-  scale: 1.15 1.05;
+.pitch-player-token.build-heavy .pitch-chibi-svg {
+  width: 32px;
+  height: 24px;
 }
 
-/* Junção perfeita do rosto: zero borda quadrada, zero pixelação destrutiva, contorno anime unificado */
+/* Junção perfeita do rosto: zero borda quadrada, dimensões pares e contorno limpo */
 .pitch-chibi-head-anchor {
   position: relative;
   z-index: 4;
@@ -18886,8 +18889,8 @@ body.phase-menu .screen-card,
 
 .pitch-player-token.has-chibi-body .pitch-token-avatar {
   image-rendering: auto;
-  width: 25px;
-  height: 25px;
+  width: 26px;
+  height: 26px;
   display: block;
   object-fit: contain;
   object-position: 50% 100%;
@@ -18896,11 +18899,8 @@ body.phase-menu .screen-card,
   padding: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-  filter:
-    drop-shadow(0.7px 0 0 #0f172a)
-    drop-shadow(-0.7px 0 0 #0f172a)
-    drop-shadow(0 0.7px 0 #0f172a)
-    drop-shadow(0 -0.55px 0 #0f172a);
+  backface-visibility: hidden;
+  filter: drop-shadow(0 1px 0 rgba(15, 23, 42, 0.95));
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 99%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 99%);
   transition: none;
@@ -18938,11 +18938,7 @@ body.phase-menu .screen-card,
   animation: none !important;
   box-shadow: none !important;
   border: none !important;
-  filter:
-    drop-shadow(0.7px 0 0 #0f172a)
-    drop-shadow(-0.7px 0 0 #0f172a)
-    drop-shadow(0 0.7px 0 #0f172a)
-    drop-shadow(0 -0.55px 0 #0f172a);
+  filter: drop-shadow(0 1px 0 rgba(15, 23, 42, 0.95));
 }
 
 .pitch-player-token.has-chibi-body.is-dashing .pitch-chibi-body-group {
@@ -18975,12 +18971,13 @@ body.phase-menu .screen-card,
 }
 
 .pitch-chibi-svg {
-  width: 27px;
+  width: 28px;
   height: 24px;
   display: block;
   overflow: visible;
   position: relative;
   z-index: 3;
+  backface-visibility: hidden;
 }
 
 .pitch-chibi-svg g {
@@ -19188,13 +19185,13 @@ body.phase-menu .screen-card,
 }
 
 @keyframes cbIdleBob {
-  0%, 100% { transform: translateY(0) scale(1, 1); }
-  50% { transform: translateY(-1px) scale(1.015, 0.985); }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1px); }
 }
 
 @keyframes cbGkReady {
-  0%, 100% { transform: translate(-1px, 0.5px) scale(1.02, 0.97); }
-  50% { transform: translate(1px, -0.5px) scale(0.99, 1.02); }
+  0%, 100% { transform: translate(-1px, 0); }
+  50% { transform: translate(1px, -1px); }
 }
 
 @keyframes cbCapeIdle {
@@ -19312,8 +19309,8 @@ body.phase-menu .screen-card,
 }
 
 @keyframes cbCelebrateJump {
-  0%, 100% { transform: translateY(0) scale(1.03, 0.96); }
-  50% { transform: translateY(-10px) scale(0.98, 1.05); }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
 }
 
 /* ==================== POOL DE VFX NO GRAMADO ==================== */
@@ -19437,14 +19434,26 @@ body.phase-menu .screen-card,
     width: 40px;
   }
   .pitch-chibi-head-anchor {
-    margin-bottom: -5.5px;
+    margin-bottom: -6px;
   }
   .pitch-player-token.has-chibi-body .pitch-token-avatar {
-    width: 21px;
-    height: 21px;
+    width: 22px;
+    height: 22px;
   }
   .pitch-chibi-svg {
-    width: 23px;
+    width: 24px;
+    height: 20px;
+  }
+  .pitch-player-token.build-small .pitch-chibi-svg {
+    width: 20px;
+    height: 18px;
+  }
+  .pitch-player-token.build-tall .pitch-chibi-svg {
+    width: 24px;
+    height: 22px;
+  }
+  .pitch-player-token.build-heavy .pitch-chibi-svg {
+    width: 26px;
     height: 20px;
   }
   .pitch-ground-ring {

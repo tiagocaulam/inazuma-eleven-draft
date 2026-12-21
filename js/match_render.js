@@ -3665,13 +3665,15 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
 
   const focusPxX = (mapPitchX(pitch, pitch.camX) / 100) * ww;
   const focusPxY = (mapPitchY(pitch, pitch.camY) / 100) * wh;
-  const tx = Math.min(0, Math.max(vw - ww, vw * 0.5 - focusPxX));
-  const ty = Math.min(0, Math.max(vh - wh, vh * 0.5 - focusPxY));
-  worldEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
-
   const camEl = typeof viewportEl.querySelector === "function" ? viewportEl.querySelector(".pitch-3d-camera") : null;
+  const cw = camEl && camEl.clientWidth > 0 ? camEl.clientWidth : vw;
+  const ch = camEl && camEl.clientHeight > 0 ? camEl.clientHeight : vh;
+  const tx = Math.round(Math.min(0, Math.max(cw - ww, cw * 0.5 - focusPxX)));
+  const ty = Math.round(Math.min(0, Math.max(ch - wh, ch * 0.5 - focusPxY)));
+  worldEl.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+
   if (camEl) {
-    let targetZoom = pitch.coopFreeze ? 1.09 : 1.05;
+    let targetZoom = pitch.coopFreeze ? 1.04 : 1.0;
     let shakeX = 0;
     let shakeY = 0;
     if (pitch.camFx) {
@@ -3682,9 +3684,9 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
       } else {
         const remain = 1 - elapsed / cf.duration;
         if (cf.kind === "zoom-punch") {
-          targetZoom = 1.05 + 0.045 * Math.sin((elapsed / cf.duration) * Math.PI);
+          targetZoom = 1.0 + 0.04 * Math.sin((elapsed / cf.duration) * Math.PI);
         } else if (cf.kind === "shake-goal") {
-          targetZoom = 1.085;
+          targetZoom = 1.035;
           shakeX = Math.sin(elapsed * 0.095) * 3.0 * remain;
           shakeY = Math.cos(elapsed * 0.12) * 2.2 * remain;
         } else {
@@ -3693,10 +3695,14 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
         }
       }
     }
-    const curZoom = Number.isFinite(pitch._camZoom) ? pitch._camZoom : 1.05;
+    const curZoom = Number.isFinite(pitch._camZoom) ? pitch._camZoom : 1.0;
     const nextZoom = snapImmediate ? targetZoom : curZoom + (targetZoom - curZoom) * (1 - Math.exp(-8.5 * camDt));
     pitch._camZoom = nextZoom;
-    camEl.style.transform = `translate3d(${shakeX.toFixed(2)}px, ${shakeY.toFixed(2)}px, 0) rotateX(22deg) scale(${nextZoom.toFixed(4)})`;
+    if (Math.abs(nextZoom - 1) < 0.002 && Math.abs(shakeX) < 0.1 && Math.abs(shakeY) < 0.1) {
+      camEl.style.transform = "rotateX(22deg)";
+    } else {
+      camEl.style.transform = `translate3d(${Math.round(shakeX)}px, ${Math.round(shakeY)}px, 0) rotateX(22deg) scale(${nextZoom.toFixed(4)})`;
+    }
   }
 }
 
