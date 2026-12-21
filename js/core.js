@@ -254,52 +254,132 @@ function warmEmblemKitCache(emblemSrc, seedKey = "", onReady = null) {
 const HEAD_NORM_CACHE = new Map();
 const HEAD_NORM_PENDING = new Map();
 
-function applyHeadNormTransform(imgEl, norm) {
-  if (!imgEl || !norm) return;
-  if (norm.scale > 1.03 || norm.shiftY !== 0) {
-    imgEl.style.transformOrigin = "50% 62%";
-    imgEl.style.transform = `translateY(${norm.shiftY}px) scale(${norm.scale.toFixed(2)})`;
-  } else {
-    imgEl.style.transform = "";
-  }
-}
-
-function scanHeadNormFromImage(img) {
+function cropHeadOnlyDataUrl(img) {
   try {
-    const size = 32;
-    const canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return { scale: 1, shiftY: 0 };
-    ctx.clearRect(0, 0, size, size);
-    ctx.drawImage(img, 0, 0, size, size);
-    const data = ctx.getImageData(0, 0, size, size).data;
+    const size = 64;
+    const srcCanvas = document.createElement("canvas");
+    srcCanvas.width = size;
+    srcCanvas.height = size;
+    const sCtx = srcCanvas.getContext("2d", { willReadFrequently: true });
+    if (!sCtx) return null;
+    sCtx.clearRect(0, 0, size, size);
+    sCtx.drawImage(img, 0, 0, size, size);
+    const imgData = sCtx.getImageData(0, 0, size, size);
+    const data = imgData.data;
 
-    const maxScanY = Math.floor(size * 0.78);
-    let minX = size, maxX = -1, minY = size, maxY = -1;
-    for (let y = 0; y < maxScanY; y++) {
+    const rowMinX = new Int16Array(size).fill(size);
+    const rowMaxX = new Int16Array(size).fill(-1);
+    const rowWidth = new Int16Array(size);
+    let topY = size;
+    let botY = -1;
+
+    for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
-        if (data[(y * size + x) * 4 + 3] > 120) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
+        if (data[(y * size + x) * 4 + 3] > 110) {
+          if (x < rowMinX[y]) rowMinX[y] = x;
+          if (x > rowMaxX[y]) rowMaxX[y] = x;
+          if (y < topY) topY = y;
+          if (y > botY) botY = y;
+        }
+      }
+      if (rowMaxX[y] >= rowMinX[y]) rowWidth[y] = rowMaxX[y] - rowMinX[y] + 1;
+    }
+    if (botY <= topY) return null;
+
+    const opaqueH = botY - topY + 1;
+    const maxWidestScan = Math.min(size - 1, Math.floor(topY + opaqueH * 0.66));
+    let widestY = topY;
+    let headMaxW = 0;
+    for (let y = topY; y <= maxWidestScan; y++) {
+      if (rowWidth[y] > headMaxW) {
+        headMaxW = rowWidth[y];
+        widestY = y;
+      }
+    }
+    if (headMaxW < 8) return null;
+    const headCenterX = (rowMinX[widestY] + rowMaxX[widestY]) / 2;
+
+    const scanStart = Math.min(size - 1, widestY + 4);
+    const scanEnd = Math.min(62, Math.floor(topY + opaqueH * 0.88));
+    let neckY = -1;
+    let minW = headMaxW + 1;
+    for (let y = scanStart; y <= scanEnd; y++) {
+      const w = rowWidth[y];
+      if (w <= 0) continue;
+      if (w < minW) {
+        minW = w;
+        neckY = y;
+      } else if (minW < headMaxW * 0.82 && w >= minW + 3) {
+        break;
+      }
+    }
+    if (neckY < 0) {
+      neckY = Math.min(62, Math.round(topY + opaqueH * 0.72));
+    }
+
+    const neckW = rowWidth[neckY] > 0 ? rowWidth[neckY] : headMaxW * 0.45;
+    const taperStart = Math.min(neckY, widestY + 3);
+    const taperSpan = Math.max(1, neckY - taperStart);
+    const startHalf = headMaxW * 0.56;
+    const endHalf = Math.max(7, neckW * 0.62);
+
+    for (let y = 0; y < size; y++) {
+      if (y > neckY + 1) {
+        for (let x = 0; x < size; x++) {
+          data[(y * size + x) * 4 + 3] = 0;
+        }
+      } else if (y === neckY + 1 || y === neckY) {
+        const mult = y === neckY + 1 ? 0.35 : 0.78;
+        const maxHalf = endHalf;
+        for (let x = 0; x < size; x++) {
+          const idx = (y * size + x) * 4 + 3;
+          if (Math.abs(x - headCenterX) > maxHalf) data[idx] = 0;
+          else data[idx] = Math.round(data[idx] * mult);
+        }
+      } else if (y >= taperStart) {
+        const frac = (y - taperStart) / taperSpan;
+        const maxHalf = startHalf + (endHalf - startHalf) * frac;
+        for (let x = 0; x < size; x++) {
+          if (Math.abs(x - headCenterX) > maxHalf) {
+            data[(y * size + x) * 4 + 3] = 0;
+          }
         }
       }
     }
-    if (maxX < minX || maxY < minY) return { scale: 1, shiftY: 0 };
+    sCtx.putImageData(imgData, 0, 0);
 
-    const headW = (maxX - minX + 1) / size;
-    const headH = (maxY - minY + 1) / size;
-    const maxDim = Math.max(headW, headH);
-    const centerY = (minY + maxY) / (size * 2);
+    let hMinX = size, hMaxX = -1, hMinY = size, hMaxY = -1;
+    for (let y = 0; y <= Math.min(size - 1, neckY + 1); y++) {
+      for (let x = 0; x < size; x++) {
+        if (data[(y * size + x) * 4 + 3] > 60) {
+          if (x < hMinX) hMinX = x;
+          if (x > hMaxX) hMaxX = x;
+          if (y < hMinY) hMinY = y;
+          if (y > hMaxY) hMaxY = y;
+        }
+      }
+    }
+    if (hMaxX < hMinX || hMaxY < hMinY) return null;
 
-    const scale = maxDim < 0.76 ? Math.min(1.26, Math.max(1.0, 0.78 / Math.max(0.54, maxDim))) : 1.0;
-    const shiftY = Math.max(-3, Math.min(3, Math.round((0.42 - centerY) * 10)));
-    return { scale, shiftY };
+    const hW = hMaxX - hMinX + 1;
+    const hH = hMaxY - hMinY + 1;
+    const outCanvas = document.createElement("canvas");
+    outCanvas.width = size;
+    outCanvas.height = size;
+    const oCtx = outCanvas.getContext("2d");
+    if (!oCtx) return null;
+    oCtx.clearRect(0, 0, size, size);
+    const scale = 56 / Math.max(hW, hH);
+    const drawW = hW * scale;
+    const drawH = hH * scale;
+    const drawX = (size - drawW) / 2;
+    const drawY = 61 - drawH;
+    oCtx.imageSmoothingEnabled = true;
+    oCtx.imageSmoothingQuality = "high";
+    oCtx.drawImage(srcCanvas, hMinX, hMinY, hW, hH, drawX, drawY, drawW, drawH);
+    return outCanvas.toDataURL("image/png");
   } catch {
-    return { scale: 1, shiftY: 0 };
+    return null;
   }
 }
 
@@ -309,7 +389,9 @@ function applyChibiHeadNormalization(imgEl, spriteSrc) {
   if (imgEl.dataset) imgEl.dataset.normSrc = spriteSrc;
 
   if (HEAD_NORM_CACHE.has(spriteSrc)) {
-    applyHeadNormTransform(imgEl, HEAD_NORM_CACHE.get(spriteSrc));
+    const cropped = HEAD_NORM_CACHE.get(spriteSrc);
+    if (cropped) imgEl.src = cropped;
+    if (imgEl.style) imgEl.style.transform = "";
     return;
   }
   if (HEAD_NORM_PENDING.has(spriteSrc)) {
@@ -319,12 +401,15 @@ function applyChibiHeadNormalization(imgEl, spriteSrc) {
   HEAD_NORM_PENDING.set(spriteSrc, [imgEl]);
   const probe = new Image();
   probe.onload = () => {
-    const norm = scanHeadNormFromImage(probe);
-    HEAD_NORM_CACHE.set(spriteSrc, norm);
+    const cropped = cropHeadOnlyDataUrl(probe);
+    HEAD_NORM_CACHE.set(spriteSrc, cropped || null);
     const list = HEAD_NORM_PENDING.get(spriteSrc) || [];
     HEAD_NORM_PENDING.delete(spriteSrc);
     list.forEach((el) => {
-      if (el && (!el.dataset || el.dataset.normSrc === spriteSrc)) applyHeadNormTransform(el, norm);
+      if (el && (!el.dataset || el.dataset.normSrc === spriteSrc)) {
+        if (cropped) el.src = cropped;
+        if (el.style) el.style.transform = "";
+      }
     });
   };
   probe.onerror = () => {

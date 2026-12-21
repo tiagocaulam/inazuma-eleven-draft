@@ -66,10 +66,12 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
   const userTeamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
   const possTeamLabel = isUserPoss ? userTeamDisp.toUpperCase() : oppTeam.name.toUpperCase();
 
+  const activeUserEmb = typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : (UI?.raimonEmblem || "");
+  const userTag = (userTeamDisp || "DRM").replace(/[^A-Za-zÀ-ÿ0-9]/g, "").slice(0, 3).toUpperCase() || "DRM";
   const oppTag = (oppTeam.name || "RIV").replace(/[^A-Za-zÀ-ÿ0-9]/g, "").slice(0, 3).toUpperCase() || "RIV";
   const swappedDir = Boolean(pitch.sidesSwapped);
-  const leftDirEmb = swappedDir ? (oppTeam.emblem ? `<img src="${oppTeam.emblem}" alt="" />` : "⚔") : (UI.raimonEmblem ? `<img src="${UI.raimonEmblem}" alt="" />` : "⚡");
-  const rightDirEmb = swappedDir ? (UI.raimonEmblem ? `<img src="${UI.raimonEmblem}" alt="" />` : "⚡") : (oppTeam.emblem ? `<img src="${oppTeam.emblem}" alt="" />` : "⚔");
+  const leftDirEmb = swappedDir ? (oppTeam.emblem ? `<img src="${oppTeam.emblem}" alt="" />` : "⚔") : (activeUserEmb ? `<img src="${activeUserEmb}" alt="" />` : "⚡");
+  const rightDirEmb = swappedDir ? (activeUserEmb ? `<img src="${activeUserEmb}" alt="" />` : "⚡") : (oppTeam.emblem ? `<img src="${oppTeam.emblem}" alt="" />` : "⚔");
   const initBallX = typeof mapPitchX === "function" ? mapPitchX(pitch, pitch.ballX) : pitch.ballX;
   const initBallY = typeof mapPitchY === "function" ? mapPitchY(pitch, pitch.ballY) : pitch.ballY;
 
@@ -91,8 +93,8 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
             ? `
           <div class="pitch-tv-scoreboard-bug">
             <span class="tv-team is-user">
-              ${UI.raimonEmblem ? `<img src="${UI.raimonEmblem}" alt="" />` : ""}
-              <span>DRM</span>
+              ${activeUserEmb ? `<img src="${activeUserEmb}" alt="" />` : ""}
+              <span>${userTag}</span>
             </span>
             <span class="tv-score-box">
               <span id="live-score-user">${st.userScore}</span>

@@ -12056,19 +12056,22 @@ function buildInaZapShellHTML(threads = [], activeChatId = null, t = state.tourn
   activeChat._animFromIdx = null;
   activeChat._animMode = null;
 
+  const formatInazapTechText = (raw) =>
+    String(raw || "").replace(/【([^】]+)】/g, `<strong class="inazap-tech-name">$1</strong>`);
+
   const feedHTML = (activeChat.messages || [])
     .map((m, mIdx) => {
       const hideCls = animFrom >= 0 && mIdx >= animFrom ? " is-wpp-hidden" : "";
       const mSprite = resolveZapSprite(m);
       const msgAttrs = `data-msg-idx="${mIdx}" data-msg-role="${escapeHtmlAttr(m.speakerRole || "PLAYER")}" data-speaker-name="${escapeHtmlAttr(m.speakerName || "")}" data-speaker-sprite="${escapeHtmlAttr(mSprite)}"`;
       if (m.speakerRole === "SYSTEM") {
-        return `<div class="wpp-sys-row${hideCls}" ${msgAttrs}><span class="wpp-sys-pill">${m.text}</span></div>`;
+        return `<div class="wpp-sys-row${hideCls}" ${msgAttrs}><span class="wpp-sys-pill">${formatInazapTechText(m.text)}</span></div>`;
       }
       if (m.speakerRole === "COACH") {
         return `
           <div class="wpp-row is-out${hideCls}" ${msgAttrs}>
             <div class="wpp-bubble is-out">
-              <div class="wpp-bubble-text">${m.text}</div>
+              <div class="wpp-bubble-text">${formatInazapTechText(m.text)}</div>
               <div class="wpp-bubble-meta">
                 <span>${m.time || "15:25"}</span>
                 <span class="wpp-checks is-read">✓✓</span>
@@ -12082,7 +12085,7 @@ function buildInaZapShellHTML(threads = [], activeChatId = null, t = state.tourn
         ? `
           <div class="wpp-quoted">
             <div class="wpp-quoted-name">${m.quote.speakerName || ""}</div>
-            <div class="wpp-quoted-txt">${m.quote.text}</div>
+            <div class="wpp-quoted-txt">${formatInazapTechText(m.quote.text)}</div>
           </div>
         `
         : "";
@@ -12102,7 +12105,7 @@ function buildInaZapShellHTML(threads = [], activeChatId = null, t = state.tourn
               ${m.roleTag ? `<span class="wpp-msg-role">${m.roleTag}</span>` : ""}
             </div>
             ${quoteHTML}
-            <div class="wpp-bubble-text">${m.text}</div>
+            <div class="wpp-bubble-text">${formatInazapTechText(m.text)}</div>
             <div class="wpp-bubble-meta">
               <span>${m.time || "15:21"}</span>
             </div>
@@ -12161,7 +12164,7 @@ function buildInaZapShellHTML(threads = [], activeChatId = null, t = state.tourn
     ? `
       <div class="wpp-composer-zone">
         <div id="wpp-resolved-bar" class="wpp-resolved-bar${animFrom >= 0 ? " is-wpp-hidden" : ""}">
-          <div class="synergy-outcome-card ${qualCls}">${activeChat.outcomeSummary || ""}</div>
+          <div class="synergy-outcome-card ${qualCls}">${formatInazapTechText(activeChat.outcomeSummary || "")}</div>
           <div class="wpp-resolved-actions">
             ${showFormationBtn && activeChat.needsFormationAdjust
               ? `<button type="button" class="ie-cmd-btn ie-cmd-blue" id="btn-chat-open-formation"><span class="btn-inline-flex">${typeof formationIconHTML === "function" ? formationIconHTML("inline-ui-icon") : ""} Ajustar Formação e Escalação</span></button>`
@@ -12192,9 +12195,9 @@ function buildInaZapShellHTML(threads = [], activeChatId = null, t = state.tourn
                   ? rawTag.replace(/\+?\s*\d*\s*Poder/gi, "+XP")
                   : rawTag;
                 return `
-                <button type="button" class="wpp-reply-option" data-chat-choice="${idx}" data-preview-line="${escapeHtmlAttr(ch.coachLine || ch.label)}">
+                <button type="button" class="wpp-reply-option" data-chat-choice="${idx}" data-preview-line="${escapeHtmlAttr(String(ch.coachLine || ch.label || "").replace(/[【】]/g, ""))}">
                   <div class="wpp-reply-main">
-                    <span class="wpp-reply-text">${ch.label}</span>
+                    <span class="wpp-reply-text">${formatInazapTechText(ch.label)}</span>
                     <span class="wpp-reply-tags">
                       ${ch.configTag ? `<span class="wpp-config-tag">${ch.configTag}</span>` : ""}
                       <span class="wpp-approach-tag">${dispTag}</span>
@@ -12308,8 +12311,9 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
       matchDayPillText = `DIA ${absD} · DIA DE JOGO`;
     }
   }
-  const userEmblemHTML = UI.raimonEmblem
-    ? `<img class="pmd-emblem" src="${UI.raimonEmblem}" alt="${escapeHtml(userTeamDisp)}" />`
+  const activeUserEmb = typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : (UI?.raimonEmblem || "");
+  const userEmblemHTML = activeUserEmb
+    ? `<img class="pmd-emblem" src="${activeUserEmb}" alt="${escapeHtml(userTeamDisp)}" />`
     : `<span class="pmd-emblem-fallback">⚡</span>`;
   const oppEmblemHTML = oppTeam?.emblem
     ? `<img class="pmd-emblem" src="${oppTeam.emblem}" alt="${escapeHtml(oppTeam.name)}" />`

@@ -136,7 +136,8 @@
       [/\bdebuff\b/gi, "desgaste"],
       [/\bbuff\b/gi, "embalo"],
       [/\bminha\s+Keshin\b/gi, "minha Incorporação"],
-      [/\bmeu\s+Keshin\b/gi, "meu Espírito Guerreiro"],
+      [/\bmeu\s+Keshin\b/gi, "minha Incorporação"],
+      [/\bEspírito\s+Guerreiro\b/gi, "Incorporação"],
       [/\btécnicas?\s+Keshin\b/gi, "golpes de Incorporação"],
       [/\bHissatsu\s+combinada\b/gi, "técnica combinada"],
       [/\bHissatsu\s+pesada\b/gi, "técnica pesada"],
@@ -1834,7 +1835,7 @@
         : `Galera, viram na hora do jogo?! ${btArt.charAt(0).toUpperCase() + btArt.slice(1)} finalmente saiu limpa quando eu mais precisava!`;
       const line1 = isKeshin
         ? (isOrganic
-            ? `Despertar o Espírito Guerreiro assim no meio da partida, na raça pura, é coisa de gigante, ${shortFirstName(hero)}!!`
+            ? `Despertar a Incorporação assim no meio da partida, na raça pura, é coisa de gigante, ${shortFirstName(hero)}!!`
             : `Arrepiou o estádio todo, ${shortFirstName(hero)}!! Todo mundo sentiu o peso da tua aura naquele lance!`)
         : `Baita evolução, ${shortFirstName(hero)}!! Agora já chega contra ${opp} com arma nova no pé!`;
       const msgs = [
@@ -3907,10 +3908,10 @@
       const canAwakenNow = keshinProg >= 80 || (Number(cand.ovr) >= 91 && Math.random() < 0.25);
 
       const openK = pickVariant([
-        `Treinador, estranho falar isso, mas toda vez que divido bola forte sinto uma pressão quente nas costas... acho que o ${keshin.name} tá quase despertando!`,
-        `Senti uma aura pesada vibrando no treino de hoje, professor. Parece que o ${keshin.name} quer sair na hora que o bicho pegar contra ${opp}!`,
-        `Quando forço a passada no limite, professor, sinto o espírito de ${keshin.name} pulsando... falta só um empurrão em jogo de verdade!`,
-        `Tô sentindo o chamado da minha Incorporação 【${keshin.name}】 cada vez mais perto — no próximo confronto sinto que ela rompe de vez!`
+        `Treinador, estranho falar isso, mas toda vez que divido bola forte sinto uma pressão quente nas costas... acho que minha Incorporação tá quase despertando!`,
+        `Senti uma aura pesada vibrando no treino de hoje, professor. Parece que minha Incorporação quer sair na hora que o bicho pegar contra ${opp}!`,
+        `Quando forço a passada no limite, professor, sinto uma Incorporação pulsando... falta só um empurrão em jogo de verdade!`,
+        `Tô sentindo o chamado da minha Incorporação cada vez mais perto — no próximo confronto sinto que ela rompe de vez!`
       ]);
       const allyComment = pickVariant([
         `Eu também senti o clima mudar no campo quando ${shortFirstName(cand)} partiu pro duelo hoje!`,
@@ -3920,14 +3921,14 @@
       const msgs = [
         makeProcMsg(core, 0, openK, "idea"),
         makeProcMsg(core, 1, allyComment, "hype"),
-        ...(core[2] ? [makeProcMsg(core, 2, `Se você liberar um Espírito Guerreiro no meio do jogo — valendo taça ou até num amistoso forte — o estádio inteiro vai tremer!`, "hype")] : [])
+        ...(core[2] ? [makeProcMsg(core, 2, `Se você liberar uma Incorporação no meio do jogo — valendo taça ou até num amistoso forte — o estádio inteiro vai tremer!`, "hype")] : [])
       ];
       const awakenChoice = canAwakenNow
         ? {
-            label: `Puxar o limite agora e despertar 【${keshin.name}】 de vez!`,
+            label: `Puxar o limite agora e despertar a Incorporação de ${shortFirstName(cand)} de vez!`,
             approachTag: "Despertar Agora",
             quality: "GREAT",
-            coachLine: `Não segura mais essa aura, ${shortFirstName(cand)}! Deixa ela romper agora mesmo — é seu momento de despertar 【${keshin.name}】!`,
+            coachLine: `Não segura mais essa aura, ${shortFirstName(cand)}! Deixa ela romper agora mesmo — é seu momento de despertar sua Incorporação!`,
             customEffects: {
               affPts: 18,
               respectDelta: 2,
@@ -3936,12 +3937,12 @@
               note: `Incorporação ${keshin.name} despertada!`
             },
             reactions: [
-              makeProcMsg(core, 0, `AÍ ESTÁ!! Consegui materializar 【${keshin.name}】!! Valeu por acreditar, professor!!`, "hype"),
-              makeProcMsg(core, 1, `CARAMBA!! Ele despertou o Espírito Guerreiro aqui mesmo na nossa frente!!`, "hype")
+              makeProcMsg(core, 0, `AÍ ESTÁ!! Consegui materializar minha Incorporação 【${keshin.name}】!! Valeu por acreditar, professor!!`, "hype"),
+              makeProcMsg(core, 1, `CARAMBA!! Ele despertou a Incorporação aqui mesmo na nossa frente!!`, "hype")
             ]
           }
         : {
-            label: `Autorizar ${shortFirstName(cand)} a buscar a Incorporação 【${keshin.name}】 no próximo jogo ou amistoso!`,
+            label: `Autorizar ${shortFirstName(cand)} a buscar sua Incorporação no próximo jogo ou amistoso!`,
             approachTag: "Despertar em Campo",
             quality: "GREAT",
             questSpec: {
@@ -3950,15 +3951,15 @@
               playerName: cand.name,
               keshin
             },
-            coachLine: `Não segura essa energia, ${shortFirstName(cand)}! Quando o próximo jogo — ou até um amistoso — pedir no fogo real, libera o ${keshin.name} em campo!`,
+            coachLine: `Não segura essa energia, ${shortFirstName(cand)}! Quando o próximo jogo — ou até um amistoso — pedir no fogo real, libera sua Incorporação em campo!`,
             customEffects: {
               affPts: 16,
               respectDelta: 2,
               noCoopLearn: true,
-              note: `Meta em campo: tentar despertar 【${keshin.name}】 no próximo jogo ou amistoso`
+              note: `Meta em campo: tentar despertar a Incorporação de ${shortFirstName(cand)} no próximo jogo ou amistoso`
             },
             reactions: [
-              makeProcMsg(core, 0, `No próximo jogo — valendo ponto ou num amistoso pra testar no fogo real — eu vou romper esse limite e trazer o ${keshin.name} pro gramado!`, "hype"),
+              makeProcMsg(core, 0, `No próximo jogo — valendo ponto ou num amistoso pra testar no fogo real — eu vou romper esse limite e despertar minha Incorporação no gramado!`, "hype"),
               makeProcMsg(core, 1, `Ansioso demais pra ver essa aura explodir no jogo!!`, "hype")
             ]
           };

@@ -18951,7 +18951,7 @@ body.phase-menu .screen-card,
   height: 28px;
   display: block;
   object-fit: contain;
-  object-position: 50% 62%;
+  object-position: 50% 100%;
   background: transparent !important;
   border: none !important;
   padding: 0 !important;
@@ -18959,8 +18959,6 @@ body.phase-menu .screen-card,
   box-shadow: none !important;
   backface-visibility: hidden;
   filter: drop-shadow(0 1px 0 rgba(15, 23, 42, 0.95));
-  -webkit-mask-image: radial-gradient(ellipse 62% 54% at 50% 44%, #000 74%, transparent 98%);
-  mask-image: radial-gradient(ellipse 62% 54% at 50% 44%, #000 74%, transparent 98%);
   transition: none;
 }
 
@@ -20264,4 +20262,13 @@ body.phase-menu .screen-card,
   height: 100%;
   object-fit: contain;
   pointer-events: none;
+}
+
+.inazap-tech-name {
+  color: #60a5fa;
+  font-weight: 800;
+}
+
+.wpp-bubble.is-out .inazap-tech-name {
+  color: #bae6fd;
 }

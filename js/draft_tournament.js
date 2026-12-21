@@ -615,7 +615,7 @@ function buildPitchHTML(isComplete = false, liveStaminaByPlayerId = null, liveMe
         <div class="pitch-arc-top"></div>
         <div class="pitch-half-line"></div>
         <div class="pitch-center-circle">
-          ${UI.raimonEmblem ? `<img class="pitch-center-emblem" src="${UI.raimonEmblem}" alt="" />` : buildInazumaBoltSVG("inline-svg-icon")}
+          ${(typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : (UI?.raimonEmblem || "")) ? `<img class="pitch-center-emblem" src="${typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : UI.raimonEmblem}" alt="" />` : buildInazumaBoltSVG("inline-svg-icon")}
         </div>
         <div class="pitch-center-spot"></div>
         <div class="pitch-arc-bottom"></div>
@@ -763,7 +763,7 @@ function makeBracketTeamEntry(team, isUser = false) {
     return {
       id: "user_dream",
       name: typeof getActiveTeamName === "function" ? getActiveTeamName() : (state.tournament?.rankingTeamName || "Dream Team"),
-      emblem: UI.raimonEmblem || "",
+      emblem: (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : (UI?.raimonEmblem || "")),
       baseOvr: calcSquadStats().ovr || 85,
       isUser: true
     };
@@ -1093,7 +1093,7 @@ function advanceToWorldCup() {
     {
       id: "user_dream",
       name: typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team",
-      emblem: UI.raimonEmblem || "",
+      emblem: (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : (UI?.raimonEmblem || "")),
       isUser: true,
       baseOvr: stats.ovr,
       p: 0,
