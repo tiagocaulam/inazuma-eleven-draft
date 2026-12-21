@@ -44,6 +44,16 @@ function buildMiniBallSVG(cls = "mini-ball-svg") {
   return `<svg class="${cls}" viewBox="0 0 28 28" aria-hidden="true"><defs><radialGradient id="ieBall3d" cx="34%" cy="28%" r="72%"><stop offset="0%" stop-color="#ffffff"/><stop offset="48%" stop-color="#f1f5f9"/><stop offset="80%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#64748b"/></radialGradient></defs><circle cx="14" cy="14" r="12.2" fill="url(#ieBall3d)" stroke="#0f172a" stroke-width="1.8"/><polygon points="14,8.6 18.6,12 16.8,17.4 11.2,17.4 9.4,12" fill="#0f172a"/><path d="M14 8.6 L14 2.2 M18.6 12 L24.8 9.6 M9.4 12 L3.2 9.6 M16.8 17.4 L21.4 23.8 M11.2 17.4 L6.6 23.8" stroke="#0f172a" stroke-width="1.4" stroke-linecap="round"/><ellipse cx="9.6" cy="8.2" rx="3.4" ry="1.9" transform="rotate(-28 9.6 8.2)" fill="rgba(255,255,255,0.72)"/></svg>`;
 }
 
+function hashTeamKitKey(str) {
+  let h = 2166136261;
+  const s = String(str || "rival");
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
 function resolvePlayerChibiProfile(player, role, side, oppTeam) {
   const nameKey = `${player?.name || ""} ${player?.fullName || ""}`.toLowerCase();
   const teamKey = `${oppTeam?.id || ""} ${oppTeam?.name || ""}`.toLowerCase();
@@ -51,101 +61,516 @@ function resolvePlayerChibiProfile(player, role, side, oppTeam) {
 
   let build = "normal";
   if (
-    /kabeyama|someoka|hijikata|genda|sangoku|amagi|kurosaki|saginuma|desarm|terumi/.test(nameKey) ||
+    /kabeyama|hijikata|sangoku|amagi|genda|someoka|poseidon|teres|daiden|banjou|kurosaki|saginuma|desarm|goujin|iwato|torb|bigman|terumi/.test(nameKey) ||
     (role === "DF" && player?.element === "Montanha")
   ) {
     build = "heavy";
-  } else if (/shourin|kurimatsu|\bmax\b|matsuno|kogure|tachimukai|toramaru|shinsuke|tenma|kageno/.test(nameKey)) {
+  } else if (/shourin|kurimatsu|\bmax\b|matsuno|kogure|tachimukai|toramaru|shinsuke|tenma|kageno|fei|kinako|asuto/.test(nameKey)) {
     build = "small";
+  } else if (/gouenji|kazemaru|fubuki|kidou|jude|aphrodi|hiroto|tsurugi|hakuryuu|shuu|fidio|edgar|roniejo|rococo|zanark|ozrock|nosaka|haizaki|ichihoshi/.test(nameKey)) {
+    build = "tall";
   }
 
-  const skin = /kabeyama|hijikata|rococo|saginuma|someoka|amagi|sangoku/.test(nameKey) ? "#d89b72" : "#fbd3b6";
+  let skin = "#fcd8bf";
+  let skinShade = "#dda889";
+  if (/rococo|roniejo|teres|hijikata|sangoku|goujin|zanark|ozrock/.test(nameKey)) {
+    skin = "#c98a5f";
+    skinShade = "#9c633e";
+  } else if (/kabeyama|someoka|amagi|saginuma|desarm|genda|endou|endo|domon|nishiki/.test(nameKey)) {
+    skin = "#e4ab82";
+    skinShade = "#be845d";
+  }
+
+  let hasCape = false;
+  let capeColor = "#dc2626";
+  let capeShade = "#991b1b";
+  if (/kidou|jude/.test(nameKey)) {
+    hasCape = true;
+    capeColor = "#dc2626";
+    capeShade = "#991b1b";
+  } else if (/demonio/.test(nameKey)) {
+    hasCape = true;
+    capeColor = "#1d4ed8";
+    capeShade = "#1e3a8a";
+  } else if (/aphrodi|terumi/.test(nameKey)) {
+    hasCape = true;
+    capeColor = "#f8fafc";
+    capeShade = "#cbd5e1";
+  } else if (/zanark/.test(nameKey)) {
+    hasCape = true;
+    capeColor = "#7e22ce";
+    capeShade = "#4c1d95";
+  }
+
+  const longSleeve = isGk || /fubuki|gouenji|hiroto|tsurugi|fidio|hakuryuu|nosaka|haizaki|shuu/.test(nameKey);
+  const collarPop = /gouenji|tsurugi|kidou|jude|haizaki|zanark|fudou|hakuryuu/.test(nameKey);
+  const isCaptain = Boolean(player?.isCaptain);
+  const elemSlug = String(player?.element || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 
   let kit;
   if (side === "user") {
     kit = isGk
-      ? { main: "#f97316", accent: "#1e3a8a", short: "#0f172a", sock: "#f97316", boot: "#38bdf8" }
-      : { main: "#facc15", accent: "#1d4ed8", short: "#1e3a8a", sock: "#facc15", boot: "#f8fafc" };
+      ? {
+          main: "#f97316",
+          mainShade: "#c2410c",
+          accent: "#1e3a8a",
+          accent2: "#fef08a",
+          short: "#0f172a",
+          shortShade: "#020617",
+          sock: "#f97316",
+          sockStripe: "#1e3a8a",
+          boot: "#38bdf8",
+          bootAccent: "#ffffff",
+          glove: "#fde047",
+          gloveShade: "#ca8a04",
+          pattern: "gk"
+        }
+      : {
+          main: "#facc15",
+          mainShade: "#ca8a04",
+          accent: "#1d4ed8",
+          accent2: "#ffffff",
+          short: "#1e3a8a",
+          shortShade: "#0f172a",
+          sock: "#facc15",
+          sockStripe: "#1d4ed8",
+          boot: "#f8fafc",
+          bootAccent: "#2563eb",
+          glove: "#fcd8bf",
+          gloveShade: "#dda889",
+          pattern: "raimon"
+        };
   } else if (isGk) {
-    kit = { main: "#0d9488", accent: "#0f172a", short: "#0f172a", sock: "#14b8a6", boot: "#facc15" };
+    const oppGreen = /teikoku|imperial|kingdom|senbayama/.test(teamKey);
+    kit = oppGreen
+      ? {
+          main: "#7c3aed",
+          mainShade: "#5b21b6",
+          accent: "#1e1b4b",
+          accent2: "#fde047",
+          short: "#0f172a",
+          shortShade: "#020617",
+          sock: "#7c3aed",
+          sockStripe: "#fde047",
+          boot: "#fde047",
+          bootAccent: "#0f172a",
+          glove: "#fde047",
+          gloveShade: "#ca8a04",
+          pattern: "gk"
+        }
+      : {
+          main: "#0d9488",
+          mainShade: "#115e59",
+          accent: "#0f172a",
+          accent2: "#5eead4",
+          short: "#0f172a",
+          shortShade: "#020617",
+          sock: "#14b8a6",
+          sockStripe: "#0f172a",
+          boot: "#facc15",
+          bootAccent: "#0f172a",
+          glove: "#f8fafc",
+          gloveShade: "#cbd5e1",
+          pattern: "gk"
+        };
   } else if (/teikoku|imperial/.test(teamKey)) {
-    kit = { main: "#14532d", accent: "#f8fafc", short: "#0f172a", sock: "#14532d", boot: "#ef4444" };
+    kit = {
+      main: "#14532d",
+      mainShade: "#0b311b",
+      accent: "#f8fafc",
+      accent2: "#0f172a",
+      short: "#0f172a",
+      shortShade: "#020617",
+      sock: "#14532d",
+      sockStripe: "#f8fafc",
+      boot: "#ef4444",
+      bootAccent: "#ffffff",
+      glove: skin,
+      gloveShade: skinShade,
+      pattern: "center"
+    };
   } else if (/zeus/.test(teamKey)) {
-    kit = { main: "#f8fafc", accent: "#eab308", short: "#e2e8f0", sock: "#f8fafc", boot: "#eab308" };
-  } else if (/occult|shadow/.test(teamKey)) {
-    kit = { main: "#312e81", accent: "#c084fc", short: "#0f172a", sock: "#312e81", boot: "#a855f7" };
-  } else if (/gemini|epsilon|genesis|alius|chaos|prominence|diamond/.test(teamKey)) {
-    kit = { main: "#1e1b4b", accent: "#38bdf8", short: "#0f172a", sock: "#1d4ed8", boot: "#f43f5e" };
+    kit = {
+      main: "#f8fafc",
+      mainShade: "#cbd5e1",
+      accent: "#eab308",
+      accent2: "#fef08a",
+      short: "#e2e8f0",
+      shortShade: "#94a3b8",
+      sock: "#f8fafc",
+      sockStripe: "#eab308",
+      boot: "#eab308",
+      bootAccent: "#ffffff",
+      glove: skin,
+      gloveShade: skinShade,
+      pattern: "sash"
+    };
+  } else if (/hakuren|alpino/.test(teamKey)) {
+    kit = {
+      main: "#f1f5f9",
+      mainShade: "#cbd5e1",
+      accent: "#0284c7",
+      accent2: "#7dd3fc",
+      short: "#0369a1",
+      shortShade: "#0c4a6e",
+      sock: "#f1f5f9",
+      sockStripe: "#0284c7",
+      boot: "#38bdf8",
+      bootAccent: "#ffffff",
+      glove: skin,
+      gloveShade: skinShade,
+      pattern: "center"
+    };
+  } else if (/oumihara|mar revolto/.test(teamKey)) {
+    kit = {
+      main: "#06b6d4",
+      mainShade: "#0e7490",
+      accent: "#fde047",
+      accent2: "#ecfeff",
+      short: "#0f172a",
+      shortShade: "#020617",
+      sock: "#06b6d4",
+      sockStripe: "#fde047",
+      boot: "#facc15",
+      bootAccent: "#0e7490",
+      glove: skin,
+      gloveShade: skinShade,
+      pattern: "sash"
+    };
+  } else if (/kidokawa/.test(teamKey)) {
+    kit = {
+      main: "#dc2626",
+      mainShade: "#991b1b",
+      accent: "#f8fafc",
+      accent2: "#1e293b",
+      short: "#0f172a",
+      shortShade: "#020617",
+      sock: "#dc2626",
+      sockStripe: "#f8fafc",
+      boot: "#f8fafc",
+      bootAccent: "#dc2626",
+      glove: skin,
+      gloveShade: skinShade,
+      pattern: "stripes"
+    };
+  } else if (/occult|shadow|dark_emperors|ogre/.test(teamKey)) {
+    kit = {
+      main: "#312e81",
+      mainShade: "#1e1b4b",
+      accent: "#c084fc",
+      accent2: "#f43f5e",
+      short: "#0f172a",
+      shortShade: "#020617",
+      sock: "#312e81",
+      sockStripe: "#c084fc",
+      boot: "#a855f7",
+      bootAccent: "#f8fafc",
+      glove: skin,
+      gloveShade: skinShade,
+      pattern: "chevron"
+    };
+  } else if (/prominence|fire_dragon/.test(teamKey)) {
+    kit = {
+      main: "#b91c1c",
+      mainShade: "#7f1d1d",
+      accent: "#fb923c",
+      accent2: "#fde047",
+      short: "#111827",
+      shortShade: "#020617",
+      sock: "#b91c1c",
+      sockStripe: "#fde047",
+      boot: "#f97316",
+      bootAccent: "#fef08a",
+      glove: skin,
+      gloveShade: skinShade,
+      pattern: "chevron"
+    };
+  } else if (/diamond_dust/.test(teamKey)) {
+    kit = {
+      main: "#e0f2fe",
+      mainShade: "#bae6fd",
+      accent: "#0369a1",
+      accent2: "#38bdf8",
+      short: "#1e293b",
+      shortShade: "#0f172a",
+      sock: "#e0f2fe",
+      sockStripe: "#0369a1",
+      boot: "#0ea5e9",
+      bootAccent: "#ffffff",
+      glove: skin,
+      gloveShade: skinShade,
+      pattern: "chevron"
+    };
+  } else if (/gemini|epsilon|genesis|alius|aliea|chaos|protocol_omega|ixal|eisei/.test(teamKey)) {
+    kit = {
+      main: "#1e1b4b",
+      mainShade: "#0f0d2a",
+      accent: "#38bdf8",
+      accent2: "#f43f5e",
+      short: "#0f172a",
+      shortShade: "#020617",
+      sock: "#1d4ed8",
+      sockStripe: "#38bdf8",
+      boot: "#f43f5e",
+      bootAccent: "#38bdf8",
+      glove: skin,
+      gloveShade: skinShade,
+      pattern: "chevron"
+    };
+  } else if (/inazuma_japan|neo_japan|orpheus|unicorn/.test(teamKey)) {
+    kit = {
+      main: "#1d4ed8",
+      mainShade: "#1e3a8a",
+      accent: "#f8fafc",
+      accent2: "#ef4444",
+      short: "#f8fafc",
+      shortShade: "#cbd5e1",
+      sock: "#1d4ed8",
+      sockStripe: "#f8fafc",
+      boot: "#ef4444",
+      bootAccent: "#ffffff",
+      glove: skin,
+      gloveShade: skinShade,
+      pattern: "center"
+    };
+  } else if (/empire/.test(teamKey)) {
+    kit = {
+      main: "#38bdf8",
+      mainShade: "#0284c7",
+      accent: "#f8fafc",
+      accent2: "#0f172a",
+      short: "#0f172a",
+      shortShade: "#020617",
+      sock: "#f8fafc",
+      sockStripe: "#38bdf8",
+      boot: "#0f172a",
+      bootAccent: "#38bdf8",
+      glove: skin,
+      gloveShade: skinShade,
+      pattern: "stripes"
+    };
+  } else if (/kingdom/.test(teamKey)) {
+    kit = {
+      main: "#16a34a",
+      mainShade: "#15803d",
+      accent: "#facc15",
+      accent2: "#1d4ed8",
+      short: "#1d4ed8",
+      shortShade: "#1e3a8a",
+      sock: "#facc15",
+      sockStripe: "#16a34a",
+      boot: "#facc15",
+      bootAccent: "#16a34a",
+      glove: skin,
+      gloveShade: skinShade,
+      pattern: "center"
+    };
+  } else if (/little_gigant/.test(teamKey)) {
+    kit = {
+      main: "#dc2626",
+      mainShade: "#991b1b",
+      accent: "#facc15",
+      accent2: "#ffffff",
+      short: "#f8fafc",
+      shortShade: "#cbd5e1",
+      sock: "#dc2626",
+      sockStripe: "#facc15",
+      boot: "#f8fafc",
+      bootAccent: "#dc2626",
+      glove: skin,
+      gloveShade: skinShade,
+      pattern: "center"
+    };
+  } else if (/knights_of_queen/.test(teamKey)) {
+    kit = {
+      main: "#be123c",
+      mainShade: "#881337",
+      accent: "#facc15",
+      accent2: "#f8fafc",
+      short: "#f8fafc",
+      shortShade: "#cbd5e1",
+      sock: "#be123c",
+      sockStripe: "#facc15",
+      boot: "#f8fafc",
+      bootAccent: "#be123c",
+      glove: skin,
+      gloveShade: skinShade,
+      pattern: "sash"
+    };
+  } else if (/chrono_storm|earth_eleven|shinsei_raimon|inakuni/.test(teamKey)) {
+    kit = {
+      main: "#2563eb",
+      mainShade: "#1e3a8a",
+      accent: "#facc15",
+      accent2: "#f8fafc",
+      short: "#0f172a",
+      shortShade: "#020617",
+      sock: "#2563eb",
+      sockStripe: "#facc15",
+      boot: "#facc15",
+      bootAccent: "#1e3a8a",
+      glove: skin,
+      gloveShade: skinShade,
+      pattern: "sash"
+    };
   } else {
-    kit = { main: "#dc2626", accent: "#f8fafc", short: "#111827", sock: "#dc2626", boot: "#f8fafc" };
+    const palettes = [
+      { main: "#dc2626", mainShade: "#991b1b", accent: "#f8fafc", accent2: "#1e293b", short: "#111827", shortShade: "#020617", sock: "#dc2626", sockStripe: "#f8fafc", boot: "#f8fafc", bootAccent: "#dc2626", pattern: "center" },
+      { main: "#881337", mainShade: "#4c0519", accent: "#facc15", accent2: "#f8fafc", short: "#0f172a", shortShade: "#020617", sock: "#881337", sockStripe: "#facc15", boot: "#facc15", bootAccent: "#881337", pattern: "sash" },
+      { main: "#6d28d9", mainShade: "#4c1d95", accent: "#e2e8f0", accent2: "#38bdf8", short: "#0f172a", shortShade: "#020617", sock: "#6d28d9", sockStripe: "#e2e8f0", boot: "#e2e8f0", bootAccent: "#6d28d9", pattern: "chevron" },
+      { main: "#0f766e", mainShade: "#134e4a", accent: "#f8fafc", accent2: "#38bdf8", short: "#0f172a", shortShade: "#020617", sock: "#0f766e", sockStripe: "#f8fafc", boot: "#38bdf8", bootAccent: "#0f172a", pattern: "stripes" },
+      { main: "#ea580c", mainShade: "#9a3412", accent: "#0f172a", accent2: "#f8fafc", short: "#111827", shortShade: "#020617", sock: "#ea580c", sockStripe: "#0f172a", boot: "#f8fafc", bootAccent: "#ea580c", pattern: "center" },
+      { main: "#059669", mainShade: "#065f46", accent: "#f8fafc", accent2: "#0f172a", short: "#0f172a", shortShade: "#020617", sock: "#059669", sockStripe: "#f8fafc", boot: "#f8fafc", bootAccent: "#059669", pattern: "sash" }
+    ];
+    const picked = palettes[hashTeamKitKey(teamKey) % palettes.length];
+    kit = { ...picked, glove: skin, gloveShade: skinShade };
   }
 
-  return { build, skin, isGk, kit };
+  return { build, skin, skinShade, isGk, isCaptain, hasCape, capeColor, capeShade, longSleeve, collarPop, kit, elemSlug };
 }
 
 function buildChibiBodySVG(profile) {
-  const { kit, skin, isGk } = profile;
+  const { kit, skin, skinShade, isGk, isCaptain, hasCape, capeColor, capeShade, longSleeve, collarPop } = profile;
   const o = "#0f172a";
   const m = kit.main;
+  const ms = kit.mainShade;
   const a = kit.accent;
+  const a2 = kit.accent2 || "#ffffff";
   const sh = kit.short;
+  const shs = kit.shortShade || "#020617";
   const so = kit.sock;
+  const sos = kit.sockStripe || a;
   const b = kit.boot;
-  const sk = skin;
-  const hand = isGk ? "#facc15" : skin;
-  const dust = "#e2e8f0";
-  const torso = `<rect x="4" y="0" width="8" height="6" fill="${o}"/><rect x="5" y="1" width="6" height="4" fill="${m}"/><rect x="7" y="1" width="2" height="4" fill="${a}"/><rect x="6" y="0" width="4" height="1" fill="${a}"/>`;
-  const shorts = `<rect x="4" y="5" width="8" height="3" fill="${o}"/><rect x="5" y="5" width="6" height="2" fill="${sh}"/>`;
-  const idle = `<g class="px-frame px-idle">
-    <rect x="2" y="1" width="2" height="4" fill="${m}"/><rect x="1" y="4" width="2" height="2" fill="${sk}"/><rect x="${isGk ? 0 : 1}" y="${isGk ? 2 : 5}" width="${isGk ? 3 : 2}" height="${isGk ? 3 : 2}" fill="${hand}"/>
-    <rect x="12" y="1" width="2" height="4" fill="${m}"/><rect x="13" y="4" width="2" height="2" fill="${sk}"/><rect x="${isGk ? 13 : 13}" y="${isGk ? 2 : 5}" width="${isGk ? 3 : 2}" height="${isGk ? 3 : 2}" fill="${hand}"/>
-    ${torso}${shorts}
-    <rect x="4" y="8" width="3" height="2" fill="${sk}"/><rect x="4" y="10" width="3" height="2" fill="${so}"/><rect x="4" y="12" width="4" height="2" fill="${b}"/>
-    <rect x="9" y="8" width="3" height="2" fill="${sk}"/><rect x="9" y="10" width="3" height="2" fill="${so}"/><rect x="9" y="12" width="4" height="2" fill="${b}"/>
-  </g>`;
-  const runA = `<g class="px-frame px-run-a">
-    <rect x="1" y="2" width="3" height="2" fill="${m}"/><rect x="0" y="3" width="2" height="2" fill="${hand}"/>
-    <rect x="12" y="0" width="3" height="2" fill="${m}"/><rect x="14" y="0" width="2" height="2" fill="${hand}"/>
-    ${torso}${shorts}
-    <rect x="8" y="8" width="3" height="2" fill="${sk}"/><rect x="9" y="9" width="3" height="2" fill="${so}"/><rect x="10" y="11" width="4" height="2" fill="${b}"/>
-    <rect x="3" y="8" width="3" height="2" fill="${sk}"/><rect x="2" y="9" width="3" height="2" fill="${so}"/><rect x="1" y="10" width="3" height="2" fill="${b}"/>
-  </g>`;
-  const runB = `<g class="px-frame px-run-b">
-    <rect x="2" y="0" width="3" height="2" fill="${m}"/><rect x="1" y="0" width="2" height="2" fill="${hand}"/>
-    <rect x="11" y="2" width="3" height="2" fill="${m}"/><rect x="13" y="3" width="2" height="2" fill="${hand}"/>
-    ${torso}${shorts}
-    <rect x="4" y="8" width="3" height="2" fill="${sk}"/><rect x="4" y="10" width="3" height="2" fill="${so}"/><rect x="5" y="12" width="4" height="2" fill="${b}"/>
-    <rect x="9" y="7" width="3" height="2" fill="${sk}"/><rect x="10" y="8" width="3" height="2" fill="${so}"/><rect x="11" y="9" width="3" height="2" fill="${b}"/>
-  </g>`;
-  const kick = `<g class="px-frame px-kick">
-    <rect x="0" y="1" width="4" height="2" fill="${m}"/><rect x="0" y="2" width="2" height="2" fill="${hand}"/>
-    <rect x="11" y="2" width="3" height="2" fill="${m}"/><rect x="13" y="1" width="2" height="2" fill="${hand}"/>
-    <rect x="3" y="1" width="8" height="6" fill="${o}"/><rect x="4" y="2" width="6" height="4" fill="${m}"/><rect x="6" y="2" width="2" height="4" fill="${a}"/>
-    <rect x="3" y="6" width="8" height="3" fill="${sh}"/>
-    <rect x="3" y="9" width="3" height="3" fill="${so}"/><rect x="2" y="12" width="4" height="2" fill="${b}"/>
-    <rect x="9" y="7" width="3" height="2" fill="${sk}"/><rect x="11" y="6" width="3" height="2" fill="${so}"/><rect x="13" y="5" width="3" height="3" fill="${b}"/>
-  </g>`;
-  const tackle = `<g class="px-frame px-tackle">
-    <rect x="1" y="7" width="6" height="4" fill="${o}"/><rect x="2" y="8" width="4" height="2" fill="${m}"/><rect x="3" y="8" width="2" height="2" fill="${a}"/>
-    <rect x="0" y="9" width="2" height="2" fill="${hand}"/>
-    <rect x="6" y="7" width="4" height="4" fill="${sh}"/>
-    <rect x="10" y="8" width="3" height="2" fill="${so}"/><rect x="12" y="7" width="4" height="3" fill="${b}"/>
-    <rect x="1" y="11" width="2" height="1" fill="${dust}" opacity="0.8"/><rect x="4" y="12" width="2" height="1" fill="${dust}" opacity="0.65"/>
-  </g>`;
-  const dive = `<g class="px-frame px-dive">
-    <rect x="1" y="5" width="4" height="2" fill="${so}"/><rect x="0" y="4" width="3" height="3" fill="${b}"/>
-    <rect x="4" y="4" width="4" height="4" fill="${sh}"/>
-    <rect x="7" y="3" width="5" height="5" fill="${o}"/><rect x="8" y="4" width="3" height="3" fill="${m}"/><rect x="9" y="4" width="1" height="3" fill="${a}"/>
-    <rect x="11" y="2" width="3" height="2" fill="${m}"/><rect x="13" y="1" width="3" height="3" fill="${hand}"/>
-    <rect x="11" y="6" width="3" height="2" fill="${m}"/><rect x="13" y="6" width="3" height="3" fill="${hand}"/>
-  </g>`;
-  return `<svg class="pitch-chibi-svg" viewBox="0 0 16 14" shape-rendering="crispEdges" aria-hidden="true">${idle}${runA}${runB}${kick}${tackle}${dive}</svg>`;
+  const ba = kit.bootAccent || a;
+  const g = isGk ? kit.glove : skin;
+  const gs = isGk ? kit.gloveShade : skinShade;
+
+  let jerseyPattern = "";
+  if (kit.pattern === "raimon") {
+    jerseyPattern = `
+      <path d="M10.4 5.2 Q16 3.7 21.6 5.2 L20.4 8.2 Q16 9.0 11.6 8.2 Z" fill="${a}"/>
+      <path d="M10.1 8.4 L12.0 8.5 L12.2 14.8 L9.8 14.5 Z" fill="${a}"/>
+      <path d="M21.9 8.4 L20.0 8.5 L19.8 14.8 L22.2 14.5 Z" fill="${a}"/>
+      <path d="M12.2 8.7 L13.1 8.8 L13.2 14.9 L12.2 14.8 Z" fill="${a2}" opacity="0.88"/>
+      <circle cx="18.2" cy="9.9" r="1.15" fill="${a2}" stroke="${a}" stroke-width="0.55"/>
+    `;
+  } else if (kit.pattern === "stripes") {
+    jerseyPattern = `
+      <rect x="11.6" y="4.9" width="2.1" height="9.9" fill="${a}"/>
+      <rect x="15.0" y="4.5" width="2.1" height="10.6" fill="${a}"/>
+      <rect x="18.4" y="4.9" width="2.1" height="9.9" fill="${a}"/>
+      <circle cx="18.3" cy="9.4" r="1.05" fill="${a2}" stroke="${o}" stroke-width="0.4"/>
+    `;
+  } else if (kit.pattern === "chevron") {
+    jerseyPattern = `
+      <path d="M10.3 6.8 L16 11.5 L21.7 6.8 L21.7 9.4 L16 14.1 L10.3 9.4 Z" fill="${a}"/>
+      <path d="M12.2 7.2 L16 10.3 L19.8 7.2" fill="none" stroke="${a2}" stroke-width="0.9" stroke-linecap="round"/>
+      <circle cx="16" cy="7.6" r="1.0" fill="${a2}"/>
+    `;
+  } else if (kit.pattern === "sash") {
+    jerseyPattern = `
+      <path d="M10.4 6.2 L13.2 4.8 L21.9 13.3 L19.2 14.9 Z" fill="${a}"/>
+      <path d="M12.0 5.4 L13.1 4.9 L21.7 13.3 L20.7 13.8 Z" fill="${a2}" opacity="0.72"/>
+      <circle cx="18.5" cy="8.2" r="1.05" fill="${a2}" stroke="${o}" stroke-width="0.45"/>
+    `;
+  } else if (kit.pattern === "gk") {
+    jerseyPattern = `
+      <path d="M11.6 6.8 L20.4 6.8 L19.6 13.2 L12.4 13.2 Z" fill="${a}" opacity="0.92"/>
+      <path d="M12.8 8.3 L19.2 8.3" stroke="${a2}" stroke-width="1.0" stroke-linecap="round"/>
+      <path d="M13.3 10.4 L18.7 10.4" stroke="${a2}" stroke-width="0.85" stroke-linecap="round" opacity="0.85"/>
+    `;
+  } else {
+    jerseyPattern = `
+      <rect x="14.2" y="4.5" width="3.6" height="10.7" fill="${a}"/>
+      <path d="M10.4 6.2 L13.2 5.4 L13.2 7.0 L10.2 7.8 Z" fill="${a2}" opacity="0.65"/>
+      <circle cx="18.5" cy="9.2" r="1.05" fill="${a2}" stroke="${o}" stroke-width="0.45"/>
+    `;
+  }
+
+  const capeHTML = hasCape
+    ? `<g class="cb-cape">
+        <path d="M11.4 4.2 Q6.6 11.2 3.8 20.6 Q10.6 22.8 16.8 19.6 L19.2 4.6 Z" fill="${capeColor}" stroke="${o}" stroke-width="1.15" stroke-linejoin="round"/>
+        <path d="M12.2 6.0 Q8.4 12.2 6.2 19.4 Q10.2 20.8 13.8 19.2 L15.2 6.0 Z" fill="${capeShade}" opacity="0.68"/>
+      </g>`
+    : "";
+
+  const collarHTML = collarPop
+    ? `<path d="M11.6 4.8 L10.4 1.6 L13.8 3.6 L16 5.2 L18.2 3.6 L21.6 1.6 L20.4 4.8 Z" fill="${a}" stroke="${o}" stroke-width="1.0" stroke-linejoin="round"/>`
+    : `<path d="M12.4 4.8 Q16 7.0 19.6 4.8 L18.4 3.5 Q16 5.0 13.6 3.5 Z" fill="${a}" stroke="${o}" stroke-width="0.95" stroke-linejoin="round"/>`;
+
+  const armBackHand = isGk
+    ? `<ellipse cx="8.2" cy="14.4" rx="2.7" ry="2.6" fill="${gs}" stroke="${o}" stroke-width="1.05"/><rect x="7.1" y="12.0" width="2.4" height="1.6" rx="0.6" fill="${a}"/>`
+    : `<circle cx="8.5" cy="13.9" r="1.85" fill="${gs}" stroke="${o}" stroke-width="1.05"/>`;
+
+  const armFrontHand = isGk
+    ? `<ellipse cx="23.8" cy="14.4" rx="2.8" ry="2.7" fill="${g}" stroke="${o}" stroke-width="1.05"/><ellipse cx="24.5" cy="13.7" rx="1.0" ry="0.7" fill="rgba(255,255,255,0.45)"/><rect x="22.4" y="12.0" width="2.7" height="1.7" rx="0.6" fill="${a}"/>`
+    : `<circle cx="23.5" cy="13.9" r="1.85" fill="${g}" stroke="${o}" stroke-width="1.05"/>`;
+
+  const svgCls = `pitch-chibi-svg${isCaptain ? " is-canon-captain" : ""}${isGk ? " is-gk-svg" : ""}`;
+
+  return `<svg class="${svgCls}" viewBox="0 0 32 28" shape-rendering="geometricPrecision" aria-hidden="true">
+    ${capeHTML}
+    <g class="cb-arm-back">
+      <path d="M11.6 5.6 L8.6 7.4 L7.7 12.6 L10.6 12.8 L11.8 8.2 Z" fill="${longSleeve ? ms : skinShade}" stroke="${o}" stroke-width="1.05" stroke-linejoin="round"/>
+      <path d="M11.8 5.2 Q9.5 5.8 8.3 8.0 L10.8 9.2 L12.3 7.1 Z" fill="${ms}" stroke="${o}" stroke-width="1.05" stroke-linejoin="round"/>
+      ${armBackHand}
+    </g>
+    <g class="cb-leg-back">
+      <path d="M11.8 15.6 L15.2 15.6 L14.8 20.6 L11.4 20.4 Z" fill="${skinShade}" stroke="${o}" stroke-width="1.0" stroke-linejoin="round"/>
+      <path d="M11.4 19.2 L14.8 19.4 L14.6 23.6 L11.2 23.4 Z" fill="${so}" stroke="${o}" stroke-width="1.0" stroke-linejoin="round"/>
+      <rect x="11.5" y="19.9" width="3.1" height="1.2" fill="${sos}"/>
+      <path d="M10.8 23.0 L14.8 23.2 L17.0 25.0 Q17.3 26.2 16.0 26.5 L10.8 26.3 Q10.0 25.5 10.8 23.0 Z" fill="${b}" stroke="${o}" stroke-width="1.05" stroke-linejoin="round"/>
+      <path d="M13.6 23.8 L15.6 24.9" stroke="${ba}" stroke-width="1.0" stroke-linecap="round"/>
+    </g>
+    <g class="cb-torso">
+      <path d="M13.2 0.2 L18.8 0.2 L18.8 5.4 Q16 6.6 13.2 5.4 Z" fill="${skin}" stroke="${o}" stroke-width="1.05"/>
+      <path d="M13.2 0.2 L18.8 0.2 L18.8 2.4 Q16 3.5 13.2 2.4 Z" fill="${skinShade}" opacity="0.72"/>
+      <path d="M10.2 5.4 Q16 3.8 21.8 5.4 L22.5 14.9 Q16 16.0 9.5 14.9 Z" fill="${m}" stroke="${o}" stroke-width="1.15" stroke-linejoin="round"/>
+      ${jerseyPattern}
+      <path d="M10.2 5.4 L12.5 5.0 L12.1 14.8 L9.6 14.8 Z" fill="${ms}" opacity="0.34"/>
+      <path d="M19.8 5.3 Q21.1 5.6 21.6 7.0" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="1.0" stroke-linecap="round"/>
+      ${collarHTML}
+      <path d="M9.6 13.9 L22.4 13.9 L22.8 18.2 L17.3 18.4 L16 16.6 L14.7 18.4 L9.2 18.2 Z" fill="${sh}" stroke="${o}" stroke-width="1.15" stroke-linejoin="round"/>
+      <path d="M9.6 14.1 L12.2 14.1 L11.8 18.1 L9.3 18.1 Z" fill="${shs}" opacity="0.38"/>
+      <path d="M21.0 14.3 L21.7 17.9" stroke="${a}" stroke-width="0.95" stroke-linecap="round" opacity="0.8"/>
+    </g>
+    <g class="cb-leg-front">
+      <path d="M16.8 15.6 L20.4 15.6 L20.2 20.6 L16.8 20.6 Z" fill="${skin}" stroke="${o}" stroke-width="1.0" stroke-linejoin="round"/>
+      <path d="M16.7 19.2 L20.3 19.2 L20.1 23.6 L16.6 23.6 Z" fill="${so}" stroke="${o}" stroke-width="1.0" stroke-linejoin="round"/>
+      <rect x="16.9" y="19.9" width="3.2" height="1.2" fill="${sos}"/>
+      <path d="M16.3 23.0 L20.4 23.1 L23.0 25.0 Q23.3 26.3 21.9 26.6 L16.2 26.4 Q15.5 25.6 16.3 23.0 Z" fill="${b}" stroke="${o}" stroke-width="1.05" stroke-linejoin="round"/>
+      <path d="M16.4 26.1 L22.0 26.2" stroke="${o}" stroke-width="0.9" stroke-linecap="round"/>
+      <path d="M19.2 23.8 L21.5 24.9" stroke="${ba}" stroke-width="1.05" stroke-linecap="round"/>
+    </g>
+    <g class="cb-arm-front">
+      <path d="M20.4 5.6 L23.5 7.4 L24.5 12.6 L21.4 12.8 L20.2 8.2 Z" fill="${longSleeve ? m : skin}" stroke="${o}" stroke-width="1.05" stroke-linejoin="round"/>
+      <path d="M20.2 5.2 Q22.5 5.8 23.8 8.0 L21.2 9.2 L19.7 7.1 Z" fill="${m}" stroke="${o}" stroke-width="1.05" stroke-linejoin="round"/>
+      <rect class="cb-armband" x="20.4" y="7.5" width="3.0" height="1.45" rx="0.4" fill="#facc15" stroke="#dc2626" stroke-width="0.55"/>
+      ${armFrontHand}
+    </g>
+  </svg>`;
 }
 
+const NODE_ANIM_PRIORITY = {
+  kick: 1,
+  tackle: 2,
+  dive: 3,
+  flip: 4,
+  celebrate: 5
+};
+
 function triggerNodeAnim(node, animName, durationMs = 420) {
-  if (!node) return;
+  if (!node || !animName) return;
+  const now = performance.now();
+  const curActive = node._animState && now < (node._animUntil || 0) ? node._animState : "";
+  const curPrio = NODE_ANIM_PRIORITY[curActive] || 0;
+  const nextPrio = NODE_ANIM_PRIORITY[animName] || 1;
+  if (curActive && nextPrio < curPrio) return;
   node._animState = animName;
-  node._animUntil = performance.now() + durationMs;
+  node._animUntil = now + durationMs;
 }
 
 function buildClipboardIconSVG(cls = "tactics-clip-svg") {

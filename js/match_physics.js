@@ -32,14 +32,22 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
       const visX = typeof mapPitchX === "function" ? mapPitchX(pitch, node.x) : node.x;
       const visY = typeof mapPitchY === "function" ? mapPitchY(pitch, node.y) : node.y;
       const chibi = typeof resolvePlayerChibiProfile === "function" ? resolvePlayerChibiProfile(node.player, node.role, node.side, oppTeam) : null;
-      const chibiCls = chibi ? `has-chibi-body build-${chibi.build} ${chibi.isGk ? "is-gk" : ""}` : "";
+      const chibiCls = chibi
+        ? `has-chibi-body build-${chibi.build} ${chibi.isGk ? "is-gk" : ""} ${chibi.hasCape ? "has-cape" : ""} ${chibi.elemSlug ? `elem-${chibi.elemSlug}` : ""}`
+        : "";
       return `
         <div id="pnode-${node.uid}" class="pitch-player-token ${sideCls} ${ballCls} ${chalCls} ${tiredCls} ${keshinCls} ${sentOffCls} ${chibiCls}" style="left:${visX}%; top:${visY}%;">
+          <div class="pitch-ground-ring" aria-hidden="true"></div>
+          <div class="pitch-carrier-cursor" aria-hidden="true"></div>
           <div class="keshin-flame-aura" aria-hidden="true"></div>
           <div id="pbadge-${node.uid}" class="pitch-token-action-badge"></div>
-          <div class="pitch-chibi-wrap">
-            <img class="pitch-token-avatar" src="${initSprite}" alt="${shortName}" />
-            ${chibi && typeof buildChibiBodySVG === "function" ? buildChibiBodySVG(chibi) : ""}
+          <div class="pitch-chibi-rig">
+            <div class="pitch-chibi-body-group">
+              <div class="pitch-chibi-head-anchor">
+                <img class="pitch-token-avatar" src="${initSprite}" alt="${shortName}" />
+              </div>
+              ${chibi && typeof buildChibiBodySVG === "function" ? buildChibiBodySVG(chibi) : ""}
+            </div>
           </div>
           <div class="pitch-token-stamina">
             <div class="pitch-token-stamina-fill" style="width:${Math.round(node.stamina)}%; background:${stamColor};"></div>
@@ -112,6 +120,8 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
           <div class="pitch-3d-camera">
           <div class="pitch-world" id="live-pitch-world">
             <div class="pitch-stadium-apron" aria-hidden="true"></div>
+            <div class="pitch-stadium-rail" aria-hidden="true"><span>FOOTBALL FRONTIER</span><span>⚡</span><span>INAZUMA STADIUM</span><span>⚡</span><span>DREAM LEAGUE</span></div>
+            <div id="pitch-vfx-layer" class="pitch-vfx-layer" aria-hidden="true"></div>
             <div class="pitch-corner-flag is-tl" aria-hidden="true"></div>
             <div class="pitch-corner-flag is-tr" aria-hidden="true"></div>
             <div class="pitch-corner-flag is-bl" aria-hidden="true"></div>
@@ -1127,6 +1137,8 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
     pitch.ballVz = 0;
     triggerStealShockwave(pitch, marker.x, marker.y, marker.uid, carrier.uid);
     if (typeof triggerNodeAnim === "function") triggerNodeAnim(marker, "tackle", 440);
+    if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "tackle", marker.x, marker.y);
+    if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
     showNodeBadge(pitch, carrier.uid, "Perdeu a bola", "badge-lost", 1500);
     showNodeBadge(pitch, marker.uid, dfPick.move ? `Roubou • ${dfMove}` : "Roubou (Sem técnica)", "badge-steal", 1500, dfPick.move ? "DF" : null);
     if (!attIsUser) {
@@ -1267,6 +1279,8 @@ function resolveGkRushClash(st, pitch, carrier, oppGk, attSupport, defSupport, o
 
   triggerStealShockwave(pitch, oppGk.x, oppGk.y, oppGk.uid, carrier.uid);
   if (typeof triggerNodeAnim === "function") triggerNodeAnim(oppGk, "dive", 480);
+  if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "save", oppGk.x, oppGk.y);
+  if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
   showNodeBadge(pitch, oppGk.uid, handGrabSure ? "Pegou com as mãos!" : "Saída Corajosa!", "badge-save", 1600, "GK");
   showNodeBadge(pitch, carrier.uid, "Abafado!", "badge-lost", 1500);
   if (oppGk.side === "user") {
@@ -1796,7 +1810,8 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
     ? "POR CIMA"
     : "PASSE";
 
-  if (carrier && typeof triggerNodeAnim === "function") triggerNodeAnim(carrier, "kick", 280);
+  if (carrier && typeof triggerNodeAnim === "function") triggerNodeAnim(carrier, "kick", 300);
+  if (carrier && typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "kick", carrier.x, carrier.y, { color: "#f8fafc" });
   showPitchBadge(pitch, leadX, leadY, badgeTxt, "badge-pass", 750, isGkOutlet ? "GK" : "BALL");
   pitch.ticker = isKickoffPass
     ? `${st.minute}' Saída de Bola: ${carrier.player.name} ➔ ${receiver.player.name}`
@@ -2206,6 +2221,12 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
     if (typeof triggerNodeAnim === "function") {
       triggerNodeAnim(activeShooter, activeIsHissatsu ? "flip" : "kick", activeIsHissatsu ? 560 : 420);
     }
+    if (typeof spawnPitchVfx === "function") {
+      spawnPitchVfx(pitch, "kick", activeShooter.x, activeShooter.y, { color: activeIsHissatsu ? "#facc15" : "#e2e8f0", big: Boolean(activeIsHissatsu) });
+    }
+    if (activeIsHissatsu && typeof triggerPitchCameraFx === "function") {
+      triggerPitchCameraFx(pitch, "zoom-punch");
+    }
     startNodeInterceptTween(pitch, curGkNode, duelX, duelY, Math.round(flightMs * 0.88), instantMode);
     if (!weakenedByBlocker) {
       showPitchBadge(pitch, fromX, fromY, activeShotLabel, specialContext?.isChain ? "badge-goal" : "badge-shot", instantMode ? 600 : 1750, "SH");
@@ -2353,6 +2374,16 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
           pitch.goalFlashUntil = performance.now() + 2200;
           triggerStealShockwave(pitch, curGoalX, shotGoalY, null, null);
           triggerGoalLightningBurst(pitch, gSide, curGoalX, shotGoalY);
+          if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-goal");
+          if (typeof triggerNodeAnim === "function" && activeShooter) {
+            triggerNodeAnim(activeShooter, "celebrate", 1450);
+            const celebTeam = activeShooter.side === "user" ? (pitch.userNodes || []) : (pitch.oppNodes || []);
+            celebTeam
+              .filter((m) => m && m.uid !== activeShooter.uid && m.role !== "GK" && !m.sentOff)
+              .sort((a, b) => Math.hypot(a.x - activeShooter.x, a.y - activeShooter.y) - Math.hypot(b.x - activeShooter.x, b.y - activeShooter.y))
+              .slice(0, 2)
+              .forEach((mate) => triggerNodeAnim(mate, "celebrate", 1250));
+          }
           showPitchBadge(pitch, curGoalX, shotGoalY, "GOOOL!!", "badge-goal", 1400, "SH");
           showNodeBadge(pitch, activeShooter.uid, `GOOOL! • ${activeShotLabel}`, "badge-goal", 1400, "SH");
         } else {
@@ -2379,6 +2410,8 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
           recomputePitchTargets(pitch);
           triggerSaveImplosion(pitch, duelX, duelY);
           if (typeof triggerNodeAnim === "function") triggerNodeAnim(curGkNode, "dive", 540);
+          if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "save", curGkNode.x, curGkNode.y);
+          if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
           showPitchBadge(pitch, curGkNode.x, curGkNode.y, gkMoveName, "badge-steal", 900, "GK");
           showNodeBadge(pitch, curGkNode.uid, `Defendeu • ${gkMoveName}`, "badge-steal", 900, "GK");
         }
@@ -2404,6 +2437,10 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
           pitch.goalFlashUntil = performance.now() + (state.simSpeed === 4 ? 700 : 1400);
           triggerStealShockwave(pitch, curGoalX, shotGoalY, null, null);
           triggerGoalLightningBurst(pitch, gSide, curGoalX, shotGoalY);
+          if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-goal");
+          if (typeof triggerNodeAnim === "function" && activeShooter) {
+            triggerNodeAnim(activeShooter, "celebrate", 1450);
+          }
           showPitchBadge(pitch, curGoalX, shotGoalY, "GOOOL!!", "badge-goal", 1100, "SH");
           showNodeBadge(pitch, activeShooter.uid, `GOOOL! • ${activeShotLabel}`, "badge-goal", 1100, "SH");
           if (st.isGoldenGoal5v5) return false;
@@ -2452,6 +2489,16 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
           pitch.goalFlashUntil = performance.now() + 2200;
           triggerStealShockwave(pitch, curGoalX, shotGoalY, null, null);
           triggerGoalLightningBurst(pitch, gSide, curGoalX, shotGoalY);
+          if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-goal");
+          if (typeof triggerNodeAnim === "function" && activeShooter) {
+            triggerNodeAnim(activeShooter, "celebrate", 1550);
+            const celebTeam = activeShooter.side === "user" ? (pitch.userNodes || []) : (pitch.oppNodes || []);
+            celebTeam
+              .filter((m) => m && m.uid !== activeShooter.uid && m.role !== "GK" && !m.sentOff)
+              .sort((a, b) => Math.hypot(a.x - activeShooter.x, a.y - activeShooter.y) - Math.hypot(b.x - activeShooter.x, b.y - activeShooter.y))
+              .slice(0, 2)
+              .forEach((mate) => triggerNodeAnim(mate, "celebrate", 1320));
+          }
           showPitchBadge(pitch, curGoalX, shotGoalY, "GOOOL!!", "badge-goal", 1600, "SH");
           showNodeBadge(pitch, activeShooter.uid, `GOOOL! • ${activeShotLabel}`, "badge-goal", 1650, "SH");
           syncLivePitchDOM(st);
@@ -2518,6 +2565,8 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
 
       triggerSaveImplosion(pitch, curGkNode.x, curGkNode.y);
       if (typeof triggerNodeAnim === "function") triggerNodeAnim(curGkNode, "dive", 540);
+      if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "save", curGkNode.x, curGkNode.y);
+      if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
       showPitchBadge(pitch, curGkNode.x, curGkNode.y, `DEFESA! • ${gkMoveName}`, "badge-steal", 1100, "GK");
       showNodeBadge(pitch, curGkNode.uid, `Defendeu • ${gkMoveName}`, "badge-steal", 1200, "GK");
       syncLivePitchDOM(st);
@@ -3075,6 +3124,12 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
   if (typeof triggerNodeAnim === "function") {
     triggerNodeAnim(shooterNode, shotInfo.isHissatsu ? "flip" : "kick", shotInfo.isHissatsu ? 560 : 420);
   }
+  if (typeof spawnPitchVfx === "function") {
+    spawnPitchVfx(pitch, "kick", shooterNode.x, shooterNode.y, { color: shotInfo.isHissatsu ? "#facc15" : "#e2e8f0", big: Boolean(shotInfo.isHissatsu) });
+  }
+  if (shotInfo.isHissatsu && typeof triggerPitchCameraFx === "function") {
+    triggerPitchCameraFx(pitch, "zoom-punch");
+  }
   startNodeInterceptTween(pitch, blockerNode, duelX, duelY, Math.round(blockFlightMs * 0.88), state.simSpeed !== 1);
   showPitchBadge(pitch, shotOriginX, shotOriginY, shotInfo.label, "badge-shot", state.simSpeed === 1 ? 1600 : 600, "SH");
   pitch.ticker = `${st.minute}' CHUTE! ${shooterNode.player.name} (${shotInfo.label}) enfrenta bloqueio de ${blockerNode.player.name}!`;
@@ -3102,6 +3157,8 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         triggerStealShockwave(pitch, blockerNode.x, blockerNode.y, blockerNode.uid, shooterNode?.uid || null, "INTERCEPT");
       }
       if (typeof triggerNodeAnim === "function") triggerNodeAnim(blockerNode, "tackle", 460);
+      if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "tackle", blockerNode.x, blockerNode.y);
+      if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
       showPitchBadge(pitch, blockerNode.x, blockerNode.y, blockMoveName, "badge-steal", 1000, "DF");
 
       if (!origAttIsUser) {
@@ -3970,8 +4027,11 @@ function stepContinuousPhysics(st, pitch, dt) {
     carrier.decisionTimer -= dt;
 
     const weave = Math.sin(pitch.simTime * 8.5) * 0.42;
-    const footX = carrier.x + (attIsUser ? 2.6 : -2.6);
-    const footY = carrier.y + 1.3 + weave;
+    const faceDir = typeof carrier._facingLeft === "boolean"
+      ? (pitch.sidesSwapped ? (carrier._facingLeft ? 1 : -1) : (carrier._facingLeft ? -1 : 1))
+      : (attIsUser ? 1 : -1);
+    const footX = carrier.x + faceDir * 2.55;
+    const footY = carrier.y + 1.35 + weave;
     // Domínio suave sem teleporte: puxa a bola naturalmente do ponto de contato até o pé de condução
     if (!pitch.ballFlight) {
       const betaSoft = true;
@@ -5121,6 +5181,8 @@ function stepContinuousPhysics(st, pitch, dt) {
           oppGk.carryTime = 0.08;
           oppGk.decisionTimer = 0.45;
           if (typeof triggerNodeAnim === "function") triggerNodeAnim(oppGk, "dive", 460);
+          if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "save", oppGk.x, oppGk.y);
+          if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
           showNodeBadge(pitch, oppGk.uid, "Saída pelo Alto!", "badge-save", 1450, "GK");
           if (!attIsUser) {
             pitch.stats.userSaves++;
@@ -5245,6 +5307,8 @@ function stepContinuousPhysics(st, pitch, dt) {
 
           triggerStealShockwave(pitch, interceptor.x, interceptor.y, interceptor.uid, ps.passerNode?.uid || null, "INTERCEPT");
           if (typeof triggerNodeAnim === "function") triggerNodeAnim(interceptor, "tackle", 400);
+          if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "tackle", interceptor.x, interceptor.y);
+          if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
           if (ps.passerNode) showNodeBadge(pitch, ps.passerNode.uid, "Interceptado", "badge-lost", 1450);
           showNodeBadge(pitch, interceptor.uid, "Interceptou", "badge-steal", 1450, "BALL");
           if (!attIsUser) {
@@ -5323,6 +5387,8 @@ function stepContinuousPhysics(st, pitch, dt) {
           airDef.decisionTimer = 0.25;
           triggerStealShockwave(pitch, airDef.x, airDef.y, airDef.uid, receiver?.uid || null, "INTERCEPT");
           if (typeof triggerNodeAnim === "function") triggerNodeAnim(airDef, "tackle", 400);
+          if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "tackle", airDef.x, airDef.y);
+          if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
           showNodeBadge(pitch, airDef.uid, "Interceptação!", "badge-steal", 1300, "DF");
           if (!attIsUser) {
             pitch.stats.userSteals++;
@@ -5422,7 +5488,11 @@ function stepContinuousPhysics(st, pitch, dt) {
     pitch.ballZ = (pitch.ballZ || 0) + pitch.ballVz * dt;
     if (pitch.ballZ <= 0) {
       pitch.ballZ = 0;
-      pitch.ballVz = Math.abs(pitch.ballVz) > 0.45 ? Math.abs(pitch.ballVz) * 0.52 : 0;
+      const bounceVz = Math.abs(pitch.ballVz || 0);
+      if (bounceVz > 0.65 && typeof spawnPitchVfx === "function") {
+        spawnPitchVfx(pitch, "dust", pitch.ballX, pitch.ballY);
+      }
+      pitch.ballVz = bounceVz > 0.45 ? bounceVz * 0.52 : 0;
     }
     // Desaceleração natural do spin na grama e leve curva magnus em bolas com efeito
     pitch.ballSpinVel = (pitch.ballSpinVel || 0) * Math.exp(-1.9 * dt);

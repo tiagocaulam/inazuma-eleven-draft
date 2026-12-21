@@ -2707,6 +2707,65 @@ function recomputePitchTargets(pitch) {
   assignTeamTargets(pitch.oppNodes, oppBackLine, userBackLine);
 }
 
+function spawnPitchVfx(pitch, kind, x, y, opts = null) {
+  if (!pitch || typeof document === "undefined" || (typeof state !== "undefined" && state.simSpeed === 4)) return;
+  let layer = document.getElementById("pitch-vfx-layer");
+  if (!layer) {
+    const world = document.getElementById("live-pitch-world") || document.querySelector(".pitch-world");
+    if (!world || typeof document.createElement !== "function" || typeof world.appendChild !== "function") return;
+    layer = document.createElement("div");
+    layer.id = "pitch-vfx-layer";
+    layer.className = "pitch-vfx-layer";
+    layer.setAttribute("aria-hidden", "true");
+    world.appendChild(layer);
+  }
+  const poolSize = 12;
+  if (!Array.isArray(pitch._vfxPool)) pitch._vfxPool = [];
+  let el = null;
+  if (pitch._vfxPool.length < poolSize) {
+    el = document.createElement("div");
+    el.className = "pitch-vfx-pop";
+    layer.appendChild(el);
+    pitch._vfxPool.push(el);
+  } else {
+    const idx = (pitch._vfxCursor || 0) % poolSize;
+    pitch._vfxCursor = idx + 1;
+    el = pitch._vfxPool[idx];
+    if (!el || !el.parentNode) {
+      el = document.createElement("div");
+      el.className = "pitch-vfx-pop";
+      layer.appendChild(el);
+      pitch._vfxPool[idx] = el;
+    }
+  }
+  const vfxCls =
+    kind === "kick"
+      ? opts?.big
+        ? "vfx-kick-big"
+        : "vfx-kick"
+      : kind === "tackle"
+      ? "vfx-tackle"
+      : kind === "save"
+      ? "vfx-save"
+      : "vfx-dust";
+  el.style.left = `${mapPitchX(pitch, x).toFixed(1)}%`;
+  el.style.top = `${mapPitchY(pitch, y).toFixed(1)}%`;
+  if (opts?.color && typeof el.style.setProperty === "function") {
+    el.style.setProperty("--vfx-color", opts.color);
+  }
+  el.className = "pitch-vfx-pop";
+  void el.offsetWidth;
+  el.className = `pitch-vfx-pop ${vfxCls} is-firing`;
+}
+
+function triggerPitchCameraFx(pitch, kind) {
+  if (!pitch || (typeof state !== "undefined" && state.simSpeed === 4)) return;
+  const dur = kind === "shake-goal" ? 340 : kind === "zoom-punch" ? 440 : 210;
+  const now = performance.now();
+  if (pitch.camFx && pitch.camFx.kind === "shake-goal" && now - pitch.camFx.start < pitch.camFx.duration) return;
+  pitch.camFx = { kind, start: now, duration: dur };
+}
+
 function showPitchBadge(pitch, x, y, text, cls = "badge-pass", durationMs = 750, iconCat = null) {
   if (!pitch) return;
   const keepFloat =
@@ -2910,6 +2969,8 @@ function renderPitchDOMFrame(pitch, st, now) {
 
   const activeDashUid = pitch.dashFx ? pitch.dashFx.uid : null;
   const simClock = pitch.simTime || 0;
+  const frameDt = Math.max(0.008, Math.min(0.06, (now - (pitch._lastRenderNow || now)) / 1000));
+  pitch._lastRenderNow = now;
   const betaOn = true;
   const activeCoopFreeze = betaOn && pitch.coopFreeze && now < pitch.coopFreeze.start + pitch.coopFreeze.duration ? pitch.coopFreeze : null;
   if (!activeCoopFreeze && pitch.coopFreeze) pitch.coopFreeze = null;
@@ -2959,13 +3020,11 @@ function renderPitchDOMFrame(pitch, st, now) {
           el.style.setProperty("--jump-scale", (1 + jZ * 0.14).toFixed(2));
           el.style.setProperty("--jump-z", `${(4 + jZ * 28).toFixed(1)}px`);
         }
-        el.style.zIndex = "15";
       } else {
         if (typeof el.style.removeProperty === "function") {
           el.style.removeProperty("--jump-scale");
           el.style.removeProperty("--jump-z");
         }
-        el.style.zIndex = "";
       }
       el.classList.toggle("is-coop-star", Boolean(coopStarSet && coopStarSet.has(node.uid)));
       const isDribbleDash = node.uid === activeDashUid;
@@ -2982,23 +3041,44 @@ function renderPitchDOMFrame(pitch, st, now) {
       el.classList.toggle("is-dribble-phantom", dashStyle === "PHANTOM_SPLIT");
       el.classList.toggle("is-receiving-dash", isReceiveDash);
 
+      const depthZ =
+        20 +
+        Math.round(visNodeY) +
+        (jZ > 0.04 ? 28 : 0) +
+        (isDribbleDash ? 14 : 0) +
+        (node.uid === pitch.carrierUid ? 5 : 0) +
+        (node.keshinState === "ACTIVE" ? 8 : 0);
+      if (node._lastZIndex !== depthZ) {
+        el.style.zIndex = String(depthZ);
+        node._lastZIndex = depthZ;
+      }
+
       const prevX = node._prevAnimX ?? node.x;
       const prevY = node._prevAnimY ?? node.y;
       const moveDx = node.x - prevX;
-      const moved = Math.hypot(moveDx, node.y - prevY);
+      const moveDy = node.y - prevY;
+      const moved = Math.hypot(moveDx, moveDy);
       node._prevAnimX = node.x;
       node._prevAnimY = node.y;
 
-      const isMovingNow = moved > 0.06 || isDribbleDash || isReceiveDash;
-      if (isMovingNow) {
-        node._strideDist = (node._strideDist || 0) + Math.max(moved, isDribbleDash ? 0.5 : 0);
+      const instSpeed = moved / frameDt;
+      if (moved < 0.012) {
+        node._stillFrames = (node._stillFrames || 0) + 1;
+        node._smoothSpeed = node._stillFrames >= 2 ? 0 : (node._smoothSpeed || 0) * 0.4;
+      } else {
+        node._stillFrames = 0;
+        node._smoothSpeed = (node._smoothSpeed || 0) * 0.62 + instSpeed * 0.38;
       }
-      const runFrame = (Math.floor((node._strideDist || 0) / 1.6) % 2 === 0) ? "run-a" : "run-b";
 
-      if (Math.abs(moveDx) > 0.08) {
-        node._facingLeft = (pitch.sidesSwapped ? -moveDx : moveDx) < 0;
-      } else if (Math.abs(node.vx || 0) > 1.2) {
-        node._facingLeft = (pitch.sidesSwapped ? -node.vx : node.vx) < 0;
+      const visDx = pitch.sidesSwapped ? -moveDx : moveDx;
+      const visVx = pitch.sidesSwapped ? -(node.vx || 0) : (node.vx || 0);
+      if (Math.abs(moveDx) > 0.14) {
+        node._facingLeft = visDx < 0;
+      } else if (Math.abs(node.vx || 0) > 2.4 && moved > 0.03) {
+        node._facingLeft = visVx < 0;
+      } else if (node.uid === pitch.carrierUid) {
+        const atkDir = pitch.sidesSwapped ? (node.side === "user" ? -1 : 1) : (node.side === "user" ? 1 : -1);
+        if (Math.abs(moveDx) <= 0.05) node._facingLeft = atkDir < 0;
       } else if (node._facingLeft === undefined) {
         node._facingLeft = (node.side === "user") === Boolean(pitch.sidesSwapped);
       }
@@ -3006,23 +3086,40 @@ function renderPitchDOMFrame(pitch, st, now) {
       const activeAnim = node._animState && now < (node._animUntil || 0) ? node._animState : "";
       if (!activeAnim && node._animState) node._animState = "";
       const pose =
+        activeAnim === "celebrate" ? "celebrate" :
         activeAnim === "flip" ? "flip" :
         activeAnim === "dive" ? "dive" :
         activeAnim === "tackle" ? "tackle" :
         activeAnim === "kick" ? "kick" :
         isDribbleDash ? "dribble" :
-        isMovingNow ? runFrame :
+        (node.staggerTimer || 0) > 0.18 && moved < 0.35 ? "stagger" :
+        isReceiveDash || (node._smoothSpeed || 0) >= 10.5 ? "run" :
+        (node._smoothSpeed || 0) >= 2.2 ? "jog" :
         "idle";
 
-      el.classList.toggle("px-pose-idle", pose === "idle");
-      el.classList.toggle("px-pose-run-a", pose === "run-a");
-      el.classList.toggle("px-pose-run-b", pose === "run-b");
-      el.classList.toggle("px-pose-kick", pose === "kick");
-      el.classList.toggle("px-pose-tackle", pose === "tackle");
-      el.classList.toggle("px-pose-dive", pose === "dive");
-      el.classList.toggle("px-pose-flip", pose === "flip");
-      el.classList.toggle("px-pose-dribble", pose === "dribble");
+      if (node._lastPose !== pose) {
+        el.classList.toggle("chibi-pose-idle", pose === "idle");
+        el.classList.toggle("chibi-pose-jog", pose === "jog");
+        el.classList.toggle("chibi-pose-run", pose === "run");
+        el.classList.toggle("chibi-pose-dribble", pose === "dribble");
+        el.classList.toggle("chibi-pose-kick", pose === "kick");
+        el.classList.toggle("chibi-pose-flip", pose === "flip");
+        el.classList.toggle("chibi-pose-tackle", pose === "tackle");
+        el.classList.toggle("chibi-pose-dive", pose === "dive");
+        el.classList.toggle("chibi-pose-stagger", pose === "stagger");
+        el.classList.toggle("chibi-pose-celebrate", pose === "celebrate");
+        node._lastPose = pose;
+      }
       el.classList.toggle("is-facing-left", Boolean(node._facingLeft));
+
+      if (
+        (isDribbleDash || (pose === "run" && node.uid === pitch.carrierUid)) &&
+        state.simSpeed === 1 &&
+        now - (node._lastDustAt || 0) > 240
+      ) {
+        node._lastDustAt = now;
+        spawnPitchVfx(pitch, "dust", node.x, node.y + 1.2);
+      }
       if (node.player?.formSprites) {
         const nextSprite = resolveDynamicNodeSprite(node, pitch);
         if (nextSprite && node._renderedSprite !== nextSprite) {
@@ -3041,9 +3138,10 @@ function renderPitchDOMFrame(pitch, st, now) {
           if (gSprite && worldEl && typeof worldEl.appendChild === "function") {
             const styleCls = dashStyle === "SPIN" ? " is-spin" : dashStyle === "Z_DASH" ? " is-zdash" : dashStyle === "PHANTOM_SPLIT" ? " is-phantom" : "";
             const ghost = document.createElement("div");
-            ghost.className = `pitch-dash-ghost ${node.side === "opp" ? "side-opp" : "side-user"}${isDribbleDash ? " is-dribble" : ""}${styleCls}`;
+            ghost.className = `pitch-dash-ghost ${node.side === "opp" ? "side-opp" : "side-user"}${isDribbleDash ? " is-dribble" : ""}${styleCls}${node._facingLeft ? " is-facing-left" : ""}`;
             ghost.style.left = `${visNodeX.toFixed(2)}%`;
             ghost.style.top = `${liftedNodeY.toFixed(2)}%`;
+            ghost.style.zIndex = String(Math.max(15, depthZ - 1));
             const gImg = document.createElement("img");
             gImg.src = gSprite;
             gImg.alt = "";
@@ -3060,9 +3158,10 @@ function renderPitchDOMFrame(pitch, st, now) {
               const rawDecX = df.fromX + (df.decoyToX - df.fromX) * decEased;
               const rawDecY = df.fromY + (df.decoyToY - df.fromY) * decEased;
               const decoy = document.createElement("div");
-              decoy.className = `pitch-dash-ghost ${node.side === "opp" ? "side-opp" : "side-user"} is-dribble is-phantom-decoy`;
+              decoy.className = `pitch-dash-ghost ${node.side === "opp" ? "side-opp" : "side-user"} is-dribble is-phantom-decoy${node._facingLeft ? " is-facing-left" : ""}`;
               decoy.style.left = `${mapPitchX(pitch, rawDecX).toFixed(2)}%`;
               decoy.style.top = `${mapPitchY(pitch, rawDecY).toFixed(2)}%`;
+              decoy.style.zIndex = String(Math.max(15, depthZ - 2));
               const dImg = document.createElement("img");
               dImg.src = gSprite;
               dImg.alt = "";
@@ -3275,7 +3374,7 @@ function renderPitchDOMFrame(pitch, st, now) {
       ? 22 + (pitch.ballFlight ? Math.sin(Math.min(1, Math.max(0, (now - pitch.ballFlight.start) / pitch.ballFlight.duration)) * Math.PI) : 0.5) * 14
       : 18 + ballZVis * 20;
     ballEl.style.transform = `translate(-50%, -50%) translateZ(${ballZPx.toFixed(1)}px) rotateX(-22deg)${ballLocalTransform ? " " + ballLocalTransform : ""}`;
-    ballEl.style.zIndex = ballZVis > 0.45 ? "16" : "9";
+    ballEl.style.zIndex = String(Math.max(26, 22 + Math.round(visBallY) + (isShotBall ? 45 : ballZVis > 0.3 ? 38 : 6)));
 
     const specialShotFlame = Boolean(betaOn && isShotBall && pitch.ballFlight?.isSpecial);
     const animeSpinActive = false;
@@ -3546,7 +3645,7 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
   } else if (pitch.ballMode === "CARRIED" && pitch.carrierUid) {
     const carrier = findPitchNode(pitch, pitch.carrierUid);
     if (carrier) {
-      targetX += carrier.side === "user" ? 4.5 : -4.5;
+      targetX += Math.max(-7, Math.min(7, (carrier.vx || 0) * 0.22 + (carrier.side === "user" ? 3.5 : -3.5)));
     }
   }
 
@@ -3569,6 +3668,36 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
   const tx = Math.min(0, Math.max(vw - ww, vw * 0.5 - focusPxX));
   const ty = Math.min(0, Math.max(vh - wh, vh * 0.5 - focusPxY));
   worldEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
+
+  const camEl = typeof viewportEl.querySelector === "function" ? viewportEl.querySelector(".pitch-3d-camera") : null;
+  if (camEl) {
+    let targetZoom = pitch.coopFreeze ? 1.09 : 1.05;
+    let shakeX = 0;
+    let shakeY = 0;
+    if (pitch.camFx) {
+      const cf = pitch.camFx;
+      const elapsed = now - cf.start;
+      if (elapsed >= cf.duration) {
+        pitch.camFx = null;
+      } else {
+        const remain = 1 - elapsed / cf.duration;
+        if (cf.kind === "zoom-punch") {
+          targetZoom = 1.05 + 0.045 * Math.sin((elapsed / cf.duration) * Math.PI);
+        } else if (cf.kind === "shake-goal") {
+          targetZoom = 1.085;
+          shakeX = Math.sin(elapsed * 0.095) * 3.0 * remain;
+          shakeY = Math.cos(elapsed * 0.12) * 2.2 * remain;
+        } else {
+          shakeX = Math.sin(elapsed * 0.11) * 1.7 * remain;
+          shakeY = Math.cos(elapsed * 0.13) * 1.1 * remain;
+        }
+      }
+    }
+    const curZoom = Number.isFinite(pitch._camZoom) ? pitch._camZoom : 1.05;
+    const nextZoom = snapImmediate ? targetZoom : curZoom + (targetZoom - curZoom) * (1 - Math.exp(-8.5 * camDt));
+    pitch._camZoom = nextZoom;
+    camEl.style.transform = `translate3d(${shakeX.toFixed(2)}px, ${shakeY.toFixed(2)}px, 0) rotateX(22deg) scale(${nextZoom.toFixed(4)})`;
+  }
 }
 
 function startPitchRafLoop(st) {
