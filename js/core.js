@@ -559,6 +559,8 @@ const NODE_ANIM_PRIORITY = {
   tackle: 2,
   dive: 3,
   flip: 4,
+  clash: 4,
+  knockdown: 5,
   celebrate: 5
 };
 

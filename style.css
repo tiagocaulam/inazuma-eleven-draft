@@ -19832,22 +19832,34 @@ body.phase-menu .screen-card,
 }
 
 /* ==========================================================================
-   VFX TEMÁTICO DE TÉCNICAS EM CAMPO (MÃO FANTASMA, MURALHA, VÓRTICE, AURA)
+   VFX TEMÁTICO DE TÉCNICAS EM CAMPO (RAIOS, AURA, QUEBRA E DEFESA ANIME)
    ========================================================================== */
 .pitch-gk-tech-fx {
   position: absolute;
-  width: 78px;
-  height: 78px;
+  width: 96px;
+  height: 96px;
   pointer-events: none;
   z-index: 125;
   opacity: 0;
   transform-origin: 50% 55%;
   transform: translate(-50%, -62%) translateZ(14px) rotateX(-22deg);
-  filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.72));
+  filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.78));
 }
 
 .pitch-gk-tech-fx.is-active {
   opacity: 1;
+}
+
+.pitch-gk-tech-fx.fx-phase-clash {
+  filter: drop-shadow(0 0 14px rgba(250, 204, 21, 0.92)) drop-shadow(0 0 22px rgba(249, 115, 22, 0.65));
+}
+
+.pitch-gk-tech-fx.fx-phase-shatter {
+  filter: drop-shadow(0 0 16px rgba(255, 255, 255, 0.95));
+}
+
+.pitch-gk-tech-fx.fx-phase-save-win {
+  filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.85)) drop-shadow(0 0 18px rgba(250, 204, 21, 0.65));
 }
 
 .gk-tech-svg {
@@ -19857,43 +19869,95 @@ body.phase-menu .screen-card,
   overflow: visible;
 }
 
-.gk-tech-svg.fx-hand {
-  animation: gkHandThrust 0.65s cubic-bezier(0.18, 0.85, 0.28, 1);
+.gk-tech-svg.fx-clash .clash-ring-outer {
+  transform-origin: 60px 60px;
+  animation: gkRingSpin 0.65s linear infinite;
 }
 
-.gk-tech-svg.fx-shield {
-  animation: gkShieldExpand 0.65s ease-out;
+.gk-tech-svg.fx-clash .clash-ring-inner {
+  transform-origin: 60px 60px;
+  animation: gkRingSpinRev 0.42s linear infinite;
 }
 
-.gk-tech-svg.fx-vortex {
-  animation: gkVortexSpin 0.72s linear;
+.gk-tech-svg.fx-clash .clash-core-pulse {
+  transform-origin: 60px 60px;
+  animation: gkCoreFlicker 0.14s ease-in-out infinite alternate;
 }
 
-.gk-tech-svg.fx-aura {
-  animation: gkAuraPulse 0.65s ease-out;
+.gk-tech-svg.fx-shatter {
+  animation: gkShatterBurst 0.52s cubic-bezier(0.18, 0.88, 0.32, 1) forwards;
 }
 
-@keyframes gkHandThrust {
-  0% { transform: scale(0.55) translateX(-10px); }
-  40% { transform: scale(1.16) translateX(6px); }
-  100% { transform: scale(1.0) translateX(0); }
+.gk-tech-svg.fx-save-win {
+  animation: gkSaveWave 0.56s ease-out forwards;
 }
 
-@keyframes gkShieldExpand {
-  0% { transform: scale(0.45); opacity: 0.7; }
-  45% { transform: scale(1.14); opacity: 1; }
-  100% { transform: scale(1.02); opacity: 0.9; }
+@keyframes gkRingSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
 }
 
-@keyframes gkVortexSpin {
-  0% { transform: rotate(0deg) scale(0.6); }
-  100% { transform: rotate(360deg) scale(1.12); }
+@keyframes gkRingSpinRev {
+  0% { transform: rotate(360deg); }
+  100% { transform: rotate(0deg); }
 }
 
-@keyframes gkAuraPulse {
-  0% { transform: scale(0.5) rotate(-18deg); }
-  50% { transform: scale(1.18) rotate(10deg); }
-  100% { transform: scale(1.04) rotate(0deg); }
+@keyframes gkCoreFlicker {
+  0% { transform: scale(0.84); opacity: 0.72; }
+  100% { transform: scale(1.22); opacity: 1; }
+}
+
+@keyframes gkShatterBurst {
+  0% { transform: scale(0.6); opacity: 1; }
+  100% { transform: scale(1.55) rotate(14deg); opacity: 0; }
+}
+
+@keyframes gkSaveWave {
+  0% { transform: scale(0.5); opacity: 0.95; }
+  100% { transform: scale(1.38); opacity: 0; }
+}
+
+/* Poses dramáticas do goleiro no duelo de poder e na queda */
+.pitch-player-token.chibi-pose-clash .pitch-chibi-body-group {
+  animation: cbClashTremble 0.10s ease-in-out infinite alternate;
+}
+.pitch-player-token.chibi-pose-clash .cb-arm-front {
+  transform: rotate(-108deg);
+}
+.pitch-player-token.chibi-pose-clash .cb-arm-back {
+  transform: rotate(-98deg);
+}
+.pitch-player-token.chibi-pose-clash .cb-leg-front {
+  transform: rotate(-18deg);
+}
+.pitch-player-token.chibi-pose-clash .cb-leg-back {
+  transform: rotate(22deg);
+}
+
+@keyframes cbClashTremble {
+  0% { transform: translate(-1.5px, 1px) rotate(-10deg); }
+  100% { transform: translate(1.5px, 0px) rotate(-6deg); }
+}
+
+.pitch-player-token.chibi-pose-knockdown .pitch-chibi-body-group {
+  animation: cbKnockdownFall 0.95s cubic-bezier(0.22, 0.85, 0.32, 1) forwards;
+}
+.pitch-player-token.chibi-pose-knockdown .cb-arm-front {
+  transform: rotate(-135deg);
+}
+.pitch-player-token.chibi-pose-knockdown .cb-arm-back {
+  transform: rotate(125deg);
+}
+
+@keyframes cbKnockdownFall {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  28% { transform: translate(-6px, -4px) rotate(-65deg); }
+  58% { transform: translate(-8px, 6px) rotate(-86deg); }
+  100% { transform: translate(-8px, 7px) rotate(-84deg); }
+}
+
+.pitch-ball-dot.is-clash-spin {
+  filter: drop-shadow(0 0 10px rgba(254, 240, 138, 0.95)) drop-shadow(0 0 16px rgba(249, 115, 22, 0.85)) !important;
 }
 
 .pitch-token-action-badge.badge-save {
@@ -19912,7 +19976,7 @@ body.phase-menu .screen-card,
 
 @media (max-width: 640px) {
   .pitch-gk-tech-fx {
-    width: 62px;
-    height: 62px;
+    width: 74px;
+    height: 74px;
   }
 }

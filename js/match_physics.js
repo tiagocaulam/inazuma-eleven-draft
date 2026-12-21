@@ -2784,12 +2784,18 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         pitch.interceptTweens = [];
         curGkNode.x = Math.max(4.5, Math.min(95.5, duelX));
         curGkNode.y = Math.max(9, Math.min(91, duelY));
-        // Animação de GOL no campo pós-resultado do duelo:
-        // 1) Onda de choque atravessando o goleiro EXATAMENTE no ponto do impacto (duelX, duelY)
+        // Animação de GOL após o duelo de poder:
+        // 1) Defesa quebra em estilhaços + goleiro cai para trás na grama!
+        if (typeof triggerGkBreakFx === "function") {
+          triggerGkBreakFx(pitch, curGkNode, gkPick.move ? gkMoveName : "Defesa");
+        }
+        if (typeof triggerNodeAnim === "function") {
+          triggerNodeAnim(curGkNode, "knockdown", 950);
+        }
         triggerStealShockwave(pitch, duelX, duelY, null, curGkNode.uid);
-        curGkNode.staggerTimer = 1.35;
-        pushNodeOffShotRay(pitch, curGkNode, curGoalX - fromX, shotGoalY - fromY, 2.8, 280);
-        showPitchBadge(pitch, duelX, duelY, "FURADA!", "badge-shot", 850, "SH");
+        curGkNode.staggerTimer = 1.45;
+        pushNodeOffShotRay(pitch, curGkNode, curGoalX - fromX, shotGoalY - fromY, 3.2, 340);
+        showPitchBadge(pitch, duelX, duelY, "QUEBROU!", "badge-shot", 850, "SH");
 
         // 2) Bola atravessa de (duelX, duelY) em linha reta contínua até o fundo das redes (curGoalX, shotGoalY)
         const netDist = Math.hypot(curGoalX - duelX, shotGoalY - duelY);
@@ -2872,7 +2878,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         return true;
       }
 
-      // Cenário de DEFESA: chance realista de espalmar pela linha de fundo -> ESCANTEIO!
+      // Cenário de DEFESA: efeito limpo de defesa dissipando o chute + goleiro arrastado levemente para trás!
       pitch.interceptTweens = [];
       curGkNode.x = Math.max(4.5, Math.min(95.5, duelX));
       curGkNode.y = Math.max(9, Math.min(91, duelY));
@@ -2880,6 +2886,23 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       const canCorner = !pitch.is5v5 && (activeIsHissatsu || Math.random() < 0.16);
       if (canCorner && Math.random() < 0.24 && triggerCornerKickRestart(st, pitch, curAttIsUser, shotGoalY, curGkNode, ovrDiff, gkPick.move ? gkMoveName : null)) {
         return true;
+      }
+      const dragDir = curAttIsUser ? 1 : -1;
+      const dragToX = Math.max(4.8, Math.min(95.2, curGkNode.x + dragDir * 2.6));
+      if (!nowInstant && !skipRestart && Math.abs(dragToX - curGkNode.x) > 0.2) {
+        pitch.pushTweens = pitch.pushTweens || [];
+        pitch.pushTweens.push({
+          node: curGkNode,
+          fromX: curGkNode.x,
+          fromY: curGkNode.y,
+          toX: dragToX,
+          toY: curGkNode.y,
+          start: performance.now(),
+          duration: 360
+        });
+        if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "dust", curGkNode.x, curGkNode.y + 1.2);
+      } else {
+        curGkNode.x = dragToX;
       }
       pitch.ballSide = curAttIsUser ? "opp" : "user";
       pitch.ballMode = "CARRIED";
@@ -2895,16 +2918,18 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         activeShooter.vy = (activeShooter.vy || 0) * 0.2;
       }
       pitch.ballFlight = null;
-      pitch.ballX = curGkNode.x + (curGkNode.side === "user" ? 1.9 : -1.9);
+      pitch.ballX = dragToX + (curGkNode.side === "user" ? 1.9 : -1.9);
       pitch.ballY = curGkNode.y + 0.8;
       pitch.passTrail = null;
       recomputePitchTargets(pitch);
 
       triggerSaveImplosion(pitch, curGkNode.x, curGkNode.y);
-      if (typeof triggerNodeAnim === "function") triggerNodeAnim(curGkNode, "dive", 540);
+      if (typeof triggerGkSaveWinFx === "function") {
+        triggerGkSaveWinFx(pitch, curGkNode, gkPick.move ? gkMoveName : "Defesa");
+      }
+      if (typeof triggerNodeAnim === "function") triggerNodeAnim(curGkNode, "dive", 460);
       if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "save", curGkNode.x, curGkNode.y);
       if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
-      if (gkPick.move && typeof triggerGkTechniqueFx === "function") triggerGkTechniqueFx(pitch, curGkNode, gkMoveName);
       if (gkPick.move) showNodeBadge(pitch, curGkNode.uid, gkMoveName, "badge-save", 1650, "GK");
       syncLivePitchDOM(st);
 
@@ -2912,7 +2937,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         return false;
       }
 
-      pauseForPitchBeat(st, "", "", 540, ovrDiff, null);
+      pauseForPitchBeat(st, "", "", 620, ovrDiff, null);
       return true;
     };
 
@@ -2920,26 +2945,71 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       state.tournament.shotFlightTimer = null;
       state.tournament.pendingShotFlightFinish = null;
 
-      // Fluxo 100% dinâmico direto no gramado (sem modal pausando o jogo!)
-      if (gkPick.move && !skipModal && state.simSpeed === 1) {
-        showNodeBadge(pitch, curGkNode.uid, gkMoveName, "badge-save", 1650, "GK");
-        if (typeof triggerGkTechniqueFx === "function") triggerGkTechniqueFx(pitch, curGkNode, gkMoveName);
-      }
-      if (typeof triggerNodeAnim === "function") triggerNodeAnim(curGkNode, "dive", 540);
       if (skipModal || forceInstant || state.simSpeed !== 1) {
+        pitch.gkClashActive = null;
         applyShotImpact();
         onShotModalClosed(true);
         syncLivePitchDOM(st);
         handleMinuteEndBoundaries(st, ovrDiff);
         return true;
       }
-      const beatOwned = onShotModalClosed(false);
+
+      // Duelo dramático no campo: bola girando nas luvas do goleiro com raios e aura dos dois!
+      pitch.interceptTweens = [];
+      curGkNode.x = Math.max(4.5, Math.min(95.5, duelX));
+      curGkNode.y = Math.max(9, Math.min(91, duelY));
+      curGkNode._facingLeft = curAttIsUser ? !Boolean(pitch.sidesSwapped) : Boolean(pitch.sidesSwapped);
+      const clashMs = activeIsHissatsu || gkPick.move ? 1350 : 680;
+      pitch.ballMode = "GK_CLASH";
+      pitch.ballFlight = null;
+      pitch.gkClashActive = {
+        gkUid: curGkNode.uid,
+        x: curGkNode.x,
+        y: curGkNode.y,
+        attIsUser: curAttIsUser,
+        elem: activeShooter?.player?.element || "Fogo"
+      };
+      if (gkPick.move) {
+        showNodeBadge(pitch, curGkNode.uid, gkMoveName, "badge-save", clashMs + 700, "GK");
+      }
+      if (typeof triggerGkClashFx === "function") {
+        triggerGkClashFx(pitch, curGkNode, gkPick.move ? gkMoveName : "Defesa", activeShooter?.player?.element || "Fogo", clashMs);
+      }
+      if (typeof triggerNodeAnim === "function") {
+        triggerNodeAnim(curGkNode, "clash", clashMs);
+      }
+      if (typeof triggerPitchCameraFx === "function") {
+        triggerPitchCameraFx(pitch, "clash-rumble", clashMs);
+      }
+      if (typeof playSfx === "function") {
+        playSfx("hissatsu", { elem: curGkNode?.player?.element });
+      }
+      pitch.ticker = `${st.minute}' ⚡ ${curGkNode.player.name} (${gkMoveName}) tenta segurar 【${activeShotLabel}】!`;
       syncLivePitchDOM(st);
-      if (!beatOwned) {
-        if (!handleMinuteEndBoundaries(st, ovrDiff) && st.running && !st.finished) {
+      if (!state.tournament.pitchRafId) startPitchRafLoop(st);
+
+      let clashDone = false;
+      const finishGkClash = (skipDelay = false) => {
+        if (clashDone) return;
+        clashDone = true;
+        state.tournament.pendingShotFlightFinish = null;
+        if (state.tournament.shotFlightTimer) {
+          clearTimeout(state.tournament.shotFlightTimer);
+          state.tournament.shotFlightTimer = null;
+        }
+        pitch.gkClashActive = null;
+        if (st.finished) return;
+        const beatOwned = onShotModalClosed(Boolean(skipDelay || state.simSpeed !== 1));
+        syncLivePitchDOM(st);
+        if (!beatOwned && !handleMinuteEndBoundaries(st, ovrDiff) && st.running && !st.finished) {
           startMatchInterval();
         }
-      }
+      };
+
+      state.tournament.pendingShotFlightFinish = finishGkClash;
+      state.tournament.shotFlightTimer = setTimeout(() => {
+        finishGkClash(false);
+      }, clashMs);
       return true;
     };
 

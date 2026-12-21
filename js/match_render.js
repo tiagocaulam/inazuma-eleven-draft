@@ -2789,9 +2789,9 @@ function spawnPitchVfx(pitch, kind, x, y, opts = null) {
   el.className = `pitch-vfx-pop ${vfxCls} is-firing`;
 }
 
-function triggerPitchCameraFx(pitch, kind) {
+function triggerPitchCameraFx(pitch, kind, customDur = null) {
   if (!pitch || (typeof state !== "undefined" && state.simSpeed === 4)) return;
-  const dur = kind === "shake-goal" ? 340 : kind === "zoom-punch" ? 440 : 210;
+  const dur = customDur || (kind === "shake-goal" ? 340 : kind === "zoom-punch" ? 440 : kind === "clash-rumble" ? 1250 : 210);
   const now = performance.now();
   if (pitch.camFx && pitch.camFx.kind === "shake-goal" && now - pitch.camFx.start < pitch.camFx.duration) return;
   pitch.camFx = { kind, start: now, duration: dur };
@@ -2838,13 +2838,27 @@ function showMatchSubBoard(pitch, side, inPlayer, outPlayer, minute, teamLabel) 
   }, durMs);
 }
 
-function resolveGkTechVisual(moveName, element = "Montanha") {
+function resolveElemPalette(element = "Montanha", moveName = "") {
   const name = String(moveName || "").toLowerCase();
   const elem = String(element || "Montanha")
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
+  if (/(sombri|dimensional|treva|negra|shadow|dark|demônio|demonio)/i.test(name)) {
+    return { primary: "#c084fc", secondary: "#4f46e5", core: "#f3e8ff", elem };
+  }
+  if (/(fantasma|deus|justiça|justica|majin|solar|ouro|dourad)/i.test(name)) {
+    return { primary: "#fde047", secondary: "#f59e0b", core: "#fffbeb", elem };
+  }
+  if (elem === "fogo") return { primary: "#fb923c", secondary: "#ef4444", core: "#fef08a", elem };
+  if (elem === "vento") return { primary: "#38bdf8", secondary: "#0284c7", core: "#e0f2fe", elem };
+  if (elem === "floresta") return { primary: "#4ade80", secondary: "#a855f7", core: "#dcfce7", elem };
+  return { primary: "#fde047", secondary: "#f59e0b", core: "#fffbeb", elem };
+}
+
+function resolveGkTechVisual(moveName, element = "Montanha") {
+  const name = String(moveName || "").toLowerCase();
   let style = "AURA";
   if (/(mão|mao|punho|garra|palma|hand|fist|knuckle|majin|demônio|demonio|fantasma|deus|justiça|justica|dimensional)/i.test(name)) {
     style = "HAND";
@@ -2853,89 +2867,130 @@ function resolveGkTechVisual(moveName, element = "Montanha") {
   } else if (/(muralha|escudo|barreira|parede|torre|\brede\b|gaiola|coliseu|defesa|wall|shield|guard|iron|ferro|montanha|rocha)/i.test(name)) {
     style = "SHIELD";
   }
-
-  let primary = "#fde047";
-  let secondary = "#f59e0b";
-  let core = "#fffbeb";
-  if (elem === "fogo") {
-    primary = "#fb923c";
-    secondary = "#ef4444";
-    core = "#fef08a";
-  } else if (elem === "vento") {
-    primary = "#38bdf8";
-    secondary = "#0284c7";
-    core = "#e0f2fe";
-  } else if (elem === "floresta") {
-    primary = "#4ade80";
-    secondary = "#a855f7";
-    core = "#dcfce7";
-  }
-
-  if (style === "HAND") {
-    if (/(fantasma|deus|justiça|justica|majin|solar|ouro|dourad)/i.test(name)) {
-      primary = "#fde047";
-      secondary = "#f59e0b";
-      core = "#fffbeb";
-    } else if (/(sombri|dimensional|treva|demônio|demonio|negra|shadow|dark)/i.test(name)) {
-      primary = "#c084fc";
-      secondary = "#4f46e5";
-      core = "#f3e8ff";
-    }
-  }
-
-  return { style, primary, secondary, core, elem };
+  const pal = resolveElemPalette(element, moveName);
+  return { style, primary: pal.primary, secondary: pal.secondary, core: pal.core, elem: pal.elem };
 }
 
 function buildGkTechFxSVG(fx) {
   const p = fx.primary || "#fde047";
   const s = fx.secondary || "#f59e0b";
   const c = fx.core || "#fffbeb";
-  if (fx.style === "HAND") {
-    return `<svg viewBox="0 0 88 88" class="gk-tech-svg fx-hand" aria-hidden="true">
-      <circle cx="44" cy="44" r="34" fill="${s}" opacity="0.24"/>
-      <circle cx="44" cy="44" r="24" fill="none" stroke="${p}" stroke-width="3" stroke-dasharray="10 6" opacity="0.88"/>
-      <path d="M27 52 L25 32 Q25 26 29 26 Q33 26 33 32 L34 40 L34 22 Q34 16 39 16 Q43 16 43 22 L43 38 L45 19 Q45 13 50 13 Q54 13 54 19 L53 39 L56 24 Q56 18 61 19 Q65 20 64 26 L61 48 Q64 46 68 43 Q72 40 74 44 Q76 48 70 55 L58 68 Q50 75 40 74 Q30 72 27 60 Z" fill="${p}" stroke="${c}" stroke-width="2.4" stroke-linejoin="round" opacity="0.92"/>
-      <ellipse cx="46" cy="54" rx="11" ry="9" fill="${c}" opacity="0.72"/>
-      <path d="M16 44 L23 44 M65 44 L72 44 M44 4 L44 11 M44 77 L44 84" stroke="${c}" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/>
+  const sc = fx.shotColor || "#f97316";
+  const phase = fx.phase || "SAVE_WIN";
+
+  if (phase === "CLASH") {
+    return `<svg viewBox="0 0 120 120" class="gk-tech-svg fx-clash" aria-hidden="true">
+      <circle cx="60" cy="60" r="46" fill="${s}" opacity="0.20"/>
+      <circle class="clash-ring-outer" cx="60" cy="60" r="42" fill="none" stroke="${p}" stroke-width="2.6" stroke-dasharray="14 8" opacity="0.9"/>
+      <circle class="clash-ring-inner" cx="60" cy="60" r="28" fill="none" stroke="${c}" stroke-width="2.2" stroke-dasharray="9 6" opacity="0.95"/>
+      <path d="M10 38 L29 46 L23 54 L46 58" fill="none" stroke="${p}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M14 84 L32 72 L28 65 L49 62" fill="none" stroke="${p}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M36 10 L46 30 L39 36 L54 48" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M110 34 L88 45 L95 53 L72 58" fill="none" stroke="${sc}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M108 86 L86 73 L91 65 L71 62" fill="none" stroke="${sc}" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M84 12 L74 32 L80 38 L66 49" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle class="clash-core-pulse" cx="60" cy="60" r="14" fill="${c}" opacity="0.88"/>
+      <circle cx="60" cy="60" r="21" fill="none" stroke="${sc}" stroke-width="2" opacity="0.78"/>
     </svg>`;
   }
-  if (fx.style === "SHIELD") {
-    return `<svg viewBox="0 0 88 88" class="gk-tech-svg fx-shield" aria-hidden="true">
-      <polygon points="44,8 74,24 74,64 44,80 14,64 14,24" fill="${s}" opacity="0.28" stroke="${p}" stroke-width="3.2"/>
-      <polygon points="44,18 65,29 65,59 44,70 23,59 23,29" fill="none" stroke="${c}" stroke-width="2.2" opacity="0.9"/>
-      <line x1="23" y1="44" x2="65" y2="44" stroke="${p}" stroke-width="2" opacity="0.75"/>
-      <line x1="44" y1="18" x2="44" y2="70" stroke="${p}" stroke-width="2" opacity="0.75"/>
+
+  if (phase === "SHATTER") {
+    return `<svg viewBox="0 0 120 120" class="gk-tech-svg fx-shatter" aria-hidden="true">
+      <circle cx="60" cy="60" r="18" fill="#ffffff" opacity="0.95"/>
+      <circle cx="60" cy="60" r="34" fill="${s}" opacity="0.34"/>
+      <polygon points="58,8 66,30 52,26" fill="${p}" stroke="${c}" stroke-width="1.2"/>
+      <polygon points="102,28 84,48 79,36" fill="${p}" stroke="${c}" stroke-width="1.2"/>
+      <polygon points="108,76 82,70 90,60" fill="${p}" stroke="${c}" stroke-width="1.2"/>
+      <polygon points="62,112 56,88 70,92" fill="${p}" stroke="${c}" stroke-width="1.2"/>
+      <polygon points="18,90 36,72 42,84" fill="${p}" stroke="${c}" stroke-width="1.2"/>
+      <polygon points="14,38 40,46 31,56" fill="${p}" stroke="${c}" stroke-width="1.2"/>
+      <path d="M60 60 L14 14 M60 60 L108 16 M60 60 L108 106 M60 60 L12 104" stroke="${c}" stroke-width="3.2" stroke-linecap="round"/>
     </svg>`;
   }
-  if (fx.style === "VORTEX") {
-    return `<svg viewBox="0 0 88 88" class="gk-tech-svg fx-vortex" aria-hidden="true">
-      <circle cx="44" cy="44" r="34" fill="none" stroke="${s}" stroke-width="4" stroke-dasharray="28 14" opacity="0.82"/>
-      <circle cx="44" cy="44" r="24" fill="none" stroke="${p}" stroke-width="3.6" stroke-dasharray="20 12" opacity="0.92"/>
-      <circle cx="44" cy="44" r="14" fill="none" stroke="${c}" stroke-width="2.8" stroke-dasharray="12 8" opacity="0.95"/>
-      <circle cx="44" cy="44" r="7" fill="${c}" opacity="0.7"/>
-    </svg>`;
-  }
-  return `<svg viewBox="0 0 88 88" class="gk-tech-svg fx-aura" aria-hidden="true">
-    <circle cx="44" cy="44" r="36" fill="${s}" opacity="0.24"/>
-    <path d="M44 6 L51 28 L72 18 L59 38 L82 44 L59 50 L72 70 L51 60 L44 82 L37 60 L16 70 L29 50 L6 44 L29 38 L16 18 L37 28 Z" fill="${p}" stroke="${c}" stroke-width="2" stroke-linejoin="round" opacity="0.86"/>
-    <circle cx="44" cy="44" r="15" fill="${c}" opacity="0.58"/>
+
+  return `<svg viewBox="0 0 120 120" class="gk-tech-svg fx-save-win" aria-hidden="true">
+    <circle cx="60" cy="60" r="44" fill="${s}" opacity="0.22"/>
+    <circle cx="60" cy="60" r="36" fill="none" stroke="${p}" stroke-width="4.2" opacity="0.95"/>
+    <circle cx="60" cy="60" r="24" fill="none" stroke="${c}" stroke-width="2.4" opacity="0.88"/>
+    <path d="M60 6 L64 26 M60 114 L56 94 M6 60 L26 56 M114 60 L94 64 M22 22 L37 35 M98 22 L83 35 M22 98 L37 85 M98 98 L83 85" stroke="${p}" stroke-width="3.0" stroke-linecap="round"/>
+    <circle cx="60" cy="60" r="14" fill="${c}" opacity="0.58"/>
   </svg>`;
+}
+
+function triggerGkClashFx(pitch, gkNode, moveName, shotElem = "Fogo", durationMs = 1350) {
+  if (!pitch || !gkNode || (typeof state !== "undefined" && state.simSpeed === 4)) return;
+  const gkPal = resolveElemPalette(gkNode.player?.element, moveName);
+  const shotPal = resolveElemPalette(shotElem, "");
+  pitch.gkTechFx = {
+    x: gkNode.x,
+    y: gkNode.y,
+    facingLeft: Boolean(gkNode._facingLeft),
+    phase: "CLASH",
+    style: resolveGkTechVisual(moveName, gkNode.player?.element).style,
+    primary: gkPal.primary,
+    secondary: gkPal.secondary,
+    core: gkPal.core,
+    shotColor: shotPal.primary,
+    key: `CLASH|${gkPal.primary}|${shotPal.primary}`,
+    start: performance.now(),
+    duration: durationMs
+  };
+}
+
+function triggerGkBreakFx(pitch, gkNode, moveName) {
+  if (!pitch || !gkNode || (typeof state !== "undefined" && state.simSpeed === 4)) return;
+  const gkPal = resolveElemPalette(gkNode.player?.element, moveName);
+  pitch.gkTechFx = {
+    x: gkNode.x,
+    y: gkNode.y,
+    facingLeft: Boolean(gkNode._facingLeft),
+    phase: "SHATTER",
+    style: "SHATTER",
+    primary: gkPal.primary,
+    secondary: gkPal.secondary,
+    core: gkPal.core,
+    shotColor: "#ffffff",
+    key: `SHATTER|${gkPal.primary}`,
+    start: performance.now(),
+    duration: 540
+  };
+}
+
+function triggerGkSaveWinFx(pitch, gkNode, moveName) {
+  if (!pitch || !gkNode || (typeof state !== "undefined" && state.simSpeed === 4)) return;
+  const gkPal = resolveElemPalette(gkNode.player?.element, moveName);
+  pitch.gkTechFx = {
+    x: gkNode.x,
+    y: gkNode.y,
+    facingLeft: Boolean(gkNode._facingLeft),
+    phase: "SAVE_WIN",
+    style: "SAVE_WIN",
+    primary: gkPal.primary,
+    secondary: gkPal.secondary,
+    core: gkPal.core,
+    shotColor: gkPal.core,
+    key: `SAVE_WIN|${gkPal.primary}`,
+    start: performance.now(),
+    duration: 580
+  };
 }
 
 function triggerGkTechniqueFx(pitch, node, moveName, opts = {}) {
   if (!pitch || !node || !moveName || (typeof state !== "undefined" && state.simSpeed === 4)) return;
-  const vis = resolveGkTechVisual(moveName, node.player?.element);
+  const gkPal = resolveElemPalette(node.player?.element, moveName);
   pitch.gkTechFx = {
     x: node.x,
     y: node.y,
     facingLeft: Boolean(node._facingLeft),
-    style: vis.style,
-    primary: vis.primary,
-    secondary: vis.secondary,
-    core: vis.core,
-    key: `${vis.style}|${vis.primary}|${vis.secondary}`,
+    phase: "SAVE_WIN",
+    style: "SAVE_WIN",
+    primary: gkPal.primary,
+    secondary: gkPal.secondary,
+    core: gkPal.core,
+    shotColor: gkPal.core,
+    key: `SAVE_WIN|${gkPal.primary}`,
     start: performance.now(),
-    duration: opts.duration || (typeof state !== "undefined" && state.simSpeed === 2 ? 380 : 820)
+    duration: opts.duration || (typeof state !== "undefined" && state.simSpeed === 2 ? 380 : 620)
   };
 }
 
@@ -3314,7 +3369,9 @@ function renderPitchDOMFrame(pitch, st, now) {
       const activeAnim = node._animState && now < (node._animUntil || 0) ? node._animState : "";
       if (!activeAnim && node._animState) node._animState = "";
       const pose =
+        activeAnim === "knockdown" ? "knockdown" :
         activeAnim === "celebrate" ? "celebrate" :
+        activeAnim === "clash" ? "clash" :
         activeAnim === "flip" ? "flip" :
         activeAnim === "dive" ? "dive" :
         activeAnim === "tackle" ? "tackle" :
@@ -3334,6 +3391,8 @@ function renderPitchDOMFrame(pitch, st, now) {
         el.classList.toggle("chibi-pose-flip", pose === "flip");
         el.classList.toggle("chibi-pose-tackle", pose === "tackle");
         el.classList.toggle("chibi-pose-dive", pose === "dive");
+        el.classList.toggle("chibi-pose-clash", pose === "clash");
+        el.classList.toggle("chibi-pose-knockdown", pose === "knockdown");
         el.classList.toggle("chibi-pose-stagger", pose === "stagger");
         el.classList.toggle("chibi-pose-celebrate", pose === "celebrate");
         node._lastPose = pose;
@@ -3454,9 +3513,18 @@ function renderPitchDOMFrame(pitch, st, now) {
     const gfx = pitch.gkTechFx;
     if (gfx && now - gfx.start < gfx.duration) {
       const t = Math.max(0, Math.min(1, (now - gfx.start) / gfx.duration));
-      const scale = 0.48 + Math.sin(Math.min(1, t * 1.45) * Math.PI * 0.5) * 0.72;
-      const opacity = t < 0.16 ? t / 0.16 : t > 0.72 ? Math.max(0, (1 - t) / 0.28) : 1;
-      const fxKey = gfx.key || `${gfx.style}|${gfx.primary}`;
+      const phase = gfx.phase || "SAVE_WIN";
+      const scale =
+        phase === "CLASH"
+          ? 0.92 + Math.sin(now * 0.028) * 0.12
+          : phase === "SHATTER"
+          ? 0.65 + t * 0.85
+          : 0.56 + Math.sin(Math.min(1, t * 1.45) * Math.PI * 0.5) * 0.68;
+      const opacity =
+        phase === "CLASH"
+          ? t < 0.08 ? t / 0.08 : 0.95
+          : t < 0.14 ? t / 0.14 : t > 0.68 ? Math.max(0, (1 - t) / 0.32) : 1;
+      const fxKey = gfx.key || `${phase}|${gfx.primary}`;
       if (gkFxEl.dataset.fxKey !== fxKey) {
         gkFxEl.dataset.fxKey = fxKey;
         gkFxEl.innerHTML = buildGkTechFxSVG(gfx);
@@ -3465,10 +3533,13 @@ function renderPitchDOMFrame(pitch, st, now) {
       gkFxEl.style.top = `${mapPitchY(pitch, gfx.y).toFixed(1)}%`;
       gkFxEl.style.opacity = opacity.toFixed(2);
       gkFxEl.style.transform = `translate(-50%, -62%) translateZ(14px) rotateX(-22deg) scaleX(${gfx.facingLeft ? -1 : 1}) scale(${scale.toFixed(2)})`;
+      gkFxEl.classList.toggle("fx-phase-clash", phase === "CLASH");
+      gkFxEl.classList.toggle("fx-phase-shatter", phase === "SHATTER");
+      gkFxEl.classList.toggle("fx-phase-save-win", phase === "SAVE_WIN");
       gkFxEl.classList.add("is-active");
     } else {
       pitch.gkTechFx = null;
-      gkFxEl.classList.remove("is-active");
+      gkFxEl.classList.remove("is-active", "fx-phase-clash", "fx-phase-shatter", "fx-phase-save-win");
       gkFxEl.style.opacity = "0";
     }
   }
@@ -3591,6 +3662,13 @@ function renderPitchDOMFrame(pitch, st, now) {
       ballLocalTransform = "";
       ballSvgSpinDeg = null;
     }
+  } else if (pitch.gkClashActive) {
+    const gc = pitch.gkClashActive;
+    const clashDir = gc.attIsUser ? -1 : 1;
+    pitch.ballX = gc.x + clashDir * 1.55 + Math.sin(now * 0.08) * 0.35;
+    pitch.ballY = gc.y + Math.cos(now * 0.095) * 0.35;
+    pitch.ballZ = 0.25;
+    ballLocalTransform = "scale(1.14)";
   } else if (pitch.holdBallPos && !pitch.carrierUid) {
     pitch.ballX = pitch.holdBallPos.x;
     pitch.ballY = pitch.holdBallPos.y;
@@ -3628,9 +3706,10 @@ function renderPitchDOMFrame(pitch, st, now) {
     ballEl.style.transform = `translate(-50%, -50%) translateZ(${ballZPx.toFixed(1)}px) rotateX(-22deg)${ballLocalTransform ? " " + ballLocalTransform : ""}`;
     ballEl.style.zIndex = String(Math.max(26, 22 + Math.round(visBallY) + (isShotBall ? 45 : ballZVis > 0.3 ? 38 : 6)));
 
-    const specialShotFlame = Boolean(betaOn && isShotBall && pitch.ballFlight?.isSpecial);
-    const animeSpinActive = false;
+    const clashActive = Boolean(pitch.gkClashActive);
+    const specialShotFlame = Boolean((betaOn && isShotBall && pitch.ballFlight?.isSpecial) || clashActive);
     ballEl.classList.toggle("is-elem-flame", specialShotFlame);
+    ballEl.classList.toggle("is-clash-spin", clashActive);
     ballEl.classList.toggle("is-anime-spin", false);
     ballEl.classList.toggle("is-spin-ccw", false);
     const prevBX = Number.isFinite(pitch._prevBallVisX) ? pitch._prevBallVisX : visBallX;
@@ -3641,13 +3720,15 @@ function renderPitchDOMFrame(pitch, st, now) {
     pitch._prevBallVisX = visBallX;
     pitch._prevBallVisY = visBallY;
     const spinRate = isShotBall ? 48 : (pitch.ballMode === "PASS_FLIGHT" ? 36 : 28);
-    pitch._ballSpinDeg = ((pitch._ballSpinDeg || 0) + stepDist * (dmx >= 0 ? spinRate : -spinRate)) % 360;
+    pitch._ballSpinDeg = clashActive
+      ? ((pitch._ballSpinDeg || 0) + 28) % 360
+      : ((pitch._ballSpinDeg || 0) + stepDist * (dmx >= 0 ? spinRate : -spinRate)) % 360;
     const ballSvgEl = typeof ballEl.querySelector === "function" ? ballEl.querySelector(".pitch-ball-svg") : null;
     if (ballSvgEl) {
       ballSvgEl.style.transform = `rotate(${pitch._ballSpinDeg.toFixed(1)}deg)`;
     }
     const elemSlug = specialShotFlame
-      ? String(pitch.ballFlight?.elem || "Fogo")
+      ? String((clashActive ? pitch.gkClashActive?.elem : pitch.ballFlight?.elem) || "Fogo")
           .toLowerCase()
           .normalize("NFD")
           .replace(/[\u0300-\u036f]/g, "")
@@ -3937,6 +4018,10 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
         const remain = 1 - elapsed / cf.duration;
         if (cf.kind === "zoom-punch") {
           targetZoom = 1.0 + 0.04 * Math.sin((elapsed / cf.duration) * Math.PI);
+        } else if (cf.kind === "clash-rumble") {
+          targetZoom = 1.052;
+          shakeX = Math.sin(elapsed * 0.14) * 1.2;
+          shakeY = Math.cos(elapsed * 0.17) * 0.9;
         } else if (cf.kind === "shake-goal") {
           targetZoom = 1.035;
           shakeX = Math.sin(elapsed * 0.095) * 3.0 * remain;
