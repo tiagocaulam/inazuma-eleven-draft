@@ -4579,12 +4579,28 @@ function stepContinuousPhysics(st, pitch, dt) {
     carrier.carryTime += dt;
     carrier.decisionTimer -= dt;
 
-    const weave = Math.sin(pitch.simTime * 8.5) * 0.42;
+    const cVx = carrier.vx || 0;
+    const cVy = carrier.vy || 0;
+    const cSpd = Math.hypot(cVx, cVy);
     const faceDir = typeof carrier._facingLeft === "boolean"
       ? (pitch.sidesSwapped ? (carrier._facingLeft ? 1 : -1) : (carrier._facingLeft ? -1 : 1))
       : (attIsUser ? 1 : -1);
-    const footX = carrier.x + faceDir * 2.55;
-    const footY = carrier.y + 1.35 + weave;
+    const dirX = cSpd > 0.65 ? cVx / cSpd : faceDir;
+    const dirY = cSpd > 0.65 ? cVy / cSpd : 0;
+
+    let reach = 0.85;
+    let latWeave = 0;
+    if (cSpd > 0.65 && carrier.role !== "GK") {
+      const strideFreq = 3.2 + Math.min(2.6, cSpd * 0.18);
+      const phase = (pitch.simTime * strideFreq) % 1;
+      // Toque seco no pé (phase ~0) empurrando a bola levemente à frente e retomando o contato na passada
+      const tapArc = Math.sin(Math.pow(phase, 0.58) * Math.PI);
+      const tapForward = Math.min(1.45, 0.55 + cSpd * 0.065);
+      reach = 0.72 + tapArc * tapForward;
+      latWeave = Math.sin(pitch.simTime * 5.8) * 0.16;
+    }
+    const footX = carrier.x + dirX * reach;
+    const footY = carrier.y + 0.35 + dirY * (reach * 0.82) + latWeave;
     // Domínio suave sem teleporte: puxa a bola naturalmente do ponto de contato até o pé de condução
     if (!pitch.ballFlight) {
       const betaSoft = true;
