@@ -1126,6 +1126,7 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
     pitch.ballZ = 0;
     pitch.ballVz = 0;
     triggerStealShockwave(pitch, marker.x, marker.y, marker.uid, carrier.uid);
+    if (typeof triggerNodeAnim === "function") triggerNodeAnim(marker, "tackle", 440);
     showNodeBadge(pitch, carrier.uid, "Perdeu a bola", "badge-lost", 1500);
     showNodeBadge(pitch, marker.uid, dfPick.move ? `Roubou • ${dfMove}` : "Roubou (Sem técnica)", "badge-steal", 1500, dfPick.move ? "DF" : null);
     if (!attIsUser) {
@@ -1265,6 +1266,7 @@ function resolveGkRushClash(st, pitch, carrier, oppGk, attSupport, defSupport, o
   }
 
   triggerStealShockwave(pitch, oppGk.x, oppGk.y, oppGk.uid, carrier.uid);
+  if (typeof triggerNodeAnim === "function") triggerNodeAnim(oppGk, "dive", 480);
   showNodeBadge(pitch, oppGk.uid, handGrabSure ? "Pegou com as mãos!" : "Saída Corajosa!", "badge-save", 1600, "GK");
   showNodeBadge(pitch, carrier.uid, "Abafado!", "badge-lost", 1500);
   if (oppGk.side === "user") {
@@ -1794,6 +1796,7 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
     ? "POR CIMA"
     : "PASSE";
 
+  if (carrier && typeof triggerNodeAnim === "function") triggerNodeAnim(carrier, "kick", 280);
   showPitchBadge(pitch, leadX, leadY, badgeTxt, "badge-pass", 750, isGkOutlet ? "GK" : "BALL");
   pitch.ticker = isKickoffPass
     ? `${st.minute}' Saída de Bola: ${carrier.player.name} ➔ ${receiver.player.name}`
@@ -2200,6 +2203,9 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       isSpecial: Boolean(activeIsHissatsu),
       elem: activeShooter?.player?.element || "Fogo"
     });
+    if (typeof triggerNodeAnim === "function") {
+      triggerNodeAnim(activeShooter, activeIsHissatsu ? "flip" : "kick", activeIsHissatsu ? 560 : 420);
+    }
     startNodeInterceptTween(pitch, curGkNode, duelX, duelY, Math.round(flightMs * 0.88), instantMode);
     if (!weakenedByBlocker) {
       showPitchBadge(pitch, fromX, fromY, activeShotLabel, specialContext?.isChain ? "badge-goal" : "badge-shot", instantMode ? 600 : 1750, "SH");
@@ -2372,6 +2378,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
           pitch.passTrail = null;
           recomputePitchTargets(pitch);
           triggerSaveImplosion(pitch, duelX, duelY);
+          if (typeof triggerNodeAnim === "function") triggerNodeAnim(curGkNode, "dive", 540);
           showPitchBadge(pitch, curGkNode.x, curGkNode.y, gkMoveName, "badge-steal", 900, "GK");
           showNodeBadge(pitch, curGkNode.uid, `Defendeu • ${gkMoveName}`, "badge-steal", 900, "GK");
         }
@@ -2510,6 +2517,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       recomputePitchTargets(pitch);
 
       triggerSaveImplosion(pitch, curGkNode.x, curGkNode.y);
+      if (typeof triggerNodeAnim === "function") triggerNodeAnim(curGkNode, "dive", 540);
       showPitchBadge(pitch, curGkNode.x, curGkNode.y, `DEFESA! • ${gkMoveName}`, "badge-steal", 1100, "GK");
       showNodeBadge(pitch, curGkNode.uid, `Defendeu • ${gkMoveName}`, "badge-steal", 1200, "GK");
       syncLivePitchDOM(st);
@@ -3064,6 +3072,9 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
     isSpecial: Boolean(shotInfo.isHissatsu),
     elem: shooterNode.player?.element || "Fogo"
   });
+  if (typeof triggerNodeAnim === "function") {
+    triggerNodeAnim(shooterNode, shotInfo.isHissatsu ? "flip" : "kick", shotInfo.isHissatsu ? 560 : 420);
+  }
   startNodeInterceptTween(pitch, blockerNode, duelX, duelY, Math.round(blockFlightMs * 0.88), state.simSpeed !== 1);
   showPitchBadge(pitch, shotOriginX, shotOriginY, shotInfo.label, "badge-shot", state.simSpeed === 1 ? 1600 : 600, "SH");
   pitch.ticker = `${st.minute}' CHUTE! ${shooterNode.player.name} (${shotInfo.label}) enfrenta bloqueio de ${blockerNode.player.name}!`;
@@ -3090,6 +3101,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         triggerSaveImplosion(pitch, duelX, duelY);
         triggerStealShockwave(pitch, blockerNode.x, blockerNode.y, blockerNode.uid, shooterNode?.uid || null, "INTERCEPT");
       }
+      if (typeof triggerNodeAnim === "function") triggerNodeAnim(blockerNode, "tackle", 460);
       showPitchBadge(pitch, blockerNode.x, blockerNode.y, blockMoveName, "badge-steal", 1000, "DF");
 
       if (!origAttIsUser) {
@@ -5108,6 +5120,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           pitch.ballVz = 0;
           oppGk.carryTime = 0.08;
           oppGk.decisionTimer = 0.45;
+          if (typeof triggerNodeAnim === "function") triggerNodeAnim(oppGk, "dive", 460);
           showNodeBadge(pitch, oppGk.uid, "Saída pelo Alto!", "badge-save", 1450, "GK");
           if (!attIsUser) {
             pitch.stats.userSaves++;
@@ -5231,6 +5244,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           }
 
           triggerStealShockwave(pitch, interceptor.x, interceptor.y, interceptor.uid, ps.passerNode?.uid || null, "INTERCEPT");
+          if (typeof triggerNodeAnim === "function") triggerNodeAnim(interceptor, "tackle", 400);
           if (ps.passerNode) showNodeBadge(pitch, ps.passerNode.uid, "Interceptado", "badge-lost", 1450);
           showNodeBadge(pitch, interceptor.uid, "Interceptou", "badge-steal", 1450, "BALL");
           if (!attIsUser) {
@@ -5308,6 +5322,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           airDef.carryTime = 0;
           airDef.decisionTimer = 0.25;
           triggerStealShockwave(pitch, airDef.x, airDef.y, airDef.uid, receiver?.uid || null, "INTERCEPT");
+          if (typeof triggerNodeAnim === "function") triggerNodeAnim(airDef, "tackle", 400);
           showNodeBadge(pitch, airDef.uid, "Interceptação!", "badge-steal", 1300, "DF");
           if (!attIsUser) {
             pitch.stats.userSteals++;

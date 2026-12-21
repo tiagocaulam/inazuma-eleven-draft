@@ -85,34 +85,67 @@ function resolvePlayerChibiProfile(player, role, side, oppTeam) {
 
 function buildChibiBodySVG(profile) {
   const { kit, skin, isGk } = profile;
-  const handColor = isGk ? "#facc15" : skin;
-  const handR = isGk ? "2.6" : "1.8";
-  return `<svg class="pitch-chibi-svg" viewBox="0 0 32 30" aria-hidden="true">
-    <g class="chibi-leg-l">
-      <rect x="10.2" y="16.5" width="4.4" height="5.2" rx="1.4" fill="${skin}" stroke="#0f172a" stroke-width="1.2"/>
-      <rect x="10.1" y="20.4" width="4.6" height="4.4" rx="1.2" fill="${kit.sock}" stroke="#0f172a" stroke-width="1.2"/>
-      <ellipse cx="13.2" cy="25.8" rx="3.1" ry="1.9" fill="${kit.boot}" stroke="#0f172a" stroke-width="1.2"/>
-    </g>
-    <g class="chibi-leg-r">
-      <rect x="17.4" y="16.5" width="4.4" height="5.2" rx="1.4" fill="${skin}" stroke="#0f172a" stroke-width="1.2"/>
-      <rect x="17.3" y="20.4" width="4.6" height="4.4" rx="1.2" fill="${kit.sock}" stroke="#0f172a" stroke-width="1.2"/>
-      <ellipse cx="20.4" cy="25.8" rx="3.1" ry="1.9" fill="${kit.boot}" stroke="#0f172a" stroke-width="1.2"/>
-    </g>
-    <path d="M9.4 13.2 H22.6 L23.5 18.8 H16.8 L16 16.4 L15.2 18.8 H8.5 Z" fill="${kit.short}" stroke="#0f172a" stroke-width="1.3" stroke-linejoin="round"/>
-    <path d="M9.8 2.2 H22.2 L23.2 13.8 H8.8 Z" fill="${kit.main}" stroke="#0f172a" stroke-width="1.35" stroke-linejoin="round"/>
-    <rect x="14.2" y="2.6" width="3.6" height="10.8" fill="${kit.accent}" opacity="0.95"/>
-    <path d="M12.2 2.2 Q16 5.1 19.8 2.2" fill="none" stroke="${kit.accent}" stroke-width="1.6" stroke-linecap="round"/>
-    <g class="chibi-arm-l">
-      <path d="M9.8 3.2 L6.0 7.6 L8.6 9.8 L10.6 6.8 Z" fill="${kit.main}" stroke="#0f172a" stroke-width="1.2" stroke-linejoin="round"/>
-      <line x1="7.2" y1="8.9" x2="5.6" y2="12.2" stroke="${skin}" stroke-width="3.2" stroke-linecap="round"/>
-      <circle cx="5.4" cy="12.8" r="${handR}" fill="${handColor}" stroke="#0f172a" stroke-width="1.1"/>
-    </g>
-    <g class="chibi-arm-r">
-      <path d="M22.2 3.2 L26.0 7.6 L23.4 9.8 L21.4 6.8 Z" fill="${kit.main}" stroke="#0f172a" stroke-width="1.2" stroke-linejoin="round"/>
-      <line x1="24.8" y1="8.9" x2="26.4" y2="12.2" stroke="${skin}" stroke-width="3.2" stroke-linecap="round"/>
-      <circle cx="26.6" cy="12.8" r="${handR}" fill="${handColor}" stroke="#0f172a" stroke-width="1.1"/>
-    </g>
-  </svg>`;
+  const o = "#0f172a";
+  const m = kit.main;
+  const a = kit.accent;
+  const sh = kit.short;
+  const so = kit.sock;
+  const b = kit.boot;
+  const sk = skin;
+  const hand = isGk ? "#facc15" : skin;
+  const dust = "#e2e8f0";
+  const torso = `<rect x="4" y="0" width="8" height="6" fill="${o}"/><rect x="5" y="1" width="6" height="4" fill="${m}"/><rect x="7" y="1" width="2" height="4" fill="${a}"/><rect x="6" y="0" width="4" height="1" fill="${a}"/>`;
+  const shorts = `<rect x="4" y="5" width="8" height="3" fill="${o}"/><rect x="5" y="5" width="6" height="2" fill="${sh}"/>`;
+  const idle = `<g class="px-frame px-idle">
+    <rect x="2" y="1" width="2" height="4" fill="${m}"/><rect x="1" y="4" width="2" height="2" fill="${sk}"/><rect x="${isGk ? 0 : 1}" y="${isGk ? 2 : 5}" width="${isGk ? 3 : 2}" height="${isGk ? 3 : 2}" fill="${hand}"/>
+    <rect x="12" y="1" width="2" height="4" fill="${m}"/><rect x="13" y="4" width="2" height="2" fill="${sk}"/><rect x="${isGk ? 13 : 13}" y="${isGk ? 2 : 5}" width="${isGk ? 3 : 2}" height="${isGk ? 3 : 2}" fill="${hand}"/>
+    ${torso}${shorts}
+    <rect x="4" y="8" width="3" height="2" fill="${sk}"/><rect x="4" y="10" width="3" height="2" fill="${so}"/><rect x="4" y="12" width="4" height="2" fill="${b}"/>
+    <rect x="9" y="8" width="3" height="2" fill="${sk}"/><rect x="9" y="10" width="3" height="2" fill="${so}"/><rect x="9" y="12" width="4" height="2" fill="${b}"/>
+  </g>`;
+  const runA = `<g class="px-frame px-run-a">
+    <rect x="1" y="2" width="3" height="2" fill="${m}"/><rect x="0" y="3" width="2" height="2" fill="${hand}"/>
+    <rect x="12" y="0" width="3" height="2" fill="${m}"/><rect x="14" y="0" width="2" height="2" fill="${hand}"/>
+    ${torso}${shorts}
+    <rect x="8" y="8" width="3" height="2" fill="${sk}"/><rect x="9" y="9" width="3" height="2" fill="${so}"/><rect x="10" y="11" width="4" height="2" fill="${b}"/>
+    <rect x="3" y="8" width="3" height="2" fill="${sk}"/><rect x="2" y="9" width="3" height="2" fill="${so}"/><rect x="1" y="10" width="3" height="2" fill="${b}"/>
+  </g>`;
+  const runB = `<g class="px-frame px-run-b">
+    <rect x="2" y="0" width="3" height="2" fill="${m}"/><rect x="1" y="0" width="2" height="2" fill="${hand}"/>
+    <rect x="11" y="2" width="3" height="2" fill="${m}"/><rect x="13" y="3" width="2" height="2" fill="${hand}"/>
+    ${torso}${shorts}
+    <rect x="4" y="8" width="3" height="2" fill="${sk}"/><rect x="4" y="10" width="3" height="2" fill="${so}"/><rect x="5" y="12" width="4" height="2" fill="${b}"/>
+    <rect x="9" y="7" width="3" height="2" fill="${sk}"/><rect x="10" y="8" width="3" height="2" fill="${so}"/><rect x="11" y="9" width="3" height="2" fill="${b}"/>
+  </g>`;
+  const kick = `<g class="px-frame px-kick">
+    <rect x="0" y="1" width="4" height="2" fill="${m}"/><rect x="0" y="2" width="2" height="2" fill="${hand}"/>
+    <rect x="11" y="2" width="3" height="2" fill="${m}"/><rect x="13" y="1" width="2" height="2" fill="${hand}"/>
+    <rect x="3" y="1" width="8" height="6" fill="${o}"/><rect x="4" y="2" width="6" height="4" fill="${m}"/><rect x="6" y="2" width="2" height="4" fill="${a}"/>
+    <rect x="3" y="6" width="8" height="3" fill="${sh}"/>
+    <rect x="3" y="9" width="3" height="3" fill="${so}"/><rect x="2" y="12" width="4" height="2" fill="${b}"/>
+    <rect x="9" y="7" width="3" height="2" fill="${sk}"/><rect x="11" y="6" width="3" height="2" fill="${so}"/><rect x="13" y="5" width="3" height="3" fill="${b}"/>
+  </g>`;
+  const tackle = `<g class="px-frame px-tackle">
+    <rect x="1" y="7" width="6" height="4" fill="${o}"/><rect x="2" y="8" width="4" height="2" fill="${m}"/><rect x="3" y="8" width="2" height="2" fill="${a}"/>
+    <rect x="0" y="9" width="2" height="2" fill="${hand}"/>
+    <rect x="6" y="7" width="4" height="4" fill="${sh}"/>
+    <rect x="10" y="8" width="3" height="2" fill="${so}"/><rect x="12" y="7" width="4" height="3" fill="${b}"/>
+    <rect x="1" y="11" width="2" height="1" fill="${dust}" opacity="0.8"/><rect x="4" y="12" width="2" height="1" fill="${dust}" opacity="0.65"/>
+  </g>`;
+  const dive = `<g class="px-frame px-dive">
+    <rect x="1" y="5" width="4" height="2" fill="${so}"/><rect x="0" y="4" width="3" height="3" fill="${b}"/>
+    <rect x="4" y="4" width="4" height="4" fill="${sh}"/>
+    <rect x="7" y="3" width="5" height="5" fill="${o}"/><rect x="8" y="4" width="3" height="3" fill="${m}"/><rect x="9" y="4" width="1" height="3" fill="${a}"/>
+    <rect x="11" y="2" width="3" height="2" fill="${m}"/><rect x="13" y="1" width="3" height="3" fill="${hand}"/>
+    <rect x="11" y="6" width="3" height="2" fill="${m}"/><rect x="13" y="6" width="3" height="3" fill="${hand}"/>
+  </g>`;
+  return `<svg class="pitch-chibi-svg" viewBox="0 0 16 14" shape-rendering="crispEdges" aria-hidden="true">${idle}${runA}${runB}${kick}${tackle}${dive}</svg>`;
+}
+
+function triggerNodeAnim(node, animName, durationMs = 420) {
+  if (!node) return;
+  node._animState = animName;
+  node._animUntil = performance.now() + durationMs;
 }
 
 function buildClipboardIconSVG(cls = "tactics-clip-svg") {

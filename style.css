@@ -18665,7 +18665,7 @@ body.phase-menu .screen-card,
 
 
 /* ==========================================================================
-   PROTOTIPO CORPO CHIBI ESTILO INAZUMA ELEVEN DS
+   CORPO PIXEL ART 16x14 ESTILO INAZUMA ELEVEN 1 (DS)
    ========================================================================== */
 .pitch-chibi-wrap {
   display: flex;
@@ -18673,7 +18673,7 @@ body.phase-menu .screen-card,
   align-items: center;
   position: relative;
   z-index: 3;
-  transition: transform 0.12s ease;
+  transform-origin: 50% 60%;
 }
 
 .pitch-player-token.has-chibi-body {
@@ -18681,44 +18681,47 @@ body.phase-menu .screen-card,
 }
 
 .pitch-player-token.has-chibi-body.has-ball {
-  transform: translate(-50%, -74%) translateZ(4px) rotateX(-22deg) scale(1.1);
+  transform: translate(-50%, -74%) translateZ(4px) rotateX(-22deg) scale(1.08);
 }
 
 .pitch-player-token.has-chibi-body.is-challenger {
-  transform: translate(-50%, -74%) translateZ(4px) rotateX(-22deg) scale(1.05);
+  transform: translate(-50%, -74%) translateZ(4px) rotateX(-22deg) scale(1.04);
 }
 
 .pitch-player-token.has-chibi-body.is-dashing {
-  transform: translate(-50%, -74%) translateZ(4px) rotateX(-22deg) scale(1.16);
+  transform: translate(-50%, -74%) translateZ(4px) rotateX(-22deg) scale(1.14);
 }
 
 .pitch-player-token.has-chibi-body.is-receiving-dash {
-  transform: translate(-50%, -74%) translateZ(4px) rotateX(-22deg) scale(1.1);
+  transform: translate(-50%, -74%) translateZ(4px) rotateX(-22deg) scale(1.08);
 }
 
 .pitch-player-token.has-chibi-body.is-jumping {
-  transform: translate(-50%, -74%) translateZ(4px) rotateX(-22deg) scale(var(--jump-scale, 1.16)) !important;
+  transform: translate(-50%, -74%) translateZ(var(--jump-z, 18px)) rotateX(-22deg) scale(var(--jump-scale, 1.12)) !important;
 }
 
 .pitch-player-token.has-chibi-body::before {
   top: 76%;
-  width: 24px;
-  height: 10px;
+  width: 22px;
+  height: 9px;
   transform: translate(-50%, -50%) translateZ(-3px) rotateX(22deg) skewX(-18deg);
 }
 
 .pitch-player-token.has-chibi-body .pitch-token-avatar {
-  width: 22px;
-  height: 22px;
-  margin-bottom: -4px;
+  image-rendering: pixelated;
+  width: 20px;
+  height: 20px;
+  margin-bottom: -3px;
   position: relative;
   z-index: 4;
-  border-width: 1.2px;
+  border: 1px solid #0f172a;
+  border-radius: 4px;
 }
 
 .pitch-chibi-svg {
-  width: 24px;
-  height: 20px;
+  image-rendering: pixelated;
+  width: 22px;
+  height: 19px;
   display: block;
   overflow: visible;
   position: relative;
@@ -18731,7 +18734,7 @@ body.phase-menu .screen-card,
 }
 
 .pitch-player-token.build-heavy .pitch-chibi-svg {
-  transform: scale(1.18, 1.06);
+  transform: scale(1.16, 1.04);
   transform-origin: 50% 0%;
 }
 
@@ -18739,107 +18742,119 @@ body.phase-menu .screen-card,
   transform: scaleX(-1);
 }
 
-.chibi-leg-l,
-.chibi-leg-r,
-.chibi-arm-l,
-.chibi-arm-r {
-  transform-box: fill-box;
-  transition: transform 0.08s ease;
+/* Troca de frames pixel art (zero andar parado!) */
+.pitch-chibi-svg .px-frame {
+  display: none;
 }
 
-.chibi-leg-l { transform-origin: 50% 10%; }
-.chibi-leg-r { transform-origin: 50% 10%; }
-.chibi-arm-l { transform-origin: 85% 15%; }
-.chibi-arm-r { transform-origin: 15% 15%; }
-
-.pitch-player-token.is-running .chibi-leg-l {
-  animation: chibiRunLegL 0.34s infinite alternate ease-in-out;
-}
-.pitch-player-token.is-running .chibi-leg-r {
-  animation: chibiRunLegR 0.34s infinite alternate ease-in-out;
-}
-.pitch-player-token.is-running .chibi-arm-l {
-  animation: chibiRunArmL 0.34s infinite alternate ease-in-out;
-}
-.pitch-player-token.is-running .chibi-arm-r {
-  animation: chibiRunArmR 0.34s infinite alternate ease-in-out;
-}
-.pitch-player-token.is-running .pitch-chibi-wrap {
-  animation: chibiRunBob 0.34s infinite alternate ease-in-out;
+.pitch-player-token .pitch-chibi-svg .px-idle {
+  display: block;
 }
 
-.pitch-player-token.has-ball.is-running .chibi-leg-l,
-.pitch-player-token.is-dashing .chibi-leg-l {
-  animation-duration: 0.24s;
-}
-.pitch-player-token.has-ball.is-running .chibi-leg-r,
-.pitch-player-token.is-dashing .chibi-leg-r {
-  animation-duration: 0.24s;
-}
-.pitch-player-token.has-ball.is-running .chibi-arm-l,
-.pitch-player-token.is-dashing .chibi-arm-l {
-  animation-duration: 0.24s;
-}
-.pitch-player-token.has-ball.is-running .chibi-arm-r,
-.pitch-player-token.is-dashing .chibi-arm-r {
-  animation-duration: 0.24s;
-}
-.pitch-player-token.has-ball .pitch-chibi-svg {
-  transform: skewX(-6deg);
-}
-.pitch-player-token.build-small.has-ball .pitch-chibi-svg {
-  transform: scale(0.88, 0.86) skewX(-6deg);
-}
-.pitch-player-token.build-heavy.has-ball .pitch-chibi-svg {
-  transform: scale(1.18, 1.06) skewX(-6deg);
+.pitch-player-token.px-pose-run-a .pitch-chibi-svg .px-idle,
+.pitch-player-token.px-pose-run-b .pitch-chibi-svg .px-idle,
+.pitch-player-token.px-pose-dribble .pitch-chibi-svg .px-idle,
+.pitch-player-token.px-pose-kick .pitch-chibi-svg .px-idle,
+.pitch-player-token.px-pose-flip .pitch-chibi-svg .px-idle,
+.pitch-player-token.px-pose-tackle .pitch-chibi-svg .px-idle,
+.pitch-player-token.px-pose-dive .pitch-chibi-svg .px-idle {
+  display: none;
 }
 
-.pitch-player-token.is-kicking .chibi-leg-r {
-  animation: none !important;
-  transform: rotate(-44deg);
-}
-.pitch-player-token.is-kicking .chibi-leg-l {
-  animation: none !important;
-  transform: rotate(22deg);
-}
-.pitch-player-token.is-kicking .chibi-arm-l {
-  animation: none !important;
-  transform: rotate(-30deg);
-}
-.pitch-player-token.is-kicking .chibi-arm-r {
-  animation: none !important;
-  transform: rotate(32deg);
+.pitch-player-token.px-pose-run-a .pitch-chibi-svg .px-run-a,
+.pitch-player-token.px-pose-dribble .pitch-chibi-svg .px-run-a {
+  display: block;
 }
 
-@keyframes chibiRunLegL {
-  from { transform: rotate(-24deg); }
-  to { transform: rotate(24deg); }
+.pitch-player-token.px-pose-run-b .pitch-chibi-svg .px-run-b {
+  display: block;
 }
-@keyframes chibiRunLegR {
-  from { transform: rotate(24deg); }
-  to { transform: rotate(-24deg); }
+
+.pitch-player-token.px-pose-kick .pitch-chibi-svg .px-kick,
+.pitch-player-token.px-pose-flip .pitch-chibi-svg .px-kick {
+  display: block;
 }
-@keyframes chibiRunArmL {
-  from { transform: rotate(26deg); }
-  to { transform: rotate(-24deg); }
+
+.pitch-player-token.px-pose-tackle .pitch-chibi-svg .px-tackle {
+  display: block;
 }
-@keyframes chibiRunArmR {
-  from { transform: rotate(-24deg); }
-  to { transform: rotate(26deg); }
+
+.pitch-player-token.px-pose-dive .pitch-chibi-svg .px-dive {
+  display: block;
 }
-@keyframes chibiRunBob {
-  from { translate: 0 0; }
-  to { translate: 0 -1.5px; }
+
+/* Drible: leve inclinação agressiva pra frente */
+.pitch-player-token.px-pose-dribble .pitch-chibi-wrap {
+  transform: translateY(-2px) rotate(10deg);
+}
+.pitch-player-token.is-facing-left.px-pose-dribble .pitch-chibi-wrap {
+  transform: scaleX(-1) translateY(-2px) rotate(10deg);
+}
+
+/* Chute normal: pequeno recuo e esticada */
+.pitch-player-token.px-pose-kick .pitch-chibi-wrap {
+  animation: pxKickSnap 0.28s ease-out;
+}
+
+/* Mortal / Acrobático em chutes especiais (Hissatsu) */
+.pitch-player-token.px-pose-flip .pitch-chibi-wrap {
+  animation: pxAcrobaticFlip 0.52s cubic-bezier(0.22, 0.72, 0.28, 1);
+}
+
+/* Drible giro 360° */
+.pitch-player-token.is-dribble-spin .pitch-chibi-wrap {
+  animation: pxSpinDribble 0.42s ease-out;
+}
+
+/* Carrinho / Bloqueio */
+.pitch-player-token.px-pose-tackle .pitch-chibi-wrap {
+  animation: pxTackleLunge 0.36s ease-out;
+}
+
+/* Defesa / Ponte do Goleiro */
+.pitch-player-token.px-pose-dive .pitch-chibi-wrap {
+  animation: pxGkDive 0.46s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@keyframes pxKickSnap {
+  0% { translate: 0 0; rotate: -10deg; }
+  45% { translate: 2px -2px; rotate: 8deg; }
+  100% { translate: 0 0; rotate: 0deg; }
+}
+
+@keyframes pxAcrobaticFlip {
+  0% { translate: 0 0; rotate: 0deg; scale: 1; }
+  35% { translate: 0 -16px; rotate: 140deg; scale: 1.18; }
+  70% { translate: 0 -12px; rotate: 280deg; scale: 1.14; }
+  100% { translate: 0 0; rotate: 360deg; scale: 1; }
+}
+
+@keyframes pxSpinDribble {
+  0% { rotate: 0deg; scale: 1; }
+  50% { rotate: 185deg; scale: 1.12; }
+  100% { rotate: 360deg; scale: 1; }
+}
+
+@keyframes pxTackleLunge {
+  0% { translate: 0 0; }
+  35% { translate: 5px 4px; }
+  100% { translate: 0 0; }
+}
+
+@keyframes pxGkDive {
+  0% { translate: 0 0; rotate: 0deg; }
+  40% { translate: 6px -6px; rotate: 22deg; }
+  100% { translate: 0 0; rotate: 0deg; }
 }
 
 @media (max-width: 640px) {
   .pitch-player-token.has-chibi-body .pitch-token-avatar {
-    width: 18px;
-    height: 18px;
+    width: 17px;
+    height: 17px;
     margin-bottom: -3px;
   }
   .pitch-chibi-svg {
-    width: 20px;
-    height: 17px;
+    width: 18px;
+    height: 16px;
   }
 }

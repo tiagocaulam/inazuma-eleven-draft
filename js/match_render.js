@@ -2709,6 +2709,11 @@ function recomputePitchTargets(pitch) {
 
 function showPitchBadge(pitch, x, y, text, cls = "badge-pass", durationMs = 750, iconCat = null) {
   if (!pitch) return;
+  const keepFloat =
+    cls === "badge-goal" ||
+    cls === "badge-keshin" ||
+    /GOOOL|IMPEDIMENTO|CONTRA-ATAQUE/i.test(String(text || ""));
+  if (!keepFloat) return;
   pitch.floatBadge = {
     x: Math.max(12, Math.min(88, x)),
     y: Math.max(18, Math.min(86, y)),
@@ -2721,11 +2726,16 @@ function showPitchBadge(pitch, x, y, text, cls = "badge-pass", durationMs = 750,
 
 function showNodeBadge(pitch, uid, text, cls = "badge-dribble", durationMs = 1450, iconCat = null) {
   if (!pitch || !uid) return;
+  const rawText = String(text || "").trim();
+  const isNoisy = /^(Avançou|Roubou \(Sem|Perdeu a bola|Abafado|Saída de Bola|De Primeira|Passe p\/|Virada de Jogo|⚡ Dash|⚡ Tabela|Cruzamento|Recuperou|Interceptou|Interceptado|Adiantou|Alcançado|Passe Forte|Ganhou no Alto|Passou pelo Goleiro|Pegou com as mãos|Saída Corajosa|Saída pelo Alto|⚡ Arranque|⚡ Recuperação|💢 Ignorou|😤 Segurou|Falta marcada|★ Passe do Cap|⚡ Avançou|✨ De Primeira)/i.test(rawText);
+  if (isNoisy) return;
+  const cleanText = rawText.replace(/^(Defendeu|Bloqueou|Roubou|GOOOL!)\s*•\s*/i, "").trim();
+  if (!cleanText) return;
   if (!pitch.nodeBadges) pitch.nodeBadges = {};
   const scaled =
     state.simSpeed === 4 ? Math.min(340, durationMs) : state.simSpeed === 2 ? Math.round(durationMs * 0.5) : durationMs;
   pitch.nodeBadges[uid] = {
-    text,
+    text: cleanText,
     iconCat,
     cls,
     until: performance.now() + scaled
@@ -2945,10 +2955,16 @@ function renderPitchDOMFrame(pitch, st, now) {
       el.style.top = `${liftedNodeY.toFixed(2)}%`;
       el.classList.toggle("is-jumping", jZ > 0.04);
       if (jZ > 0.04) {
-        if (typeof el.style.setProperty === "function") el.style.setProperty("--jump-scale", (1 + jZ * 0.16).toFixed(2));
+        if (typeof el.style.setProperty === "function") {
+          el.style.setProperty("--jump-scale", (1 + jZ * 0.14).toFixed(2));
+          el.style.setProperty("--jump-z", `${(4 + jZ * 28).toFixed(1)}px`);
+        }
         el.style.zIndex = "15";
       } else {
-        if (typeof el.style.removeProperty === "function") el.style.removeProperty("--jump-scale");
+        if (typeof el.style.removeProperty === "function") {
+          el.style.removeProperty("--jump-scale");
+          el.style.removeProperty("--jump-z");
+        }
         el.style.zIndex = "";
       }
       el.classList.toggle("is-coop-star", Boolean(coopStarSet && coopStarSet.has(node.uid)));
@@ -2966,25 +2982,47 @@ function renderPitchDOMFrame(pitch, st, now) {
       el.classList.toggle("is-dribble-phantom", dashStyle === "PHANTOM_SPLIT");
       el.classList.toggle("is-receiving-dash", isReceiveDash);
 
-      const speedMag = Math.hypot(node.vx || 0, node.vy || 0);
-      const isRunning = speedMag > 2.2 || isDribbleDash || isReceiveDash;
-      if (Math.abs(node.vx || 0) > 1.2) {
+      const prevX = node._prevAnimX ?? node.x;
+      const prevY = node._prevAnimY ?? node.y;
+      const moveDx = node.x - prevX;
+      const moved = Math.hypot(moveDx, node.y - prevY);
+      node._prevAnimX = node.x;
+      node._prevAnimY = node.y;
+
+      const isMovingNow = moved > 0.06 || isDribbleDash || isReceiveDash;
+      if (isMovingNow) {
+        node._strideDist = (node._strideDist || 0) + Math.max(moved, isDribbleDash ? 0.5 : 0);
+      }
+      const runFrame = (Math.floor((node._strideDist || 0) / 1.6) % 2 === 0) ? "run-a" : "run-b";
+
+      if (Math.abs(moveDx) > 0.08) {
+        node._facingLeft = (pitch.sidesSwapped ? -moveDx : moveDx) < 0;
+      } else if (Math.abs(node.vx || 0) > 1.2) {
         node._facingLeft = (pitch.sidesSwapped ? -node.vx : node.vx) < 0;
       } else if (node._facingLeft === undefined) {
         node._facingLeft = (node.side === "user") === Boolean(pitch.sidesSwapped);
       }
-      if (pitch._prevCarrierUid && pitch._prevCarrierUid !== pitch.carrierUid && (pitch.ballFlight || pitch.passState)) {
-        pitch._lastKickerUid = pitch._prevCarrierUid;
-        pitch._lastKickUntil = now + 340;
-      }
-      pitch._prevCarrierUid = pitch.carrierUid || null;
-      const isKicking =
-        (pitch.ballFlight && pitch.ballFlight.fromUid === node.uid && now - pitch.ballFlight.start < 240) ||
-        (pitch.passState && pitch.passState.fromUid === node.uid && pitch.passState.progress < 0.25) ||
-        (node.uid === pitch._lastKickerUid && now < (pitch._lastKickUntil || 0));
-      el.classList.toggle("is-running", isRunning);
+
+      const activeAnim = node._animState && now < (node._animUntil || 0) ? node._animState : "";
+      if (!activeAnim && node._animState) node._animState = "";
+      const pose =
+        activeAnim === "flip" ? "flip" :
+        activeAnim === "dive" ? "dive" :
+        activeAnim === "tackle" ? "tackle" :
+        activeAnim === "kick" ? "kick" :
+        isDribbleDash ? "dribble" :
+        isMovingNow ? runFrame :
+        "idle";
+
+      el.classList.toggle("px-pose-idle", pose === "idle");
+      el.classList.toggle("px-pose-run-a", pose === "run-a");
+      el.classList.toggle("px-pose-run-b", pose === "run-b");
+      el.classList.toggle("px-pose-kick", pose === "kick");
+      el.classList.toggle("px-pose-tackle", pose === "tackle");
+      el.classList.toggle("px-pose-dive", pose === "dive");
+      el.classList.toggle("px-pose-flip", pose === "flip");
+      el.classList.toggle("px-pose-dribble", pose === "dribble");
       el.classList.toggle("is-facing-left", Boolean(node._facingLeft));
-      el.classList.toggle("is-kicking", Boolean(isKicking));
       if (node.player?.formSprites) {
         const nextSprite = resolveDynamicNodeSprite(node, pitch);
         if (nextSprite && node._renderedSprite !== nextSprite) {
