@@ -19792,13 +19792,44 @@ body.phase-menu .screen-card,
 .lbc-tag.is-cond { font-weight: 900; }
 
 /* Intervalo com campo + banco */
+.referee-whistle-stage.is-halftime-locker > * {
+  flex-shrink: 0;
+}
+
+#halftime-story-sub-slot {
+  width: 100%;
+  flex-shrink: 0;
+}
+
 .ht-squad-bench-wrap {
   width: 100%;
   margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ht-pitch-compact {
+  width: 100%;
 }
 
 .ht-pitch-compact .soccer-pitch {
-  max-height: 290px;
+  width: 100%;
+  max-width: 580px;
+  height: 470px;
+  max-height: none;
+  margin: 0 auto;
+}
+
+.ht-pitch-compact .field-node {
+  width: 82px;
+  min-height: 82px;
+  padding: 3px 3px 2px;
+}
+
+.ht-pitch-compact .node-avatar {
+  width: 30px;
+  height: 30px;
 }
 
 /* Linha extra compacta no resumo pós-jogo */
@@ -19821,6 +19852,13 @@ body.phase-menu .screen-card,
 }
 
 @media (max-width: 640px) {
+  .ht-pitch-compact .soccer-pitch {
+    height: 430px;
+  }
+  .ht-pitch-compact .field-node {
+    width: 60px;
+    min-height: 68px;
+  }
   .live-bench-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
