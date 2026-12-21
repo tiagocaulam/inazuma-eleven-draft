@@ -412,6 +412,7 @@ function showRefereeWhistleModal(st, type, onProceed) {
             </div>
           </div>
           <div class="ht-score-pill">
+            ${(typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : UI?.raimonEmblem) ? `<img class="ht-score-emblem" src="${typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : UI.raimonEmblem}" alt="" />` : ""}
             <span>${escapeHtml(st.userTeamName || activeTeamName)}</span>
             <strong>${st.userScore} × ${st.oppScore}</strong>
             ${st.oppTeam?.emblem ? `<img class="ht-score-emblem" src="${st.oppTeam.emblem}" alt="" />` : ""}
@@ -3226,6 +3227,13 @@ function refreshPitchTokenChibiDOM(node, pitch, oppTeam = null) {
   }
 }
 
+function refreshAllLivePitchChibiKits(pitch, oppTeam) {
+  if (!pitch || typeof refreshPitchTokenChibiDOM !== "function") return;
+  [...(pitch.userNodes || []), ...(pitch.oppNodes || [])].forEach((n) => {
+    if (n && !n.sentOff) refreshPitchTokenChibiDOM(n, pitch, oppTeam);
+  });
+}
+
 function resolveDynamicNodeSprite(node, pitch) {
   const p = node?.player;
   if (!p) return "";
@@ -4675,7 +4683,8 @@ function syncLivePitchDOM(st) {
   const dirRightEl = document.getElementById("pitch-dir-right");
   if (dirLeftEl && dirRightEl) {
     const swapped = Boolean(pitch.sidesSwapped);
-    const userEmb = UI?.raimonEmblem ? `<img src="${UI.raimonEmblem}" alt="" />` : "⚡";
+    const activeUEmb = typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : (UI?.raimonEmblem || "");
+    const userEmb = activeUEmb ? `<img src="${activeUEmb}" alt="" />` : "⚡";
     const oppEmb = pitch.oppTeamEmblem ? `<img src="${pitch.oppTeamEmblem}" alt="" />` : "⚔";
     dirLeftEl.style.color = swapped ? "#f87171" : "#4ade80";
     dirLeftEl.innerHTML = `${swapped ? oppEmb : userEmb} Gol →`;
@@ -4782,11 +4791,23 @@ function buildLiveScoreboardHTML(st, stats, oppStats) {
   const oppSubLine = isStory
     ? `OVR ${oppStats.ovr} • ATQ ${oppStats.atk} · MEI ${oppStats.mid} · DEF ${oppStats.def} • Quím ${oppStats.chem}%`
     : `Poder ${oppStats.power.toLocaleString("pt-BR")} • Nv. ${oppLvl} • OVR ${oppStats.ovr}`;
+  const activeUEmb = typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : (UI?.raimonEmblem || "");
+  if (typeof warmEmblemKitCache === "function") {
+    const uEmbId = typeof getActiveUserEmblemId === "function" ? getActiveUserEmblemId() : "raimon";
+    warmEmblemKitCache(activeUEmb, uEmbId, () => {
+      if (st?.pitch) refreshAllLivePitchChibiKits(st.pitch, st.oppTeam);
+    });
+    if (st?.oppTeam?.emblem) {
+      warmEmblemKitCache(st.oppTeam.emblem, st.oppTeam.id || st.oppTeam.name || "", () => {
+        if (st?.pitch) refreshAllLivePitchChibiKits(st.pitch, st.oppTeam);
+      });
+    }
+  }
   return `
     <div class="live-scoreboard" style="${stadiumStyle}">
       <div class="scoreboard-overlay"></div>
       <div class="score-team">
-        ${UI.raimonEmblem ? `<img class="score-emblem" src="${UI.raimonEmblem}" alt="${escapeHtml(userTeamDisp)}" />` : `<div style="font-size:1.9rem;">⚡</div>`}
+        ${activeUEmb ? `<img class="score-emblem" src="${activeUEmb}" alt="${escapeHtml(userTeamDisp)}" />` : `<div style="font-size:1.9rem;">⚡</div>`}
         <div style="font-weight:900; font-size:0.95rem; display:flex; align-items:center; justify-content:center; gap:5px;">
           <span>${escapeHtml(userTeamDisp)}</span>
           <span class="stage-opp-buff-badge" style="border-color:#4ade80; color:#86efac; background:rgba(21,128,61,0.35);">Nv. ${stats.avgLevel || 1}</span>

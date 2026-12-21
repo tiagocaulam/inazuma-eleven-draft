@@ -54,6 +54,203 @@ function hashTeamKitKey(str) {
   return Math.abs(h);
 }
 
+const EMBLEM_KIT_CACHE = new Map();
+const EMBLEM_KIT_PENDING = new Map();
+const TEAM_EMBLEM_LOCAL_KEY = "inazuma_user_emblem_id_v1";
+
+function rgbToHsl(r, g, b) {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const d = max - min;
+  let h = 0;
+  const l = (max + min) / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  if (d !== 0) {
+    if (max === rn) h = ((gn - bn) / d) % 6;
+    else if (max === gn) h = (bn - rn) / d + 2;
+    else h = (rn - gn) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return { h, s, l };
+}
+
+function hslToHex(h, s, l) {
+  const hn = ((h % 360) + 360) % 360;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((hn / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (hn < 60) { r = c; g = x; }
+  else if (hn < 120) { r = x; g = c; }
+  else if (hn < 180) { g = c; b = x; }
+  else if (hn < 240) { g = x; b = c; }
+  else if (hn < 300) { r = x; b = c; }
+  else { r = c; b = x; }
+  const toHex = (v) => Math.max(0, Math.min(255, Math.round((v + m) * 255))).toString(16).padStart(2, "0");
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+function hexLuminance(hex) {
+  const h = String(hex || "").replace("#", "");
+  if (h.length !== 6) return 0.5;
+  const r = parseInt(h.slice(0, 2), 16) / 255;
+  const g = parseInt(h.slice(2, 4), 16) / 255;
+  const b = parseInt(h.slice(4, 6), 16) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function darkenHex(hex, factor = 0.72) {
+  const h = String(hex || "").replace("#", "");
+  if (h.length !== 6) return "#0f172a";
+  const r = Math.max(0, Math.min(255, Math.round(parseInt(h.slice(0, 2), 16) * factor)));
+  const g = Math.max(0, Math.min(255, Math.round(parseInt(h.slice(2, 4), 16) * factor)));
+  const b = Math.max(0, Math.min(255, Math.round(parseInt(h.slice(4, 6), 16) * factor)));
+  return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+}
+
+function extractEmblemKitFromImage(img, seedKey = "") {
+  try {
+    const size = 32;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, size, size);
+    ctx.drawImage(img, 0, 0, size, size);
+    const data = ctx.getImageData(0, 0, size, size).data;
+
+    const buckets = Array.from({ length: 24 }, () => ({ w: 0, hSin: 0, hCos: 0, sSum: 0, lSum: 0 }));
+    let whiteCount = 0;
+    let darkCount = 0;
+    let totalOpaque = 0;
+
+    for (let i = 0; i < data.length; i += 4) {
+      const a = data[i + 3];
+      if (a <= 140) continue;
+      totalOpaque++;
+      const { h, s, l } = rgbToHsl(data[i], data[i + 1], data[i + 2]);
+      if (l > 0.86 && s < 0.14) {
+        whiteCount++;
+      } else if (l < 0.18) {
+        darkCount++;
+      } else if (s >= 0.16 && l >= 0.08 && l <= 0.93) {
+        const bi = Math.floor(h / 15) % 24;
+        const w = 0.35 + s * 1.6;
+        const rad = (h * Math.PI) / 180;
+        buckets[bi].w += w;
+        buckets[bi].hSin += Math.sin(rad) * w;
+        buckets[bi].hCos += Math.cos(rad) * w;
+        buckets[bi].sSum += s * w;
+        buckets[bi].lSum += l * w;
+      }
+    }
+    if (totalOpaque < 10) return null;
+
+    const ranked = buckets
+      .map((b, idx) => ({ idx, ...b }))
+      .filter((b) => b.w > 0)
+      .sort((a, b) => b.w - a.w);
+
+    const bucketToColor = (b) => {
+      const hue = ((Math.atan2(b.hSin, b.hCos) * 180) / Math.PI + 360) % 360;
+      const sat = Math.max(0.45, Math.min(0.92, b.sSum / b.w));
+      const lum = Math.max(0.28, Math.min(0.68, b.lSum / b.w));
+      return { hex: hslToHex(hue, sat, lum), hue, sat, lum };
+    };
+
+    let primaryHex = whiteCount > darkCount * 1.3 ? "#f8fafc" : "#1e293b";
+    let primaryHue = 215;
+    if (ranked.length > 0) {
+      const pCol = bucketToColor(ranked[0]);
+      primaryHex = pCol.hex;
+      primaryHue = pCol.hue;
+    }
+
+    let accentHex = hexLuminance(primaryHex) < 0.45 ? "#f8fafc" : "#0f172a";
+    if (ranked.length > 1) {
+      const minAccentWeight = ranked[0].w * 0.18;
+      const second = ranked.slice(1).find((b) => {
+        if (b.w < minAccentWeight) return false;
+        const bHue = ((Math.atan2(b.hSin, b.hCos) * 180) / Math.PI + 360) % 360;
+        const diff = Math.abs(bHue - primaryHue);
+        return Math.min(diff, 360 - diff) >= 40;
+      });
+      if (second) accentHex = bucketToColor(second).hex;
+    }
+
+    const patterns = ["center", "sash", "stripes", "chevron"];
+    const pattern = patterns[hashTeamKitKey(seedKey || primaryHex) % patterns.length];
+    const pLum = hexLuminance(primaryHex);
+    const aLum = hexLuminance(accentHex);
+
+    const field = {
+      main: primaryHex,
+      mainShade: darkenHex(primaryHex, 0.72),
+      accent: accentHex,
+      accent2: pLum < 0.45 ? "#f8fafc" : "#0f172a",
+      short: aLum < 0.35 ? accentHex : "#0f172a",
+      shortShade: "#020617",
+      sock: primaryHex,
+      sockStripe: accentHex,
+      boot: accentHex,
+      bootAccent: "#ffffff",
+      pattern
+    };
+
+    const gkMain = hslToHex((primaryHue + 155) % 360, 0.78, 0.48);
+    const gk = {
+      main: gkMain,
+      mainShade: darkenHex(gkMain, 0.70),
+      accent: "#0f172a",
+      accent2: "#fef08a",
+      short: "#0f172a",
+      shortShade: "#020617",
+      sock: gkMain,
+      sockStripe: "#f8fafc",
+      boot: "#facc15",
+      bootAccent: "#0f172a",
+      glove: "#fde047",
+      gloveShade: "#ca8a04",
+      pattern: "gk"
+    };
+
+    return { field, gk };
+  } catch {
+    return null;
+  }
+}
+
+function warmEmblemKitCache(emblemSrc, seedKey = "", onReady = null) {
+  if (!emblemSrc || typeof Image === "undefined" || typeof document === "undefined") return;
+  if (EMBLEM_KIT_CACHE.has(emblemSrc)) {
+    if (typeof onReady === "function") onReady(EMBLEM_KIT_CACHE.get(emblemSrc));
+    return;
+  }
+  if (EMBLEM_KIT_PENDING.has(emblemSrc)) {
+    if (typeof onReady === "function") EMBLEM_KIT_PENDING.get(emblemSrc).push(onReady);
+    return;
+  }
+  const waiters = typeof onReady === "function" ? [onReady] : [];
+  EMBLEM_KIT_PENDING.set(emblemSrc, waiters);
+  const img = new Image();
+  img.onload = () => {
+    const kit = extractEmblemKitFromImage(img, seedKey);
+    if (kit) EMBLEM_KIT_CACHE.set(emblemSrc, kit);
+    const list = EMBLEM_KIT_PENDING.get(emblemSrc) || [];
+    EMBLEM_KIT_PENDING.delete(emblemSrc);
+    if (kit) list.forEach((fn) => { try { fn(kit); } catch {} });
+  };
+  img.onerror = () => {
+    EMBLEM_KIT_PENDING.delete(emblemSrc);
+  };
+  img.src = emblemSrc;
+}
+
 function resolvePlayerChibiProfile(player, role, side, oppTeam) {
   const nameKey = `${player?.name || ""} ${player?.fullName || ""}`.toLowerCase();
   const teamKey = `${oppTeam?.id || ""} ${oppTeam?.name || ""}`.toLowerCase();
@@ -111,7 +308,29 @@ function resolvePlayerChibiProfile(player, role, side, oppTeam) {
     .replace(/[\u0300-\u036f]/g, "");
 
   let kit;
-  if (side === "user") {
+  const userEmblemId = typeof getActiveUserEmblemId === "function" ? getActiveUserEmblemId() : "raimon";
+  const userEmblemSrc = typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "";
+  const oppEmblemSrc = oppTeam?.emblem || "";
+
+  if (side === "user" && userEmblemId !== "raimon" && userEmblemSrc) {
+    const cachedUserKit = EMBLEM_KIT_CACHE.get(userEmblemSrc);
+    if (cachedUserKit) {
+      kit = isGk ? { ...cachedUserKit.gk } : { ...cachedUserKit.field, glove: skin, gloveShade: skinShade };
+    } else {
+      warmEmblemKitCache(userEmblemSrc, userEmblemId);
+    }
+  } else if (side !== "user" && oppEmblemSrc) {
+    const cachedOppKit = EMBLEM_KIT_CACHE.get(oppEmblemSrc);
+    if (cachedOppKit) {
+      kit = isGk ? { ...cachedOppKit.gk } : { ...cachedOppKit.field, glove: skin, gloveShade: skinShade };
+    } else {
+      warmEmblemKitCache(oppEmblemSrc, teamKey);
+    }
+  }
+
+  if (kit) {
+    // já preenchido dinamicamente a partir das cores do emblema
+  } else if (side === "user") {
     kit = isGk
       ? {
           main: "#f97316",
@@ -1113,6 +1332,126 @@ function getActiveTeamName() {
   }
   const saved = getSavedTeamName();
   return saved ? sanitizeTeamName(saved) : "Dream Team";
+}
+
+function getAvailableUserEmblems() {
+  const teams = (typeof window !== "undefined" && window.INAZUMA_DB?.teams) || [];
+  const seen = new Set();
+  const list = [];
+  teams.forEach((t) => {
+    if (!t || !t.id || !t.emblem || seen.has(t.id)) return;
+    seen.add(t.id);
+    list.push({ id: t.id, name: t.name || t.id, emblem: t.emblem });
+  });
+  list.sort((a, b) => {
+    if (a.id === "raimon") return -1;
+    if (b.id === "raimon") return 1;
+    return a.name.localeCompare(b.name, "pt-BR");
+  });
+  return list;
+}
+
+function getSavedUserEmblemId() {
+  try {
+    return window.localStorage?.getItem(TEAM_EMBLEM_LOCAL_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+function setSavedUserEmblemId(teamId) {
+  try {
+    window.localStorage?.setItem(TEAM_EMBLEM_LOCAL_KEY, String(teamId || "raimon"));
+  } catch {
+    // ignora erro de armazenamento privado
+  }
+}
+
+function getActiveUserEmblemId() {
+  return state?.userEmblemId || state?.storyRun?.userEmblemId || getSavedUserEmblemId() || "raimon";
+}
+
+function getActiveUserEmblem() {
+  const id = getActiveUserEmblemId();
+  const teams = (typeof window !== "undefined" && window.INAZUMA_DB?.teams) || [];
+  const found = teams.find((t) => t && t.id === id && t.emblem);
+  if (found) return found.emblem;
+  return (typeof UI !== "undefined" && UI?.raimonEmblem) ? UI.raimonEmblem : "";
+}
+
+function setActiveUserEmblem(teamId) {
+  const available = getAvailableUserEmblems();
+  const match = available.find((t) => t.id === teamId) || available.find((t) => t.id === "raimon");
+  const nextId = match ? match.id : "raimon";
+  if (typeof state !== "undefined" && state) {
+    state.userEmblemId = nextId;
+    if (state.storyRun) state.storyRun.userEmblemId = nextId;
+  }
+  setSavedUserEmblemId(nextId);
+  const nextSrc = match?.emblem || getActiveUserEmblem();
+  if (typeof document !== "undefined") {
+    const topEmb = document.getElementById("topbar-emblem");
+    if (topEmb && topEmb.tagName === "IMG" && nextSrc) topEmb.src = nextSrc;
+  }
+  if (nextSrc && typeof warmEmblemKitCache === "function") {
+    warmEmblemKitCache(nextSrc, nextId);
+  }
+  if (typeof saveActiveRunProgress === "function") {
+    try { saveActiveRunProgress(); } catch {}
+  }
+  return nextId;
+}
+
+function buildUserEmblemPickerHTML(pickerId = "user-emblem-picker") {
+  const available = getAvailableUserEmblems();
+  if (!available.length) return "";
+  const curId = getActiveUserEmblemId();
+  const curItem = available.find((t) => t.id === curId) || available[0];
+  const esc = typeof escapeHtml === "function" ? escapeHtml : (v) => String(v || "").replace(/[&<>"']/g, "");
+  return `
+    <div class="user-emblem-picker" id="${pickerId}">
+      <div class="uep-header">
+        <img class="uep-preview-img" src="${curItem.emblem}" alt="${esc(curItem.name)}" />
+        <div class="uep-header-text">
+          <span class="uep-label">Emblema do Clube</span>
+          <strong class="uep-selected-name">${esc(curItem.name)}</strong>
+        </div>
+      </div>
+      <div class="uep-grid" role="listbox" aria-label="Escolha o emblema do clube">
+        ${available
+          .map(
+            (t) => `<button type="button" class="uep-item${t.id === curItem.id ? " is-selected" : ""}" data-pick-emblem="${esc(t.id)}" title="${esc(t.name)}" aria-selected="${t.id === curItem.id ? "true" : "false"}"><img src="${t.emblem}" alt="${esc(t.name)}" loading="lazy" /></button>`
+          )
+          .join("")}
+      </div>
+    </div>
+  `;
+}
+
+function bindUserEmblemPicker(rootEl, onChange) {
+  if (!rootEl) return;
+  const available = getAvailableUserEmblems();
+  rootEl.querySelectorAll("[data-pick-emblem]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-pick-emblem");
+      const nextId = setActiveUserEmblem(id);
+      const chosen = available.find((t) => t.id === nextId);
+      const nextSrc = chosen?.emblem || getActiveUserEmblem();
+      rootEl.querySelectorAll("[data-pick-emblem]").forEach((el) => {
+        const isSel = el.getAttribute("data-pick-emblem") === nextId;
+        el.classList.toggle("is-selected", isSel);
+        el.setAttribute("aria-selected", isSel ? "true" : "false");
+      });
+      const prevImg = rootEl.querySelector(".uep-preview-img");
+      if (prevImg && nextSrc) prevImg.src = nextSrc;
+      const selName = rootEl.querySelector(".uep-selected-name");
+      if (selName && chosen) selName.textContent = chosen.name;
+      rootEl.querySelectorAll("[data-user-emblem-icon]").forEach((imgEl) => {
+        if (nextSrc) imgEl.src = nextSrc;
+      });
+      if (typeof onChange === "function") onChange(nextId);
+    });
+  });
 }
 
 function generateRandomToken(prefix = "id") {

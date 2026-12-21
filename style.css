@@ -18928,11 +18928,11 @@ body.phase-menu .screen-card,
   height: 24px;
 }
 
-/* Junção perfeita do rosto: zero borda quadrada, dimensões pares e contorno limpo */
+/* Junção perfeita do rosto sem ombros/gola: máscara elíptica focada na cabeça */
 .pitch-chibi-head-anchor {
   position: relative;
   z-index: 4;
-  margin-bottom: -7px;
+  margin-bottom: -9px;
   transform-origin: 50% 85%;
   line-height: 0;
 }
@@ -18942,8 +18942,8 @@ body.phase-menu .screen-card,
   width: 26px;
   height: 26px;
   display: block;
-  object-fit: contain;
-  object-position: 50% 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
   background: transparent !important;
   border: none !important;
   padding: 0 !important;
@@ -18951,8 +18951,8 @@ body.phase-menu .screen-card,
   box-shadow: none !important;
   backface-visibility: hidden;
   filter: drop-shadow(0 1px 0 rgba(15, 23, 42, 0.95));
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 99%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 99%);
+  -webkit-mask-image: radial-gradient(ellipse 50% 46% at 50% 41%, #000 72%, transparent 96%);
+  mask-image: radial-gradient(ellipse 50% 46% at 50% 41%, #000 72%, transparent 96%);
   transition: none;
 }
 
@@ -19484,7 +19484,7 @@ body.phase-menu .screen-card,
     width: 40px;
   }
   .pitch-chibi-head-anchor {
-    margin-bottom: -6px;
+    margin-bottom: -8px;
   }
   .pitch-player-token.has-chibi-body .pitch-token-avatar {
     width: 22px;
@@ -20129,4 +20129,99 @@ body.phase-menu .screen-card,
     width: 74px;
     height: 74px;
   }
+}
+
+/* Seletor visual compacto de emblema do clube */
+.user-emblem-picker {
+  width: 100%;
+  max-width: 620px;
+  margin: 8px auto 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(8, 19, 44, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  box-sizing: border-box;
+}
+
+.uep-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.uep-preview-img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.55));
+}
+
+.uep-header-text {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  min-width: 0;
+}
+
+.uep-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #38bdf8;
+}
+
+.uep-selected-name {
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #fef08a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.uep-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 116px;
+  overflow-y: auto;
+  padding: 2px;
+  justify-content: flex-start;
+}
+
+.uep-item {
+  width: 34px;
+  height: 34px;
+  padding: 3px;
+  border-radius: 7px;
+  border: 1.5px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.8);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.uep-item:hover {
+  transform: scale(1.1);
+  border-color: rgba(56, 189, 248, 0.78);
+  background: rgba(30, 58, 138, 0.55);
+}
+
+.uep-item.is-selected {
+  border-color: #facc15;
+  background: rgba(113, 63, 18, 0.48);
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.55);
+}
+
+.uep-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
 }

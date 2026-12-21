@@ -637,7 +637,7 @@ function renderDraftScreen() {
     const modeGoLabel = "DAR GO! — PREPARAR MODO RELÂMPAGO";
     container.innerHTML = `
       <div class="draft-team-name-bar">
-        <label for="draft-team-name-input">${uiAssetIconHTML("raimonEmblem", "", "inline-ui-icon")} Nome do Time</label>
+        <label for="draft-team-name-input">${(typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") ? `<img src="${getActiveUserEmblem()}" alt="" class="inline-ui-icon" data-user-emblem-icon />` : uiAssetIconHTML("raimonEmblem", "", "inline-ui-icon")} Nome do Time</label>
         <input
           type="text"
           id="draft-team-name-input"
@@ -648,6 +648,7 @@ function renderDraftScreen() {
         />
         <span class="draft-team-name-hint">Aparecerá nos placares e no Ranking</span>
       </div>
+      ${typeof buildUserEmblemPickerHTML === "function" ? buildUserEmblemPickerHTML("draft-emblem-picker") : ""}
 
       <div class="go-ready-actions" style="display:flex; justify-content:center; margin-bottom:10px;">
         <button class="ie-cmd-btn ie-cmd-green" id="btn-start-go" style="padding:14px 34px; font-size:1.05rem; box-shadow: 0 4px 18px rgba(74, 222, 128, 0.45);">
@@ -678,6 +679,9 @@ function renderDraftScreen() {
     }
 
     document.getElementById("btn-start-go").addEventListener("click", submitDraftGo);
+    if (typeof bindUserEmblemPicker === "function") {
+      bindUserEmblemPicker(container);
+    }
 
     container.querySelectorAll("[data-slot]").forEach((el) => {
       el.addEventListener("click", () => handleFieldSlotClick(el.getAttribute("data-slot")));
@@ -1402,7 +1406,7 @@ function deserializeWorldGroupFromSave(rawWg) {
     otherPairs: rawWg.otherPairs || [[1, 2], [0, 2], [0, 1]],
     standings: (rawWg.standings || []).map((row) => ({
       ...row,
-      emblem: row.isUser ? (UI.raimonEmblem || "") : (findTeamById(row.id)?.emblem || "")
+      emblem: row.isUser ? (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : (UI.raimonEmblem || "")) : (findTeamById(row.id)?.emblem || "")
     })),
     lastOtherResult: rawWg.lastOtherResult || ""
   };
@@ -1440,7 +1444,7 @@ function deserializeBracketFromSave(rawBr) {
     if (!e || typeof e !== "object") return null;
     return {
       ...e,
-      emblem: e.isUser ? (UI.raimonEmblem || "") : (findTeamById(e.id)?.emblem || "")
+      emblem: e.isUser ? (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : (UI.raimonEmblem || "")) : (findTeamById(e.id)?.emblem || "")
     };
   };
   return {

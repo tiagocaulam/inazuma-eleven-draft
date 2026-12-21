@@ -394,7 +394,7 @@ function renderStoryIntroScreen() {
           </div>
           <div class="story-intro-config">
             <div class="story-config-row">
-              <label for="story-intro-team-name">${raimonSrc ? `<img src="${raimonSrc}" alt="" class="inline-ui-icon" />` : ""} Nome do Seu Clube:</label>
+              <label for="story-intro-team-name">${(typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : raimonSrc) ? `<img src="${typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : raimonSrc}" alt="" class="inline-ui-icon" data-user-emblem-icon />` : ""} Nome do Seu Clube:</label>
               <input
                 type="text"
                 id="story-intro-team-name"
@@ -404,6 +404,7 @@ function renderStoryIntroScreen() {
                 value="${escapeHtml(curName || "")}"
               />
             </div>
+            ${typeof buildUserEmblemPickerHTML === "function" ? buildUserEmblemPickerHTML("story-intro-emblem-picker") : ""}
             <div class="story-config-row">
               <span>${formIco} Formação Inicial:</span>
               <div class="formation-pills" style="margin:0; justify-content:flex-start;">
@@ -524,6 +525,9 @@ function renderStoryIntroScreen() {
       }
     });
   }
+  if (typeof bindUserEmblemPicker === "function") {
+    bindUserEmblemPicker(container);
+  }
 
   container.querySelectorAll("[data-story-form]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -636,7 +640,7 @@ function renderStorySquadRevealScreen() {
 
     <div class="story-reveal-controls">
       <div class="story-reveal-name-group">
-        <label for="draft-team-name-input">${uiAssetIconHTML("raimonEmblem", "", "inline-ui-icon")} Clube:</label>
+        <label for="draft-team-name-input">${(typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") ? `<img src="${getActiveUserEmblem()}" alt="" class="inline-ui-icon" data-user-emblem-icon />` : uiAssetIconHTML("raimonEmblem", "", "inline-ui-icon")} Clube:</label>
         <input
           type="text"
           id="draft-team-name-input"
@@ -655,6 +659,7 @@ function renderStorySquadRevealScreen() {
         </div>
       </div>
     </div>
+    ${typeof buildUserEmblemPickerHTML === "function" ? buildUserEmblemPickerHTML("story-reveal-emblem-picker") : ""}
 
     ${buildPitchHTML(true)}
   `;
@@ -672,6 +677,9 @@ function renderStorySquadRevealScreen() {
         startStorySerieACampaign();
       }
     });
+  }
+  if (typeof bindUserEmblemPicker === "function") {
+    bindUserEmblemPicker(container);
   }
 
   container.querySelectorAll("[data-reveal-form]").forEach((btn) => {
@@ -13473,6 +13481,7 @@ function serializeStoryRunForSave(sr) {
     schemaVersion: 2,
     active: Boolean(sr.active),
     wip: true,
+    userEmblemId: sr.userEmblemId || (typeof getActiveUserEmblemId === "function" ? getActiveUserEmblemId() : "raimon"),
     phase: sr.phase || "SERIE_A",
     seasonNumber: Number(sr.seasonNumber) || 1,
     division: sr.division === "SERIE_B" ? "SERIE_B" : "SERIE_A",

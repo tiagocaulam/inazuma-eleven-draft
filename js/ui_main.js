@@ -1753,7 +1753,7 @@ function renderTournamentScreen() {
     <div class="broadcast-card">
       <div class="broadcast-header">
         <div style="display:flex; align-items:center; gap:10px;">
-          ${UI.raimonEmblem ? `<img src="${UI.raimonEmblem}" alt="" style="height:28px; width:28px; object-fit:contain;" />` : ""}
+          ${(typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : UI.raimonEmblem) ? `<img src="${typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : UI.raimonEmblem}" alt="" style="height:28px; width:28px; object-fit:contain;" />` : ""}
           <div>
             <span style="font-size:0.7rem; font-weight:900; color:#facc15; text-transform:uppercase;">
               ${compHeaderLabel} • ${st.stageName}
@@ -2551,8 +2551,9 @@ function init() {
     topLogo.src = UI.ieLogo;
   }
   const topEmblem = document.getElementById("topbar-emblem");
-  if (topEmblem && topEmblem.tagName === "IMG" && UI.raimonEmblem) {
-    topEmblem.src = UI.raimonEmblem;
+  const activeTopEmb = typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : UI.raimonEmblem;
+  if (topEmblem && topEmblem.tagName === "IMG" && activeTopEmb) {
+    topEmblem.src = activeTopEmb;
   }
 
   updateSettingsBtnIndicator();
