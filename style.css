@@ -3418,8 +3418,8 @@ body.phase-menu .screen-card,
   position: absolute;
   left: 0;
   top: 0;
-  width: 225%;
-  height: 195%;
+  width: 275%;
+  height: 240%;
   background:
     radial-gradient(ellipse at 50% 48%, rgba(74, 222, 128, 0.11) 0%, transparent 66%),
     repeating-linear-gradient(
@@ -3441,8 +3441,8 @@ body.phase-menu .screen-card,
 }
 
 .live-tactical-pitch.is-5v5-pitch .pitch-world {
-  width: 155%;
-  height: 155%;
+  width: 180%;
+  height: 180%;
 }
 
 /* Quatro linhas do campo (retângulo oficial mostrando as linhas de fundo e laterais com grama externa) */
@@ -3475,8 +3475,8 @@ body.phase-menu .screen-card,
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 112px;
-  height: 112px;
+  width: 132px;
+  height: 132px;
   border: 2px solid rgba(248, 255, 250, 0.68);
   border-radius: 50%;
   transform: translate(-50%, -50%);
@@ -4758,18 +4758,18 @@ body.phase-menu .screen-card,
   }
 
   .pitch-world {
-    width: 240%;
-    height: 205%;
+    width: 290%;
+    height: 250%;
   }
 
   .live-tactical-pitch.is-5v5-pitch .pitch-world {
-    width: 165%;
-    height: 165%;
+    width: 190%;
+    height: 190%;
   }
 
   .pitch-center-circle {
-    width: 96px;
-    height: 96px;
+    width: 112px;
+    height: 112px;
   }
 
   .pitch-player-token {
@@ -18304,7 +18304,7 @@ body.phase-menu .screen-card,
 
 .pitch-goal-left,
 .pitch-goal-right {
-  --goal-h: 28px;
+  --goal-h: 44px;
   z-index: 8;
   width: 4.2%;
   transform-style: preserve-3d;
@@ -18771,7 +18771,7 @@ body.phase-menu .screen-card,
   }
   .pitch-goal-left,
   .pitch-goal-right {
-    --goal-h: 20px;
+    --goal-h: 32px;
   }
   .pitch-token-name {
     font-size: 0.43rem;

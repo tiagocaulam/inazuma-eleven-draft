@@ -80,7 +80,7 @@ function getEmblemFamilyKey(teamId) {
   return id;
 }
 
-function getAllOccupiedStoryPlayerKeys(sr = state.storyRun) {
+function getAllOccupiedStoryPlayerKeys(sr = state.storyRun, opts = {}) {
   const keys = new Set();
   const addP = (p) => {
     if (!p) return;
@@ -105,8 +105,10 @@ function getAllOccupiedStoryPlayerKeys(sr = state.storyRun) {
   addTeamsPlayers(sr.league?.teams);
   addTeamsPlayers(sr.divisions?.serieA?.teams);
   addTeamsPlayers(sr.divisions?.serieB?.teams);
-  addTeamsPlayers(sr.friendlyClubs);
-  addTeamsPlayers(sr.preseason?.friendlyClubs);
+  if (!opts.ignoreFriendlyClubs) {
+    addTeamsPlayers(sr.friendlyClubs);
+    addTeamsPlayers(sr.preseason?.friendlyClubs);
+  }
   (sr.cwc?.groups || []).forEach((g) => addTeamsPlayers(g?.teams));
   if (sr.cwc?.playInOpp) addTeamsPlayers([sr.cwc.playInOpp]);
   return keys;
@@ -775,28 +777,28 @@ const STORY_TIER_ARCHETYPES = {
     label: "Gigante Mundial"
   },
   FRIENDLY_LEVE: {
-    stars: [-5],
-    core: [-7, -8, -8, -9, -9, -10],
-    role: [-10, -11, -11, -12],
-    minOvr: 65,
-    maxOvr: 79,
-    label: "Amistoso Leve"
-  },
-  FRIENDLY_EQ: {
-    stars: [-2],
-    core: [-4, -5, -5, -6, -6, -7],
-    role: [-7, -8, -8, -9],
-    minOvr: 70,
-    maxOvr: 79,
+    stars: [1],
+    core: [0, -1, -1, -2, -2, -3],
+    role: [-3, -4, -4, -5],
+    minOvr: 72,
+    maxOvr: 95,
     label: "Amistoso Equilibrado"
   },
-  FRIENDLY_FORTE: {
-    stars: [0],
-    core: [-2, -3, -3, -4, -4, -5],
-    role: [-5, -6, -6, -7],
-    minOvr: 73,
-    maxOvr: 84,
+  FRIENDLY_EQ: {
+    stars: [3, 2],
+    core: [1, 1, 0, 0, -1],
+    role: [-1, -2, -2, -3],
+    minOvr: 76,
+    maxOvr: 96,
     label: "Amistoso Forte"
+  },
+  FRIENDLY_FORTE: {
+    stars: [4, 3, 2],
+    core: [2, 1, 1, 0],
+    role: [0, -1, -1, -2],
+    minOvr: 80,
+    maxOvr: 97,
+    label: "Amistoso Elite"
   }
 };
 
@@ -958,51 +960,72 @@ function pickUniqueInventedClubNames(count, usedSet = new Set()) {
   return picked;
 }
 
-function buildStoryFriendlyClubs(buckets, baseUsedKeys, freeAgentKeys, usedClubIds = new Set(), usedClubNames = new Set()) {
+function buildStoryFriendlyClubs(buckets, baseUsedKeys, freeAgentKeys, usedClubIds = new Set(), usedClubNames = new Set(), opts = {}) {
   const friendlyUsed = new Set([...baseUsedKeys, ...freeAgentKeys]);
+  const userAvgOvr = Math.max(76, Math.min(93, Math.round(Number(opts.userAvgOvr) || (typeof calcSquadStats === "function" ? calcSquadStats().ovr : 80) || 80)));
+  const userAvgLvl = Math.max(1, Math.min(30, Math.round(Number(opts.userAvgLvl) || (typeof getStorySquadAvgLevel === "function" ? getStorySquadAvgLevel() : 1) || 1)));
+  const seasonNum = Math.max(1, Number(opts.seasonNumber) || 1);
+  const formsPool = shuffleStoryCopy(["4-3-3", "4-4-2", "3-5-2", "4-2-3-1", "3-4-3"]);
+
   const defs = [
     {
-      id: "story_friendly_leve",
-      difficulty: "LEVE",
-      diffLabel: "Leve · Clube Convidado",
-      desc: "Adversário acessível (OVR < 80) ideal para testar a formação e ganhar ritmo sem pressão.",
+      id: "story_friendly_eq_1",
+      difficulty: "EQUILIBRADO",
+      diffLabel: "Equilibrado · Teste Tático",
+      desc: "Elenco competitivo na faixa do seu time — bom para testar esquema, reservas e bola aérea.",
       name: "Big Eleven",
       tier: "FRIENDLY_LEVE",
-      formKey: "4-4-2",
-      baseCenter: 80,
-      maxCapOvr: 79,
-      xpReward: 75,
+      formKey: formsPool[0] || "4-4-2",
+      baseCenter: Math.max(77, userAvgOvr - 2),
+      maxCapOvr: Math.min(94, userAvgOvr + 2),
+      targetLvl: Math.max(1, userAvgLvl - 1),
+      attrBoost: 0,
+      xpReward: 95,
       emblem: UI.ffLogo || UI.raimonEmblem || ""
     },
     {
-      id: "story_friendly_eq",
-      difficulty: "EQUILIBRADO",
-      diffLabel: "Equilibrado · Amistoso Tático",
-      desc: "Elenco equilibrado (OVR ≤ 80) ótimo para testar entrosamento, velocidade e bola aérea.",
+      id: "story_friendly_forte_2",
+      difficulty: "FORTE",
+      diffLabel: "Forte · Duelo Direto",
+      desc: "Adversário forte do mesmo nível ou acima para exigir boas escolhas táticas.",
       name: "Storm Giraffes",
       tier: "FRIENDLY_EQ",
-      formKey: "4-3-3",
-      baseCenter: 82,
-      maxCapOvr: 80,
-      xpReward: 105,
+      formKey: formsPool[1] || "4-3-3",
+      baseCenter: Math.min(95, Math.max(80, userAvgOvr + 1)),
+      maxCapOvr: Math.min(96, userAvgOvr + 4),
+      targetLvl: userAvgLvl,
+      attrBoost: 1,
+      xpReward: 130,
       emblem: UI.ffLogo || UI.raimonEmblem || ""
     },
     {
-      id: "story_friendly_forte",
-      difficulty: "FORTE",
-      diffLabel: "Forte · Desafio Especial",
-      desc: "Teste exigente para medir força contra titulares fortes (+bônus alto de XP em campo).",
+      id: "story_friendly_elite_3",
+      difficulty: "ELITE",
+      diffLabel: "Elite · Desafio Pesado",
+      desc: "Clube convidado de alto nível para testar limites do elenco (+recompensa máxima de XP).",
       name: "Thunder Foxes",
       tier: "FRIENDLY_FORTE",
-      formKey: "3-5-2",
-      baseCenter: 84,
-      maxCapOvr: 84,
-      xpReward: 140,
+      formKey: formsPool[2] || "3-5-2",
+      baseCenter: Math.min(96, Math.max(83, userAvgOvr + 4)),
+      maxCapOvr: 97,
+      targetLvl: Math.min(30, userAvgLvl + 1),
+      attrBoost: 2,
+      xpReward: 170,
       emblem: UI.ffLogo || UI.raimonEmblem || ""
     }
   ];
 
-  const pickedNames = pickUniqueInventedClubNames(defs.length, usedClubNames);
+  const avoidNames = new Set(
+    [...(opts.avoidNames || [])].map((n) => String(n || "").trim().toLowerCase()).filter(Boolean)
+  );
+  const nameExclude = new Set([...usedClubNames]);
+  avoidNames.forEach((n) => nameExclude.add(n));
+  let pickedNames = pickUniqueInventedClubNames(defs.length, new Set(nameExclude));
+  if (pickedNames.length < defs.length) {
+    pickedNames = pickUniqueInventedClubNames(defs.length, new Set(usedClubNames));
+  }
+
+  const avoidSourceIds = new Set((opts.avoidSourceTeamIds || []).filter(Boolean));
   const usedFams = new Set(["fam_raimon"]);
   usedClubIds.forEach((cid) => {
     const f = getEmblemFamilyKey(cid);
@@ -1010,7 +1033,7 @@ function buildStoryFriendlyClubs(buckets, baseUsedKeys, freeAgentKeys, usedClubI
   });
   const crestPool = [];
   shuffleStoryCopy(
-    (DB.teams || []).filter((tm) => tm && tm.id && tm.emblem && !usedClubIds.has(tm.id))
+    (DB.teams || []).filter((tm) => tm && tm.id && tm.emblem && !usedClubIds.has(tm.id) && !avoidSourceIds.has(tm.id))
   ).forEach((tm) => {
     const fam = getEmblemFamilyKey(tm.id);
     if (usedFams.has(fam)) return;
@@ -1027,12 +1050,33 @@ function buildStoryFriendlyClubs(buckets, baseUsedKeys, freeAgentKeys, usedClubI
   return defs.map((def, idx) => {
     const crestTeam = crestPool[idx] || null;
     const roster = pickTieredUniquePlayersForClub(buckets, def.formKey, friendlyUsed, def.tier, def.baseCenter, def.maxCapOvr);
-    const ovrList = roster.map((p) => p.ovr || 76);
-    const avgOvr = ovrList.length > 0 ? Math.round(ovrList.reduce((a, b) => a + b, 0) / ovrList.length) : 76;
-    const minOvr = ovrList.length > 0 ? Math.min(...ovrList) : 72;
-    const maxOvr = ovrList.length > 0 ? Math.max(...ovrList) : 79;
+    const boostedTarget = Math.min(97, def.baseCenter);
+    roster.forEach((pl, pIdx) => {
+      if (!pl) return;
+      pl.level = Math.max(pl.level || 1, def.targetLvl);
+      if (typeof checkAndLearnLevelMoves === "function") {
+        checkAndLearnLevelMoves(pl, pl.pos || "MF");
+      }
+      if (def.attrBoost > 0 && typeof applyStoryAttrGain === "function") {
+        const shouldBoost = def.difficulty === "ELITE" ? pIdx < 7 : pIdx < 5;
+        if (shouldBoost) applyStoryAttrGain(pl, pl.pos || "MF", def.attrBoost);
+      }
+      if (pl.ovr < boostedTarget - 4 && typeof applyStoryAttrGain === "function") {
+        applyStoryAttrGain(pl, pl.pos || "MF", Math.min(4, Math.ceil((boostedTarget - pl.ovr) / 2)));
+      }
+    });
+    if (def.difficulty === "ELITE" && (userAvgLvl >= 4 || seasonNum >= 2) && typeof pickCanonicalKeshinForPlayer === "function") {
+      const kCand = roster.slice().sort((a, b) => (b.ovr || 75) - (a.ovr || 75)).find((p) => p && !p.keshin);
+      if (kCand) {
+        kCand.keshin = pickCanonicalKeshinForPlayer(kCand, kCand.pos || "MF", new Set(), seasonNum * 31 + idx * 7);
+      }
+    }
+    const ovrList = roster.map((p) => p.ovr || 78);
+    const avgOvr = ovrList.length > 0 ? Math.round(ovrList.reduce((a, b) => a + b, 0) / ovrList.length) : def.baseCenter;
+    const minOvr = ovrList.length > 0 ? Math.min(...ovrList) : Math.max(72, def.baseCenter - 3);
+    const maxOvr = ovrList.length > 0 ? Math.max(...ovrList) : Math.min(97, def.baseCenter + 3);
     return {
-      id: def.id,
+      id: `${def.id}_${Date.now().toString(36).slice(-4)}_${idx}`,
       sourceTeamId: crestTeam?.id || null,
       difficulty: def.difficulty,
       diffLabel: def.diffLabel,
@@ -1075,16 +1119,28 @@ function buildStoryRemainingBuckets(occupiedKeys = new Set()) {
   return buckets;
 }
 
-function ensureStoryFriendlyClubs(sr = state.storyRun) {
+function getStoryFriendlyCycleKey(sr = state.storyRun, t = (typeof state !== "undefined" ? state.tournament : null)) {
+  const sNum = Math.max(1, Number(sr?.seasonNumber) || 1);
+  const stageNum = typeof t?.prep?.nextStageIdx === "number"
+    ? t.prep.nextStageIdx
+    : (typeof t?.stageIndex === "number" ? t.stageIndex : (Number(sr?.league?.roundIndex) || 0));
+  const nonce = Number(sr?.friendlyRefreshNonce) || 0;
+  return `S${sNum}_R${stageNum}_N${nonce}`;
+}
+
+function ensureStoryFriendlyClubs(sr = state.storyRun, forceRefresh = false) {
   if (!sr) return [];
-  if (Array.isArray(sr.friendlyClubs) && sr.friendlyClubs.length >= 3) {
+  const cycleKey = getStoryFriendlyCycleKey(sr);
+  if (!forceRefresh && Array.isArray(sr.friendlyClubs) && sr.friendlyClubs.length >= 3 && sr.friendlyClubsCycleKey === cycleKey) {
     return sr.friendlyClubs;
   }
-  if (Array.isArray(sr.preseason?.friendlyClubs) && sr.preseason.friendlyClubs.length >= 3) {
-    sr.friendlyClubs = sr.preseason.friendlyClubs;
-    return sr.friendlyClubs;
-  }
-  const occupied = getAllOccupiedStoryPlayerKeys(sr);
+  const prevClubs = Array.isArray(sr.friendlyClubs) ? sr.friendlyClubs : [];
+  const prevNames = prevClubs.map((c) => c?.name).filter(Boolean);
+  const recentNames = Array.isArray(sr.recentFriendlyNames) ? sr.recentFriendlyNames : [];
+  const avoidNames = [...new Set([...prevNames, ...recentNames])];
+  const avoidSourceTeamIds = prevClubs.map((c) => c?.sourceTeamId).filter(Boolean);
+
+  const occupied = getAllOccupiedStoryPlayerKeys(sr, { ignoreFriendlyClubs: true });
   const freeKeys = new Set((sr.freeAgentPool || []).map((f) => f?.key).filter(Boolean));
   const usedClubIds = new Set();
   const usedClubNames = new Set();
@@ -1098,21 +1154,19 @@ function ensureStoryFriendlyClubs(sr = state.storyRun) {
     if (tm.id) usedClubIds.add(tm.id);
     if (tm.name) usedClubNames.add(String(tm.name).toLowerCase());
   });
+  const userAvgOvr = typeof calcSquadStats === "function" ? (calcSquadStats()?.ovr || 80) : 80;
+  const userAvgLvl = typeof getStorySquadAvgLevel === "function" ? (getStorySquadAvgLevel() || 1) : 1;
   const buckets = buildStoryRemainingBuckets(occupied);
-  const clubs = buildStoryFriendlyClubs(buckets, occupied, freeKeys, usedClubIds, usedClubNames);
-  sr.friendlyClubs = clubs;
-  if (!Array.isArray(sr.usedFullNames)) sr.usedFullNames = [];
-  if (!Array.isArray(sr.usedEmblemFamilies)) sr.usedEmblemFamilies = [];
-  clubs.forEach((fc) => {
-    if (fc.sourceTeamId) {
-      const fam = getEmblemFamilyKey(fc.sourceTeamId);
-      if (fam && !sr.usedEmblemFamilies.includes(fam)) sr.usedEmblemFamilies.push(fam);
-    }
-    (fc.players || []).forEach((fp) => {
-      const fk = normalizeStoryPlayerKey(fp);
-      if (fk && !sr.usedFullNames.includes(fk)) sr.usedFullNames.push(fk);
-    });
+  const clubs = buildStoryFriendlyClubs(buckets, occupied, freeKeys, usedClubIds, usedClubNames, {
+    userAvgOvr,
+    userAvgLvl,
+    seasonNumber: sr.seasonNumber || 1,
+    avoidNames,
+    avoidSourceTeamIds
   });
+  sr.friendlyClubs = clubs;
+  sr.friendlyClubsCycleKey = cycleKey;
+  sr.recentFriendlyNames = [...clubs.map((c) => c.name), ...recentNames].slice(0, 6);
   return clubs;
 }
 
@@ -1322,18 +1376,15 @@ function startStorySerieACampaign() {
     });
   });
 
-  // 3 clubes convidados para Amistosos 11x11 (nomes inventados + emblemas reais + jogadores OVR < 80 fora das ligas)
+  // 3 clubes convidados para Amistosos 11x11 (nomes/emblemas rotativos a cada ciclo, sem bloquear pool permanente)
   const usedLeagueClubIds = new Set(clubIdentities.map((c) => c.id));
-  const friendlyClubs = buildStoryFriendlyClubs(buckets, usedKeys, freeAgentKeys, usedLeagueClubIds, usedClubNames);
+  const friendlyClubs = buildStoryFriendlyClubs(buckets, usedKeys, freeAgentKeys, usedLeagueClubIds, usedClubNames, {
+    userAvgOvr,
+    userAvgLvl: 1,
+    seasonNumber: 1
+  });
   const usedEmblemFamilies = new Set(["fam_raimon"]);
   clubIdentities.forEach((c) => usedEmblemFamilies.add(getEmblemFamilyKey(c.id)));
-  friendlyClubs.forEach((fc) => {
-    if (fc.sourceTeamId) usedEmblemFamilies.add(getEmblemFamilyKey(fc.sourceTeamId));
-    (fc.players || []).forEach((fp) => {
-      const fk = normalizeStoryPlayerKey(fp);
-      if (fk) usedKeys.add(fk);
-    });
-  });
 
   const userClubEntry = {
     id: "story_user",
@@ -3089,7 +3140,7 @@ function evolveStoryLivingLeagueRivals(league, rIdx) {
     const isTop = tm.tier === "TITLE" || tm.tier === "CWC_ELITE";
     const isMid = tm.tier === "CONTENDER" || tm.tier === "CWC_CONTENDER";
     const isSerieA = tm.division === "SERIE_A" || tm.tier === "CWC_ELITE" || tm.tier === "CWC_CONTENDER";
-    const statCount = (isTop ? 5 : isMid ? 4 : 3) + (isSerieA ? 2 : 0);
+    const statCount = Math.min(tm.players.length, (isTop ? 7 : isMid ? 6 : 4) + (isSerieA ? 2 : 0));
     const shuffled = shuffleStoryCopy(tm.players);
 
     tm.players.forEach((p, idx) => {
@@ -3099,14 +3150,27 @@ function evolveStoryLivingLeagueRivals(league, rIdx) {
         checkAndLearnLevelMoves(p, p.pos || "MF");
       }
       if (idx < statCount) {
-        const heavySlots = isSerieA ? (isTop ? 3 : 2) : (isTop ? 2 : 1);
+        const heavySlots = isSerieA ? (isTop ? 4 : isMid ? 3 : 2) : (isTop ? 3 : isMid ? 2 : 1);
         applyStoryAttrGain(p, p.pos || "MF", idx < heavySlots ? 2 : 1);
       }
     });
 
+    if (rIdx % 3 === 2 && (isTop || (isSerieA && isMid))) {
+      tm.players
+        .slice()
+        .sort((a, b) => (b.ovr || 75) - (a.ovr || 75))
+        .slice(0, 3)
+        .forEach((p) => {
+          p.level = Math.min(30, (Number(p.level) || 1) + 1);
+          if (typeof checkAndLearnLevelMoves === "function") {
+            checkAndLearnLevelMoves(p, p.pos || "MF");
+          }
+        });
+    }
+
     // Evolução de técnica assinatura nos destaques
-    const evoCandidate = shuffled.find((p) => (p.moveEvoCount || 0) < (isTop ? 3 : 2));
-    if (evoCandidate && (rIdx % 2 === 0 || isTop || isSerieA) && typeof evolvePlayerPrimaryMove === "function") {
+    const evoCandidate = shuffled.find((p) => (p.moveEvoCount || 0) < (isTop ? 4 : 3));
+    if (evoCandidate && (rIdx % 2 === 0 || isTop || isMid || isSerieA) && typeof evolvePlayerPrimaryMove === "function") {
       const evo = evolvePlayerPrimaryMove(evoCandidate, evoCandidate.pos || "MF");
       if (evo && highlights.length < 6) {
         highlights.push({
@@ -3123,7 +3187,7 @@ function evolveStoryLivingLeagueRivals(league, rIdx) {
     }
 
     // Despertar de Espírito Guerreiro (Keshin) gradual por tier e divisão
-    const maxKeshins = isSerieA ? (isTop ? 4 : isMid ? 2 : 1) : (isTop ? 2 : 1);
+    const maxKeshins = isSerieA ? (isTop ? 5 : isMid ? 3 : 2) : (isTop ? 3 : isMid ? 2 : 1);
     const curKeshins = tm.players.filter((p) => p.keshin).length;
     if (curKeshins < maxKeshins && rIdx >= 1 && (rIdx % 2 === 1 || isTop)) {
       const kCand = tm.players.slice().sort((a, b) => (b.ovr || 75) - (a.ovr || 75)).find((p) => !p.keshin);
@@ -3142,6 +3206,12 @@ function evolveStoryLivingLeagueRivals(league, rIdx) {
           keshinIconKey: k.iconKey || null
         });
       }
+    }
+
+    if (tm.players.length > 0) {
+      tm.baseOvr = Math.round(
+        tm.players.reduce((sum, pl) => sum + (Number(pl?.ovr) || 80), 0) / tm.players.length
+      );
     }
   });
 
@@ -3175,13 +3245,13 @@ function simulateStoryAiFreeAgentMarket(sr, roundIdx) {
   const available = [...candidateMap.values()];
   if (available.length === 0) return [];
 
-  const targetSignings = roundIdx === 0 || roundIdx % 2 === 0 ? 2 : 1;
+  const targetSignings = roundIdx === 0 || roundIdx === 4 ? 3 : 2;
   const pickedClubs = shuffleStoryCopy(allAiClubs).slice(0, targetSignings);
   const highlights = [];
 
   pickedClubs.forEach((club) => {
     const isSerieA = club.division === "SERIE_A";
-    const capOvr = isSerieA ? 94 : 90;
+    const capOvr = isSerieA ? 95 : 91;
     const avgLvl = Math.max(
       1,
       Math.round(club.players.reduce((sum, p) => sum + (Number(p?.level) || 1), 0) / Math.max(1, club.players.length))
@@ -9737,7 +9807,10 @@ function startStoryInSeasonFriendly(clubIdx) {
     : (typeof t.stageIndex === "number" ? t.stageIndex : 0);
 
   t.stages = (t.stages || []).filter((s) => !s.isStoryFriendly);
-  const oppLvl = Math.max(1, Math.round((sr.league?.roundIndex || 0) / 2) + 1);
+  const clubPlayers = Array.isArray(club.players) ? club.players : [];
+  const oppLvl = clubPlayers.length > 0
+    ? Math.max(1, Math.round(clubPlayers.reduce((sum, p) => sum + (Number(p?.level) || 1), 0) / clubPlayers.length))
+    : Math.max(1, Math.round((sr.league?.roundIndex || 0) / 2) + 1);
   const friendlyStage = createTournamentStage({
     stageName: `Amistoso 11×11 vs ${club.name}`,
     oppTeam: club,
@@ -9758,6 +9831,9 @@ function finalizeStoryFriendlyMatch(st) {
   if (!st || !st.isStoryFriendly || st._friendlyRecorded) return;
   st._friendlyRecorded = true;
   const sr = state.storyRun;
+  if (sr) {
+    sr.friendlyRefreshNonce = (Number(sr.friendlyRefreshNonce) || 0) + 1;
+  }
   const pre = sr?.preseason;
   if (pre && state.tournament) state.tournament.storyNextMatchPrepBonus = null;
   const rawPlayerStats = Object.values(st.pitch?.stats?.playerStats || {});
@@ -13329,8 +13405,8 @@ function startNextStorySeason(sr = state.storyRun) {
         tm.players.forEach((p) => {
           p._storyLiving = true;
           p.condition = 100;
-          p.level = Math.min(30, (Number(p.level) || 1) + 1);
-          applyStoryAttrGain(p, p.pos || "MF", divKey === "SERIE_A" ? 2 : 1);
+          p.level = Math.min(30, (Number(p.level) || 1) + 2);
+          applyStoryAttrGain(p, p.pos || "MF", divKey === "SERIE_A" ? 3 : 2);
           if (typeof checkAndLearnLevelMoves === "function") checkAndLearnLevelMoves(p, p.pos || "MF");
         });
       }
@@ -13389,7 +13465,7 @@ function startNextStorySeason(sr = state.storyRun) {
   sr.phase = "SERIE_A";
   sr.cwc = null;
   sr.playoffs = null;
-  if (typeof ensureStoryFriendlyClubs === "function") ensureStoryFriendlyClubs(sr);
+  if (typeof ensureStoryFriendlyClubs === "function") ensureStoryFriendlyClubs(sr, true);
   sr.cup = buildStoryInazumaCup(sr);
   sr.calendar = buildStorySeasonCalendarSchedule(sr);
   sr.calendarDay = 1;
@@ -13755,6 +13831,9 @@ function serializeStoryRunForSave(sr) {
     usedEmblemFamilies: Array.isArray(sr.usedEmblemFamilies) ? [...sr.usedEmblemFamilies] : [],
     freeAgentPool: Array.isArray(sr.freeAgentPool) ? [...sr.freeAgentPool] : [],
     friendlyClubs: Array.isArray(sr.friendlyClubs) ? sr.friendlyClubs.map(serializeLivingTeamForSave) : [],
+    friendlyClubsCycleKey: sr.friendlyClubsCycleKey || null,
+    friendlyRefreshNonce: Number(sr.friendlyRefreshNonce) || 0,
+    recentFriendlyNames: Array.isArray(sr.recentFriendlyNames) ? sr.recentFriendlyNames.slice(0, 6) : [],
     bench: serializedBench,
     newsIssues: Array.isArray(sr.newsIssues) ? sr.newsIssues.slice(0, 12) : [],
     unreadNews: Number(sr.unreadNews) || 0,
@@ -14172,6 +14251,9 @@ function deserializeStoryRunFromSave(raw) {
     usedEmblemFamilies: Array.isArray(raw.usedEmblemFamilies) ? [...raw.usedEmblemFamilies] : [],
     freeAgentPool: Array.isArray(raw.freeAgentPool) ? [...raw.freeAgentPool] : [],
     friendlyClubs,
+    friendlyClubsCycleKey: raw.friendlyClubsCycleKey || null,
+    friendlyRefreshNonce: Number(raw.friendlyRefreshNonce) || 0,
+    recentFriendlyNames: Array.isArray(raw.recentFriendlyNames) ? raw.recentFriendlyNames.slice(0, 6) : [],
     bench,
     newsIssues,
     unreadNews: Number(raw.unreadNews) || 0,

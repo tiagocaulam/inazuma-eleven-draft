@@ -3182,9 +3182,9 @@ function startBallFlight(pitch, fromX, fromY, toX, toY, durationMs, arcHeight = 
 }
 
 function getSpeedMultiplier() {
-  if (state.simSpeed === 4) return 7.0;
-  if (state.simSpeed === 2) return 2.4;
-  return 1.0;
+  if (state.simSpeed === 4) return 6.4;
+  if (state.simSpeed === 2) return 2.0;
+  return 0.82;
 }
 
 function refreshPitchTokenChibiDOM(node, pitch, oppTeam = null) {
@@ -4087,7 +4087,7 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
     pitch.camY = targetY;
     pitch.camSnap = false;
   } else {
-    const camSpeed = state.simSpeed === 4 ? 14 : state.simSpeed === 2 ? 9.5 : 6.4;
+    const camSpeed = state.simSpeed === 4 ? 13 : state.simSpeed === 2 ? 8.8 : 5.4;
     const alpha = 1 - Math.exp(-camSpeed * camDt);
     pitch.camX += (targetX - pitch.camX) * alpha;
     pitch.camY += (targetY - pitch.camY) * alpha;
