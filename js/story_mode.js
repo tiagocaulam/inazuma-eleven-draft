@@ -1338,7 +1338,7 @@ function startStorySerieACampaign() {
   const userClubEntry = {
     id: "story_user",
     name: chosenTeamName,
-    emblem: UI.raimonEmblem || "",
+    emblem: (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || UI.raimonEmblem || "",
     formation: state.formation || "4-3-3",
     division: "SERIE_B",
     baseOvr: userAvgOvr,
@@ -2346,7 +2346,7 @@ function finalizeStoryLeagueRound(st) {
       role,
       teamId: "story_user",
       teamName: userTeamDisp,
-      teamEmblem: UI.raimonEmblem || "",
+      teamEmblem: (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || UI.raimonEmblem || "",
       isUser: true,
       goals: ps.goals || 0,
       assists: ps.assists || 0,
@@ -4018,7 +4018,7 @@ function buildStoryCupQuarterfinalsFromGroups(cup, sr) {
   const toCupRef = (tm) => tm ? {
     id: tm.id,
     name: tm.isUser ? userDisp : tm.name,
-    emblem: tm.isUser ? (sr?.userEmblem || UI.raimonEmblem || "") : (tm.emblem || ""),
+    emblem: tm.isUser ? ((typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || sr?.userEmblem || UI.raimonEmblem || "") : (tm.emblem || ""),
     isUser: Boolean(tm.isUser),
     division: tm.division || ""
   } : null;
@@ -4284,7 +4284,7 @@ function finalizeStoryCupMatch(st) {
       role,
       teamId: "story_user",
       teamName: userTeamDisp,
-      teamEmblem: sr.userEmblem || UI.raimonEmblem || "",
+      teamEmblem: (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || sr.userEmblem || UI.raimonEmblem || "",
       isUser: true,
       goals: ps.goals || 0,
       assists: ps.assists || 0,
@@ -7957,7 +7957,7 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
       label: "Dormitório",
       mapX: 17,
       mapY: 25,
-      badgeIcon: UI.raimonEmblem || UI.iconDestVR || "",
+      badgeIcon: (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || UI.raimonEmblem || UI.iconDestVR || "",
       subIcon: UI.tpPendant || "",
       tag: `→D${md.day + 1}`,
       tagCls: "is-gain",
@@ -9246,7 +9246,7 @@ function syncAndAnnounceStoryMatchDay(stageIdx, sr = state.storyRun, t = state.t
     title,
     subtitle,
     userName: typeof getActiveTeamName === "function" ? getActiveTeamName() : "Seu Clube",
-    userEmblem: sr.userEmblem || UI.raimonEmblem || "",
+    userEmblem: (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || sr.userEmblem || UI.raimonEmblem || "",
     oppName: opp?.name || "Adversário",
     oppEmblem: opp?.emblem || "",
     deferModal: Boolean(opts.deferModal)
@@ -10462,7 +10462,7 @@ function buildStoryPreseasonRestPickerHTML(pre, day, curE, injuredCount) {
       rarityCls: "rarity-nv3",
       scope: day < pre.maxDays ? `DIA ${day} → DIA ${day + 1}` : `DIA ${day} → SÉRIE A`,
       title: day < pre.maxDays ? `Dormir & Avançar ao Dia ${day + 1}` : "Dormir & Iniciar a Série A",
-      icon: UI.raimonEmblem || UI.iconDestVR || "",
+      icon: (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || UI.raimonEmblem || UI.iconDestVR || "",
       buffPill: `+30% Energia · +3% Química${injuredCount > 0 ? " · -1J DM" : ""}`,
       summary: day < pre.maxDays
         ? `Encerra o Dia ${day}, recupera +30% Energia${injuredCount > 0 ? ", trata 1 dia no DM" : ""} e abre o Dia ${day + 1} com ${pre.maxActionsPerDay || 3} novas ações e novo chat no InaZap.`
@@ -10769,7 +10769,7 @@ function renderStoryPreseasonScreen() {
         : canUseSleep
         ? `Dormitório • Dormir cedo para encerrar o Dia ${day} e recuperar +30% Energia (-1J DM)`
         : `Energia cheia (${curE}%) — use suas ações do dia antes de dormir`,
-      badgeIcon: UI.raimonEmblem || UI.iconDestVR || UI.ffLogo || "",
+      badgeIcon: (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || UI.raimonEmblem || UI.iconDestVR || UI.ffLogo || "",
       subIcon: UI.tpPendant || UI.onigiriIcon || "",
       mapX: 20,
       mapY: 40,
@@ -11373,7 +11373,7 @@ function startStoryClubWorldCup(withPlayIn = false) {
   const userRow = {
     id: "story_user",
     name: userName,
-    emblem: UI.raimonEmblem || "",
+    emblem: (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || UI.raimonEmblem || "",
     formation: state.formation || "4-3-3",
     baseOvr: calcSquadStats().ovr || 85,
     isUser: true,
@@ -12367,7 +12367,7 @@ function getAllStoryClubsList(sr) {
 function resolveStoryClubCrest(teamId, teamName, sr) {
   const userName = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
   if (teamId === "story_user" || (teamName && teamName === userName)) {
-    return UI.raimonEmblem || UI.ffLogo || "";
+    return (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || UI.raimonEmblem || UI.ffLogo || "";
   }
   const clubs = getAllStoryClubsList(sr);
   const byId = teamId ? clubs.find((tm) => String(tm.id) === String(teamId)) : null;
@@ -13631,7 +13631,7 @@ function serializeLivingTeamForSave(tm) {
 
 function deserializeLivingTeamFromSave(tm, idxMap) {
   if (!tm || typeof tm !== "object") return tm;
-  if (tm.isUser) return { ...tm, emblem: UI.raimonEmblem || "" };
+  if (tm.isUser) return { ...tm, emblem: (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || UI.raimonEmblem || "" };
   const src = typeof findTeamById === "function" ? findTeamById(tm.sourceTeamId) : null;
   let players = src?.players || [];
   if (Array.isArray(tm.players) && idxMap) {
@@ -14189,7 +14189,7 @@ function deserializeStoryRunFromSave(raw) {
   // Re-hidrata escudos nas refs da Copa Inazuma e Playoffs
   const rehydrateRefEmblem = (ref) => {
     if (!ref || ref.isUser) {
-      if (ref?.isUser) ref.emblem = UI.raimonEmblem || "";
+      if (ref?.isUser) ref.emblem = (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || UI.raimonEmblem || "";
       return;
     }
     const full = findFullStoryClubById(out, ref.id);

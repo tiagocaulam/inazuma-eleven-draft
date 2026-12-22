@@ -1664,6 +1664,24 @@ function setActiveUserEmblem(teamId) {
   }
   setSavedUserEmblemId(nextId);
   const nextSrc = match?.emblem || getActiveUserEmblem();
+  if (typeof state !== "undefined" && state?.storyRun) {
+    state.storyRun.userEmblem = nextSrc;
+    const syncList = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach((tm) => {
+        if (tm && tm.isUser) tm.emblem = nextSrc;
+      });
+    };
+    syncList(state.storyRun.league?.teams);
+    syncList(state.storyRun.livingTeams);
+    syncList(state.storyRun.leagueB?.teams);
+    syncList(state.storyRun.leagueA?.teams);
+    if (state.storyRun.league?.playerStats && typeof state.storyRun.league.playerStats === "object") {
+      Object.values(state.storyRun.league.playerStats).forEach((ps) => {
+        if (ps && ps.isUser) ps.teamEmblem = nextSrc;
+      });
+    }
+  }
   if (typeof document !== "undefined") {
     const topEmb = document.getElementById("topbar-emblem");
     if (topEmb && topEmb.tagName === "IMG" && nextSrc) topEmb.src = nextSrc;

@@ -281,7 +281,7 @@ function renderDraftWheelAndRoster(animateWheel = false) {
       ${
         animateWheel
           ? `<div class="wheel-waiting-box">
-               ${UI.raimonEmblem ? `<img src="${UI.raimonEmblem}" alt="" style="width:40px; height:40px; object-fit:contain; opacity:0.85;" />` : ""}
+               ${(typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : UI.raimonEmblem) ? `<img src="${typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : UI.raimonEmblem}" alt="" style="width:40px; height:40px; object-fit:contain; opacity:0.85;" />` : ""}
                <span>Girando a roleta de times... revelando em instantes!</span>
              </div>`
           : buildRevealedTeamHTML()

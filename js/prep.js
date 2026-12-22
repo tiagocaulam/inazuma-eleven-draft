@@ -952,7 +952,7 @@ function getPrepLocationsCatalog() {
       cta: "Visitar Dormitório (Grátis)",
       resultEyebrow: "Dormitório do Clube • Escolha 1 Rotina (Grátis — encerra o dia)",
       banner: UI.locTown || UI.stadiumBg,
-      badgeIcon: UI.raimonEmblem || UI.iconDestVR || UI.ffLogo,
+      badgeIcon: (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || UI.raimonEmblem || UI.iconDestVR || UI.ffLogo,
       subIcon: UI.onigiriIcon || UI.sportsDrink || UI.tpPendant,
       desc: "Descanso gratuito para conservar energia antes do jogo: se visitado antes de gastar todas as ações, encerra o dia e prepara o time para a próxima partida.",
       events: [

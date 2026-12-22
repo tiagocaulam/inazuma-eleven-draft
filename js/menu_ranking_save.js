@@ -2329,7 +2329,7 @@ function isTournamentRunTerminal(t = state.tournament) {
 
 function getRankingStatusBadgeHTML(t) {
   if (typeof isStoryMode === "function" && isStoryMode()) {
-    return `<span class="btn-inline-flex">${uiAssetIconHTML("raimonEmblem", "", "inline-ui-icon")} Modo História (WIP) — campanhas em desenvolvimento não entram no Ranking Oficial</span>`;
+    return `<span class="btn-inline-flex">${uiAssetIconHTML("raimonEmblem", "", "inline-ui-icon")} Modo História — campanhas em desenvolvimento não entram no Ranking Oficial</span>`;
   }
   const cfg = getRankingConfig();
   if (t?.rankingStatus === "saving") {
@@ -2748,7 +2748,8 @@ async function exportRunSummaryImage(summary, stats, t) {
   try {
     const imgCache = new Map();
     const urls = new Set();
-    if (UI.raimonEmblem) urls.add(UI.raimonEmblem);
+    const userShareEmb = (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || UI.raimonEmblem;
+    if (userShareEmb) urls.add(userShareEmb);
     [
       summary.mvp,
       summary.topScorer,
@@ -2817,7 +2818,8 @@ async function exportRunSummaryImage(summary, stats, t) {
   ctx.lineWidth = 2;
   strokeRoundRect(ctx, 32, 28, W - 64, 140, 16);
 
-  const emblemImg = UI.raimonEmblem ? imgCache.get(UI.raimonEmblem) : null;
+  const userShareEmb2 = (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || UI.raimonEmblem;
+  const emblemImg = userShareEmb2 ? imgCache.get(userShareEmb2) : null;
   if (emblemImg) {
     ctx.drawImage(emblemImg, 54, 48, 96, 96);
   }
