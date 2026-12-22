@@ -3852,7 +3852,11 @@ function renderPitchDOMFrame(pitch, st, now) {
       const fromX = mapPitchX(pitch, rawFromX);
       const fromY = mapPitchY(pitch, rawFromY);
       const rawEndX = tr.curX !== undefined ? tr.curX : tr.toX;
-      const isActivelyFlying = pitch.ballMode === "PASS_FLIGHT" || isShotBall || Boolean(tr.isDash && pitch.dashFx);
+      const isActivelyFlying =
+        pitch.ballMode === "PASS_FLIGHT" ||
+        isShotBall ||
+        Boolean(tr.isFreeTrail && pitch.ballMode === "LOOSE_BALL") ||
+        Boolean(tr.isDash && pitch.dashFx);
       const rawEndY = tr.curY !== undefined ? tr.curY : tr.toY;
       const endX = Number.isFinite(rawEndX) ? mapPitchX(pitch, rawEndX) : fromX;
       const endY = betaOn && (pitch.ballMode === "PASS_FLIGHT" || isShotBall)
@@ -3879,6 +3883,16 @@ function renderPitchDOMFrame(pitch, st, now) {
           }
         }
         pathD = pts.join(" ");
+        tr.frozenPathD = pathD;
+        tr.frozenSwapped = visSwapped;
+      } else if (tr.isFreeTrail && Array.isArray(tr.points) && tr.points.length >= 2) {
+        const segs = tr.points.map((pt, idx) => {
+          const vx = mapPitchX(pitch, pt.x);
+          const vy = Math.max(2, mapPitchY(pitch, pt.y) - (Number(pt.z) || 0) * BETA_BALL_LIFT_MULT);
+          return `${idx === 0 ? "M" : "L"} ${vx.toFixed(1)} ${vy.toFixed(1)}`;
+        });
+        segs.push(`L ${endX.toFixed(1)} ${liftedY.toFixed(1)}`);
+        pathD = segs.join(" ");
         tr.frozenPathD = pathD;
         tr.frozenSwapped = visSwapped;
       } else if (isShotBall || tr.isShot) {
@@ -3923,23 +3937,31 @@ function renderPitchDOMFrame(pitch, st, now) {
         tr.frozenPathD = pathD;
         tr.frozenSwapped = visSwapped;
       }
-      const isHighTrail = Boolean(isShotBall || tr.isShot || (betaOn && tr.isAerial) || (tr.isDash && tr.waypoints));
+      const isHighTrail = Boolean(isShotBall || tr.isShot || tr.isFreeTrail || (betaOn && tr.isAerial) || (tr.isDash && tr.waypoints));
+      const trailStroke = tr.color || "#38bdf8";
       lineGlow.setAttribute("d", pathD);
-      lineGlow.setAttribute("stroke", tr.color);
-      lineGlow.style.opacity = ((isHighTrail ? 0.34 : 0.14) * remain).toFixed(2);
+      lineGlow.setAttribute("stroke", trailStroke);
+      lineGlow.style.opacity = ((isHighTrail ? 0.36 : 0.14) * remain).toFixed(2);
 
       lineMain.setAttribute("d", pathD);
-      lineMain.setAttribute("stroke", tr.color);
+      lineMain.setAttribute("stroke", trailStroke);
       lineMain.setAttribute(
         "stroke-dasharray",
-        (isShotBall || tr.isShot || (tr.isDash && tr.waypoints)) ? "" : (betaOn && tr.isAerial) ? "3.4 2.2" : "2.2 1.6"
+        (isShotBall || tr.isShot || tr.isFreeTrail || (tr.isDash && tr.waypoints)) ? "" : (betaOn && tr.isAerial) ? "3.4 2.2" : "2.2 1.6"
       );
       lineMain.style.opacity = ((isHighTrail ? 0.92 : 0.44) * remain).toFixed(2);
 
       if (lineShadow) {
         const groundEndY = Number.isFinite(rawEndY) ? mapPitchY(pitch, rawEndY) : fromY;
         let groundPathD = "";
-        if (Number.isFinite(tr.ctrlX) && Number.isFinite(tr.ctrlY)) {
+        if (tr.isFreeTrail && Array.isArray(tr.points) && tr.points.length >= 2) {
+          const hasAir = tr.points.some((pt) => (Number(pt.z) || 0) > 0.05);
+          if (hasAir) {
+            const gSegs = tr.points.map((pt, idx) => `${idx === 0 ? "M" : "L"} ${mapPitchX(pitch, pt.x).toFixed(1)} ${mapPitchY(pitch, pt.y).toFixed(1)}`);
+            gSegs.push(`L ${endX.toFixed(1)} ${groundEndY.toFixed(1)}`);
+            groundPathD = gSegs.join(" ");
+          }
+        } else if (Number.isFinite(tr.ctrlX) && Number.isFinite(tr.ctrlY)) {
           const u = Number.isFinite(tr.u) ? Math.max(0.02, Math.min(1, tr.u)) : 1;
           const rawSubCx = rawFromX + (tr.ctrlX - rawFromX) * u;
           const rawSubCy = rawFromY + (tr.ctrlY - rawFromY) * u;
