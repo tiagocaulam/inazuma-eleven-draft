@@ -1,0 +1,1019 @@
+// ============================================================================
+// TESTE BETA — SIMULADOR DE GERENCIAMENTO DE CLUBE (INAZUMA ELEVEN)
+// Isolado em state.gameMode === "historia_beta" para preservar o Modo História.
+// ============================================================================
+
+function ensureStoryBetaState(sr = state.storyRun) {
+  if (!sr) return null;
+  if (!sr.betaMgr || typeof sr.betaMgr !== "object") {
+    sr.betaMgr = {
+      budget: 3200,
+      fans: 180,
+      boardTrust: 68,
+      scoutFocusRole: "ALL",
+      marketTargets: [],
+      marketCycleKey: null,
+      marketSignReplaceIdx: null,
+      weeklyPlan: null,
+      weeklyPlanCycleKey: null,
+      activeDilemma: null,
+      dilemmaCooldowns: {},
+      dilemmaLastRound: -3,
+      spotEvent: null,
+      spotEventCycleKey: null,
+      budgetLog: [],
+      expressDmUsedCycleKey: null
+    };
+  }
+  const b = sr.betaMgr;
+  if (typeof b.budget !== "number" || Number.isNaN(b.budget)) b.budget = 3200;
+  if (typeof b.fans !== "number" || Number.isNaN(b.fans)) b.fans = 180;
+  if (typeof b.boardTrust !== "number" || Number.isNaN(b.boardTrust)) b.boardTrust = 68;
+  b.fans = Math.max(0, Math.min(1000, Math.round(b.fans)));
+  b.boardTrust = Math.max(0, Math.min(100, Math.round(b.boardTrust)));
+  b.budget = Math.max(0, Math.round(b.budget));
+  if (!["ALL", "GK", "DF", "MF", "FW"].includes(b.scoutFocusRole)) b.scoutFocusRole = "ALL";
+  if (!Array.isArray(b.marketTargets)) b.marketTargets = [];
+  if (!b.dilemmaCooldowns || typeof b.dilemmaCooldowns !== "object") b.dilemmaCooldowns = {};
+  if (!Array.isArray(b.budgetLog)) b.budgetLog = [];
+  return b;
+}
+
+function getStoryBetaCycleKey(sr = state.storyRun, t = (typeof state !== "undefined" ? state.tournament : null)) {
+  const sNum = Math.max(1, Number(sr?.seasonNumber) || 1);
+  const stageNum = typeof t?.prep?.nextStageIdx === "number"
+    ? t.prep.nextStageIdx
+    : (typeof t?.stageIndex === "number" ? t.stageIndex : (Number(sr?.league?.roundIndex) || 0));
+  return `BS${sNum}_R${stageNum}`;
+}
+
+function formatBetaYen(val) {
+  const n = Math.round(Number(val) || 0);
+  return `¥ ${n.toLocaleString("pt-BR")}`;
+}
+
+function pushBetaBudgetLog(b, delta, reason) {
+  if (!b) return;
+  if (!Array.isArray(b.budgetLog)) b.budgetLog = [];
+  b.budgetLog.unshift({
+    delta: Math.round(Number(delta) || 0),
+    reason: String(reason || "Movimentação"),
+    at: Date.now()
+  });
+  if (b.budgetLog.length > 8) b.budgetLog = b.budgetLog.slice(0, 8);
+}
+
+function getStoryBetaReputationTier(fans = 180) {
+  const f = Math.max(0, Math.min(1000, Number(fans) || 0));
+  if (f >= 780) {
+    return { label: "Gigante Mundial", level: 4, ticketBonusPct: 45, marketOvrBonus: 4, color: "#facc15" };
+  }
+  if (f >= 500) {
+    return { label: "Força Nacional", level: 3, ticketBonusPct: 28, marketOvrBonus: 3, color: "#38bdf8" };
+  }
+  if (f >= 240) {
+    return { label: "Sensação Regional", level: 2, ticketBonusPct: 14, marketOvrBonus: 1, color: "#4ade80" };
+  }
+  return { label: "Clube de Bairro", level: 1, ticketBonusPct: 0, marketOvrBonus: 0, color: "#cbd5e1" };
+}
+
+function getStoryBetaSeasonGoal(sr = state.storyRun) {
+  const div = sr?.division || "SERIE_B";
+  if (div === "SERIE_A") {
+    return { label: "Meta: G4 / Mundial", targetRank: 4 };
+  }
+  return { label: "Meta: Subir (G3)", targetRank: 3 };
+}
+
+function getStoryBetaUserForm(sr = state.storyRun) {
+  const userRow = (sr?.league?.teams || []).find((tm) => tm && tm.isUser);
+  const raw = Array.isArray(userRow?.form) ? userRow.form.slice(-5) : [];
+  return raw;
+}
+
+function getStoryBetaShopItemPrice(item) {
+  if (!item) return 1100;
+  const id = String(item.id || "").toLowerCase();
+  if (id.includes("legend") || id.includes("keshin") || id.includes("secret")) return 2100;
+  if (id.includes("gold") || id.includes("pro") || id.includes("thunder")) return 1550;
+  if (id.includes("drink") || id.includes("ramen") || id.includes("basic")) return 900;
+  return 1250;
+}
+
+function consumeStoryBetaAgenda(cost = 1, mgr = null) {
+  if (typeof isStoryBetaMode !== "function" || !isStoryBetaMode()) return true;
+  const t = state.tournament;
+  const activeMgr = mgr || (t?.prep?.storyMgr ? t.prep.storyMgr : null);
+  if (!activeMgr) return true;
+  if (typeof activeMgr.betaAgendaLeft !== "number") {
+    activeMgr.betaAgendaLeft = 3;
+    activeMgr.betaAgendaMax = 3;
+  }
+  if (activeMgr.betaAgendaLeft < cost) return false;
+  activeMgr.betaAgendaLeft = Math.max(0, activeMgr.betaAgendaLeft - cost);
+  return true;
+}
+
+function canSpendStoryBetaAgenda(cost = 1, mgr = null) {
+  if (typeof isStoryBetaMode !== "function" || !isStoryBetaMode()) return true;
+  const t = state.tournament;
+  const activeMgr = mgr || (t?.prep?.storyMgr ? t.prep.storyMgr : null);
+  if (!activeMgr) return true;
+  const left = typeof activeMgr.betaAgendaLeft === "number" ? activeMgr.betaAgendaLeft : 3;
+  return left >= cost;
+}
+
+// ----------------------------------------------------------------------------
+// BLOCO A — FAIXA DO CLUBE (STATUS EM 3 SEGUNDOS) & RIVALIDADES
+// ----------------------------------------------------------------------------
+function buildStoryBetaClubStripHTML(t = state.tournament, sr = state.storyRun, stats = null) {
+  const b = ensureStoryBetaState(sr);
+  if (!b) return "";
+  const rep = getStoryBetaReputationTier(b.fans);
+  const goal = getStoryBetaSeasonGoal(sr);
+  const mgr = t?.prep?.storyMgr || null;
+  const agendaLeft = typeof mgr?.betaAgendaLeft === "number" ? mgr.betaAgendaLeft : 3;
+  const agendaMax = typeof mgr?.betaAgendaMax === "number" ? mgr.betaAgendaMax : 3;
+  const form = getStoryBetaUserForm(sr);
+  const injCnt = typeof countStoryInjuredPlayers === "function" ? countStoryInjuredPlayers() : 0;
+  const tiredCnt = Object.values(state.squad || {}).filter((p) => {
+    if (!p) return false;
+    if (p.injury && Number(p.injury.gamesLeft) > 0) return false;
+    const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100;
+    return cond < 60;
+  }).length;
+  const nextStage = t?.stages?.[t?.prep?.nextStageIdx ?? t?.stageIndex ?? 0];
+  const rivInfo = nextStage?.oppTeam?.id && typeof getStoryRivalryInfo === "function"
+    ? getStoryRivalryInfo(nextStage.oppTeam.id, sr)
+    : null;
+  const isHotDerby = Boolean(rivInfo && rivInfo.heat >= 25);
+  const trustColor = b.boardTrust >= 65 ? "#4ade80" : b.boardTrust >= 40 ? "#facc15" : "#f87171";
+  const formHTML = form.length > 0
+    ? form.map((res) => {
+        const ch = String(res || "").toUpperCase();
+        const cls = ch === "W" || ch === "V" ? "is-win" : ch === "D" || ch === "E" ? "is-draw" : "is-loss";
+        const lbl = ch === "W" ? "V" : ch === "L" ? "D" : ch === "D" ? "E" : ch;
+        return `<span class="beta-form-dot ${cls}">${lbl}</span>`;
+      }).join("")
+    : `<span class="beta-form-empty">Estreia</span>`;
+
+  const alerts = [];
+  if (injCnt > 0) {
+    alerts.push(`<button type="button" class="beta-alert-pill is-danger" data-beta-quick-loc="hibiki" data-tip="Clique para abrir o DM / Fisioterapia e acelerar a recuperação">🏥 ${injCnt} DM</button>`);
+  }
+  if (tiredCnt > 0) {
+    alerts.push(`<button type="button" class="beta-alert-pill is-warn" data-beta-quick-loc="dorm" data-tip="Titulares abaixo de 60% de condição física. Descanse ou rode o banco!">⚠️ ${tiredCnt} Cans.</button>`);
+  }
+  if (isHotDerby) {
+    alerts.push(`<span class="beta-alert-pill is-derby" data-tip="Clássico quente! Estádio lotado garante +40% de bilheteria.">🔥 Clássico</span>`);
+  }
+  if (b.weeklyPlan && b.weeklyPlanCycleKey === getStoryBetaCycleKey(sr, t)) {
+    alerts.push(`<span class="beta-alert-pill is-plan" data-tip="Plano Tático ativo para o próximo jogo: ${escapeHtmlAttr(b.weeklyPlan.label)}">🎯 ${escapeHtml(b.weeklyPlan.shortLabel || b.weeklyPlan.label)}</span>`);
+  }
+
+  return `
+    <div class="beta-club-strip">
+      <div class="beta-kpi-grid">
+        <div class="beta-kpi-box is-budget" tabindex="0" data-tip="Verba da Diretoria: usada para contratar no Mercado, comprar itens na Loja e acelerar o DM. Entra via vitórias, bilheteria e metas.">
+          <span class="beta-kpi-label">VERBA</span>
+          <strong class="beta-kpi-val">${formatBetaYen(b.budget)}</strong>
+        </div>
+        <div class="beta-kpi-box is-rep" tabindex="0" data-tip="Reputação & Torcida (${b.fans}/1000): aumenta bilheteria (+${rep.ticketBonusPct}%) e libera jogadores melhores no Mercado (+${rep.marketOvrBonus} OVR).">
+          <span class="beta-kpi-label">TORCIDA · ${escapeHtml(rep.label)}</span>
+          <strong class="beta-kpi-val" style="color:${rep.color};">${b.fans} <small>/1000</small></strong>
+        </div>
+        <div class="beta-kpi-box is-trust" tabindex="0" data-tip="Confiança da Diretoria (${escapeHtmlAttr(goal.label)}). Vencer clássicos e cumprir a meta sobe a confiança e destrava bônus.">
+          <span class="beta-kpi-label">DIRETORIA · ${escapeHtml(goal.label)}</span>
+          <strong class="beta-kpi-val" style="color:${trustColor};">${b.boardTrust}%</strong>
+        </div>
+        <div class="beta-kpi-box is-agenda" tabindex="0" data-tip="Turnos de Agenda neste ciclo: cada grande decisão (Plano Tático, Hibiki, Coletivo, Amistoso, Evento no Mapa) consome 1 turno.">
+          <span class="beta-kpi-label">AGENDA</span>
+          <strong class="beta-kpi-val ${agendaLeft === 0 ? "is-empty" : ""}">${agendaLeft}/${agendaMax}</strong>
+        </div>
+      </div>
+      <div class="beta-strip-foot">
+        <div class="beta-form-wrap" tabindex="0" data-tip="Sequência recente na Liga (últimos 5 jogos)">
+          <span class="beta-form-lbl">FORMA</span>
+          ${formHTML}
+        </div>
+        <div class="beta-alerts-wrap">${alerts.join("")}</div>
+      </div>
+    </div>
+  `;
+}
+
+function buildStoryBetaRivalriesStripHTML(sr = state.storyRun) {
+  const entries = Object.values(sr?.rivalries || {})
+    .filter((r) => r && (r.heat > 0 || (r.wins || 0) + (r.draws || 0) + (r.losses || 0) > 0))
+    .sort((a, b) => (b.heat || 0) - (a.heat || 0))
+    .slice(0, 4);
+  if (entries.length === 0) return "";
+  return `
+    <div class="beta-rivalries-panel">
+      <div class="beta-rivalries-head">
+        <span>⚔️ Rivalidades Ativas</span>
+        <small>Clássicos quentes (calor 25+) rendem +40% de bilheteria</small>
+      </div>
+      <div class="beta-rivalries-grid">
+        ${entries.map((r) => {
+          const heat = Math.round(Number(r.heat) || 0);
+          const hotCls = heat >= 40 ? "is-blazing" : heat >= 25 ? "is-hot" : "is-warm";
+          return `
+            <div class="beta-riv-card ${hotCls}" tabindex="0" data-tip="Histórico contra ${escapeHtmlAttr(r.clubName || "Rival")}: ${r.wins || 0}V ${r.draws || 0}E ${r.losses || 0}D">
+              <div class="beta-riv-top">
+                <strong>${escapeHtml(r.clubName || "Rival")}</strong>
+                <span class="beta-riv-heat">🔥 ${heat}</span>
+              </div>
+              <small>${r.wins || 0}V · ${r.draws || 0}E · ${r.losses || 0}D</small>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    </div>
+  `;
+}
+
+// ----------------------------------------------------------------------------
+// BLOCO A — ESCRITÓRIO DE MERCADO & OLHEIRO (SEPARADO DO CAMPINHO)
+// ----------------------------------------------------------------------------
+function calcBetaPlayerPrice(player, repBonus = 0) {
+  const ovr = Math.max(72, Math.min(97, Number(player?.ovr) || 78));
+  const raw = 1150 + Math.max(0, ovr - 74) * 195 + (player?.keshin ? 650 : 0) - repBonus * 60;
+  return Math.max(950, Math.round(raw / 50) * 50);
+}
+
+function ensureStoryBetaMarketTargets(sr = state.storyRun, forceRefresh = false) {
+  const b = ensureStoryBetaState(sr);
+  if (!b) return [];
+  const cycleKey = getStoryBetaCycleKey(sr);
+  if (!forceRefresh && Array.isArray(b.marketTargets) && b.marketTargets.length > 0 && b.marketCycleKey === cycleKey) {
+    return b.marketTargets;
+  }
+
+  const occupied = typeof getAllOccupiedStoryPlayerKeys === "function"
+    ? getAllOccupiedStoryPlayerKeys(sr, { ignoreFriendlyClubs: true })
+    : new Set();
+  const focus = b.scoutFocusRole || "ALL";
+  const rep = getStoryBetaReputationTier(b.fans);
+  const userAvgOvr = typeof calcSquadStats === "function" ? (calcSquadStats()?.ovr || 80) : 80;
+  const userAvgLvl = typeof getStorySquadAvgLevel === "function" ? (getStorySquadAvgLevel() || 1) : 1;
+  const targetOvr = Math.min(95, userAvgOvr + 1 + rep.marketOvrBonus);
+
+  const candMap = new Map();
+  const pushCand = (pl, srcName, srcEmblem) => {
+    if (!pl || !pl.name) return;
+    const key = typeof normalizeStoryPlayerKey === "function" ? normalizeStoryPlayerKey(pl) : String(pl.name).toLowerCase();
+    if (!key || occupied.has(key)) return;
+    const pos = ["GK", "DF", "MF", "FW"].includes(pl.pos) ? pl.pos : "MF";
+    const alts = Array.isArray(pl.altPositions) ? pl.altPositions : [];
+    const roleMatch = focus === "ALL" || pos === focus || alts.includes(focus);
+    if (!roleMatch) return;
+    const prev = candMap.get(key);
+    if (!prev || (pl.ovr || 0) > (prev.player.ovr || 0)) {
+      candMap.set(key, { key, player: pl, role: focus !== "ALL" && alts.includes(focus) ? focus : pos, srcName, srcEmblem });
+    }
+  };
+
+  (typeof STORY_GAME_SCOUTS !== "undefined" ? STORY_GAME_SCOUTS : []).forEach((sc) => pushCand(sc, "Olheiro Livre", UI.ffLogo || ""));
+  (DB.teams || []).forEach((tm) => {
+    (tm?.players || []).forEach((pl) => pushCand(pl, tm.name || "Clube", tm.emblem || ""));
+  });
+
+  let pool = [...candMap.values()];
+  if (pool.length < 4 && focus !== "ALL") {
+    b.scoutFocusRole = "ALL";
+    return ensureStoryBetaMarketTargets(sr, true);
+  }
+  pool.sort((a, bItem) => Math.abs((a.player.ovr || 78) - targetOvr) - Math.abs((bItem.player.ovr || 78) - targetOvr));
+  const slicePool = pool.slice(0, Math.min(pool.length, 28));
+  const picked = (typeof shuffleStoryCopy === "function" ? shuffleStoryCopy(slicePool) : slicePool).slice(0, 4);
+
+  const targets = picked.map((entry, idx) => {
+    const pCopy = JSON.parse(JSON.stringify(entry.player));
+    pCopy.level = Math.max(1, Math.min(30, userAvgLvl));
+    if (typeof checkAndLearnLevelMoves === "function") checkAndLearnLevelMoves(pCopy, entry.role);
+    const price = calcBetaPlayerPrice(pCopy, rep.level - 1);
+    const diff = (Number(pCopy.ovr) || 78) - userAvgOvr;
+    const fitLabel = diff >= 3 ? "Reforço de Peso" : diff >= 0 ? "Briga p/ Titular" : "Promessa p/ Banco";
+    return {
+      idx,
+      key: entry.key,
+      role: entry.role,
+      srcName: entry.srcName,
+      srcEmblem: entry.srcEmblem,
+      price,
+      discounted: false,
+      signed: false,
+      fitLabel,
+      player: pCopy
+    };
+  });
+
+  b.marketTargets = targets;
+  b.marketCycleKey = cycleKey;
+  b.marketSignReplaceIdx = null;
+  return targets;
+}
+
+function rerollStoryBetaMarket(focusRole = null) {
+  const sr = state.storyRun;
+  const b = ensureStoryBetaState(sr);
+  if (!b) return;
+  if (focusRole && ["ALL", "GK", "DF", "MF", "FW"].includes(focusRole)) {
+    b.scoutFocusRole = focusRole;
+  }
+  const cost = 400;
+  if (b.budget < cost) {
+    if (typeof playSfx === "function") playSfx("error");
+    b._marketNotice = `Verba insuficiente para novo relatório do olheiro (${formatBetaYen(cost)}).`;
+    renderTournamentScreen();
+    return;
+  }
+  b.budget -= cost;
+  pushBetaBudgetLog(b, -cost, `Olheiro focado (${b.scoutFocusRole})`);
+  b._marketNotice = `Olheiro trouxe 4 novos nomes (${b.scoutFocusRole === "ALL" ? "Todas posições" : b.scoutFocusRole})!`;
+  ensureStoryBetaMarketTargets(sr, true);
+  if (typeof playSfx === "function") playSfx("prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderTournamentScreen();
+}
+
+function signStoryBetaMarketTarget(targetIdx, replaceBenchIdx = null) {
+  const sr = state.storyRun;
+  const b = ensureStoryBetaState(sr);
+  if (!b) return;
+  const target = b.marketTargets?.[Number(targetIdx)];
+  if (!target || target.signed) return;
+  const finalPrice = target.discounted ? Math.round(target.price * 0.6) : target.price;
+  if (b.budget < finalPrice) {
+    b._marketNotice = `Verba insuficiente (${formatBetaYen(finalPrice)} necessários).`;
+    if (typeof playSfx === "function") playSfx("error");
+    renderTournamentScreen();
+    return;
+  }
+  if (!Array.isArray(sr.bench)) sr.bench = [];
+  if (sr.bench.length >= 5 && replaceBenchIdx === null) {
+    b.marketSignReplaceIdx = Number(targetIdx);
+    renderTournamentScreen();
+    return;
+  }
+  const newPlayer = JSON.parse(JSON.stringify(target.player));
+  newPlayer._storyLiving = true;
+  newPlayer.condition = 100;
+  newPlayer.fatigueLoad = 0;
+  if (sr.bench.length >= 5 && replaceBenchIdx !== null && sr.bench[replaceBenchIdx]) {
+    sr.bench[replaceBenchIdx] = newPlayer;
+  } else {
+    sr.bench.push(newPlayer);
+  }
+  target.signed = true;
+  b.marketSignReplaceIdx = null;
+  b.budget -= finalPrice;
+  pushBetaBudgetLog(b, -finalPrice, `Contratação: ${newPlayer.name}`);
+  b._marketNotice = `✅ ${newPlayer.name} (${target.role} · OVR ${newPlayer.ovr}) assinou e foi para o Banco!`;
+  if (!Array.isArray(sr.usedFullNames)) sr.usedFullNames = [];
+  if (!sr.usedFullNames.includes(target.key)) sr.usedFullNames.push(target.key);
+  if (typeof playSfx === "function") playSfx("prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderTournamentScreen();
+}
+
+function startStoryBetaMarketTrial(targetIdx) {
+  const sr = state.storyRun;
+  const b = ensureStoryBetaState(sr);
+  if (!b) return;
+  const target = b.marketTargets?.[Number(targetIdx)];
+  if (!target || target.signed || target.discounted) return;
+  if (!canSpendStoryBetaAgenda(1)) {
+    b._marketNotice = "Sem turnos de Agenda restantes neste ciclo para o Teste 5×5.";
+    renderTournamentScreen();
+    return;
+  }
+  consumeStoryBetaAgenda(1);
+  // Desconto imediato simulando aprovação no teste rápido + bônus de entrosamento
+  target.discounted = true;
+  if (state.tournament?.prepBonuses) {
+    state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 1;
+  }
+  b._marketNotice = `🔥 ${target.player.name} aprovou no Teste 5×5! Preço caiu 40% (${formatBetaYen(Math.round(target.price * 0.6))}) e +1% Química.`;
+  if (typeof playSfx === "function") playSfx("prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderTournamentScreen();
+}
+
+function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) {
+  const b = ensureStoryBetaState(sr);
+  if (!b) return "";
+  const targets = ensureStoryBetaMarketTargets(sr, false);
+  const rep = getStoryBetaReputationTier(b.fans);
+  const bench = Array.isArray(sr?.bench) ? sr.bench : [];
+  const replaceForIdx = b.marketSignReplaceIdx;
+  const agendaLeft = typeof t?.prep?.storyMgr?.betaAgendaLeft === "number" ? t.prep.storyMgr.betaAgendaLeft : 3;
+
+  const roles = [
+    ["ALL", "Todos"],
+    ["GK", "Goleiros"],
+    ["DF", "Defesa"],
+    ["MF", "Meio"],
+    ["FW", "Ataque"]
+  ];
+
+  const sceneHTML = buildStoryBetaLocationSceneHTML("market", sr, t, t?.prep?.storyMgr || null);
+
+  return `
+    <div class="game-tab-panel is-market-panel">
+      ${sceneHTML}
+      <div class="game-tab-panel-head">
+        <span>🕵️ Escritório do Olheiro &amp; Mercado</span>
+        <small>Verba: <strong>${formatBetaYen(b.budget)}</strong> · Reputação: ${escapeHtml(rep.label)} (+${rep.marketOvrBonus} OVR)</small>
+      </div>
+
+      ${b._marketNotice ? `<div class="beta-inline-notice">${escapeHtml(b._marketNotice)}</div>` : ""}
+
+      <div class="beta-scout-toolbar">
+        <div class="beta-role-filters">
+          ${roles.map(([k, lbl]) => `
+            <button type="button" class="beta-filter-pill ${b.scoutFocusRole === k ? "is-active" : ""}" data-beta-market-role="${k}" data-tip="Filtrar relatório do olheiro por ${lbl}">
+              ${lbl}
+            </button>
+          `).join("")}
+        </div>
+        <button type="button" class="ie-cmd-btn ie-cmd-slate beta-reroll-btn" data-beta-market-reroll="1" ${b.budget < 400 ? "disabled" : ""} data-tip="Gastar ¥ 400 para pedir 4 novos alvos ao olheiro">
+          <span>🔄 Novo Relatório (¥ 400)</span>
+        </button>
+      </div>
+
+      ${replaceForIdx !== null && targets[replaceForIdx] ? `
+        <div class="beta-replace-box">
+          <div class="beta-replace-head">
+            <strong>Banco cheio (5/5):</strong> escolha quem sai para entrada de <span>${escapeHtml(targets[replaceForIdx].player.name)}</span>
+            <button type="button" class="beta-mini-cancel" data-beta-market-cancel-replace="1">Cancelar</button>
+          </div>
+          <div class="beta-replace-grid">
+            ${bench.map((bp, bIdx) => `
+              <button type="button" class="beta-replace-card" data-beta-market-confirm-replace="${replaceForIdx}:${bIdx}">
+                <img src="${typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(bp, bp.pos || "MF") : ""}" alt="" />
+                <div>
+                  <strong>${escapeHtml(bp.name)}</strong>
+                  <small>${bp.pos || "MF"} · OVR ${bp.ovr || 78}</small>
+                </div>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      ` : ""}
+
+      <div class="beta-market-grid">
+        ${targets.map((tg, idx) => {
+          const pl = tg.player;
+          const finalPrice = tg.discounted ? Math.round(tg.price * 0.6) : tg.price;
+          const canAfford = b.budget >= finalPrice;
+          const sprite = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(pl, tg.role) : (pl.spriteUrl || pl.sprite || "");
+          return `
+            <div class="beta-market-card ${tg.signed ? "is-signed" : ""} ${tg.discounted ? "is-discounted" : ""}">
+              <div class="beta-mc-top">
+                <span class="beta-mc-role">${tg.role}</span>
+                <span class="beta-mc-fit">${escapeHtml(tg.fitLabel)}</span>
+                <span class="beta-mc-ovr">OVR ${pl.ovr || 78}</span>
+              </div>
+              <div class="beta-mc-body">
+                <img class="beta-mc-sprite" src="${sprite}" alt="${escapeHtmlAttr(pl.name)}" />
+                <div class="beta-mc-info">
+                  <strong>${escapeHtml(pl.name)}</strong>
+                  <small>${escapeHtml(pl.element || "Vento")} · Origem: ${escapeHtml(tg.srcName)}</small>
+                  ${pl.keshin ? `<span class="beta-mc-keshin">⚡ ${escapeHtml(pl.keshin.name)}</span>` : ""}
+                </div>
+              </div>
+              <div class="beta-mc-foot">
+                <div class="beta-mc-price">
+                  ${tg.discounted ? `<del>${formatBetaYen(tg.price)}</del>` : ""}
+                  <strong>${formatBetaYen(finalPrice)}</strong>
+                </div>
+                <div class="beta-mc-actions">
+                  ${tg.signed
+                    ? `<span class="beta-signed-pill">CONTRATADO ✓</span>`
+                    : `
+                      ${!tg.discounted ? `<button type="button" class="beta-btn-trial" data-beta-market-trial="${idx}" ${agendaLeft < 1 ? "disabled" : ""} data-tip="Consome 1 turno de Agenda: testa o atleta e reduz o preço em 40%">Teste (-40%)</button>` : ""}
+                      <button type="button" class="ie-cmd-btn ${canAfford ? "ie-cmd-green" : "ie-cmd-slate"} beta-btn-sign" data-beta-market-sign="${idx}" ${canAfford ? "" : "disabled"}>
+                        <span>Contratar</span>
+                      </button>
+                    `}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+
+      ${b.budgetLog.length > 0 ? `
+        <div class="beta-finance-log">
+          <div class="beta-finance-log-title">Últimas movimentações da Verba</div>
+          <div class="beta-finance-log-list">
+            ${b.budgetLog.slice(0, 4).map((it) => `
+              <span class="beta-flog-item ${it.delta >= 0 ? "is-pos" : "is-neg"}">
+                ${it.delta >= 0 ? "+" : ""}${formatBetaYen(it.delta)} · ${escapeHtml(it.reason)}
+              </span>
+            `).join("")}
+          </div>
+        </div>
+      ` : ""}
+    </div>
+  `;
+}
+
+// ----------------------------------------------------------------------------
+// BLOCO B — FINANÇAS PÓS-JOGO, PLANO TÁTICO VS RIVAL & EVENTO DO MAPA
+// ----------------------------------------------------------------------------
+function applyStoryBetaMatchFinances(st, sr = state.storyRun) {
+  if (typeof isStoryBetaMode !== "function" || !isStoryBetaMode() || !st || !sr) return null;
+  if (st._betaFinanceApplied) return st.betaFinanceSummary || null;
+  st._betaFinanceApplied = true;
+  const b = ensureStoryBetaState(sr);
+  if (!b) return null;
+
+  const u = Number(st.userScore) || 0;
+  const o = Number(st.oppScore) || 0;
+  const won = u > o;
+  const draw = u === o;
+  const isFriendly = Boolean(st.isStoryFriendly);
+  const oppId = st.oppTeam?.id || null;
+  const riv = oppId && typeof getStoryRivalryInfo === "function" ? getStoryRivalryInfo(oppId, sr) : null;
+  const isDerby = Boolean(riv && riv.heat >= 25);
+  const rep = getStoryBetaReputationTier(b.fans);
+
+  let prize = 0;
+  let ticket = 0;
+  let fanDelta = 0;
+  let trustDelta = 0;
+  let label = "";
+
+  if (isFriendly) {
+    const diff = String(st.oppTeam?.difficulty || "EQUILIBRADO").toUpperCase();
+    prize = diff === "ELITE" ? 850 : diff === "FORTE" ? 450 : 250;
+    if (!won) prize = Math.round(prize * 0.65);
+    fanDelta = won ? 14 : draw ? 6 : 2;
+    label = `Amistoso ${diff}`;
+  } else {
+    const baseTicket = Math.round(b.fans * 1.35 * (1 + rep.ticketBonusPct / 100));
+    ticket = isDerby ? Math.round(baseTicket * 1.4) : baseTicket;
+    if (won) {
+      prize = 1200;
+      fanDelta = isDerby ? 55 : 35;
+      trustDelta = isDerby ? 10 : 6;
+      label = isDerby ? "Vitória em Clássico!" : "Vitória Oficial";
+    } else if (draw) {
+      prize = 550;
+      fanDelta = isDerby ? 16 : 8;
+      trustDelta = 1;
+      label = "Empate Oficial";
+    } else {
+      prize = 250;
+      ticket = Math.round(ticket * 0.65);
+      fanDelta = -20;
+      trustDelta = isDerby ? -10 : -7;
+      label = "Derrota Oficial";
+    }
+  }
+
+  const totalGain = prize + ticket;
+  b.budget += totalGain;
+  b.fans = Math.max(0, Math.min(1000, b.fans + fanDelta));
+  b.boardTrust = Math.max(0, Math.min(100, b.boardTrust + trustDelta));
+  pushBetaBudgetLog(b, totalGain, `${label}${ticket > 0 ? ` (+Bilheteria)` : ""}`);
+
+  const summary = { label, prize, ticket, totalGain, fanDelta, trustDelta, isDerby };
+  st.betaFinanceSummary = summary;
+  return summary;
+}
+
+function analyzeNextOpponentForBeta(nextStage) {
+  const players = Array.isArray(nextStage?.oppTeam?.players) ? nextStage.oppTeam.players : [];
+  if (players.length === 0) {
+    return {
+      domElem: "Vento",
+      strongSector: "MF",
+      starName: "Camisa 10",
+      tip: "Adversário equilibrado — foque na forma física e entrosamento."
+    };
+  }
+  const elemCount = {};
+  const secSums = { FW: [], MF: [], DF: [], GK: [] };
+  let star = players[0];
+  players.forEach((p) => {
+    if (!p) return;
+    const el = p.element || "Vento";
+    elemCount[el] = (elemCount[el] || 0) + 1;
+    const pos = ["FW", "MF", "DF", "GK"].includes(p.pos) ? p.pos : "MF";
+    secSums[pos].push(Number(p.ovr) || 78);
+    if ((Number(p.ovr) || 0) > (Number(star?.ovr) || 0)) star = p;
+  });
+  const domElem = Object.entries(elemCount).sort((a, b) => b[1] - a[1])[0]?.[0] || "Vento";
+  const strongSector = Object.entries(secSums)
+    .map(([k, arr]) => [k, arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : 0])
+    .sort((a, b) => b[1] - a[1])[0]?.[0] || "MF";
+  const sectorLabel = { FW: "Ataque", MF: "Meio-campo", DF: "Defesa", GK: "Goleiro" }[strongSector] || "Meio";
+  const tip = `${nextStage?.oppTeam?.name || "Rival"} concentra força no ${sectorLabel} (${domElem}) e gira em torno de ${star?.name || "destaque"} (OVR ${star?.ovr || 80}).`;
+  return { domElem, strongSector, starName: star?.name || "Craque", tip };
+}
+
+function getStoryBetaWeeklyPlans() {
+  return [
+    {
+      id: "high_press",
+      label: "Pressão Alta",
+      shortLabel: "Pressão",
+      gain: "+12% Roubos / Ataque",
+      cost: "-6% Energia pós-jogo",
+      bonus: { chem: 2, atkPct: 6 }
+    },
+    {
+      id: "fast_counter",
+      label: "Contra-Ataque Rápido",
+      shortLabel: "Contra-Atq",
+      gain: "+8% Finalização e Velocidade",
+      cost: "-3% Posse no meio",
+      bonus: { chem: 1, spdPct: 6 }
+    },
+    {
+      id: "aerial_block",
+      label: "Compactação & Aéreo",
+      shortLabel: "Compacto",
+      gain: "+10% Defesa e Bloqueios",
+      cost: "-3% Ritmo ofensivo",
+      bonus: { chem: 2, defPct: 6 }
+    },
+    {
+      id: "mark_star",
+      label: "Marcação no Craque",
+      shortLabel: "Marcar 10",
+      gain: "-12% força do destaque rival",
+      cost: "-2% Química coletiva",
+      bonus: { chem: 0, markStar: true }
+    }
+  ];
+}
+
+function pickStoryBetaWeeklyPlan(planId) {
+  const sr = state.storyRun;
+  const t = state.tournament;
+  const b = ensureStoryBetaState(sr);
+  if (!b || !t?.prep) return;
+  const plan = getStoryBetaWeeklyPlans().find((p) => p.id === planId);
+  if (!plan) return;
+  const cycleKey = getStoryBetaCycleKey(sr, t);
+  const changingSameCycle = b.weeklyPlan && b.weeklyPlanCycleKey === cycleKey;
+  if (!changingSameCycle && !consumeStoryBetaAgenda(1)) {
+    t.prep.storyMgr.lastResultMsg = "Sem turnos de Agenda restantes para definir um novo Plano Tático.";
+    renderTournamentScreen();
+    return;
+  }
+  b.weeklyPlan = plan;
+  b.weeklyPlanCycleKey = cycleKey;
+  if (t.prepBonuses && plan.bonus?.chem) {
+    t.prepBonuses.chem = (t.prepBonuses.chem || 0) + plan.bonus.chem;
+  }
+  t.storyNextMatchPrepBonus = { ...(t.storyNextMatchPrepBonus || {}), label: `Plano: ${plan.label}`, chem: plan.bonus?.chem || 0 };
+  if (t.prep.storyMgr) {
+    t.prep.storyMgr.lastResultMsg = `🎯 Plano da Semana definido: ${plan.label} (${plan.gain}).`;
+  }
+  if (typeof playSfx === "function") playSfx("prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderTournamentScreen();
+}
+
+function useStoryBetaExpressDm(refKey) {
+  const sr = state.storyRun;
+  const t = state.tournament;
+  const b = ensureStoryBetaState(sr);
+  if (!b || !t?.prep) return;
+  const cycleKey = getStoryBetaCycleKey(sr, t);
+  if (b.expressDmUsedCycleKey === cycleKey) return;
+  const cost = 750;
+  if (b.budget < cost) {
+    if (t.prep.storyMgr) t.prep.storyMgr.lastResultMsg = `Verba insuficiente para Fisio Expressa (${formatBetaYen(cost)}).`;
+    renderTournamentScreen();
+    return;
+  }
+  const all = typeof getAllStoryRosterEntries === "function" ? getAllStoryRosterEntries(sr) : [];
+  const entry = all.find((e) => e.refKey === refKey);
+  if (!entry?.player?.injury || (Number(entry.player.injury.gamesLeft) || 0) <= 0) return;
+
+  b.budget -= cost;
+  b.expressDmUsedCycleKey = cycleKey;
+  entry.player.injury.gamesLeft = Math.max(0, (Number(entry.player.injury.gamesLeft) || 1) - 1);
+  if (entry.player.injury.gamesLeft <= 0) {
+    entry.player.injury = null;
+    entry.player.condition = Math.max(68, Number(entry.player.condition) || 68);
+  }
+  pushBetaBudgetLog(b, -cost, `Fisio Expressa: ${entry.player.name}`);
+  if (t.prep.storyMgr) {
+    t.prep.storyMgr.lastResultMsg = entry.player.injury
+      ? `🏥 Fisio Expressa aplicada em ${entry.player.name} (-1 jogo fora).`
+      : `✅ ${entry.player.name} recebeu alta antecipada do DM!`;
+  }
+  if (typeof playSfx === "function") playSfx("prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderTournamentScreen();
+}
+
+function ensureStoryBetaSpotEvent(sr = state.storyRun, t = state.tournament) {
+  const b = ensureStoryBetaState(sr);
+  if (!b) return null;
+  const cycleKey = getStoryBetaCycleKey(sr, t);
+  if (b.spotEventCycleKey === cycleKey) return b.spotEvent;
+  const pool = [
+    { id: "open_training", label: "Treino Aberto", tag: "+45 Torcida", mapX: 34, mapY: 46, desc: "Abra os portões por 1 turno: +45 Torcida, +¥ 350, mas elenco gasta -4% energia." },
+    { id: "press_day", label: "Entrevista InaNews", tag: "+¥ 500", mapX: 66, mapY: 50, desc: "Coletiva rápida com a imprensa: +¥ 500 Verba e +4% Confiança da Diretoria." },
+    { id: "flash_clinic", label: "Clínica Rápida", tag: "+Química", mapX: 33, mapY: 28, desc: "Mini-clínica tática com veteranos: +3% Entrosamento e +60 XP para titulares." }
+  ];
+  b.spotEvent = { ...pool[Math.floor(Math.random() * pool.length)], done: false };
+  b.spotEventCycleKey = cycleKey;
+  return b.spotEvent;
+}
+
+function triggerStoryBetaSpotEvent() {
+  const sr = state.storyRun;
+  const t = state.tournament;
+  const b = ensureStoryBetaState(sr);
+  if (!b?.spotEvent || b.spotEvent.done) return;
+  if (!consumeStoryBetaAgenda(1)) {
+    if (t?.prep?.storyMgr) t.prep.storyMgr.lastResultMsg = "Sem turnos de Agenda restantes para este evento.";
+    renderTournamentScreen();
+    return;
+  }
+  const ev = b.spotEvent;
+  ev.done = true;
+  if (ev.id === "open_training") {
+    b.fans = Math.min(1000, b.fans + 45);
+    b.budget += 350;
+    pushBetaBudgetLog(b, 350, "Treino Aberto (Torcida)");
+    Object.values(state.squad || {}).forEach((p) => {
+      if (p) p.condition = Math.max(40, (Number(p.condition) || 100) - 4);
+    });
+  } else if (ev.id === "press_day") {
+    b.budget += 500;
+    b.boardTrust = Math.min(100, b.boardTrust + 4);
+    pushBetaBudgetLog(b, 500, "Coletiva InaNews");
+  } else {
+    if (t?.prepBonuses) t.prepBonuses.chem = (t.prepBonuses.chem || 0) + 3;
+    Object.values(state.squad || {}).forEach((p) => {
+      if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, 60, p.pos || "MF");
+    });
+  }
+  if (t?.prep?.storyMgr) {
+    t.prep.storyMgr.lastResultMsg = `✨ Evento concluído: ${ev.label}!`;
+  }
+  if (typeof playSfx === "function") playSfx("prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderTournamentScreen();
+}
+
+// ----------------------------------------------------------------------------
+// BLOCO C — CENÁRIOS VIVOS COM CHIBIS IDLE
+// ----------------------------------------------------------------------------
+function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tournament, mgr = null) {
+  if (typeof isStoryBetaMode !== "function" || !isStoryBetaMode()) return "";
+  const bgMap = {
+    ct: UI.locTraining || UI.stadiumBg || "",
+    inabikari: UI.stadiumBg || UI.locTraining || "",
+    hibiki: UI.locTown || UI.locTraining || "",
+    riverbank: UI.locRiverbank || UI.stadiumBg || "",
+    shop: UI.locTown || UI.inazumaMap || "",
+    dorm: UI.inazumaMap || UI.locTown || "",
+    market: UI.locTown || UI.stadiumBg || ""
+  };
+  const titleMap = {
+    ct: "CENTRO DE TREINAMENTO",
+    inabikari: "CENTRO INABIKARI",
+    hibiki: "HIBIKI & DEPARTAMENTO MÉDICO",
+    riverbank: "CAMPINHO DA BEIRA DO RIO",
+    shop: "LOJA DE EQUIPAMENTOS",
+    dorm: "DORMITÓRIO DO CLUBE",
+    market: "ESCRITÓRIO DO OLHEIRO"
+  };
+  const bg = bgMap[loc] || UI.stadiumBg || "";
+  const title = titleMap[loc] || "INAZUMA";
+  const allEntries = typeof getAllStoryRosterEntries === "function" ? getAllStoryRosterEntries(sr) : [];
+
+  let picked = [];
+  let propType = "ball";
+  if (loc === "hibiki") {
+    const injured = allEntries.filter((e) => e.player?.injury && Number(e.player.injury.gamesLeft) > 0);
+    const others = allEntries.filter((e) => !(e.player?.injury && Number(e.player.injury.gamesLeft) > 0));
+    picked = [...injured.slice(0, 3), ...others.slice(0, Math.max(0, 4 - injured.length))];
+    propType = "steam";
+  } else if (loc === "dorm") {
+    picked = allEntries.slice().sort((a, b) => (a.player?.condition ?? 100) - (b.player?.condition ?? 100)).slice(0, 4);
+    propType = "zzz";
+  } else if (loc === "inabikari") {
+    const rt = sr?.dailyRoutine;
+    const refs = new Set([
+      ...(rt?.secretSlots || []).map((s) => s.playerRef),
+      ...(rt?.coopTraining?.playerRefs || [])
+    ]);
+    const inProg = allEntries.filter((e) => refs.has(e.refKey));
+    picked = inProg.length > 0 ? inProg.slice(0, 4) : allEntries.slice(0, 3);
+    propType = "spark";
+  } else if (loc === "market") {
+    const targets = (sr?.betaMgr?.marketTargets || []).filter((tg) => !tg.signed).slice(0, 4);
+    picked = targets.map((tg) => ({ player: tg.player, role: tg.role, isTarget: true }));
+    propType = "scout";
+  } else if (loc === "shop") {
+    picked = allEntries.slice(0, 3);
+    propType = "spark";
+  } else {
+    picked = allEntries.slice(0, 4);
+    propType = "ball";
+  }
+
+  return `
+    <div class="beta-loc-scene is-scene-${escapeHtmlAttr(loc)}" ${bg ? `style="background-image:url('${bg}')"` : ""}>
+      <div class="beta-loc-scene-shade"></div>
+      <div class="beta-loc-scene-badge">${title}</div>
+      <div class="beta-loc-scene-stage">
+        ${picked.map((e, i) => {
+          const p = e.player;
+          if (!p) return "";
+          const role = e.role || p.pos || "MF";
+          const sprite = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, role) : (p.spriteUrl || p.sprite || "");
+          const isInj = Boolean(p.injury && Number(p.injury.gamesLeft) > 0);
+          const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100;
+          const isTired = !isInj && cond < 60 && !e.isTarget;
+          const bodySvg = typeof buildChibiBodySVG === "function" && typeof resolvePlayerChibiProfile === "function"
+            ? buildChibiBodySVG(resolvePlayerChibiProfile(p, role, "user", { name: state.draftTeamName || "Raimon" }))
+            : "";
+          return `
+            <div class="beta-idle-chibi ${isInj ? "is-injured" : isTired ? "is-tired" : ""} prop-${propType}" style="animation-delay:${(i * 0.28).toFixed(2)}s;">
+              ${isInj ? `<span class="beta-chibi-status is-dm">🏥 ${p.injury.gamesLeft}j</span>` : isTired ? `<span class="beta-chibi-status is-zzz">Zzz</span>` : propType === "steam" ? `<span class="beta-chibi-status is-steam">🍜</span>` : propType === "spark" ? `<span class="beta-chibi-status is-spark">⚡</span>` : ""}
+              <div class="beta-chibi-rig">
+                <img class="beta-chibi-head" src="${sprite}" alt="${escapeHtmlAttr(p.name)}" />
+                ${bodySvg ? `<div class="beta-chibi-body">${bodySvg}</div>` : ""}
+              </div>
+              <span class="beta-chibi-name">${escapeHtml(String(p.name || "").split(" ").slice(-1)[0])}</span>
+            </div>
+          `;
+        }).join("")}
+        ${propType === "ball" ? `<div class="beta-idle-ball" aria-hidden="true"></div>` : ""}
+      </div>
+    </div>
+  `;
+}
+
+// ----------------------------------------------------------------------------
+// BLOCO C — DILEMAS CONTEXTUAIS VARIADOS (COM COOLDOWN)
+// ----------------------------------------------------------------------------
+function maybeGenerateStoryBetaDilemma(sr = state.storyRun, t = state.tournament) {
+  if (typeof isStoryBetaMode !== "function" || !isStoryBetaMode() || !sr) return null;
+  const b = ensureStoryBetaState(sr);
+  if (!b || b.activeDilemma) return b?.activeDilemma || null;
+  const roundIdx = Number(sr.league?.roundIndex) || 0;
+  if (roundIdx - (Number(b.dilemmaLastRound) || -3) < 2) return null;
+
+  const squadArr = Object.values(state.squad || {}).filter(Boolean);
+  const benchArr = Array.isArray(sr.bench) ? sr.bench.filter(Boolean) : [];
+  const tiredStar = squadArr.find((p) => (typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100) < 62);
+  const benchStar = benchArr.slice().sort((a, bb) => (bb.ovr || 0) - (a.ovr || 0))[0] || null;
+  const topStar = squadArr.slice().sort((a, bb) => (bb.ovr || 0) - (a.ovr || 0))[0] || null;
+  const form = getStoryBetaUserForm(sr);
+  const lostLast = form.length > 0 && String(form[form.length - 1]).toUpperCase().startsWith("L");
+
+  const candidates = [
+    {
+      id: "sponsor_bonus",
+      ok: true,
+      title: "Proposta de Patrocínio Relâmpago",
+      text: "Um patrocinador local oferece bônus para estampar a marca no próximo jogo — mas pede um treino extra aberto que cansa levemente os titulares.",
+      choices: [
+        { label: "Aceitar contrato", gain: "+¥ 900 Verba · +15 Torcida", cost: "-6% Condição titulares", fx: { budget: 900, fans: 15, condDelta: -6 } },
+        { label: "Recusar e focar no campo", gain: "+3% Entrosamento", cost: "Sem dinheiro extra", fx: { chem: 3 } }
+      ]
+    },
+    {
+      id: "tired_star",
+      ok: Boolean(tiredStar),
+      title: `${tiredStar?.name || "Titular"} quer jogar no sacrifício`,
+      text: "Mesmo desgastado fisicamente, ele bate na porta do vestiário pedindo para não ficar fora do próximo jogo.",
+      choices: [
+        { label: "Escalar no sacrifício", gain: "+2% Entrosamento · +12 Torcida", cost: "-10% Condição do atleta", fx: { chem: 2, fans: 12, condDeltaTarget: -10, targetName: tiredStar?.name } },
+        { label: "Poupar o atleta", gain: "+18% Condição recuperada", cost: "-3% Confiança momentânea", fx: { condDeltaTarget: 18, targetName: tiredStar?.name, trust: -3 } }
+      ]
+    },
+    {
+      id: "bench_unhappy",
+      ok: Boolean(benchStar),
+      title: `${benchStar?.name || "Reserva"} pede mais minutos`,
+      text: "O reserva tem treinado forte e cobrou uma oportunidade. Uma resposta dura pode esfriar o ambiente do banco.",
+      choices: [
+        { label: "Prometer chance e elogiar", gain: "+110 XP p/ reserva · +2% Química", cost: "-¥ 200 bônus de incentivo", fx: { budget: -200, chem: 2, benchXp: 110 } },
+        { label: "Cobrar paciência", gain: "+4% Confiança Diretoria", cost: "-10 Torcida", fx: { trust: 4, fans: -10 } }
+      ]
+    },
+    {
+      id: "board_pressure",
+      ok: lostLast,
+      title: "Pressão da Diretoria pós-derrota",
+      text: "Após o último tropeço, a diretoria quer um posicionamento firme antes da próxima rodada.",
+      choices: [
+        { label: "Prometer reação imediata", gain: "+10 Confiança · +25 Torcida", cost: "Exige foco total (-¥ 250 bicho)", fx: { trust: 10, fans: 25, budget: -250 } },
+        { label: "Pedir calma e projeto", gain: "+3% Química coletiva", cost: "-5 Confiança Diretoria", fx: { chem: 3, trust: -5 } }
+      ]
+    },
+    {
+      id: "rival_loan_offer",
+      ok: Boolean(topStar),
+      title: "Sondagem de Mídia por Craque",
+      text: `Jornalistas estão especulando uma oferta alta de fora por ${topStar?.name || "seu destaque"}. Como você reage?`,
+      choices: [
+        { label: "Blindar o camisa 10", gain: "+30 Torcida · +3% Química", cost: "Sem bônus financeiro", fx: { fans: 30, chem: 3 } },
+        { label: "Usar na negociação comercial", gain: "+¥ 750 Verba", cost: "-12 Torcida", fx: { budget: 750, fans: -12 } }
+      ]
+    },
+    {
+      id: "fan_rally",
+      ok: true,
+      title: "Bandeirão da Torcida Organizada",
+      text: "A torcida quer fazer uma festa no estádio e pediu apoio do clube para o material.",
+      choices: [
+        { label: "Bancando o bandeirão", gain: "+55 Torcida · +2% Química", cost: "-¥ 450 Verba", fx: { budget: -450, fans: 55, chem: 2 } },
+        { label: "Agradecer sem investir", gain: "Sem custo de caixa", cost: "-5 Torcida", fx: { fans: -5 } }
+      ]
+    }
+  ];
+
+  const eligible = candidates.filter((c) => {
+    if (!c.ok) return false;
+    const lastUsed = b.dilemmaCooldowns[c.id];
+    return lastUsed === undefined || (roundIdx - Number(lastUsed)) >= 6;
+  });
+  if (eligible.length === 0) return null;
+  const picked = eligible[Math.floor(Math.random() * eligible.length)];
+  b.activeDilemma = {
+    id: picked.id,
+    title: picked.title,
+    text: picked.text,
+    choices: picked.choices
+  };
+  b.dilemmaCooldowns[picked.id] = roundIdx;
+  b.dilemmaLastRound = roundIdx;
+  return b.activeDilemma;
+}
+
+function buildStoryBetaDilemmaCardHTML(sr = state.storyRun) {
+  const d = sr?.betaMgr?.activeDilemma;
+  if (!d) return "";
+  return `
+    <div class="beta-dilemma-backdrop" id="beta-dilemma-modal">
+      <div class="beta-dilemma-card">
+        <div class="beta-dilemma-eyebrow">⚡ DILEMA DO TÉCNICO</div>
+        <h3>${escapeHtml(d.title)}</h3>
+        <p>${escapeHtml(d.text)}</p>
+        <div class="beta-dilemma-choices">
+          ${d.choices.map((ch, idx) => `
+            <button type="button" class="beta-dilemma-btn" data-beta-dilemma-choice="${idx}">
+              <strong>${escapeHtml(ch.label)}</strong>
+              <span class="bdc-gain">+ ${escapeHtml(ch.gain)}</span>
+              <span class="bdc-cost">− ${escapeHtml(ch.cost)}</span>
+            </button>
+          `).join("")}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function resolveStoryBetaDilemmaChoice(choiceIdx) {
+  const sr = state.storyRun;
+  const t = state.tournament;
+  const b = ensureStoryBetaState(sr);
+  const d = b?.activeDilemma;
+  if (!b || !d) return;
+  const ch = d.choices?.[Number(choiceIdx)];
+  if (!ch) return;
+  const fx = ch.fx || {};
+  if (fx.budget) {
+    b.budget = Math.max(0, b.budget + fx.budget);
+    pushBetaBudgetLog(b, fx.budget, `Dilema: ${ch.label}`);
+  }
+  if (fx.fans) b.fans = Math.max(0, Math.min(1000, b.fans + fx.fans));
+  if (fx.trust) b.boardTrust = Math.max(0, Math.min(100, b.boardTrust + fx.trust));
+  if (fx.chem && t?.prepBonuses) t.prepBonuses.chem = (t.prepBonuses.chem || 0) + fx.chem;
+  if (fx.condDelta) {
+    Object.values(state.squad || {}).forEach((p) => {
+      if (p) p.condition = Math.max(35, Math.min(100, (Number(p.condition) || 100) + fx.condDelta));
+    });
+  }
+  if (fx.condDeltaTarget && fx.targetName) {
+    const p = Object.values(state.squad || {}).find((pl) => pl && pl.name === fx.targetName);
+    if (p) p.condition = Math.max(35, Math.min(100, (Number(p.condition) || 100) + fx.condDeltaTarget));
+  }
+  if (fx.benchXp && typeof gainPlayerXp === "function") {
+    (sr.bench || []).forEach((bp) => { if (bp) gainPlayerXp(bp, fx.benchXp, bp.pos || "MF"); });
+  }
+  b.activeDilemma = null;
+  if (t?.prep?.storyMgr) {
+    t.prep.storyMgr.lastResultMsg = `Decisão tomada: ${ch.label} (${ch.gain}).`;
+  }
+  if (typeof playSfx === "function") playSfx("prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderTournamentScreen();
+}

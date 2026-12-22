@@ -1530,17 +1530,23 @@ const TEAM_NAME_LOCAL_KEY = "ie_dream_team_nickname_v1";
 const ACTIVE_RUN_SAVE_KEY = "ie_dream_team_active_run_v1";
 const ACTIVE_RUN_SAVE_KEYS = {
   relampago: "ie_dream_team_active_run_relampago_v1",
-  historia: "ie_dream_team_active_run_historia_v1"
+  historia: "ie_dream_team_active_run_historia_v1",
+  historia_beta: "ie_dream_team_active_run_historia_beta_v1"
 };
 
 function normalizeSaveGameMode(mode) {
+  if (mode === "historia_beta") return "historia_beta";
   return mode === "historia" ? "historia" : "relampago";
 }
 
 function getActiveRunSaveKey(mode) {
   const resolved = mode
     ? normalizeSaveGameMode(mode)
-    : (typeof isStoryMode === "function" && isStoryMode() ? "historia" : "relampago");
+    : (typeof isStoryBetaMode === "function" && isStoryBetaMode()
+        ? "historia_beta"
+        : typeof isStoryMode === "function" && isStoryMode()
+        ? "historia"
+        : "relampago");
   return ACTIVE_RUN_SAVE_KEYS[resolved];
 }
 const VALID_RANKING_ROLES = new Set(["FW", "MF", "DF", "GK"]);
@@ -2614,7 +2620,11 @@ const state = {
 };
 
 function isStoryMode() {
-  return state.gameMode === "historia";
+  return state.gameMode === "historia" || state.gameMode === "historia_beta";
+}
+
+function isStoryBetaMode() {
+  return state.gameMode === "historia_beta";
 }
 
 function isStoryBrasfootEnergyActive() {

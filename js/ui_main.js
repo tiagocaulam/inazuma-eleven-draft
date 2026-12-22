@@ -914,6 +914,96 @@ function renderTournamentScreen() {
           }
         });
       });
+      // TESTE BETA: sub-abas, mercado/olheiro, plano tático, fisio expressa, evento no mapa e dilemas
+      container.querySelectorAll("[data-beta-subtab-squad]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!state.tournament?.prep) return;
+          state.tournament.prep.betaSubTabSquad = btn.getAttribute("data-beta-subtab-squad") || "team";
+          if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+          renderTournamentScreen();
+        });
+      });
+      container.querySelectorAll("[data-beta-subtab-comp]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!state.tournament?.prep) return;
+          state.tournament.prep.betaSubTabComp = btn.getAttribute("data-beta-subtab-comp") || "scout";
+          if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+          renderTournamentScreen();
+        });
+      });
+      container.querySelectorAll("[data-beta-quick-loc]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof executeStoryManagerAction === "function") {
+            executeStoryManagerAction("open_loc", btn.getAttribute("data-beta-quick-loc"));
+          }
+        });
+      });
+      container.querySelectorAll("[data-beta-market-role]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof rerollStoryBetaMarket === "function") {
+            rerollStoryBetaMarket(btn.getAttribute("data-beta-market-role"));
+          }
+        });
+      });
+      container.querySelectorAll("[data-beta-market-reroll]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof rerollStoryBetaMarket === "function") rerollStoryBetaMarket(null);
+        });
+      });
+      container.querySelectorAll("[data-beta-market-sign]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof signStoryBetaMarketTarget === "function") {
+            signStoryBetaMarketTarget(Number(btn.getAttribute("data-beta-market-sign")), null);
+          }
+        });
+      });
+      container.querySelectorAll("[data-beta-market-trial]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof startStoryBetaMarketTrial === "function") {
+            startStoryBetaMarketTrial(Number(btn.getAttribute("data-beta-market-trial")));
+          }
+        });
+      });
+      container.querySelectorAll("[data-beta-market-confirm-replace]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const [tIdx, bIdx] = String(btn.getAttribute("data-beta-market-confirm-replace") || "").split(":").map(Number);
+          if (typeof signStoryBetaMarketTarget === "function" && !Number.isNaN(tIdx) && !Number.isNaN(bIdx)) {
+            signStoryBetaMarketTarget(tIdx, bIdx);
+          }
+        });
+      });
+      container.querySelectorAll("[data-beta-market-cancel-replace]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (state.storyRun?.betaMgr) state.storyRun.betaMgr.marketSignReplaceIdx = null;
+          renderTournamentScreen();
+        });
+      });
+      container.querySelectorAll("[data-beta-weekly-plan]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof pickStoryBetaWeeklyPlan === "function") {
+            pickStoryBetaWeeklyPlan(btn.getAttribute("data-beta-weekly-plan"));
+          }
+        });
+      });
+      container.querySelectorAll("[data-beta-express-dm]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof useStoryBetaExpressDm === "function") {
+            useStoryBetaExpressDm(btn.getAttribute("data-beta-express-dm"));
+          }
+        });
+      });
+      container.querySelectorAll("[data-beta-spot-event]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof triggerStoryBetaSpotEvent === "function") triggerStoryBetaSpotEvent();
+        });
+      });
+      container.querySelectorAll("[data-beta-dilemma-choice]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof resolveStoryBetaDilemmaChoice === "function") {
+            resolveStoryBetaDilemmaChoice(Number(btn.getAttribute("data-beta-dilemma-choice")));
+          }
+        });
+      });
       container.querySelectorAll("[data-story-cal-month]").forEach((mBtn) => {
         mBtn.addEventListener("click", () => {
           const dir = mBtn.getAttribute("data-story-cal-month");

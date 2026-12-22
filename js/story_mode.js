@@ -2503,6 +2503,9 @@ function finalizeStoryLeagueRound(st) {
     tickStoryInjuriesAfterMatch(st);
   }
   updateStoryRivalryAfterMatch(st, sr);
+  if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof applyStoryBetaMatchFinances === "function") {
+    applyStoryBetaMatchFinances(st, sr);
+  }
   const divLabel = getStoryActiveDivisionLabel(sr);
   if (typeof generateStoryInaNewsIssue === "function") {
     generateStoryInaNewsIssue(sr, {
@@ -4376,6 +4379,9 @@ function finalizeStoryCupMatch(st) {
   st.storyPlayerRatings = ratings;
   tickStoryInjuriesAfterMatch(st);
   updateStoryRivalryAfterMatch(st, sr);
+  if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof applyStoryBetaMatchFinances === "function") {
+    applyStoryBetaMatchFinances(st, sr);
+  }
 
   const userOppFull = findFullStoryClubById(sr, st.oppTeam?.id) || st.oppTeam;
   if (userOppFull) {
@@ -4736,6 +4742,9 @@ function finalizeStoryPlayoffMatch(st) {
   })).sort((a, b) => b.rating - a.rating);
   tickStoryInjuriesAfterMatch(st);
   updateStoryRivalryAfterMatch(st, sr);
+  if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof applyStoryBetaMatchFinances === "function") {
+    applyStoryBetaMatchFinances(st, sr);
+  }
 
   if (st.playoffRoundIdx === 0) {
     (po.semis || []).forEach((m) => {
@@ -5073,6 +5082,8 @@ function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
       lastDayReport: null,
       lastActionResult: null,
       lastResultMsg: null,
+      betaAgendaLeft: 3,
+      betaAgendaMax: 3,
       log: []
     };
   } else {
@@ -5082,6 +5093,8 @@ function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
     if (m.subLoc === undefined) m.subLoc = null;
     if (m.activePickSlot === undefined) m.activePickSlot = null;
     if (typeof m.friendlyDoneThisCycle !== "boolean") m.friendlyDoneThisCycle = false;
+    if (typeof m.betaAgendaLeft !== "number") m.betaAgendaLeft = 3;
+    if (typeof m.betaAgendaMax !== "number") m.betaAgendaMax = 3;
     if (!Array.isArray(m.hibikiPickedRefs)) m.hibikiPickedRefs = [];
     if (!Array.isArray(m.inabikariMoveCats) || m.inabikariMoveCats.length < 2) {
       const def0 = ["SH", "OF", "DF", "GK"].includes(m.inabikariMoveCat) ? m.inabikariMoveCat : "SH";
@@ -7419,15 +7432,34 @@ function executeStoryManagerAction(actionKey, subKey = null) {
       || STORY_MGR_EQUIPMENT.find((x) => x.id === mgr.shopSelectedItemId);
     const target = resolveStoryRosterRef(subKey, sr);
     if (!itemDef || !target) return;
+    const isBetaShop = typeof isStoryBetaMode === "function" && isStoryBetaMode();
+    const betaItemPrice = isBetaShop && typeof getStoryBetaShopItemPrice === "function"
+      ? getStoryBetaShopItemPrice(itemDef)
+      : 0;
+    if (isBetaShop) {
+      const bs = ensureStoryBetaState(sr);
+      if (bs && bs.budget < betaItemPrice) {
+        mgr.lastResultMsg = `Verba insuficiente para ${itemDef.title} (${formatBetaYen(betaItemPrice)}).`;
+        renderTournamentScreen();
+        return;
+      }
+      if (bs) {
+        bs.budget -= betaItemPrice;
+        pushBetaBudgetLog(bs, -betaItemPrice, `Loja: ${itemDef.title}`);
+      }
+    }
     const applied = applyStoryEquipmentItem(target.player, itemDef);
     if (!applied) {
+      if (isBetaShop && sr.betaMgr) sr.betaMgr.budget += betaItemPrice;
       mgr.lastResultMsg = `${target.player.name} já possui ${itemDef.title} equipado!`;
       renderTournamentScreen();
       return;
     }
-    mgr.shopOffer.claimed = true;
-    mgr.shopOffer.claimedBy = target.player.name;
-    mgr.shopOffer.claimedItemTitle = itemDef.title;
+    if (!isBetaShop) {
+      mgr.shopOffer.claimed = true;
+      mgr.shopOffer.claimedBy = target.player.name;
+      mgr.shopOffer.claimedItemTitle = itemDef.title;
+    }
     mgr.shopSelectedItemId = null;
     mgr.subLoc = null;
     mgr.activeLoc = "action_result";
@@ -7974,6 +8006,9 @@ function advanceStoryManagerDay(days = 1) {
     mgr.pickMode = "LOC";
     t.prep.phase = "STORY_MGR_PICK";
     mgr.lastResultMsg = `Mês ${md.month} · Dia ${md.day}: Rotina executada com sucesso!`;
+    if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof maybeGenerateStoryBetaDilemma === "function") {
+      maybeGenerateStoryBetaDilemma(sr, t);
+    }
   }
   if (mgr.lastResultMsg) {
     mgr.log.unshift(mgr.lastResultMsg);
@@ -8120,6 +8155,11 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
     });
   }
 
+  const isBetaSim = typeof isStoryBetaMode === "function" && isStoryBetaMode();
+  const betaSpot = isBetaSim && typeof ensureStoryBetaSpotEvent === "function"
+    ? ensureStoryBetaSpotEvent(sr, t)
+    : null;
+
   const mapImgSrc = UI.inazumaMap || UI.locTown || UI.stadiumBg;
 
   return `
@@ -8147,7 +8187,7 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
           <img class="prep-inazuma-map-img" src="${mapImgSrc}" alt="Mapa de Inazuma" />
           <div class="prep-inazuma-map-shade"></div>
           ${mapPins.map((pin) => `
-            <div class="prep-map-pin ${pin.extraCls || ""}" data-story-mgr-loc="${pin.id}" ${pin.disabled ? 'data-pin-disabled="1" aria-disabled="true"' : ""} style="left:${pin.mapX}%; top:${pin.mapY}%;" title="${escapeHtmlAttr(pin.title)}">
+            <div class="prep-map-pin ${pin.extraCls || ""}" data-story-mgr-loc="${pin.id}" ${pin.disabled ? 'data-pin-disabled="1" aria-disabled="true"' : ""} style="left:${pin.mapX}%; top:${pin.mapY}%;" title="${escapeHtmlAttr(pin.title)}" data-tip="${escapeHtmlAttr(pin.title)}">
               <div class="prep-map-pin-orb">
                 ${pin.badgeIcon ? `<img class="pin-main-icon" src="${pin.badgeIcon}" alt="" />` : ""}
                 ${pin.subIcon ? `<span class="prep-map-pin-sub"><img src="${pin.subIcon}" alt="" /></span>` : ""}
@@ -8156,6 +8196,15 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
               <span class="prep-map-pin-label">${escapeHtml(pin.label)}</span>
             </div>
           `).join("")}
+          ${betaSpot && !betaSpot.done ? `
+            <button type="button" class="prep-map-pin beta-spot-pin" data-beta-spot-event="1" style="left:${betaSpot.mapX}%; top:${betaSpot.mapY}%;" title="${escapeHtmlAttr(betaSpot.desc)}" data-tip="${escapeHtmlAttr(betaSpot.desc)}">
+              <div class="prep-map-pin-orb is-spot-orb">
+                <span class="beta-spot-star">★</span>
+                <span class="pin-energy-tag is-gain">${escapeHtml(betaSpot.tag)}</span>
+              </div>
+              <span class="prep-map-pin-label">${escapeHtml(betaSpot.label)}</span>
+            </button>
+          ` : ""}
           ${typeof buildInaZapMapFabHTML === "function"
             ? buildInaZapMapFabHTML(unreadMgrChats, {
                 title: "Abrir InaZap do elenco",
@@ -8256,7 +8305,11 @@ function buildStoryManagerPickHTML(t = state.tournament) {
   const subLoc = mgr?.subLoc || null;
   const allEntries = getAllStoryRosterEntries(sr);
 
+  const isBetaView = typeof isStoryBetaMode === "function" && isStoryBetaMode();
   const backHead = (eyebrow, title, sub, useSubBack = false) => `
+    ${isBetaView && !useSubBack && typeof buildStoryBetaLocationSceneHTML === "function"
+      ? buildStoryBetaLocationSceneHTML(loc, sr, t, mgr)
+      : ""}
     <div class="story-mgr-pick-head">
       <div>
         <span class="story-wip-pill">${escapeHtml(eyebrow)}</span>
@@ -8495,9 +8548,36 @@ function buildStoryManagerPickHTML(t = state.tournament) {
         </div>
       `;
     }
+    let betaPlanHTML = "";
+    if (isBetaView && typeof analyzeNextOpponentForBeta === "function") {
+      const nextSt = t.stages?.[t.prep?.nextStageIdx ?? t.stageIndex ?? 0];
+      const scoutTip = analyzeNextOpponentForBeta(nextSt);
+      const plans = getStoryBetaWeeklyPlans();
+      const bSt = ensureStoryBetaState(sr);
+      const curCycle = getStoryBetaCycleKey(sr, t);
+      const activePlanId = bSt?.weeklyPlanCycleKey === curCycle ? bSt.weeklyPlan?.id : null;
+      betaPlanHTML = `
+        <div class="beta-weekly-plan-box">
+          <div class="beta-wp-head">
+            <strong>🎯 Plano Tático da Semana vs ${escapeHtml(nextSt?.oppTeam?.name || "Rival")}</strong>
+            <small>${escapeHtml(scoutTip.tip)}</small>
+          </div>
+          <div class="beta-wp-grid">
+            ${plans.map((pl) => `
+              <button type="button" class="beta-wp-card ${activePlanId === pl.id ? "is-active" : ""}" data-beta-weekly-plan="${pl.id}">
+                <strong>${activePlanId === pl.id ? "✓ " : ""}${escapeHtml(pl.label)}</strong>
+                <span class="bdc-gain">+ ${escapeHtml(pl.gain)}</span>
+                <span class="bdc-cost">− ${escapeHtml(pl.cost)}</span>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
     return `
       <div class="story-mgr-pick-wrap">
         ${backHead("CENTRO DE TREINO", "Escolha uma Área", "")}
+        ${betaPlanHTML}
         <div class="story-loc-menu-grid">
           <button type="button" class="story-mgr-pick-card has-ico" data-story-subloc="drill">
             <img class="smp-card-ico" src="${UI.iconSpecialTrainVR || UI.formation || ""}" alt="" />
@@ -8903,15 +8983,18 @@ function buildStoryManagerPickHTML(t = state.tournament) {
     }
     return `
       <div class="story-mgr-pick-wrap">
-        ${backHead("LOJA DE INAZUMA", "Vitrine Promocional (1 Item/Ciclo)", offer.claimed ? `Equipado: ${offer.claimedItemTitle} em ${offer.claimedBy}.` : "")}
+        ${backHead("LOJA DE INAZUMA", isBetaView ? "Vitrine de Equipamentos (Com Verba)" : "Vitrine Promocional (1 Item/Ciclo)", isBetaView ? `Verba atual: ${formatBetaYen(sr?.betaMgr?.budget || 0)}` : (offer.claimed ? `Equipado: ${offer.claimedItemTitle} em ${offer.claimedBy}.` : ""))}
         <div class="story-shop-grid">
           ${(offer.items || []).map((eq) => {
             const ico = (eq.iconKey && UI[eq.iconKey]) || UI.itemShoesLegend || "";
+            const price = isBetaView && typeof getStoryBetaShopItemPrice === "function" ? getStoryBetaShopItemPrice(eq) : 0;
+            const cantAfford = isBetaView && ((sr?.betaMgr?.budget || 0) < price);
+            const dis = isBetaView ? cantAfford : offer.claimed;
             return `
-              <button type="button" class="story-mgr-pick-card has-ico ${offer.claimed ? "is-disabled" : ""}" ${offer.claimed ? "disabled" : ""} data-story-shop-item="${eq.id}">
+              <button type="button" class="story-mgr-pick-card has-ico ${dis ? "is-disabled" : ""}" ${dis ? "disabled" : ""} data-story-shop-item="${eq.id}">
                 ${ico ? `<img class="smp-card-ico" src="${ico}" alt="" />` : ""}
                 <div class="smp-card-body">
-                  <span class="smc-tag">PROMO · ${eq.roles.join("/")}</span>
+                  <span class="smc-tag">${isBetaView ? `${formatBetaYen(price)} · ${eq.roles.join("/")}` : `PROMO · ${eq.roles.join("/")}`}</span>
                   <strong>${escapeHtml(eq.title)}</strong>
                   <small>${escapeHtml(eq.desc)}</small>
                 </div>
@@ -9030,9 +9113,35 @@ function buildStoryManagerPickHTML(t = state.tournament) {
         </div>
       `;
     }
+    const injuredForExpress = isBetaView
+      ? allEntries.filter((e) => e.player?.injury && Number(e.player.injury.gamesLeft) > 0)
+      : [];
+    const expressUsed = isBetaView && sr?.betaMgr?.expressDmUsedCycleKey === getStoryBetaCycleKey(sr, t);
+    const expressDmHTML = isBetaView && injuredForExpress.length > 0
+      ? `
+        <div class="beta-express-dm-box">
+          <div class="beta-wp-head">
+            <strong>🚑 Fisioterapia Expressa (¥ 750 · 1×/ciclo)</strong>
+            <small>Reduz imediatamente -1 jogo de recuperação no DM</small>
+          </div>
+          <div class="beta-replace-grid">
+            ${injuredForExpress.map((e) => `
+              <button type="button" class="beta-replace-card is-dm-express" ${expressUsed || (sr?.betaMgr?.budget || 0) < 750 ? "disabled" : ""} data-beta-express-dm="${escapeHtmlAttr(e.refKey)}">
+                <img src="${getPlayerFormSprite(e.player, e.role)}" alt="" />
+                <div>
+                  <strong>${escapeHtml(e.player.name)}</strong>
+                  <small>🏥 ${e.player.injury.gamesLeft}J fora · ${expressUsed ? "Já usado" : "Aplicar (¥ 750)"}</small>
+                </div>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `
+      : "";
     return `
       <div class="story-mgr-pick-wrap">
         ${backHead("HIBIKI & FISIOTERAPIA", "Recuperação Individual do Elenco", "")}
+        ${expressDmHTML}
         <div class="story-loc-menu-grid">
           <button type="button" class="story-mgr-pick-card has-ico ${mgr.hibikiUsedThisCycle ? "is-disabled" : ""}" ${mgr.hibikiUsedThisCycle ? "disabled" : ""} data-story-subloc="hibiki_pick">
             <img class="smp-card-ico" src="${UI.sportsDrink || UI.tpPendant || ""}" alt="" />
@@ -9833,6 +9942,9 @@ function finalizeStoryFriendlyMatch(st) {
   const sr = state.storyRun;
   if (sr) {
     sr.friendlyRefreshNonce = (Number(sr.friendlyRefreshNonce) || 0) + 1;
+    if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof applyStoryBetaMatchFinances === "function") {
+      applyStoryBetaMatchFinances(st, sr);
+    }
   }
   const pre = sr?.preseason;
   if (pre && state.tournament) state.tournament.storyNextMatchPrepBonus = null;
@@ -11648,6 +11760,9 @@ function finalizeStoryCwcMatch(st) {
 
   tickStoryInjuriesAfterMatch(st);
   updateStoryRivalryAfterMatch(st, sr);
+  if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof applyStoryBetaMatchFinances === "function") {
+    applyStoryBetaMatchFinances(st, sr);
+  }
   const phase = st.cwcPhase;
 
   if (phase === "PLAY_IN") {
@@ -13834,6 +13949,7 @@ function serializeStoryRunForSave(sr) {
     friendlyClubsCycleKey: sr.friendlyClubsCycleKey || null,
     friendlyRefreshNonce: Number(sr.friendlyRefreshNonce) || 0,
     recentFriendlyNames: Array.isArray(sr.recentFriendlyNames) ? sr.recentFriendlyNames.slice(0, 6) : [],
+    betaMgr: sr.betaMgr && typeof sr.betaMgr === "object" ? JSON.parse(JSON.stringify(sr.betaMgr)) : null,
     bench: serializedBench,
     newsIssues: Array.isArray(sr.newsIssues) ? sr.newsIssues.slice(0, 12) : [],
     unreadNews: Number(sr.unreadNews) || 0,
@@ -14254,6 +14370,7 @@ function deserializeStoryRunFromSave(raw) {
     friendlyClubsCycleKey: raw.friendlyClubsCycleKey || null,
     friendlyRefreshNonce: Number(raw.friendlyRefreshNonce) || 0,
     recentFriendlyNames: Array.isArray(raw.recentFriendlyNames) ? raw.recentFriendlyNames.slice(0, 6) : [],
+    betaMgr: raw.betaMgr && typeof raw.betaMgr === "object" ? JSON.parse(JSON.stringify(raw.betaMgr)) : null,
     bench,
     newsIssues,
     unreadNews: Number(raw.unreadNews) || 0,

@@ -18,9 +18,10 @@ function renderHeaderAndBonds() {
   const subEl = document.getElementById("topbar-brand-sub");
   const tagsEl = document.getElementById("topbar-status-tags");
   const isStory = typeof isStoryMode === "function" && isStoryMode();
-  const modeLabel = isStory ? "MODO HISTÓRIA" : "MODO RELÂMPAGO";
-  const modeShort = isStory ? "História" : "Relâmpago";
-  const modePillHTML = `<span class="topbar-mode-tag ${isStory ? "is-story" : "is-relampago"}">${modeShort}</span>`;
+  const isStoryBeta = typeof isStoryBetaMode === "function" && isStoryBetaMode();
+  const modeLabel = isStoryBeta ? "TESTE BETA" : isStory ? "MODO HISTÓRIA" : "MODO RELÂMPAGO";
+  const modeShort = isStoryBeta ? "Teste Beta" : isStory ? "História" : "Relâmpago";
+  const modePillHTML = `<span class="topbar-mode-tag ${isStoryBeta ? "is-beta-story" : isStory ? "is-story" : "is-relampago"}">${modeShort}</span>`;
   const activeTeamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
   const activeUpper = activeTeamDisp.toUpperCase();
 
@@ -316,17 +317,29 @@ function renderStartMenuScreen() {
   const rankCfg = getRankingConfig();
   const savedRuns = loadAllActiveRunPreviews();
   const isStorySelected = typeof isStoryMode === "function" && isStoryMode();
-  const savedOrder = isStorySelected ? ["historia", "relampago"] : ["relampago", "historia"];
+  const isBetaSelected = typeof isStoryBetaMode === "function" && isStoryBetaMode();
+  const savedOrder = isBetaSelected
+    ? ["historia_beta", "historia", "relampago"]
+    : isStorySelected
+    ? ["historia", "historia_beta", "relampago"]
+    : ["relampago", "historia", "historia_beta"];
   const savedCardsHTML = savedOrder
     .map((m) => savedRuns[m])
     .filter(Boolean)
     .map((entry) => {
+      const isHistBeta = entry.mode === "historia_beta";
       const isHist = entry.mode === "historia";
-      const cardIcon = isHist
+      const cardIcon = isHistBeta
+        ? (uiAssetIconHTML("keshinIcon", "", "mode-card-ie-icon") || buildInazumaBoltSVG("inline-svg-icon"))
+        : isHist
         ? (uiAssetIconHTML("raimonEmblem", "", "mode-card-ie-icon") || buildInazumaBoltSVG("inline-svg-icon"))
         : buildInazumaBoltSVG("inline-svg-icon");
-      const eyebrow = isHist ? "MODO HISTÓRIA · CARREIRA SALVA" : "MODO RELÂMPAGO · EM ANDAMENTO";
-      return `<div class="continue-run-banner ${isHist ? "is-story" : ""}" data-saved-mode="${entry.mode}">
+      const eyebrow = isHistBeta
+        ? "TESTE BETA · SIMULADOR SALVO"
+        : isHist
+        ? "MODO HISTÓRIA · CARREIRA SALVA"
+        : "MODO RELÂMPAGO · EM ANDAMENTO";
+      return `<div class="continue-run-banner ${isHistBeta ? "is-beta-story" : isHist ? "is-story" : ""}" data-saved-mode="${entry.mode}">
                 <div class="continue-run-info">
                   <div class="continue-run-eyebrow">${cardIcon} ${eyebrow}</div>
                   <div class="continue-run-title">${escapeHtml(entry.preview.stageLabel)}</div>
@@ -363,7 +376,7 @@ function renderStartMenuScreen() {
         </button>
         <div class="start-hero-content">
           ${UI.ieLogo ? `<img class="start-ie-logo" src="${UI.ieLogo}" alt="Inazuma Eleven" />` : `<h2>INAZUMA ELEVEN</h2>`}
-          <div class="start-title-ribbon ${isStorySelected ? "is-story" : ""}">DREAM TEAM • ${isStorySelected ? "MODO HISTÓRIA" : "MODO RELÂMPAGO"}</div>
+          <div class="start-title-ribbon ${isBetaSelected ? "is-beta-story" : isStorySelected ? "is-story" : ""}">DREAM TEAM • ${isBetaSelected ? "TESTE BETA" : isStorySelected ? "MODO HISTÓRIA" : "MODO RELÂMPAGO"}</div>
         </div>
         <div class="start-hero-lightning-bar" aria-hidden="true"></div>
       </div>
@@ -390,7 +403,7 @@ function renderStartMenuScreen() {
               </span>
             </div>
 
-            <div class="mode-card is-story ${isStorySelected ? "selected" : ""}" data-game-mode="historia">
+            <div class="mode-card is-story ${state.gameMode === "historia" ? "selected" : ""}" data-game-mode="historia">
               <div class="mode-card-head">
                 <div class="mode-card-title">
                   ${uiAssetIconHTML("raimonEmblem", "", "mode-card-ie-icon") || buildInazumaBoltSVG("inline-svg-icon")}
@@ -400,6 +413,19 @@ function renderStartMenuScreen() {
               </div>
               <span class="mode-card-desc">
                 Assuma um clube da Série B à Série A, gerencie treinos, elenco e calendário temporada após temporada até o Mundial.
+              </span>
+            </div>
+
+            <div class="mode-card is-beta-story ${state.gameMode === "historia_beta" ? "selected" : ""}" data-game-mode="historia_beta">
+              <div class="mode-card-head">
+                <div class="mode-card-title">
+                  ${uiAssetIconHTML("keshinIcon", "", "mode-card-ie-icon") || buildInazumaBoltSVG("inline-svg-icon")}
+                  <strong>Teste Beta</strong>
+                </div>
+                <span class="mode-badge is-beta-sim">SIMULADOR</span>
+              </div>
+              <span class="mode-card-desc">
+                Novo Hub de Gerenciamento: Verba da Diretoria, Mercado/Olheiro, Agenda Tática, Cenários Vivos e Dilemas Reais.
               </span>
             </div>
           </div>
@@ -436,8 +462,11 @@ function renderStartMenuScreen() {
 
         ${(() => {
           const isStory = isStorySelected;
-          const ctaCls = isStory ? "is-story" : "";
-          const ctaLabel = isStory
+          const isBetaStory = isBetaSelected;
+          const ctaCls = isBetaStory ? "is-beta-story" : isStory ? "is-story" : "";
+          const ctaLabel = isBetaStory
+            ? "COMEÇAR TESTE BETA!"
+            : isStory
             ? "COMEÇAR MODO HISTÓRIA!"
             : "COMEÇAR MODO RELÂMPAGO E GIRAR ROLETA!";
           return `
@@ -483,7 +512,7 @@ function renderStartMenuScreen() {
   container.querySelectorAll("[data-game-mode]").forEach((el) => {
     el.addEventListener("click", () => {
       const mode = el.getAttribute("data-game-mode");
-      state.gameMode = mode === "historia" ? "historia" : "relampago";
+      state.gameMode = mode === "historia_beta" ? "historia_beta" : mode === "historia" ? "historia" : "relampago";
       state.storyLockNotice = false;
       renderHeaderAndBonds();
       renderStartMenuScreen();
@@ -513,7 +542,7 @@ function renderStartMenuScreen() {
   container.querySelectorAll("[data-discard-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const m = btn.getAttribute("data-discard-mode");
-      const modeLabel = m === "historia" ? "Modo História" : "Modo Relâmpago";
+      const modeLabel = m === "historia_beta" ? "Teste Beta" : m === "historia" ? "Modo História" : "Modo Relâmpago";
       if (typeof window.confirm === "function") {
         const ok = window.confirm(`Descartar o save salvo do ${modeLabel}?`);
         if (!ok) return;
@@ -524,10 +553,14 @@ function renderStartMenuScreen() {
   });
 
   document.getElementById("btn-start-game-now").addEventListener("click", () => {
-    const selectedMode = typeof isStoryMode === "function" && isStoryMode() ? "historia" : "relampago";
+    const selectedMode = typeof isStoryBetaMode === "function" && isStoryBetaMode()
+      ? "historia_beta"
+      : typeof isStoryMode === "function" && isStoryMode()
+      ? "historia"
+      : "relampago";
     const existingModeSave = loadActiveRunPreview(selectedMode);
     if (existingModeSave && typeof window.confirm === "function") {
-      const modeLabel = selectedMode === "historia" ? "Modo História" : "Modo Relâmpago";
+      const modeLabel = selectedMode === "historia_beta" ? "Teste Beta" : selectedMode === "historia" ? "Modo História" : "Modo Relâmpago";
       const ok = window.confirm(`Você já tem um save no ${modeLabel}. Deseja substituir esse save e começar um novo?`);
       if (!ok) return;
     }
@@ -1688,7 +1721,11 @@ function clearActiveRunProgress(mode = null) {
   try {
     const targetMode = mode
       ? normalizeSaveGameMode(mode)
-      : (typeof isStoryMode === "function" && isStoryMode() ? "historia" : "relampago");
+      : (typeof isStoryBetaMode === "function" && isStoryBetaMode()
+          ? "historia_beta"
+          : typeof isStoryMode === "function" && isStoryMode()
+          ? "historia"
+          : "relampago");
     window.localStorage?.removeItem(getActiveRunSaveKey(targetMode));
     const legacyRaw = window.localStorage?.getItem(ACTIVE_RUN_SAVE_KEY);
     if (legacyRaw) {
@@ -1711,7 +1748,11 @@ function saveActiveRunProgress() {
   try {
     if (state.phase === "menu" || state.phase === "story_intro") return;
     const isStorySave = typeof isStoryMode === "function" && isStoryMode();
-    const saveModeKey = isStorySave ? "historia" : "relampago";
+    const saveModeKey = typeof isStoryBetaMode === "function" && isStoryBetaMode()
+      ? "historia_beta"
+      : isStorySave
+      ? "historia"
+      : "relampago";
     const targetSaveKey = getActiveRunSaveKey(saveModeKey);
     const modePrefix = "";
     if (state.phase === "draft") {
@@ -1957,7 +1998,8 @@ function loadAllActiveRunPreviews() {
   migrateLegacyActiveRunSaveIfNeeded();
   return {
     relampago: readSavedRunSlot("relampago"),
-    historia: readSavedRunSlot("historia")
+    historia: readSavedRunSlot("historia"),
+    historia_beta: readSavedRunSlot("historia_beta")
   };
 }
 
@@ -1966,9 +2008,13 @@ function loadActiveRunPreview(mode = null) {
   if (mode) {
     return readSavedRunSlot(mode);
   }
-  const preferred = typeof isStoryMode === "function" && isStoryMode() ? "historia" : "relampago";
+  const preferred = typeof isStoryBetaMode === "function" && isStoryBetaMode()
+    ? "historia_beta"
+    : typeof isStoryMode === "function" && isStoryMode()
+    ? "historia"
+    : "relampago";
   const fallback = preferred === "historia" ? "relampago" : "historia";
-  return readSavedRunSlot(preferred) || readSavedRunSlot(fallback);
+  return readSavedRunSlot(preferred) || readSavedRunSlot(fallback) || readSavedRunSlot("historia_beta");
 }
 
 function resumeSavedRunProgress(mode = null) {
@@ -1993,14 +2039,14 @@ function resumeSavedRunProgress(mode = null) {
   state.swapSlotId = null;
   state.swapBenchIdx = null;
 
-  state.gameMode = save.gameMode === "historia" ? "historia" : "relampago";
+  state.gameMode = save.gameMode === "historia_beta" ? "historia_beta" : save.gameMode === "historia" ? "historia" : "relampago";
   state.formation = DB.formations?.[save.formation] ? save.formation : "4-3-3";
   state.hideOvrBeforePick = Boolean(save.hideOvrBeforePick);
   state.simSpeed = [1, 2, 4].includes(save.simSpeed) ? save.simSpeed : 1;
   state.usedTeamIds = Array.isArray(save.usedTeamIds) ? [...save.usedTeamIds] : [];
   state.squad = deserializeSquadFromSave(save.squad);
   state.storyRun =
-    state.gameMode === "historia" && save.storyRun && typeof deserializeStoryRunFromSave === "function"
+    (state.gameMode === "historia" || state.gameMode === "historia_beta") && save.storyRun && typeof deserializeStoryRunFromSave === "function"
       ? deserializeStoryRunFromSave(save.storyRun)
       : null;
 

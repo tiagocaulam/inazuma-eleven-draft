@@ -12478,18 +12478,27 @@ function buildBetweenMatchPrepHTML(t, stats) {
     const betaChatsList = isBeta && Array.isArray(prep.teamChats) ? prep.teamChats : [];
     const unreadBetaChats = isBeta ? betaChatsList.filter((c) => !c.resolved).length : 0;
 
-    const prepTabs = [
-      { key: "city", label: isMatchDay ? "Dia de Jogo" : isStory ? "Centro Técnico" : "Cidade" },
-      { key: "team", label: isStory ? `Time (${(sr?.bench || []).length}/5)` : "Time" },
-      { key: "tactics", label: "Táticas" },
-      { key: "scout", label: "Adversário" }
-    ];
-    if (isStory) {
+    const isStoryBeta = typeof isStoryBetaMode === "function" && isStoryBetaMode();
+    const prepTabs = isStoryBeta
+      ? [
+          { key: "city", label: isMatchDay ? "Dia de Jogo" : "Cidade" },
+          { key: "squad_hub", label: `Elenco (${(sr?.bench || []).length}/5)` },
+          { key: "market", label: "Mercado" },
+          { key: "comp_hub", label: isCwcStage ? "Mundial" : isCupStage ? "Copa & Liga" : isPlayoffStage ? "Playoffs" : "Competições" },
+          { key: "news", label: "InaNews", badge: unreadNews > 0 ? unreadNews : null }
+        ]
+      : [
+          { key: "city", label: isMatchDay ? "Dia de Jogo" : isStory ? "Centro Técnico" : "Cidade" },
+          { key: "team", label: isStory ? `Time (${(sr?.bench || []).length}/5)` : "Time" },
+          { key: "tactics", label: "Táticas" },
+          { key: "scout", label: "Adversário" }
+        ];
+    if (!isStoryBeta && isStory) {
       prepTabs.push({ key: "comp", label: isCwcStage ? "Mundial" : isCupStage ? "Copa & Tabela" : isPlayoffStage ? "Playoffs" : "Tabela" });
       prepTabs.push({ key: "calendar", label: "Calendário" });
       prepTabs.push({ key: "stats", label: "Estatísticas" });
       prepTabs.push({ key: "news", label: "InaNews", badge: unreadNews > 0 ? unreadNews : null });
-    } else {
+    } else if (!isStoryBeta) {
       if (hasBracketOrGroup) {
         prepTabs.push({ key: "comp", label: t.worldUnlocked && t.worldGroup && prep.nextStageIdx <= 6 ? "Grupo & Chave" : "Chaveamento" });
       }
@@ -12606,9 +12615,16 @@ function buildBetweenMatchPrepHTML(t, stats) {
       `
       : "";
 
+    const betaClubStripHTML = isStoryBeta && typeof buildStoryBetaClubStripHTML === "function"
+      ? buildStoryBetaClubStripHTML(t, sr, stats)
+      : "";
+    const betaDilemmaModalHTML = isStoryBeta && typeof buildStoryBetaDilemmaCardHTML === "function"
+      ? buildStoryBetaDilemmaCardHTML(sr)
+      : "";
+
     if (activeTab === "city") {
       bodyHTML = isMatchDay && isStory
-        ? `${storyMatchDayNoticesHTML}${buildPrepMatchDayCardHTML(t, nextStage, stats, { isStory, showBetaChatFab, unreadBetaChats })}`
+        ? `${betaClubStripHTML}${storyMatchDayNoticesHTML}${buildPrepMatchDayCardHTML(t, nextStage, stats, { isStory, showBetaChatFab, unreadBetaChats })}`
         : isMatchDay
         ? `
         ${topBannerHTML}
@@ -12616,11 +12632,56 @@ function buildBetweenMatchPrepHTML(t, stats) {
         ${buildPrepMatchDayCardHTML(t, nextStage, stats, { isStory, showBetaChatFab, unreadBetaChats })}
       `
         : isStory && typeof buildStoryManagerCityHTML === "function"
-        ? buildStoryManagerCityHTML(t, stats)
+        ? `${betaClubStripHTML}${buildStoryManagerCityHTML(t, stats)}`
         : `
         ${topBannerHTML}
         ${mapStageHTML}
       `;
+    } else if (activeTab === "squad_hub" && isStoryBeta) {
+      const sqSub = prep.betaSubTabSquad === "tactics" ? "tactics" : "team";
+      prep.betaSubTabSquad = sqSub;
+      const subTabsHTML = `
+        <div class="beta-subtabs-bar">
+          <button type="button" class="beta-subtab-btn ${sqSub === "team" ? "is-active" : ""}" data-beta-subtab-squad="team">Escalação &amp; Banco</button>
+          <button type="button" class="beta-subtab-btn ${sqSub === "tactics" ? "is-active" : ""}" data-beta-subtab-squad="tactics">Táticas &amp; Capitão</button>
+        </div>
+      `;
+      if (sqSub === "tactics") {
+        const clipIco = typeof buildClipboardIconSVG === "function" ? buildClipboardIconSVG("tactics-clip-svg inline-ui-icon") : "";
+        bodyHTML = `${betaClubStripHTML}${subTabsHTML}<div class="game-tab-panel is-tactics-panel"><div class="game-tab-panel-head"><span class="btn-inline-flex">${clipIco} Táticas, Capitão, Camisa 10 &amp; Tática Especial</span></div>${buildTacticsControlBarHTML(false, false)}</div>`;
+      } else {
+        const formIco = typeof formationIconHTML === "function" ? formationIconHTML("inline-ui-icon") : "";
+        bodyHTML = `${betaClubStripHTML}${subTabsHTML}<div class="game-tab-panel is-team-panel" id="prep-inline-team-panel"><div class="game-tab-panel-head"><span class="btn-inline-flex">${formIco} Escalação &amp; Formação (<strong id="prep-inline-form-val">${state.formation}</strong>)</span><small>OVR Médio ${stats.ovr} • Entrosamento ${stats.chem}%</small></div>${buildFormationSelectorStripHTML()}<div id="prep-inline-pitch-wrap">${buildPitchHTML(true)}</div>${typeof buildStoryBenchSectionHTML === "function" ? buildStoryBenchSectionHTML() : ""}${buildActiveScalableBuffsHTML(t)}</div>`;
+      }
+    } else if (activeTab === "market" && isStoryBeta && typeof buildStoryBetaMarketTabHTML === "function") {
+      bodyHTML = `${betaClubStripHTML}${buildStoryBetaMarketTabHTML(t, sr)}`;
+    } else if (activeTab === "comp_hub" && isStoryBeta) {
+      const cSub = ["scout", "comp", "calendar", "stats"].includes(prep.betaSubTabComp) ? prep.betaSubTabComp : "scout";
+      prep.betaSubTabComp = cSub;
+      const subTabsHTML = `
+        <div class="beta-subtabs-bar">
+          <button type="button" class="beta-subtab-btn ${cSub === "scout" ? "is-active" : ""}" data-beta-subtab-comp="scout">Próximo Jogo</button>
+          <button type="button" class="beta-subtab-btn ${cSub === "comp" ? "is-active" : ""}" data-beta-subtab-comp="comp">Tabela</button>
+          <button type="button" class="beta-subtab-btn ${cSub === "calendar" ? "is-active" : ""}" data-beta-subtab-comp="calendar">Calendário</button>
+          <button type="button" class="beta-subtab-btn ${cSub === "stats" ? "is-active" : ""}" data-beta-subtab-comp="stats">Estatísticas</button>
+        </div>
+      `;
+      if (cSub === "scout") {
+        bodyHTML = `${betaClubStripHTML}${subTabsHTML}<div class="game-tab-panel is-scout-panel">${typeof buildStoryFullScoutBodyHTML === "function" ? buildStoryFullScoutBodyHTML(t) : buildOpponentScoutCardHTML(nextStage, prep.nextStageIdx)}</div>`;
+      } else if (cSub === "comp") {
+        const compBody = isCwcStage && sr?.cwc && typeof buildStoryCwcModalBodyHTML === "function"
+          ? `<div style="margin-bottom:14px;">${buildStoryCwcModalBodyHTML(sr)}</div>${buildStoryTableModalBodyHTML(sr.league)}`
+          : typeof buildStoryTableModalBodyHTML === "function"
+          ? buildStoryTableModalBodyHTML(sr.league)
+          : "";
+        bodyHTML = `${betaClubStripHTML}${subTabsHTML}<div class="game-tab-panel is-comp-panel">${compBody}</div>`;
+      } else if (cSub === "calendar" && sr && typeof buildStoryCalendarTabHTML === "function") {
+        bodyHTML = `${betaClubStripHTML}${subTabsHTML}<div class="game-tab-panel is-calendar-panel">${buildStoryCalendarTabHTML(sr, t)}</div>`;
+      } else if (sr?.league && typeof buildStoryStatsSectionHTML === "function") {
+        bodyHTML = `${betaClubStripHTML}${subTabsHTML}<div class="game-tab-panel is-stats-panel" id="prep-inline-stats-panel">${buildStoryStatsSectionHTML(sr, "story-inline-stats-body")}</div>`;
+      } else {
+        bodyHTML = `${betaClubStripHTML}${subTabsHTML}`;
+      }
     } else if (activeTab === "team") {
       const formIco = typeof formationIconHTML === "function" ? formationIconHTML("inline-ui-icon") : "";
       bodyHTML = `
@@ -12702,10 +12763,13 @@ function buildBetweenMatchPrepHTML(t, stats) {
       }
     } else if (activeTab === "news" && isStory && sr && typeof buildStoryNewsModalBodyHTML === "function") {
       sr.unreadNews = 0;
-      bodyHTML = `<div class="game-tab-panel is-news-panel">${buildStoryNewsModalBodyHTML(sr)}</div>`;
+      const rivStrip = isStoryBeta && typeof buildStoryBetaRivalriesStripHTML === "function"
+        ? buildStoryBetaRivalriesStripHTML(sr)
+        : "";
+      bodyHTML = `${betaClubStripHTML}<div class="game-tab-panel is-news-panel">${rivStrip}${buildStoryNewsModalBodyHTML(sr)}</div>`;
     } else {
       bodyHTML = isMatchDay && isStory
-        ? `${storyMatchDayNoticesHTML}${buildPrepMatchDayCardHTML(t, nextStage, stats, { isStory, showBetaChatFab, unreadBetaChats })}`
+        ? `${betaClubStripHTML}${storyMatchDayNoticesHTML}${buildPrepMatchDayCardHTML(t, nextStage, stats, { isStory, showBetaChatFab, unreadBetaChats })}`
         : isMatchDay
         ? `${topBannerHTML}${storyCalendarHTML}${buildPrepMatchDayCardHTML(t, nextStage, stats, { isStory, showBetaChatFab, unreadBetaChats })}`
         : `${topBannerHTML}${mapStageHTML}`;
@@ -12716,6 +12780,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
       <div class="prep-stage-card" style="position:relative;">
         ${bodyHTML}
       </div>
+      ${betaDilemmaModalHTML}
     `;
   } else if (prep.phase === "STORY_MGR_PICK" && isStory && typeof buildStoryManagerPickHTML === "function") {
     bodyHTML = buildStoryManagerPickHTML(t, stats);
