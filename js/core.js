@@ -254,6 +254,10 @@ function warmEmblemKitCache(emblemSrc, seedKey = "", onReady = null) {
 const HEAD_NORM_CACHE = new Map();
 const HEAD_NORM_PENDING = new Map();
 
+function isHeadSkinPixel(r, g, b, a) {
+  return a > 140 && r > 125 && g > 72 && b > 42 && r > g && g >= b * 0.82 && (r - b) > 16 && (r - g) < 95;
+}
+
 function cropHeadOnlyDataUrl(img) {
   try {
     const size = 64;
@@ -267,11 +271,12 @@ function cropHeadOnlyDataUrl(img) {
     const imgData = sCtx.getImageData(0, 0, size, size);
     const data = imgData.data;
 
-    const rowMinX = new Int16Array(size).fill(size);
-    const rowMaxX = new Int16Array(size).fill(-1);
-    const rowWidth = new Int16Array(size);
     let topY = size;
     let botY = -1;
+    let midSum = 0;
+    let midCnt = 0;
+    const rowMinX = new Int16Array(size).fill(size);
+    const rowMaxX = new Int16Array(size).fill(-1);
 
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
@@ -282,66 +287,56 @@ function cropHeadOnlyDataUrl(img) {
           if (y > botY) botY = y;
         }
       }
-      if (rowMaxX[y] >= rowMinX[y]) rowWidth[y] = rowMaxX[y] - rowMinX[y] + 1;
     }
     if (botY <= topY) return null;
 
     const opaqueH = botY - topY + 1;
-    const maxWidestScan = Math.min(size - 1, Math.floor(topY + opaqueH * 0.66));
-    let widestY = topY;
-    let headMaxW = 0;
-    for (let y = topY; y <= maxWidestScan; y++) {
-      if (rowWidth[y] > headMaxW) {
-        headMaxW = rowWidth[y];
-        widestY = y;
+    const upperEnd = Math.min(size - 1, Math.floor(topY + opaqueH * 0.65));
+    for (let y = topY; y <= upperEnd; y++) {
+      if (rowMaxX[y] >= rowMinX[y]) {
+        midSum += (rowMinX[y] + rowMaxX[y]) / 2;
+        midCnt++;
       }
     }
-    if (headMaxW < 8) return null;
-    const headCenterX = (rowMinX[widestY] + rowMaxX[widestY]) / 2;
+    const centerX = midCnt > 0 ? midSum / midCnt : size / 2;
 
-    const scanStart = Math.min(size - 1, widestY + 4);
-    const scanEnd = Math.min(62, Math.floor(topY + opaqueH * 0.88));
-    let neckY = -1;
-    let minW = headMaxW + 1;
-    for (let y = scanStart; y <= scanEnd; y++) {
-      const w = rowWidth[y];
-      if (w <= 0) continue;
-      if (w < minW) {
-        minW = w;
-        neckY = y;
-      } else if (minW < headMaxW * 0.82 && w >= minW + 3) {
-        break;
+    // Detecta o limite exato do queixo pela pele (nunca corta rosto/cabelo no meio)
+    const skinStart = Math.floor(topY + opaqueH * 0.36);
+    const skinEnd = Math.min(62, Math.floor(topY + opaqueH * 0.88));
+    let lastSkinRow = -1;
+    for (let y = skinStart; y <= skinEnd; y++) {
+      let skinCount = 0;
+      const x0 = Math.max(0, Math.floor(centerX - 11));
+      const x1 = Math.min(size - 1, Math.ceil(centerX + 11));
+      for (let x = x0; x <= x1; x++) {
+        const i = (y * size + x) * 4;
+        if (isHeadSkinPixel(data[i], data[i + 1], data[i + 2], data[i + 3])) skinCount++;
       }
+      if (skinCount >= 2) lastSkinRow = y;
     }
-    if (neckY < 0) {
-      neckY = Math.min(62, Math.round(topY + opaqueH * 0.72));
-    }
+    const chinY =
+      lastSkinRow >= 0
+        ? Math.max(Math.floor(topY + opaqueH * 0.62), lastSkinRow)
+        : Math.min(62, Math.round(topY + opaqueH * 0.80));
 
-    const neckW = rowWidth[neckY] > 0 ? rowWidth[neckY] : headMaxW * 0.45;
-    const taperStart = Math.min(neckY, widestY + 3);
-    const taperSpan = Math.max(1, neckY - taperStart);
-    const startHalf = headMaxW * 0.56;
-    const endHalf = Math.max(7, neckW * 0.62);
-
-    for (let y = 0; y < size; y++) {
-      if (y > neckY + 1) {
+    // Preserva 100% do cabelo e rosto acima de (chinY - 1); remove ombros só abaixo do queixo
+    for (let y = Math.max(0, chinY - 1); y < size; y++) {
+      if (y > chinY + 2) {
+        for (let x = 0; x < size; x++) data[(y * size + x) * 4 + 3] = 0;
+      } else if (y === chinY + 2) {
         for (let x = 0; x < size; x++) {
-          data[(y * size + x) * 4 + 3] = 0;
+          const i = (y * size + x) * 4;
+          if (Math.abs(x - centerX) > 10) data[i + 3] = 0;
+          else data[i + 3] = Math.round(data[i + 3] * 0.35);
         }
-      } else if (y === neckY + 1 || y === neckY) {
-        const mult = y === neckY + 1 ? 0.35 : 0.78;
-        const maxHalf = endHalf;
+      } else {
+        // [chinY - 1 .. chinY + 1]: remove golas/ombros fora do maxilar sem tocar em pele
         for (let x = 0; x < size; x++) {
-          const idx = (y * size + x) * 4 + 3;
-          if (Math.abs(x - headCenterX) > maxHalf) data[idx] = 0;
-          else data[idx] = Math.round(data[idx] * mult);
-        }
-      } else if (y >= taperStart) {
-        const frac = (y - taperStart) / taperSpan;
-        const maxHalf = startHalf + (endHalf - startHalf) * frac;
-        for (let x = 0; x < size; x++) {
-          if (Math.abs(x - headCenterX) > maxHalf) {
-            data[(y * size + x) * 4 + 3] = 0;
+          if (Math.abs(x - centerX) > 13) {
+            const i = (y * size + x) * 4;
+            if (!isHeadSkinPixel(data[i], data[i + 1], data[i + 2], data[i + 3])) {
+              data[i + 3] = 0;
+            }
           }
         }
       }
@@ -349,9 +344,9 @@ function cropHeadOnlyDataUrl(img) {
     sCtx.putImageData(imgData, 0, 0);
 
     let hMinX = size, hMaxX = -1, hMinY = size, hMaxY = -1;
-    for (let y = 0; y <= Math.min(size - 1, neckY + 1); y++) {
+    for (let y = 0; y <= Math.min(size - 1, chinY + 2); y++) {
       for (let x = 0; x < size; x++) {
-        if (data[(y * size + x) * 4 + 3] > 60) {
+        if (data[(y * size + x) * 4 + 3] > 45) {
           if (x < hMinX) hMinX = x;
           if (x > hMaxX) hMaxX = x;
           if (y < hMinY) hMinY = y;
@@ -369,11 +364,11 @@ function cropHeadOnlyDataUrl(img) {
     const oCtx = outCanvas.getContext("2d");
     if (!oCtx) return null;
     oCtx.clearRect(0, 0, size, size);
-    const scale = 56 / Math.max(hW, hH);
+    const scale = Math.min(58 / hW, 58 / hH);
     const drawW = hW * scale;
     const drawH = hH * scale;
     const drawX = (size - drawW) / 2;
-    const drawY = 61 - drawH;
+    const drawY = Math.max(2, 62 - drawH);
     oCtx.imageSmoothingEnabled = true;
     oCtx.imageSmoothingQuality = "high";
     oCtx.drawImage(srcCanvas, hMinX, hMinY, hW, hH, drawX, drawY, drawW, drawH);

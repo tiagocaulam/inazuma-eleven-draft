@@ -18679,6 +18679,7 @@ body.phase-menu .screen-card,
   border-radius: 50%;
   transform-style: flat;
   transform-origin: 50% 50%;
+  z-index: 260;
   box-shadow: none !important;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55)) !important;
 }
@@ -19492,6 +19493,8 @@ body.phase-menu .screen-card,
 }
 
 .pitch-player-token.has-chibi-body .pitch-token-name {
+  opacity: 0;
+  pointer-events: none;
   margin-top: 1px;
   padding: 0 4px;
   font-size: 0.54rem;
@@ -19500,6 +19503,18 @@ body.phase-menu .screen-card,
   background: rgba(2, 6, 23, 0.72);
   border: 1px solid rgba(148, 163, 184, 0.22);
   letter-spacing: 0.01em;
+}
+
+.pitch-player-token.has-chibi-body.is-challenger:not(.has-ball) .pitch-token-name {
+  opacity: 0;
+}
+
+.pitch-player-token.has-chibi-body.has-ball .pitch-token-name {
+  opacity: 1;
+  background: rgba(6, 15, 36, 0.92);
+  border: 1px solid rgba(250, 204, 21, 0.82);
+  color: #ffffff;
+  font-weight: 900;
 }
 
 @media (max-width: 640px) {

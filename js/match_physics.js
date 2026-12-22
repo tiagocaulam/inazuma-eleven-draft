@@ -1155,36 +1155,13 @@ function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, w
     return true;
   }
 
-  // Falta normal fora da área com chance balanceada de cartão + distância regulamentar
-  carrier.duelCooldown = 1.4;
-  marker.duelCooldown = 1.8;
-  marker.staggerTimer = 2.0;
-  carrier.carryTime = 0.25;
-  carrier.decisionTimer = 0.35;
-  pitch.ballX = carrier.x;
-  pitch.ballY = carrier.y;
-  pitch.ballZ = 0;
-  const fNow = performance.now();
+  // Falta normal fora da área com chance balanceada de cartão + reorganização e barreira de falta
+  const foulX = Math.max(10, Math.min(90, carrier.x));
+  const foulY = Math.max(10, Math.min(90, carrier.y));
+  const goalX = attIsUser ? 94 : 6;
+  const distToGoal = Math.hypot(goalX - foulX, 50 - foulY);
+  const attSideList = attIsUser ? (pitch.userNodes || []) : (pitch.oppNodes || []);
   const defSideList = attIsUser ? (pitch.oppNodes || []) : (pitch.userNodes || []);
-  defSideList.forEach((d) => {
-    if (!d || d.role === "GK" || d.sentOff) return;
-    const dx = d.x - carrier.x;
-    const dy = d.y - carrier.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist > 0.1 && dist < 9.0) {
-      const pushR = 9.2;
-      const toX = Math.max(8, Math.min(92, carrier.x + (dx / dist) * pushR));
-      const toY = Math.max(10, Math.min(90, carrier.y + (dy / dist) * pushR));
-      if (state.simSpeed === 1) {
-        pitch.pushTweens = pitch.pushTweens || [];
-        pitch.pushTweens.push({ node: d, fromX: d.x, fromY: d.y, toX, toY, start: fNow, duration: 420 });
-      } else {
-        d.x = toX;
-        d.y = toY;
-      }
-    }
-  });
-  processStoppageSubstitutions(st, pitch, "Falta");
 
   let cardTag = "";
   let cardKind = null;
@@ -1208,20 +1185,131 @@ function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, w
     showNodeBadge(pitch, carrier.uid, "Falta marcada!", "badge-dribble", 1400);
   }
 
+  const taker = (!carrier.sentOff ? carrier : attSideList.find((n) => n && n.role !== "GK" && !n.sentOff)) || carrier;
+  taker.duelCooldown = 1.2;
+  if (marker && !marker.sentOff) {
+    marker.duelCooldown = 1.8;
+    marker.staggerTimer = 1.8;
+  }
+
+  // Vetor da bola em direção ao gol adversário para posicionar a barreira
+  const gx = goalX - foulX;
+  const gy = 50 - foulY;
+  const gLen = Math.max(0.01, Math.hypot(gx, gy));
+  const ux = gx / gLen;
+  const uy = gy / gLen;
+  const px = -uy;
+  const py = ux;
+
+  const eligibleDefs = defSideList
+    .filter((d) => d && d.role !== "GK" && !d.sentOff)
+    .sort((a, b) => Math.hypot(a.x - foulX, a.y - foulY) - Math.hypot(b.x - foulX, b.y - foulY));
+  const wallCount = distToGoal < 38 ? Math.min(3, eligibleDefs.length) : Math.min(2, eligibleDefs.length);
+  const wallNodes = eligibleDefs.slice(0, wallCount);
+  const wallSet = new Set(wallNodes.map((n) => n.uid));
+
+  const reorganizeMoves = [];
+  const fDir = attIsUser ? 1 : -1;
+  reorganizeMoves.push({
+    node: taker,
+    toX: Math.max(8, Math.min(92, foulX - fDir * 1.6)),
+    toY: foulY
+  });
+
+  // Barreira alinhada a 9.2 unidades da bola entre a falta e o gol
+  wallNodes.forEach((wNode, idx) => {
+    const spread = (idx - (wallCount - 1) / 2) * 2.4;
+    const toX = Math.max(8, Math.min(92, foulX + ux * 9.2 + px * spread));
+    const toY = Math.max(10, Math.min(90, foulY + uy * 9.2 + py * spread));
+    reorganizeMoves.push({ node: wNode, toX, toY });
+  });
+
+  // Restante da defesa recua para proteger a área / intermediária
+  eligibleDefs.slice(wallCount).forEach((d, idx) => {
+    const defBaseX = attIsUser ? Math.max(foulX + 12, 74) : Math.min(foulX - 12, 26);
+    const clampedX = Math.max(12, Math.min(88, defBaseX + (idx % 2 === 0 ? 0 : (attIsUser ? 4 : -4))));
+    const laneY = Math.max(16, Math.min(84, 24 + (idx * 14) % 54));
+    reorganizeMoves.push({ node: d, toX: clampedX, toY: laneY });
+  });
+
+  // Companheiros do ataque avançam para linhas de passe / entrada da área
+  const attTeammates = attSideList.filter((a) => a && a.uid !== taker.uid && a.role !== "GK" && !a.sentOff);
+  attTeammates.forEach((a, idx) => {
+    const advanceX = distToGoal < 42
+      ? (attIsUser ? Math.min(84, foulX + 10 + (idx % 3) * 4) : Math.max(16, foulX - 10 - (idx % 3) * 4))
+      : (attIsUser ? Math.min(82, a.x + 6) : Math.max(18, a.x - 6));
+    const laneY = distToGoal < 42
+      ? Math.max(16, Math.min(84, 26 + ((idx * 13) % 50)))
+      : Math.max(12, Math.min(88, a.y));
+    reorganizeMoves.push({ node: a, toX: Math.max(8, Math.min(92, advanceX)), toY: laneY });
+  });
+
+  const fNow = performance.now();
+  pitch.ballMode = "HOLD";
+  pitch.carrierUid = null;
+  pitch.challengerUid = null;
+  pitch.holdBallPos = { x: foulX, y: foulY };
+  pitch.ballX = foulX;
+  pitch.ballY = foulY;
+  pitch.ballZ = 0;
+
+  if (state.simSpeed === 1) {
+    pitch.pushTweens = [];
+    reorganizeMoves.forEach(({ node, toX, toY }) => {
+      pitch.pushTweens.push({ node, fromX: node.x, fromY: node.y, toX, toY, start: fNow, duration: 860 });
+    });
+  } else {
+    reorganizeMoves.forEach(({ node, toX, toY }) => {
+      node.x = toX;
+      node.y = toY;
+      node.targetX = toX;
+      node.targetY = toY;
+    });
+  }
+  processStoppageSubstitutions(st, pitch, "Falta");
+
+  const executeFreeKickRestart = () => {
+    pitch.pushTweens = [];
+    reorganizeMoves.forEach(({ node, toX, toY }) => {
+      node.x = toX;
+      node.y = toY;
+      node.targetX = toX;
+      node.targetY = toY;
+      node.vx = 0;
+      node.vy = 0;
+    });
+    pitch.ballX = foulX;
+    pitch.ballY = foulY;
+    pitch.ballZ = 0;
+    pitch.ballSide = attIsUser ? "user" : "opp";
+    pitch.ballMode = "CARRIED";
+    pitch.carrierUid = taker.uid;
+    pitch.holdBallPos = null;
+    taker.carryTime = 0.25;
+    taker.decisionTimer = 0.35;
+    if (typeof triggerNodeAnim === "function") triggerNodeAnim(taker, "kick", 320);
+    if (typeof playSfx === "function") playSfx("pass_aerial");
+    if (typeof launchContinuousPass === "function") {
+      launchContinuousPass(st, pitch, taker, attSideList, defSideList, false, true, false, {
+        isCross: distToGoal < 42
+      });
+    }
+  };
+
   if (typeof triggerNodeAnim === "function") {
-    triggerNodeAnim(marker, "tackle", 460);
+    if (!marker.sentOff) triggerNodeAnim(marker, "tackle", 460);
     triggerNodeAnim(carrier, "knockdown", 820);
   }
   if (typeof spawnPitchVfx === "function") {
     spawnPitchVfx(pitch, "tackle", marker.x, marker.y);
-    spawnPitchVfx(pitch, "dust", carrier.x, carrier.y);
+    spawnPitchVfx(pitch, "dust", foulX, foulY);
   }
   if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
   if (typeof showPitchBadge === "function") {
     showPitchBadge(
       pitch,
-      carrier.x,
-      carrier.y,
+      foulX,
+      foulY,
       cardKind === "red" ? "🟥 EXPULSO!" : cardKind === "yellow" ? "🟨 CARTÃO AMARELO!" : "⚠️ FALTA!",
       "badge-lost",
       1300
@@ -1232,13 +1320,13 @@ function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, w
     prependNarrationLine(
       st,
       "nar-save",
-      `${st.minute}' ⚠️ [Falta] ${marker.player.name} derrubou ${carrier.player.name} na disputa${cardTag}!`,
+      `${st.minute}' ⚠️ [Falta] ${marker.player.name} derrubou ${carrier.player.name} na disputa${cardTag}! Barreira formada!`,
       { name: carrier.player.name, sprite: carrier.player.sprite, side: carrier.side },
       { name: marker.player.name, sprite: marker.player.sprite, side: marker.side },
       "DF"
     );
   }
-  pitch.ticker = `${st.minute}' Falta de ${marker.player.name} sobre ${carrier.player.name}${cardTag}`;
+  pitch.ticker = `${st.minute}' Falta de ${marker.player.name} sobre ${carrier.player.name}${cardTag} · Barreira formada`;
   syncLivePitchDOM(st);
   if (typeof playSfx === "function") {
     playSfx("slide_tackle");
@@ -1248,8 +1336,8 @@ function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, w
     cardKind === "red" ? "callout-card-red" : cardKind === "yellow" ? "callout-card-yellow" : "callout-foul";
   const foulTag =
     cardKind === "red" ? "🟥 EXPULSO!" : cardKind === "yellow" ? "🟨 CARTÃO AMARELO!" : "⚠️ FALTA MARCADA!";
-  const foulCalloutHTML = `<span class="callout-tag">${foulTag}</span><strong>${marker.player.name}</strong><span>sobre ${carrier.player.name}${cardKind === "red" ? " · 2º Amarelo" : ""}</span>`;
-  pauseForPitchBeat(st, foulCalloutHTML, foulCalloutCls, 1150, ovrDiff);
+  const foulCalloutHTML = `<span class="callout-tag">${foulTag}</span><strong>${marker.player.name}</strong><span>sobre ${carrier.player.name}${cardKind === "red" ? " · 2º Amarelo" : " · Barreira formada"}</span>`;
+  pauseForPitchBeat(st, foulCalloutHTML, foulCalloutCls, 1300, ovrDiff, executeFreeKickRestart);
   return true;
 }
 
