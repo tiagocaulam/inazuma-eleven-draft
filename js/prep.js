@@ -369,7 +369,7 @@ function getPrepChoiceSummary(ev) {
     if (ev.buffKey === "keshinSurgeLvl") {
       const wakePct = [0, 25, 50, 75][nextLvl] || 75;
       const costPct = [0, 15, 28, 40][nextLvl] || 40;
-      return `Acelera em <span class="b-tech">+${wakePct}% o despertar de Espíritos Guerreiros</span> e reduz em <span class="b-chem">${costPct}% o gasto das técnicas Keshin</span> e exaustão pós-aura.`;
+      return `Acelera em <span class="b-tech">+${wakePct}% o despertar de Incorporações</span> e reduz em <span class="b-chem">${costPct}% o gasto das técnicas de Incorporação</span> e exaustão pós-aura.`;
     }
   }
   return ev.summary || "";
@@ -512,7 +512,7 @@ function getPrepLocationsCatalog() {
         },
         {
           id: "keshin_charm",
-          title: "Amuleto do Espírito Guerreiro",
+          title: "Amuleto da Incorporação",
           icon: UI.keshinCoin || UI.manualKeshin,
           kind: "ITEM_PICK",
           targetRoles: ["GK", "DF", "MF", "FW"],
@@ -844,7 +844,7 @@ function getPrepLocationsCatalog() {
           teamPower: 15,
           xpGain: 95,
           weight: 2.4,
-          summary: `1 titular desperta um <span class="b-tech">Espírito Guerreiro</span> (1x/jogo) e o treino garante <span class="b-lvl">+65 XP</span> para os outros 10 titulares.`
+          summary: `1 titular desperta uma <span class="b-tech">Incorporação</span> (1x/jogo) e o treino garante <span class="b-lvl">+65 XP</span> para os outros 10 titulares.`
         },
         {
           id: "evo_move",
@@ -936,7 +936,7 @@ function getPrepLocationsCatalog() {
           maxLevel: 3,
           teamPower: 12,
           weight: 1.7,
-          summary: `Acelera a invocação de Espíritos Guerreiros, aumenta a força das técnicas Keshin e corta o custo de energia.`
+          summary: `Acelera a invocação de Incorporações, aumenta a força das técnicas de Incorporação e corta o custo de energia.`
         }
       ]
     },
@@ -1852,7 +1852,7 @@ function buildCityPlotOptionPitch(ev, side, myName, otherName) {
   }
   if (id === "keshin_charm" || ev.kind === "KESHIN_PICK" || bk === "keshinSurgeLvl") {
     return isSideA
-      ? `Hora de elevar o nível do Espírito Guerreiro com "${title}"! No jogo grande isso decide sozinho!`
+      ? `Hora de elevar o nível da Incorporação com "${title}"! No jogo grande isso decide sozinho!`
       : `Se for para virar o jogo na raça, professor, investe logo em "${title}"!`;
   }
   if (id === "shoes_legend" || id === "shoes_thunder" || bk === "wingExplosionLvl" || bk === "dribbleEdgeLvl") {
@@ -3625,7 +3625,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       { pred: (a) => a.role === "DF" || a.role === "MF", role: "DF" }
     ],
     (actors, ctx) => [
-      mkSpontaneousMsg(actors, 0, `Já deu! Eu fico me esticando inteiro na ${actors[0].gkMove} e vocês continuam abrindo o corredor para o chute livre!`, "toxic"),
+      mkSpontaneousMsg(actors, 0, `Já deu! Eu fico me esticando inteiro ${typeof moveWithArticle === "function" ? moveWithArticle(actors[0].gkMove, "em") : `em ${actors[0].gkMove}`} e vocês continuam abrindo o corredor para o chute livre!`, "toxic"),
       mkSpontaneousMsg(actors, 1, `Não vem jogar a culpa só na defesa, ${actors[0].name}! Contra ${ctx.oppName}, o meio não acompanha a segunda bola e sobra tudo nas nossas costas!`, "toxic"),
       mkSpontaneousMsg(actors, 2, `Eu até tento dar cobertura com ${actors[2].dfMove}, mas ninguém avisa quando o ponta corta para o meio...`, "tense"),
       mkSpontaneousMsg(actors, 0, `Pois ou a linha conversa antes da área ou eu não respondo pelos chutes de ${ctx.oppName}!`, "toxic")
@@ -3671,7 +3671,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       { pred: (a) => a.archetype === "STRATEGIST" || a.role === "MF", role: "MF" }
     ],
     (actors, ctx) => [
-      mkSpontaneousMsg(actors, 0, `Você segura a bola demais no meio, ${actors[1].name}! Eu faço o facão com minha ${actors[0].shMove} pronta e o passe nunca chega!`, "toxic"),
+      mkSpontaneousMsg(actors, 0, `Você segura a bola demais no meio, ${actors[1].name}! Eu faço o facão pronto pra soltar ${typeof moveWithArticle === "function" ? moveWithArticle(actors[0].shMove) : actors[0].shMove} e o passe nunca chega!`, "toxic"),
       mkSpontaneousMsg(actors, 1, `Claro que não chega! Você corre em linha reta para o meio de três marcadores e acha que eu tenho telepatia!`, "toxic"),
       mkSpontaneousMsg(actors, 0, `Sou ${actors[0].archetypeLabel}, minha função é definir! Contra ${ctx.oppName} precisa ser mais direto!`, "toxic"),
       mkSpontaneousMsg(actors, 1, `E eu organizo o time! Sem ângulo decente sua corrida só entrega contra-ataque!`, "tense")
@@ -3898,7 +3898,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       { pred: (a) => a.role === "MF", role: "MF" }
     ],
     (actors, ctx) => [
-      mkSpontaneousMsg(actors, 0, `Duas vezes na cara da área eu estava livre de frente e você preferiu forçar a ${actors[1].shMove} na muralha deles!`, "toxic"),
+      mkSpontaneousMsg(actors, 0, `Duas vezes na cara da área eu estava livre de frente e você preferiu forçar ${typeof moveWithArticle === "function" ? moveWithArticle(actors[1].shMove) : actors[1].shMove} na muralha deles!`, "toxic"),
       mkSpontaneousMsg(actors, 1, `Se eu chegar com espaço eu chuto mesmo! Eu não sou garçom de ninguém, ${actors[0].name}!`, "toxic"),
       mkSpontaneousMsg(actors, 2, `Enquanto os dois disputam quem aparece na foto do gol, ${ctx.oppName} agradece os chutes bloqueados...`, "tense")
     ],
@@ -3927,7 +3927,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         approachTag: "Privilégio",
         coachLine: `A partir de hoje só ${actors[1].name} finaliza; o resto só toca para ele.`,
         reactions: [
-          { idx: 0, text: `Está de brincadeira comigo?! E minha ${actors[0].shMove} serve para quê?!`, tone: "toxic" },
+          { idx: 0, text: `Está de brincadeira comigo?! E ${typeof moveWithArticle === "function" ? moveWithArticle(actors[0].shMove) : actors[0].shMove} serve para quê?!`, tone: "toxic" },
           { idx: 2, text: `A zaga rival vai dobrar a marcação nele em dois minutos...`, tone: "tense" }
         ]
       }
@@ -3989,7 +3989,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors, ctx) => [
       mkSpontaneousMsg(actors, 0, `Ei, ${actors[1].name}, estou pensando numa técnica nova absurda para quebrar o goleiro de ${ctx.oppName}!`, "idea"),
-      mkSpontaneousMsg(actors, 1, `Manda! Se misturar a velocidade da minha ${actors[1].shMove} com a pressão da sua ${actors[0].shMove}...`, "idea"),
+      mkSpontaneousMsg(actors, 1, `Manda! Se misturar a velocidade ${typeof moveWithArticle === "function" ? moveWithArticle(actors[1].shMove, "de") : `de ${actors[1].shMove}`} com a pressão ${typeof moveWithArticle === "function" ? moveWithArticle(actors[0].shMove, "de") : `de ${actors[0].shMove}`}...`, "idea"),
       mkSpontaneousMsg(actors, 0, `Exato! Eu ergo a bola girando e nós dois batemos juntos no exato segundo do impacto! Eles não têm chance contra nós!`, "hype")
     ],
     (actors) => buildShuffledChatChoices(actors, {
@@ -4256,7 +4256,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors, ctx) => [
       mkSpontaneousMsg(actors, 0, `Já reparou que nós dois carregamos a força de ${actors[0].element}? Quando treinamos perto, até a bola responde diferente!`, "idea"),
-      mkSpontaneousMsg(actors, 1, `Com certeza! Se fundirmos ${actors[0].sigMove} com minha ${actors[1].sigMove}, vai dar um salto absurdo de poder contra ${ctx.oppName}!`, "hype")
+      mkSpontaneousMsg(actors, 1, `Com certeza! Se fundirmos ${actors[0].sigMove} com ${typeof moveWithArticle === "function" ? moveWithArticle(actors[1].sigMove) : actors[1].sigMove}, vai dar um salto absurdo de poder contra ${ctx.oppName}!`, "hype")
     ],
     (actors) => buildShuffledChatChoices(actors, {
       great: {
@@ -4292,14 +4292,14 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
   makeChatTpl(
     "tech_keshin_resonance",
     "CRIAR_TECNICA",
-    "Isca de Espírito Guerreiro",
+    "Isca de Incorporação",
     [
       { pred: (a) => Boolean(a.keshinName) || a.isAce, role: "FW" },
       { pred: (a) => a.role === "MF" || a.role === "FW", role: "MF" },
       { pred: (a) => a.role === "DF" || a.role === "MF", role: "DF" }
     ],
     (actors, ctx) => {
-      const auraRef = actors[0].keshinName ? `minha Incorporação 【${actors[0].keshinName}】` : `minha ${actors[0].shMove}`;
+      const auraRef = actors[0].keshinName ? `minha Incorporação 【${actors[0].keshinName}】` : (typeof moveWithArticle === "function" ? moveWithArticle(actors[0].shMove) : actors[0].shMove);
       return [
         mkSpontaneousMsg(actors, 0, `Quando eu chamo atenção puxando ${auraRef}, ${ctx.oppName} manda dois marcadores em cima de mim na hora!`, "idea"),
         mkSpontaneousMsg(actors, 1, `E é justamente nessa hora que eu entro nas costas! Enquanto eles travam em você, a bola sobra limpa para a nossa jogada combinada!`, "hype"),
@@ -5020,7 +5020,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       { pred: (a) => a.role === "MF", role: "MF" }
     ],
     (actors) => [
-      mkSpontaneousMsg(actors, 0, `Nem usando ${actors[1].shMove} dez vezes seguidas você fura minha ${actors[0].gkMove} hoje, ${actors[1].name}!`, "banter"),
+      mkSpontaneousMsg(actors, 0, `Nem usando ${actors[1].shMove} dez vezes seguidas você fura ${typeof moveWithArticle === "function" ? moveWithArticle(actors[0].gkMove) : actors[0].gkMove} hoje, ${actors[1].name}!`, "banter"),
       mkSpontaneousMsg(actors, 1, `Apostado! Três cobranças depois do aquecimento — se eu fizer duas você limpa as chuteiras de todo mundo!`, "banter"),
       mkSpontaneousMsg(actors, 2, `Eu sirvo as bolas só para assistir de camarote!`, "banter")
     ],
@@ -5156,7 +5156,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors, ctx) => {
       const a0Line = pickChatVariant([
-        `Se é para decidir contra ${ctx.oppName}, a bola final tem que passar por mim! Minha ${actors[0].shMove} está afiada!`,
+        `Se é para decidir contra ${ctx.oppName}, a bola final tem que passar por mim! Tô com ${typeof moveWithArticle === "function" ? moveWithArticle(actors[0].shMove) : actors[0].shMove} no ponto!`,
         `Todo ataque trava porque ninguém sabe quem é a referência oficial na frente!`
       ]);
       return [
@@ -5286,7 +5286,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         tacticsPatch: { posture: "balanced", lane: "balanced" },
         coachLine: `Cada um fique longe do outro e nem tente tabela.`,
         reactions: [
-          { idx: 0, text: `Zero química assim...`, tone: "toxic" }
+          { idx: 0, text: `Zero entrosamento assim...`, tone: "toxic" }
         ]
       }
     }, ctx)
@@ -5890,7 +5890,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors, ctx) => [
       mkSpontaneousMsg(actors, 0, `Quando eu seguro com ${actors[0].gkMove}, já levanto a cabeça na hora! Se você arrancar no segundo zero, ${actors[1].name}, mando na tua passada!`, "idea"),
-      mkSpontaneousMsg(actors, 1, `Bola longa do goleiro direto para a minha ${actors[1].shMove}?! ${ctx.oppName} nem volta a tempo!`, "hype"),
+      mkSpontaneousMsg(actors, 1, `Bola longa do goleiro direto ${typeof moveWithArticle === "function" ? moveWithArticle(actors[1].shMove, "para") : `pra eu soltar ${actors[1].shMove}`}?! ${ctx.oppName} nem volta a tempo!`, "hype"),
       mkSpontaneousMsg(actors, 2, `Eu corro logo atrás para emendar de primeira se precisar do terceiro toque!`, "idea")
     ],
     (actors) => buildShuffledChatChoices(actors, {
@@ -6908,7 +6908,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors) => [
       mkSpontaneousMsg(actors, 1, `Bate do meio-campo e acerta o travessão, ${actors[0].name} — duvido acertar de primeira!`, "banter"),
-      mkSpontaneousMsg(actors, 0, `Olha a curva que a ${actors[0].shMove} vai fazer no ar... só assiste!!`, "hype"),
+      mkSpontaneousMsg(actors, 0, `Olha a curva que ${typeof moveWithArticle === "function" ? moveWithArticle(actors[0].shMove) : actors[0].shMove} vai fazer no ar... só assiste!!`, "hype"),
       mkSpontaneousMsg(actors, 2, `Se acertar a trave eu pago o isotônico do grupo inteiro!`, "banter")
     ],
     (actors) => buildShuffledChatChoices(actors, {
@@ -7337,7 +7337,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     actorSpecs: [{ role: "FW" }, { role: "MF" }],
     dialogue: (a) => [
       { idx: 0, text: `Ei ${a[1].name}, olha esse pingente brilhando perto dos pneus da Torre de Aço!` },
-      { idx: 1, text: `Caramba! É o Amuleto do Espírito Guerreiro que os antigos campeões usavam nos treinos pesados!`, tone: "hype" },
+      { idx: 1, text: `Caramba! É o Amuleto da Incorporação que os antigos campeões usavam nos treinos pesados!`, tone: "hype" },
       { idx: 0, text: `Senti uma pressão absurda só de segurar ele. Parece que a aura responde na hora!`, tone: "hype" },
       { idx: 1, text: `Leva pro jogo! Quando o duelo apertar, esse amuleto segura o fôlego inteiro.` }
     ],
@@ -7346,7 +7346,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
       itemId: "keshin_charm",
       targetActorIdx: 0,
       headline: `🌀 Relíquia encontrada na Torre de Aço!`,
-      note: `${a[0].name} ganhou o Amuleto do Espírito Guerreiro`,
+      note: `${a[0].name} ganhou o Amuleto da Incorporação`,
       affPts: 16,
       xpAmt: 20
     })
@@ -8236,7 +8236,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
       const lm = ctx.lastMatch || {};
       const hero = lm.topScorerName || a[0].name;
       return [
-        { idx: 1, text: `Pessoal, o que o ${hero} jogou contra o ${lm.oppName || "último rival"} foi absurdo!! ${lm.topScorerGoals || 2} gols decisivos!`, tone: "hype" },
+        { idx: 1, text: `Pessoal, o que ${hero} jogou contra ${lm.oppName || "o último rival"} foi absurdo!! ${(lm.topScorerGoals || 2)} ${(lm.topScorerGoals || 2) === 1 ? "gol decisivo" : "gols decisivos"}!`, tone: "hype" },
         { idx: 2, text: `Da zaga eu só via a bola morrendo no ângulo. Que fase absurda!`, tone: "hype" },
         { idx: 0, text: `Sem os passes de vocês eu não fazia metade! Bora manter esse nível até a final!`, tone: "hype" }
       ];
@@ -8261,7 +8261,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     dialogue: (a, ctx) => {
       const lm = ctx.lastMatch || {};
       return [
-        { idx: 1, text: `Legal os ${lm.topScorerGoals || 2} gols do ${lm.topScorerName || a[0].name} contra o ${lm.oppName || "rival"}, mas eu também abri espaço o jogo inteiro e ninguém passou para mim!`, tone: "toxic" },
+        { idx: 1, text: `Legal ${(lm.topScorerGoals || 2) === 1 ? "o gol" : `os ${lm.topScorerGoals || 2} gols`} de ${lm.topScorerName || a[0].name} contra ${lm.oppName || "o rival"}, mas eu também abri espaço o jogo inteiro e ninguém passou para mim!`, tone: "toxic" },
         { idx: 0, text: `Se eu estou quente na frente do gol eu vou bater mesmo! Quer gol? Pede a bola com mais fome.`, tone: "tense" },
         { idx: 1, text: `Professor, esse time joga para um só ou para o ataque todo?` }
       ];
@@ -9046,7 +9046,7 @@ const CHAT_FINDABLE_ITEMS = [
   { id: "tactical_visor", title: "Óculos Táticos do Estrategista", roles: ["MF", "DF"], bonusPower: 22, spdBoost: 2, bonusStats: { tec: 6, vel: 2 }, iconKey: "manualSkill" },
   { id: "misanga_friend", title: "Pulseira da Amizade", roles: ["MF", "FW", "DF", "GK"], bonusPower: 20, spdBoost: 2, bonusStats: { tec: 4, fis: 4, vel: 2 }, iconKey: "itemMisangaFriend" },
   { id: "captain_armband", title: "Braçadeira Dourada do Capitão", roles: ["MF", "DF", "GK", "FW"], bonusPower: 24, spdBoost: 0, bonusStats: { for: 4, tec: 3, fis: 3 }, iconKey: "captain" },
-  { id: "keshin_charm", title: "Amuleto do Espírito Guerreiro", roles: ["GK", "DF", "MF", "FW"], bonusPower: 24, spdBoost: 0, bonusStats: { for: 3, def: 3, fis: 3 }, iconKey: "keshinCoin" },
+  { id: "keshin_charm", title: "Amuleto da Incorporação", roles: ["GK", "DF", "MF", "FW"], bonusPower: 24, spdBoost: 0, bonusStats: { for: 3, def: 3, fis: 3 }, iconKey: "keshinCoin" },
   { id: "lucky_amulet", title: "Talismã da Fortuna de Inazuma", roles: ["GK", "DF", "MF", "FW"], bonusPower: 20, spdBoost: 2, bonusStats: { tec: 4, fis: 3, vel: 2 }, iconKey: "itemBraceletFortune" }
 ];
 
@@ -10760,7 +10760,7 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
             chat.messages.push({
               senderIdx: -2,
               speakerRole: "SYSTEM",
-              speakerName: "Espírito Guerreiro!",
+              speakerName: "Incorporação!",
               speakerSprite: "",
               roleTag: "Despertar",
               tone: "system",
@@ -10798,7 +10798,7 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
         chat.messages.push({
           senderIdx: -2,
           speakerRole: "SYSTEM",
-          speakerName: "Espírito Guerreiro!",
+          speakerName: "Incorporação!",
           speakerSprite: "",
           roleTag: "Despertar",
           tone: "system",
@@ -11018,18 +11018,17 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
       });
     }
     if (choice.questSpec.kind === "AWAKEN_KESHIN") {
-      const kNm = choice.questSpec.keshin?.name || "Espírito Guerreiro";
       chat.messages.push({
         senderIdx: -2,
         speakerRole: "SYSTEM",
         speakerName: "Promessa em Campo",
         speakerSprite: "",
-        roleTag: "Keshin",
+        roleTag: "Incorporação",
         tone: "system",
         time: formatChatTimestamp(baseT, chat.messages.length),
-        text: `🔥 ${choice.questSpec.playerName} vai tentar liberar a Incorporação 【${kNm}】 no próximo jogo ou amistoso!`
+        text: `🔥 ${choice.questSpec.playerName} vai tentar despertar sua Incorporação no próximo jogo ou amistoso!`
       });
-      detailRows.push(`🔥 Promessa em campo: tentar despertar <strong>${escapeHtml(kNm)}</strong> no próximo jogo ou amistoso`);
+      detailRows.push(`🔥 Promessa em campo: tentar despertar <strong>sua Incorporação</strong> no próximo jogo ou amistoso`);
     } else if (choice.questSpec.kind === "LEARN_MOVE" && choice.questSpec.moveName) {
       chat.messages.push({
         senderIdx: -2,
@@ -11846,7 +11845,7 @@ function buildActiveScalableBuffsHTML(t) {
       label: "Domínio Keshin",
       fullTitle: "Domínio da Incorporação",
       stat: (l) => `+${[0, 25, 50, 75][l] || 75}% Despertar • -${[0, 15, 28, 40][l] || 40}% Custo`,
-      desc: () => "Acelera a invocação de Espíritos Guerreiros em campo e reduz drasticamente o desgaste das técnicas Keshin."
+      desc: () => "Acelera a invocação de Incorporações em campo e reduz drasticamente o desgaste das técnicas de Incorporação."
     }
   ];
 
@@ -12822,7 +12821,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
     const recKeshin = rec.previewKeshin || recPlayer.keshin || null;
     const recKeshinHTML = recKeshin
       ? `<div class="prep-recruit-keshin-pill">${recKeshin.icon ? `<img src="${recKeshin.icon}" alt="" />` : (typeof buildInazumaBoltSVG === "function" ? buildInazumaBoltSVG("inline-svg-icon") : "")} <span>Keshin: <strong>${escapeHtml(recKeshin.name)}</strong>${recKeshin.move ? ` (${escapeHtml(recKeshin.move)})` : ""}</span></div>`
-      : `<div class="prep-recruit-keshin-pill" style="opacity:0.78; border-color:rgba(148,163,184,0.35); background:rgba(15,23,42,0.55); color:#cbd5e1;"><span>Espírito Guerreiro: Nenhum (pode despertar depois)</span></div>`;
+      : `<div class="prep-recruit-keshin-pill" style="opacity:0.78; border-color:rgba(148,163,184,0.35); background:rgba(15,23,42,0.55); color:#cbd5e1;"><span>Incorporação: Nenhuma (pode despertar depois)</span></div>`;
     const isStoryFreeAgent = typeof isStoryMode === "function" && isStoryMode() && state.storyRun;
     const curBench = isStoryFreeAgent && Array.isArray(state.storyRun.bench) ? state.storyRun.bench : [];
     const pendingSwapSlotId = isStoryFreeAgent && prep.pendingStarterSwap?.slotId ? prep.pendingStarterSwap.slotId : null;

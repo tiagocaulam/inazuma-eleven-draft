@@ -4127,7 +4127,7 @@ function stepContinuousPhysics(st, pitch, dt) {
             n.keshinState = "ACTIVE";
             n.keshinTimer = 13.0; // ~18–20 minutos de jogo em aura flamejante!
             sideHasActiveKeshin[n.side] = true;
-            const kName = n.player.keshin.name || "Espírito Guerreiro";
+            const kName = n.player.keshin.name || "Incorporação";
             showNodeBadge(pitch, n.uid, `🔥 ${kName}!`, "badge-keshin", 2000);
             pitch.ticker = `${st.minute}' 🔥 ${n.player.name} invocou 【${kName}】! Aura azul-violeta em chamas!`;
             prependNarrationLine(
@@ -4241,7 +4241,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           prependNarrationLine(
             st,
             "nar-dribble",
-            `${st.minute}' 🔥 [Espírito Guerreiro!] Sob pressão total, ${n.player.name} rompeu seus limites e despertou 【${kObj.name}】!`,
+            `${st.minute}' 🔥 [Incorporação!] Sob pressão total, ${n.player.name} rompeu seus limites e despertou 【${kObj.name}】!`,
             { name: n.player.name, sprite: n.player.sprite, side: n.side },
             null,
             kObj.moveCat || (n.role === "GK" ? "GK" : n.role === "DF" ? "DF" : "SH")
@@ -6405,11 +6405,17 @@ function runLiveMatchSimulation(stageIdx) {
     : st.competition === "WORLD"
     ? "Mundial (FFI)"
     : "Futebol Fronteira";
+  const stNameLower = String(st.stageName || "").toLowerCase();
+  const stagePrep = /^(oitavas|quartas)/.test(stNameLower)
+    ? "pelas"
+    : /^(playoff|amistoso|jogo|duelo|mundial|torneio|campeonato)/.test(stNameLower)
+    ? "pelo"
+    : "pela";
   const kickoffText = !isStoryNow
-    ? `0' Apito inicial pela ${st.stageName} do ${compLabel}: Sua Seleção enfrenta ${st.oppTeam.name}!`
+    ? `0' Apito inicial ${stagePrep} ${st.stageName} do ${compLabel}: Sua Seleção enfrenta ${st.oppTeam.name}!`
     : st.isStoryFriendly
     ? `0' Apito inicial no ${st.stageName}: ${userTeamLabel} enfrenta ${st.oppTeam.name}!`
-    : `0' Apito inicial pela ${st.stageName} (${compLabel}): ${userTeamLabel} enfrenta ${st.oppTeam.name}!`;
+    : `0' Apito inicial ${stagePrep} ${st.stageName} (${compLabel}): ${userTeamLabel} enfrenta ${st.oppTeam.name}!`;
   st.minute = 0;
   st.maxMinute = 90;
   st.userScore = 0;

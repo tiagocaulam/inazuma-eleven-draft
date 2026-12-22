@@ -240,7 +240,7 @@ function renderRankingModalList(entries, filterDiff = "all", expandedSet = new S
                   <div class="ranking-stat-box">
                     <small>Campanha (V/E/D)</small>
                     <strong>${entry.wins}V · ${entry.draws}E · ${entry.losses}D</strong>
-                    <span>${escapeHtml(entry.stageName || `${entry.matchesPlayed} jogos`)}</span>
+                    <span>${escapeHtml(entry.stageName || pluralPt(entry.matchesPlayed, "jogo", "jogos"))}</span>
                   </div>
                   <div class="ranking-stat-box">
                     <small>OVR / Química</small>
@@ -2374,7 +2374,7 @@ function buildRunSummaryCardHTML(summary, stats, t) {
     : summary.isChampion
     ? `${ffLogoIconHTML("inline-trophy-icon")} CAMPEÃO DO FUTEBOL FRONTEIRA`
     : summary.isFFChampion
-    ? `CAMPEÃO DO FF • ELIMINADO NA ${summary.stageName.toUpperCase()}`
+    ? `CAMPEÃO DO FF • ELIMINADO ${/^(oitavas|quartas)/i.test(summary.stageName || "") ? "NAS" : /^(playoff|mundial|amistoso|jogo|duelo)/i.test(summary.stageName || "") ? "NO" : "NA"} ${summary.stageName.toUpperCase()}`
     : `FIM DA CAMPANHA — ${summary.stageName.toUpperCase()}`;
   const recordTxt = summary.draws > 0
     ? `${summary.wins}V/${summary.draws}E/${summary.losses}D`

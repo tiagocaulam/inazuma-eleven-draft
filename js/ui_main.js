@@ -441,15 +441,16 @@ function initWppChatSequence(wppFeedEl) {
   }
 
   const isReplyMode = animMode === "REPLY";
+  const isRivalMode = animMode === "RIVAL";
   const playerMsgCount = pendingRows.filter((el) => el.getAttribute("data-msg-role") === "PLAYER").length;
-  const typingDur = isReplyMode ? 430 : playerMsgCount > 4 ? 170 : 230;
-  const betweenGap = isReplyMode ? 140 : 75;
+  const typingDur = isRivalMode ? 720 : isReplyMode ? 430 : playerMsgCount > 4 ? 170 : 230;
+  const betweenGap = isRivalMode ? 360 : isReplyMode ? 140 : 75;
 
   const showTypingFor = (rowEl) => {
     if (!typingEl) return;
     const name = rowEl.getAttribute("data-speaker-name") || "Jogador";
     const sprite = rowEl.getAttribute("data-speaker-sprite") || "";
-    if (typingNameEl) typingNameEl.textContent = `${name} está digitando`;
+    if (typingNameEl) typingNameEl.textContent = isRivalMode ? `${name} está falando` : `${name} está digitando`;
     if (typingAvatarEl) {
       if (sprite) {
         typingAvatarEl.src = sprite;
@@ -791,6 +792,7 @@ function renderTournamentScreen() {
       const backMgrBtn = document.getElementById("btn-story-mgr-back");
       if (backMgrBtn) {
         backMgrBtn.addEventListener("click", () => {
+          if (typeof clearWppRevealTimers === "function") clearWppRevealTimers();
           t.prep.phase = "CHOOSE_LOC";
           if (t.prep.storyMgr) {
             t.prep.storyMgr.activeLoc = null;
@@ -904,13 +906,6 @@ function renderTournamentScreen() {
         btn.addEventListener("click", () => {
           if (typeof executeStoryManagerAction === "function") {
             executeStoryManagerAction("tactic_do", btn.getAttribute("data-story-mgr-tactic"));
-          }
-        });
-      });
-      container.querySelectorAll("[data-story-mgr-rival-resp]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          if (typeof executeStoryManagerAction === "function") {
-            executeStoryManagerAction("rival_resp", btn.getAttribute("data-story-mgr-rival-resp"));
           }
         });
       });
@@ -1189,7 +1184,7 @@ function renderTournamentScreen() {
     });
 
     const wppFeedEl = document.getElementById("wpp-chat-feed");
-    if (wppFeedEl && t.prep?.phase === "TEAM_CHAT") {
+    if (wppFeedEl && (t.prep?.phase === "TEAM_CHAT" || t.prep?.phase === "STORY_MGR_PICK")) {
       initWppChatSequence(wppFeedEl);
     }
 

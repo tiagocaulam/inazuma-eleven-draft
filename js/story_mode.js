@@ -1946,18 +1946,108 @@ function buildStoryCityRivalEncounterData(nextStage, sr = state.storyRun) {
   const starSprite = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(star, role) : (star.sprite || "");
 
   const quoteByVoice = {
-    CAPTAIN_FIRE: `${rematchTxt}que bom cruzar com vocês pela cidade, ${allyCaptain.name}! No jogo ${compCtx}, o ${opp.name} vai entregar tudo em cada dividida!`,
-    COLD_ACE: `${rematchTxt}não desperdicem perna fora de campo, ${userTeamDisp}. Contra o ${opp.name} ${compCtx}, só importa quem balança a rede primeiro.`,
-    TACTICIAN: `${rematchTxt}já mapeamos as saídas de ${allyCold.name} antes mesmo de chegar ao estádio. Quero ver como respondem ${compCtx}.`,
-    HOTHEAD: `${rematchTxt}olha o pessoal do ${userTeamDisp}! Tava esperando esse encontro! Contra o ${opp.name} ninguém vai tirar o pé!`,
-    REBEL_TROLL: `${rematchTxt}passeando pela cidade, ${allyFire.name}? Aproveita o sossego, porque contra o ${opp.name} o clima fecha rapidinho.`,
-    DIVINE_PRIDE: `${rematchTxt}curioso cruzar com o ${userTeamDisp} antes da hora. O palco ${compCtx} já tem dono e veste as cores do ${opp.name}.`,
-    CHILL_JOKER: `${rematchTxt}e aí galera do ${userTeamDisp}! Relaxa enquanto pode antes da bola rolar, porque em campo o ${opp.name} não alivia não!`,
-    STOIC_WALL: `${rematchTxt}podem treinar chute a semana toda se quiserem. Na hora do apito contra o ${opp.name}, nossa área vai estar trancada.`,
-    SPEED_SPARK: `${rematchTxt}espero que as pernas de vocês estejam em dia! O ${opp.name} vai acelerar tanto ${compCtx} que vai parecer relâmpago.`,
-    HEART_TEAM: `${rematchTxt}respeitamos a campanha do ${userTeamDisp}, ${allyCaptain.name}, mas o ${opp.name} precisa muito dessa vitória ${compCtx}!`
+    CAPTAIN_FIRE: [
+      `${rematchTxt}que bom cruzar com vocês pela cidade, ${allyCaptain.name}! No jogo ${compCtx}, ${opp.name} vai entregar tudo em cada dividida!`,
+      `${rematchTxt}estava torcendo pra esbarrar em vocês antes do jogo! ${compCtx} vai pegar fogo entre ${userTeamDisp} e ${opp.name}!`,
+      `${rematchTxt}olha só quem apareceu! Prepara o coração, ${allyCaptain.name}, porque contra ${opp.name} cada lance vale ouro!`,
+      `${rematchTxt}encontrar rivais assim só aumenta a vontade de jogar bola. Vamos dar tudo de nós ${compCtx}!`
+    ],
+    COLD_ACE: [
+      `${rematchTxt}não desperdicem perna fora de campo, ${userTeamDisp}. Contra ${opp.name} ${compCtx}, só importa quem balança a rede primeiro.`,
+      `${rematchTxt}pouca conversa na rua. Guarde energia pro que acontece quando o árbitro apitar ${compCtx}.`,
+      `${rematchTxt}já observamos cada falha de ${userTeamDisp}. Não cometam os mesmos erros ${compCtx}.`,
+      `${rematchTxt}encontro casual não muda nada. Em campo, ${opp.name} vai decidir sem hesitar.`
+    ],
+    TACTICIAN: [
+      `${rematchTxt}já mapeamos as saídas de ${allyCold.name} antes mesmo de chegar ao estádio. Quero ver como respondem ${compCtx}.`,
+      `${rematchTxt}curioso cruzar com vocês aqui. Nossa leitura sobre ${userTeamDisp} já está pronta para ${compCtx}.`,
+      `${rematchTxt}o meio de campo vai decidir esse duelo ${compCtx}. Espero que tenham estudado o ritmo de ${opp.name}.`,
+      `${rematchTxt}cada detalhe já foi analisado do nosso lado. No estádio veremos quem ajustou melhor.`
+    ],
+    HOTHEAD: [
+      `${rematchTxt}olha o pessoal de ${userTeamDisp}! Tava esperando esse encontro! Contra ${opp.name} ninguém vai tirar o pé!`,
+      `${rematchTxt}e aí, ${allyFire.name}! Já tá com as chuteiras prontas? ${compCtx} vai sair faísca!`,
+      `${rematchTxt}nem precisei procurar! Manda avisar seu vestiário que ${opp.name} vem mordendo cada bola!`,
+      `${rematchTxt}fiquei até com vontade de jogar aqui mesmo! Segura o tranco quando a bola rolar ${compCtx}!`
+    ],
+    REBEL_TROLL: [
+      `${rematchTxt}passeando pela cidade, ${allyFire.name}? Aproveita o sossego, porque contra ${opp.name} o clima fecha rapidinho.`,
+      `${rematchTxt}eita, já tão fazendo passeio de reconhecimento? Guarda o fôlego pra correr atrás da bola ${compCtx} kkk`,
+      `${rematchTxt}olha o pessoal de ${userTeamDisp} todo sério... relaxa que a diversão mesmo começa quando eu driblar vocês!`,
+      `${rematchTxt}tá bonito o passeio, mas cuidado pra não escorregar na rua antes de enfrentar ${opp.name} kkk`
+    ],
+    DIVINE_PRIDE: [
+      `${rematchTxt}curioso cruzar com ${userTeamDisp} antes da hora. O palco ${compCtx} já tem dono e veste as cores de ${opp.name}.`,
+      `${rematchTxt}aproveitem o caminho até o estádio. Poucos conseguem acompanhar a classe de ${opp.name} ${compCtx}.`,
+      `${rematchTxt}é um privilégio dividir o mesmo gramado que nós ${compCtx}. Façam ao menos um bom espetáculo.`,
+      `${rematchTxt}não se iludam com os últimos resultados. Contra ${opp.name}, a diferença técnica fala mais alto.`
+    ],
+    CHILL_JOKER: [
+      `${rematchTxt}e aí galera de ${userTeamDisp}! Relaxa enquanto pode antes da bola rolar, porque em campo ${opp.name} não alivia não!`,
+      `${rematchTxt}opa, encontro surpresa na rua! Tava pensando em jogar de boa ${compCtx}, mas com vocês sempre vira jogaço kkk`,
+      `${rematchTxt}clima ótimo hoje na cidade, né? Pena que no estádio o ritmo vai esquentar demais!`,
+      `${rematchTxt}se encontrarem uma lanchonete boa por aqui me avisem — depois do jogo eu pago se ganharem de ${opp.name}!`
+    ],
+    STOIC_WALL: [
+      `${rematchTxt}podem treinar chute a semana toda se quiserem. Na hora do apito contra ${opp.name}, nossa área vai estar trancada.`,
+      `${rematchTxt}não costumo falar muito antes do jogo. Só aviso que nossa defesa não vai ceder espaço ${compCtx}.`,
+      `${rematchTxt}cada bola que vier na minha direção vai voltar. Preparem-se para uma muralha ${compCtx}.`,
+      `${rematchTxt}disciplina e silêncio vencem partidas grandes. Nos vemos na grande área.`
+    ],
+    SPEED_SPARK: [
+      `${rematchTxt}espero que as pernas de vocês estejam em dia! ${opp.name} vai acelerar tanto ${compCtx} que vai parecer relâmpago.`,
+      `${rematchTxt}quase passei direto correndo! Quero ver alguém de ${userTeamDisp} me alcançar na corrida ${compCtx}!`,
+      `${rematchTxt}meu conselho pra vocês: façam bom alongamento antes de enfrentar ${opp.name}!`,
+      `${rematchTxt}nem vai dar tempo de piscar quando o contra-ataque puxar ${compCtx}!`
+    ],
+    HEART_TEAM: [
+      `${rematchTxt}respeitamos a campanha de ${userTeamDisp}, ${allyCaptain.name}, mas ${opp.name} precisa muito dessa vitória ${compCtx}!`,
+      `${rematchTxt}sempre bom encontrar um time que joga unido como vocês. Que seja um grande jogo ${compCtx}!`,
+      `${rematchTxt}nosso grupo tá mais fechado que nunca pra esse duelo. Vai ser emocionante!`,
+      `${rematchTxt}que vença quem correr mais pelo companheiro no gramado ${compCtx}!`
+    ]
   };
-  const openQuote = quoteByVoice[voice] || quoteByVoice.HOTHEAD;
+  const openQuotePool = quoteByVoice[voice] || quoteByVoice.HOTHEAD;
+  const openQuote = typeof pickFreshStoryTemplate === "function"
+    ? pickFreshStoryTemplate(sr, `city_riv_open_${voice}`, openQuotePool, {})
+    : openQuotePool[Math.floor(Math.random() * openQuotePool.length)];
+
+  const ally1PoolByVoice = {
+    COLD_ACE: [
+      `Falar na rua é fácil, ${star.name}. Quero ver segurar ${typeof moveWithArticle === "function" ? moveWithArticle(allyFire.move) : allyFire.move} quando a bola rolar de verdade.`,
+      `Menos barulho, ${star.name}. A resposta vem no placar ${compCtx}.`,
+      `Não perdemos tempo com conversa fiada. Nos vemos no gramado.`,
+      `Pode guardar o discurso. Só os 90 minutos importam.`
+    ],
+    REBEL_TROLL: [
+      `Haha tá com medo de ficar na roda contra ${userTeamDisp}, ${star.name}? Bora resolver dentro de campo!`,
+      `Ui, que medo! Espera só até ${allyFire.move} aparecer na sua frente kkk`,
+      `Falou bonito na rua, quero ver repetir isso depois de levar um drible!`,
+      `Anotei a marra aqui no bloco, ${star.name}. No jogo a gente cobra kkk`
+    ],
+    TACTICIAN: [
+      `Interessante essa confiança, ${star.name}. Já vimos exatamente os espaços que ${opp.name} deixa na transição.`,
+      `Deixa falarem — já temos o mapa do jogo pronto pro duelo ${compCtx}.`,
+      `Confiança alta às vezes cega a marcação. Vamos explorar cada brecha.`,
+      `Veremos em campo se a organização de ${opp.name} aguenta nosso ritmo.`
+    ],
+    CAPTAIN_FIRE: [
+      `Pode vir com tudo, ${star.name}! ${userTeamDisp} também não recua nem um passo!`,
+      `É esse clima que faz valer a pena jogar ${compCtx}! Nos vemos lá!`,
+      `A gente respeita ${opp.name}, mas ninguém tira nossa vontade de vencer!`,
+      `Cada dividida vai ser decidida na raça. Pode esperar um jogaço!`
+    ],
+    DEFAULT: [
+      `Pode vir com tudo! A gente também não vai recuar nem um passo contra ${opp.name}!`,
+      `Já tamo pronto pro duelo ${compCtx}, ${star.name}. Pode esperar pressão!`,
+      `Guarda essa energia pro estádio — ${userTeamDisp} vai deixar tudo em campo!`,
+      `Não vamos facilitar nada pra ${opp.name}. Vai ser briga boa!`
+    ]
+  };
+  const ally1Pool = ally1PoolByVoice[allyFire.voice] || ally1PoolByVoice.DEFAULT;
+  const ally1Line = typeof pickFreshStoryTemplate === "function"
+    ? pickFreshStoryTemplate(sr, `city_riv_a1_${allyFire.voice}`, ally1Pool, {})
+    : ally1Pool[Math.floor(Math.random() * ally1Pool.length)];
 
   const oppWingRaw = Array.isArray(opp.players)
     ? opp.players.find((p) => p && p.name !== star.name)
@@ -1982,66 +2072,151 @@ function buildStoryCityRivalEncounterData(nextStage, sr = state.storyRun) {
       speakerName: allyFire.name,
       roleTag: `${userTeamDisp} · ${allyFire.role}`,
       sprite: allyFire.sprite,
-      text: allyFire.voice === "COLD_ACE"
-        ? `Falar na rua é fácil, ${star.name}. Quero ver segurar ${allyFire.move} quando a bola rolar de verdade.`
-        : allyFire.voice === "REBEL_TROLL"
-        ? `Haha tá com medo de ficar na roda contra o ${userTeamDisp}, ${star.name}? Bora resolver dentro das quatro linhas!`
-        : `Pode vir com tudo! A gente também não vai recuar nem um passo contra o ${opp.name}!`,
+      text: ally1Line,
       time: "14:13"
     }
   ];
 
   if (oppWing) {
+    const wingPool = heat >= 35
+      ? [
+          `O clima já tá fervendo faz tempo com ${userTeamDisp}. ${opp.name} não veio pra empatar ${compCtx}!`,
+          `Toda vez que cruzamos com vocês sai faísca. Agora não vai ser diferente!`,
+          `A rixa cresceu demais entre os dois lados. Prepara a marcação!`,
+          `Não tem amistoso aqui não — vamos buscar cada bola dividida!`
+        ]
+      : [
+          `Quero ver como vocês vão marcar a gente ${compCtx}. Boa sorte até o apito inicial!`,
+          `Todo mundo do nosso elenco tá ansioso por esse jogo. Vai ser bom demais!`,
+          `Bora fazer uma partida memorável pra torcida que vai lotar o estádio!`,
+          `Nosso ataque tá bem afiado essa semana. Espero que a defesa de vocês aguente!`
+        ];
+    const wingLine = typeof pickFreshStoryTemplate === "function"
+      ? pickFreshStoryTemplate(sr, heat >= 35 ? "city_riv_wing_hot" : "city_riv_wing_cool", wingPool, {})
+      : wingPool[Math.floor(Math.random() * wingPool.length)];
     messages.push({
       side: "rival",
       speakerName: oppWing.name,
       roleTag: `${opp.name} · ${oppWing.role}`,
       sprite: oppWing.sprite,
-      text: heat >= 35
-        ? `O clima já tá fervendo faz tempo com o ${userTeamDisp}. O ${opp.name} não veio pra empatar ${compCtx}!`
-        : `Quero ver como vocês vão marcar a gente ${compCtx}. Boa sorte até o apito inicial!`,
+      text: wingLine,
       time: "14:14"
     });
   } else {
+    const coldNotePool = [
+      `Fica esperto, ${allyFire.name}. Eles vieram provocando pra tirar nosso foco antes do jogo.`,
+      `Boa, não entra na pilha errada. Vamos usar isso a nosso favor ${compCtx}.`,
+      `Repara no jeito que falaram — eles tão sentindo a pressão desse confronto.`,
+      `Deixa comigo na leitura de jogo. Quando a bola rolar, a gente dita o ritmo.`
+    ];
+    const coldNote = typeof pickFreshStoryTemplate === "function"
+      ? pickFreshStoryTemplate(sr, "city_riv_cold_note", coldNotePool, {})
+      : coldNotePool[Math.floor(Math.random() * coldNotePool.length)];
     messages.push({
       side: "ally",
       speakerName: allyCold.name,
       roleTag: `${userTeamDisp} · ${allyCold.role}`,
       sprite: allyCold.sprite,
-      text: `Fica esperto, ${allyFire.name}. Eles vieram provocando pra tirar nosso foco antes do jogo.`,
+      text: coldNote,
       time: "14:14"
     });
   }
 
-  const choices = [
-    {
-      key: "fire",
+  const moveArt = typeof moveWithArticle === "function" ? moveWithArticle(allyFire.move) : allyFire.move;
+  const approachBanks = {
+    fire: {
       tag: "🔥 FOGO NO JOGO",
       label: "Responder à Altura",
       speaker: allyFire,
-      line: `Pode guardar essa marra pro estádio, ${star.name}! Com ${allyFire.move}, o ${userTeamDisp} vai passar por cima!`,
-      effectLabel: "+3% Química · +12 Rixa",
-      rivalReply: `Gostei da coragem, ${allyFire.name}! Quero ver sustentar isso os 90 minutos contra o ${opp.name}!`
+      effectLabel: "+3% Entrosamento · +12 Rixa",
+      lines: [
+        `Pode guardar essa marra pro estádio, ${star.name}! Com ${moveArt}, ${userTeamDisp} vai passar por cima!`,
+        `Aceitamos o desafio na hora! Quando o apito soar ${compCtx}, quero ver sustentar esse ritmo!`,
+        `Se queria incendiar o jogo, conseguiu! Vamos entrar voando desde o primeiro minuto!`,
+        `Pode anotar meu nome, ${star.name}. Hoje quem vai brilhar contra ${opp.name} sou eu!`
+      ],
+      rivalReplies: [
+        `Gostei da coragem, ${allyFire.name}! Quero ver sustentar isso os 90 minutos contra ${opp.name}!`,
+        `É assim que se fala! Vai sair faísca do gramado ${compCtx}!`,
+        `Perfeito. Quanto mais fogo no jogo, mais gostosa fica a vitória!`,
+        `Boa! Não tira o pé quando a dividida apertar lá dentro!`
+      ]
     },
-    {
-      key: "cold",
+    cold: {
       tag: "🧠 FRIEZA TÁTICA",
       label: "Análise Fria em Campo",
       speaker: allyCold,
-      line: `Provocação não ganha jogo, ${star.name}. Já vimos exatamente os espaços que o ${opp.name} deixa na transição.`,
       effectLabel: "+1 TEC (2 titulares) · +6 Rixa",
-      rivalReply: `Tática no papel não aguenta pressão real em campo, ${allyCold.name}. Vamos testar isso no jogo!`
+      lines: [
+        `Provocação não ganha jogo, ${star.name}. Já vimos exatamente os espaços que ${opp.name} deixa na transição.`,
+        `Fala bastante agora — na hora do apito, nosso posicionamento responde por nós.`,
+        `Eles confiam no barulho; nós confiamos na leitura tática. Vamos ver o que pesa mais ${compCtx}.`,
+        `Respira fundo e guarda essa energia pro campo. A bola pune quem perde o foco.`
+      ],
+      rivalReplies: [
+        `Tática no papel não aguenta pressão real em campo, ${allyCold.name}. Vamos testar isso no jogo!`,
+        `Frieza demais às vezes vira receio. Quero ver como reagem quando a gente acelerar.`,
+        `Estudem à vontade — sempre temos uma carta na manga contra ${userTeamDisp}.`,
+        `Interessante essa postura. Veremos quem lê melhor os lances no estádio!`
+      ]
     },
-    {
-      key: "respect",
+    respect: {
       tag: "🤝 RESPEITO",
       label: "Manter Clima Leve",
       speaker: allyCaptain,
-      line: `A gente respeita a camisa do ${opp.name}, ${star.name}. Que seja uma baita partida ${compCtx}, sem jogo sujo!`,
       effectLabel: "+6% Energia · +4 Rixa",
-      rivalReply: `Fechado, ${allyCaptain.name}. Que vença quem jogar mais bola no gramado!`
+      lines: [
+        `A gente respeita a camisa de ${opp.name}, ${star.name}. Que seja uma baita partida ${compCtx}, sem jogo sujo!`,
+        `Boa energia pra vocês até o jogo! Na hora do apito, cada um defende o seu escudo com garra.`,
+        `Duelo bom é aquele em que os dois times saem orgulhosos do futebol apresentado. Nos vemos lá!`,
+        `Sem rancor na rua — guardamos toda a disputa pra quando a bola rolar ${compCtx}!`
+      ],
+      rivalReplies: [
+        `Fechado, ${allyCaptain.name}. Que vença quem jogar mais bola no gramado!`,
+        `Respeito reconhecido. Mas dentro de campo ninguém vai aliviar um centímetro!`,
+        `Assim dá gosto enfrentar ${userTeamDisp}. Vai ser um clássico inesquecível!`,
+        `Combinado. Até o estádio, e boa sorte até lá!`
+      ]
     }
-  ];
+  };
+
+  // Escolha autônoma do elenco baseada na personalidade dos líderes e no calor da rixa
+  let wFire = heat >= 40 ? 45 : 28;
+  let wCold = 25;
+  let wRespect = heat < 30 ? 32 : 18;
+  if (["HOTHEAD", "REBEL_TROLL", "DIVINE_PRIDE"].includes(allyFire.voice)) wFire += 25;
+  if (allyFire.voice === "CAPTAIN_FIRE") wFire += 12;
+  if (["TACTICIAN", "COLD_ACE", "STOIC_WALL"].includes(allyCold.voice)) wCold += 25;
+  if (["HEART_TEAM", "CHILL_JOKER"].includes(allyCaptain.voice)) wRespect += 25;
+  if (allyCaptain.voice === "CAPTAIN_FIRE") wRespect += 10;
+
+  const totalW = wFire + wCold + wRespect;
+  const roll = Math.random() * totalW;
+  const chosenKey = roll < wFire ? "fire" : roll < wFire + wCold ? "cold" : "respect";
+  const bank = approachBanks[chosenKey];
+  const allyClosing = typeof pickFreshStoryTemplate === "function"
+    ? pickFreshStoryTemplate(sr, `city_riv_close_${chosenKey}`, bank.lines, {})
+    : bank.lines[Math.floor(Math.random() * bank.lines.length)];
+  const rivalClosing = typeof pickFreshStoryTemplate === "function"
+    ? pickFreshStoryTemplate(sr, `city_riv_reply_${chosenKey}`, bank.rivalReplies, {})
+    : bank.rivalReplies[Math.floor(Math.random() * bank.rivalReplies.length)];
+
+  messages.push({
+    side: "ally",
+    speakerName: bank.speaker.name,
+    roleTag: `${userTeamDisp} · ${bank.speaker.role}`,
+    sprite: bank.speaker.sprite || "",
+    text: allyClosing,
+    time: "14:15"
+  });
+  messages.push({
+    side: "rival",
+    speakerName: star.name,
+    roleTag: `${opp.name} · ${role}`,
+    sprite: starSprite,
+    text: rivalClosing,
+    time: "14:16"
+  });
 
   return {
     oppId: opp.id,
@@ -2057,11 +2232,76 @@ function buildStoryCityRivalEncounterData(nextStage, sr = state.storyRun) {
     quote: openQuote,
     allies: [allyFire, allyCold, allyCaptain],
     messages,
-    choices,
+    choices: [],
     resolved: false,
-    chosenKey: null,
+    chosenKey,
+    chosenApproachTag: bank.tag,
     outcomeText: ""
   };
+}
+
+function applyStoryCityRivalEncounterOutcome(enc, nextStage, sr, t, mgr) {
+  if (!enc || enc.resolved) return;
+  const oppId = enc?.oppId || nextStage?.oppTeam?.id;
+  const oppName = enc?.oppName || "Rival";
+  const starName = enc?.starName || "Capitão rival";
+  if (!sr.rivalries || typeof sr.rivalries !== "object") sr.rivalries = {};
+  if (oppId && !sr.rivalries[oppId]) {
+    sr.rivalries[oppId] = { clubId: oppId, clubName: oppName, heat: 10, meetings: 0, wins: 0, draws: 0, losses: 0, lastScore: "", reasons: [], starOppName: starName };
+  }
+  const rec = oppId ? sr.rivalries[oppId] : null;
+  const resp = ["fire", "cold", "respect"].includes(enc.chosenKey) ? enc.chosenKey : "fire";
+  let msg = "";
+  if (resp === "fire") {
+    if (rec) {
+      rec.heat = Math.min(100, (Number(rec.heat) || 0) + 12);
+      rec.reasons = [`Farpas na cidade com ${starName}`, ...(rec.reasons || [])].slice(0, 3);
+    }
+    t.prepBonuses.chem = Math.min(25, (t.prepBonuses.chem || 0) + 3);
+    msg = `${enc.chosenApproachTag || "Fogo no Jogo"} · +3% Entrosamento · Rixa +12 Calor!`;
+  } else if (resp === "cold") {
+    if (rec) {
+      rec.heat = Math.min(100, (Number(rec.heat) || 0) + 6);
+      rec.reasons = [`Leitura fria contra ${starName}`, ...(rec.reasons || [])].slice(0, 3);
+    }
+    const focusList = getAllStoryRosterEntries(sr).filter((e) => !e.isBench && (e.role === "MF" || e.role === "FW")).slice(0, 2);
+    focusList.forEach((e) => {
+      applyStoryTargetedAttrGain(e.player, { tec: 1 });
+      if (typeof gainPlayerXp === "function") gainPlayerXp(e.player, 20, e.role);
+    });
+    msg = `${enc.chosenApproachTag || "Frieza Tática"} · +1 TEC em 2 titulares · Rixa +6 Calor!`;
+  } else {
+    if (rec) {
+      rec.heat = Math.min(100, (Number(rec.heat) || 0) + 4);
+      rec.reasons = [`Respeito mútuo com ${starName}`, ...(rec.reasons || [])].slice(0, 3);
+    }
+    getAllStoryRosterEntries(sr).forEach((e) => {
+      if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(e.player, 6);
+    });
+    if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
+    msg = `${enc.chosenApproachTag || "Respeito"} · +6% Energia no elenco · Rixa +4 Calor!`;
+  }
+
+  if (!Array.isArray(enc.messages)) enc.messages = [];
+  enc.messages.push({
+    side: "system",
+    speakerName: "Resumo",
+    roleTag: "",
+    sprite: "",
+    text: `${msg}${rec ? ` (Calor ${rec.heat}/100)` : ""}`,
+    time: ""
+  });
+  enc.heat = rec ? rec.heat : enc.heat;
+  enc.resolved = true;
+  enc.outcomeText = msg;
+
+  mgr.encounterData = enc;
+  mgr.encounterDone = true;
+  mgr.lastResultMsg = `Encontro em Inazuma (${oppName}): ${msg}`;
+  mgr.log.unshift(mgr.lastResultMsg);
+  if (mgr.log.length > 8) mgr.log = mgr.log.slice(0, 8);
+  if (typeof playSfx === "function") playSfx("prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
 }
 
 function finalizeStoryLeagueRound(st) {
@@ -3190,7 +3430,10 @@ function generateStoryInaNewsIssue(sr, { editionLabel = "Série A", roundResults
     const oScore = userIsHome ? userRes.scoreA : userRes.scoreH;
     const opp = userIsHome ? userRes.awayName : userRes.homeName;
     if (uScore > oScore) headline = `${userName} supera ${opp} por ${uScore}×${oScore} em duelo eletrizante!`;
-    else if (uScore === oScore) headline = `${userName} e ${opp} empatam em ${uScore}×${oScore} na ${editionLabel}!`;
+    else if (uScore === oScore) {
+      const edPrep = /(playoff|mundial|torneio|campeonato)/i.test(editionLabel) ? "no" : "na";
+      headline = `${userName} e ${opp} empatam em ${uScore}×${oScore} ${edPrep} ${editionLabel}!`;
+    }
     else headline = `${opp} vence ${userName} (${oScore}×${uScore}) e acirra a disputa!`;
   }
 
@@ -3236,7 +3479,7 @@ function generateStoryInaNewsIssue(sr, { editionLabel = "Série A", roundResults
       role: leaderGoal.role || "FW",
       teamId: leaderGoal.teamId || "",
       teamName: leaderGoal.teamName || "",
-      statText: `${leaderGoal.goals} gols na competição`,
+      statText: `${leaderGoal.goals} ${leaderGoal.goals === 1 ? "gol" : "gols"} na competição`,
       rating: Number((Number(leaderGoal.avgRating) || 7.0).toFixed(1))
     };
   }
@@ -5337,7 +5580,7 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
           `Despertar de 【{keshin}】!`,
           `{hero} invocou 【{keshin}】!`,
           `Aura nova no clube: 【{keshin}】`,
-          `Espírito Guerreiro: {hero} × 【{keshin}】`,
+          `Incorporação: {hero} × 【{keshin}】`,
           `O Inabikari tremeu: 【{keshin}】!`
         ], vars),
         oppName: vars.opp,
@@ -5349,23 +5592,29 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
             text: pickFreshStoryPersonaLine(sr, "kesh_open", hero, {
               COLD_ACE: [
                 `Finalmente silenciei a dúvida no Inabikari. 【{keshin}】 atendeu ao meu comando.`,
-                `A pressão do treino quebrou a última barreira — 【{keshin}】 agora é arma real para {rankLine}.`
+                `A pressão do treino quebrou a última barreira — 【{keshin}】 agora é arma real para {rankLine}.`,
+                `Disciplina diária deu resultado. 【{keshin}】 está pronta para o próximo duelo.`
               ],
               DIVINE_PRIDE: [
                 `Contemplem: minha essência se materializou como 【{keshin}】. O palco de {div} ficou pequeno.`,
-                `Não foi sorte. 【{keshin}】 despertou porque recusei me contentar com o comum.`
+                `Não foi sorte. 【{keshin}】 despertou porque recusei me contentar com o comum.`,
+                `O brilho de 【{keshin}】 é apenas o reflexo natural do que eu vim fazer aqui.`
               ],
               REBEL_TROLL: [
                 `Mano... achei que era miragem, mas saiu logo 【{keshin}】 das minhas costas kkk`,
-                `Se o pessoal de {opp} pensou que já tinha visto tudo, espera eu soltar 【{keshin}】!`
+                `Se o pessoal de {opp} pensou que já tinha visto tudo, espera eu soltar 【{keshin}】!`,
+                `Desbloqueei 【{keshin}】 sem nem avisar o professor kkk agora vai ficar feio pro rival!`
               ],
               STOIC_WALL: [
                 `Aguentei cada série pesada no Inabikari até erguer 【{keshin}】 para proteger o time.`,
-                `Agora quando o jogo apertar na {div}, 【{keshin}】 segura a linha com força total.`
+                `Agora quando o jogo apertar na {div}, 【{keshin}】 segura a linha com força total.`,
+                `Nenhuma bola atravessa a defesa quando 【{keshin}】 entra em campo.`
               ],
               DEFAULT: [
                 `Galera... senti minha {elemFlavor} explodir no Inabikari! Consegui despertar 【{keshin}】!`,
-                `Depois de dias no limite, 【{keshin}】 respondeu! Tamo muito mais forte para enfrentar {opp}{lastScoreNote}!`
+                `Depois de dias no limite, 【{keshin}】 respondeu! Tamo muito mais forte para enfrentar {opp}{lastScoreNote}!`,
+                `Não tô nem acreditando ainda... 【{keshin}】 apareceu diante de mim no treino!!`,
+                `Valeu por acreditarem em mim até aqui! Agora temos 【{keshin}】 do nosso lado!`
               ]
             }, vars)
           },
@@ -5391,7 +5640,9 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
               ],
               DEFAULT: [
                 `Incrível, {hero}!! O brilho de 【{keshin}】 sacudiu o centro de treino inteiro!`,
-                `Caramba, ver 【{keshin}】 nascer ao vivo deu até arrepio no vestiário!`
+                `Caramba, ver 【{keshin}】 nascer ao vivo deu até arrepio no vestiário!`,
+                `Com 【{keshin}】 em campo, ninguém segura mais a nossa equipe!`,
+                `Que momento histórico pro clube, {hero}! Parabéns demais!`
               ]
             }, vars)
           },
@@ -5878,7 +6129,7 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
         kindKey: "TRAIN_GRIND",
         fn: () => {
           let trainKind = "general";
-          let trainLabel = "o trabalho pesado no CT";
+          let trainLabel = "nosso trabalho pesado no CT";
           let trainBoost = null;
           let focusHero = null;
           let latentKeshin = null;
@@ -5918,18 +6169,16 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
             heroEntry: focusHero,
             allyEntry: allies[0],
             ally2Entry: allies[1],
-            trainLabel,
-            keshin: latentKeshin?.name || "meu Espírito Guerreiro"
+            trainLabel
           });
 
           const isKeshTrain = trainKind === "keshin";
-          const kName = latentKeshin?.name || "Espírito Guerreiro";
           const trnTitles = isKeshTrain
             ? [
-                `{hero} quase despertando {keshin}`,
+                `{hero} quase despertando a Incorporação`,
                 `Aura pulsando em {hero}`,
-                `Espírito Guerreiro batendo na porta`,
-                `Chamado de {keshin}`
+                `Incorporação batendo na porta`,
+                `Chamado interior de {hero}`
               ]
             : trainKind === "move"
             ? [
@@ -5948,7 +6197,7 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
           const trnChoices = isKeshTrain
             ? [
                 ...(latentKeshin ? [{
-                  label: `Incentivar ${focusHero.player.name} a soltar 【${kName}】 no próximo jogo ou amistoso!`,
+                  label: `Incentivar ${focusHero.player.name} a despertar sua Incorporação no próximo jogo ou amistoso!`,
                   hint: `+10% Progresso · Tenta despertar em campo`,
                   quality: "GREAT",
                   questSpec: {
@@ -5958,16 +6207,18 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
                     keshin: latentKeshin
                   },
                   coachLine: pickFreshStoryTemplate(sr, "trn_k_match", [
-                    `Não segura mais essa aura, {hero}! No próximo jogo — ou num amistoso pra testar no fogo real — libera 【{keshin}】 de vez!`,
-                    `Você já chegou no limite do treino, {hero}. Agora falta o calor de campo — contra {opp} ou em um amistoso — para 【{keshin}】 despertar!`
+                    `Não segura mais essa aura, {hero}! No próximo jogo — ou num amistoso pra testar no fogo real — libera sua Incorporação de vez!`,
+                    `Você já chegou no limite do treino, {hero}. Agora falta o calor de campo — contra {opp} ou em um amistoso — para sua Incorporação despertar!`,
+                    `Confia nessa pressão que tá sentindo, {hero}! Deixa ela romper quando o jogo apertar!`
                   ], vars),
                   customEffects: { trainingBoost: { kind: "keshin", key: trainBoost.key, amt: 10 }, affPts: 16, pwrDelta: 0, noCoopLearn: true },
                   reactions: [{
                     senderIdx: 0,
                     tone: "fire",
                     text: pickFreshStoryTemplate(sr, "trn_kr1", [
-                      `Fechado, professor! No próximo jogo ou num amistoso eu vou romper esse limite e trazer 【{keshin}】 pro gramado!`,
-                      `Era esse empurrão que faltava! Quando o duelo apertar em campo eu solto 【{keshin}】!`
+                      `Fechado, professor! No próximo jogo ou num amistoso eu vou romper esse limite e despertar minha Incorporação no gramado!`,
+                      `Era esse empurrão que faltava! Quando o duelo apertar em campo eu liberto essa aura!`,
+                      `Pode deixar comigo, professor! Não vou segurar mais!`
                     ], vars)
                   }]
                 }] : []),
@@ -5977,7 +6228,8 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
                   quality: "GREAT",
                   coachLine: pickFreshStoryTemplate(sr, "trn_k_drill", [
                     `Concentra a respiração no impacto e para de hesitar no último passo. Deixa a aura responder no seu ritmo!`,
-                    `Quando você parar de pensar no erro e confiar na tua força, o Espírito Guerreiro aparece inteiro!`
+                    `Quando você parar de pensar no erro e confiar na tua força, a Incorporação aparece inteira!`,
+                    `Mantém a mente firme no impacto — falta muito pouco pra ela tomar forma!`
                   ], vars),
                   customEffects: { trainingBoost: trainBoost, xpAmt: 25, affPts: 14, pwrDelta: 0, noCoopLearn: true },
                   reactions: [{
@@ -5985,7 +6237,8 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
                     tone: "fire",
                     text: pickFreshStoryTemplate(sr, "trn_kr2", [
                       `Sentiu a pressão subir agora?! Tá quase rompendo de vez!!`,
-                      `Anotado, professor! Mais uma arrancada no foco certo e sai!`
+                      `Anotado, professor! Mais uma arrancada no foco certo e sai!`,
+                      `Agora encaixou a respiração! Nunca estive tão perto!`
                     ], vars)
                   }]
                 },
@@ -5993,9 +6246,21 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
                   label: "Cuidar do fôlego sem forçar além do limite hoje",
                   hint: "+10% Fôlego individual · -10 desgaste",
                   quality: "GOOD",
-                  coachLine: "Aura pesada cobra caro do corpo. Descansem bem pra estar inteiros quando o jogo pedir.",
+                  coachLine: pickFreshStoryTemplate(sr, "trn_k_rest", [
+                    `Aura pesada cobra caro do corpo. Descansem bem pra estar inteiros quando o jogo pedir.`,
+                    `Sem pressa: corpo descansado desperta com muito mais controle.`,
+                    `Ótimo trabalho hoje. Recupera o fôlego pra voltar inteiro amanhã!`
+                  ], vars),
                   customEffects: { condDelta: 10, fatigueDelta: -10, affPts: 10, pwrDelta: 0, noCoopLearn: true },
-                  reactions: [{ senderIdx: 1, tone: "happy", text: "Boa gestão — cabeça tranquila faz despertar mais rápido." }]
+                  reactions: [{
+                    senderIdx: 1,
+                    tone: "happy",
+                    text: pickFreshStoryTemplate(sr, "trn_k_restr", [
+                      `Boa gestão — cabeça tranquila faz despertar mais rápido.`,
+                      `Cuidar do corpo faz parte da evolução. Fechou!`,
+                      `Amanhã a energia volta no topo!`
+                    ], vars)
+                  }]
                 }
               ]
             : [
@@ -6005,25 +6270,32 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
                   quality: "GREAT",
                   coachLine: pickFreshStoryTemplate(sr, "trn_c1", [
                     `Solta o quadril no giro final e acelera o último passo antes da execução. Agora encaixa!`,
-                    `Não antecipa o movimento — espera o defensor piscar e aplica a força toda de uma vez.`
+                    `Não antecipa o movimento — espera o defensor piscar e aplica a força toda de uma vez.`,
+                    `Ajusta o pé de apoio um palmo à frente e solta com convicção!`
                   ], vars),
                   customEffects: { trainingBoost: trainBoost, xpAmt: 25, affPts: 14, pwrDelta: 0, ...(trainKind === "move" ? { noCoopLearn: true } : {}) },
-                  reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "trn_r1", [`Caramba, clareou tudo! Subiu muito o rendimento!`, `Era exatamente esse detalhe que faltava!`], vars) }]
+                  reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "trn_r1", [`Caramba, clareou tudo! Subiu muito o rendimento!`, `Era exatamente esse detalhe que faltava!`, `Agora saiu com muito mais potência!`], vars) }]
                 }] : [{
                   label: "Puxar desafio tático em equipe",
                   hint: "+35 XP · +18 Sintonia",
                   quality: "GREAT",
-                  coachLine: "Excelente dedicação nessa semana pesada! Agora transformem isso em movimentação coletiva.",
+                  coachLine: pickFreshStoryTemplate(sr, "trn_c_team", [
+                    `Excelente dedicação nessa semana pesada! Agora transformem isso em movimentação coletiva.`,
+                    `Ritmo ótimo do grupo inteiro. Continuem se cobrando em cada repetição!`
+                  ], vars),
                   customEffects: { xpAmt: 35, affPts: 18, pwrDelta: 0 },
-                  reactions: [{ senderIdx: 0, tone: "fire", text: "Valeu professor! Ninguém tá aliviando!" }]
+                  reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "trn_r_team", [`Valeu professor! Ninguém tá aliviando!`, `Grupo fechado e voando baixo!`], vars) }]
                 }]),
                 {
                   label: "Garantir que recuperem o fôlego depois",
                   hint: "+10% Fôlego individual · -10 desgaste",
                   quality: "GOOD",
-                  coachLine: "Progresso consistente pede descanso certo. Fechem bem e poupem a perna!",
+                  coachLine: pickFreshStoryTemplate(sr, "trn_c_rest", [
+                    `Progresso consistente pede descanso certo. Fechem bem e poupem a perna!`,
+                    `Hoje já rendeu o suficiente. Descanso bem feito também é treino!`
+                  ], vars),
                   customEffects: { condDelta: 10, fatigueDelta: -10, affPts: 10, pwrDelta: 0, ...(trainKind === "move" ? { noCoopLearn: true } : {}) },
-                  reactions: [{ senderIdx: 1, tone: "happy", text: "Fechou! Amanhã o time volta ainda mais inteiro." }]
+                  reactions: [{ senderIdx: 1, tone: "happy", text: pickFreshStoryTemplate(sr, "trn_r_rest", [`Fechou! Amanhã o time volta ainda mais inteiro.`, `Obrigado professor, as pernas agradeceram!`], vars) }]
                 }
               ];
 
@@ -6033,7 +6305,7 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
             idSuffix: `train_${trainKind}_${rep.toAbs}`,
             noCoopLearn: trainKind === "keshin" || trainKind === "move",
             category: trainKind === "keshin" ? "INCORPORACAO" : "CRIAR_TECNICA",
-            categoryLabel: trainKind === "keshin" ? "Despertar Keshin" : "Bastidores do Treino",
+            categoryLabel: trainKind === "keshin" ? "Despertar Incorporação" : "Bastidores do Treino",
             categoryIcon: trainKind === "keshin" ? "🔥" : "🏋️",
             badgeClass: "cat-tech",
             title: pickFreshStoryTemplate(sr, `trn_title_${trainKind}`, trnTitles, vars),
@@ -6046,17 +6318,20 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
                 text: isKeshTrain
                   ? pickFreshStoryPersonaLine(sr, "trn_k_open", focusHero, {
                       COLD_ACE: [
-                        `Toda dividida pesada agora faz 【{keshin}】 vibrar nas costas. Falta só o instante certo — no treino ou em campo — pra romper de vez.`,
-                        `Sinto 【{keshin}】 batendo na porta. Se eu soltar num jogo de verdade ou num amistoso, ela sai.`
+                        `Toda dividida pesada agora faz minha aura vibrar nas costas. Falta só o instante certo — no treino ou em campo — pra romper de vez.`,
+                        `Sinto minha Incorporação batendo na porta. Se eu soltar num jogo de verdade ou num amistoso, ela sai.`,
+                        `O controle tá quase pronto. Só preciso de um empurrão final para materializar minha Incorporação.`
                       ],
                       CAPTAIN_FIRE: [
-                        `Tô sentindo o fogo da minha Incorporação subindo cada vez mais forte! Mais um empurrão e levo 【{keshin}】 pra dentro de campo!`,
-                        `Professor, parece que 【{keshin}】 quer despertar logo — seja no próximo confronto ou testando num amistoso!`
+                        `Tô sentindo o fogo da minha Incorporação subindo cada vez mais forte! Mais um empurrão e levo essa força pra dentro de campo!`,
+                        `Professor, parece que minha Incorporação quer despertar logo — seja no próximo confronto ou testando num amistoso!`,
+                        `Meu peito tá queimando em cada arrancada! A hora da minha Incorporação tá chegando!`
                       ],
                       DEFAULT: [
-                        `Professor, senti uma pressão absurda crescendo dentro de mim nos treinos! Acho que tô bem perto de despertar 【{keshin}】!`,
-                        `Cada disputa forte hoje fez 【{keshin}】 pulsar mais perto de sair! Falta muito pouco pra eu conseguir controlar essa aura.`,
-                        `Sinto que só preciso romper uma última trava pra invocar 【{keshin}】 em campo — talvez já no próximo jogo ou num amistoso!`
+                        `Professor, senti uma pressão absurda crescendo dentro de mim nos treinos! Acho que tô bem perto de despertar minha Incorporação!`,
+                        `Cada disputa forte hoje fez minha aura pulsar mais perto de sair! Falta muito pouco pra eu conseguir controlar isso.`,
+                        `Sinto que só preciso romper uma última trava pra invocar minha Incorporação em campo — talvez já no próximo jogo ou num amistoso!`,
+                        `O ar ao meu redor ficou pesado no fim do treino... minha Incorporação tá quase saindo!`
                       ]
                     }, vars)
                   : pickFreshStoryPersonaLine(sr, "trn_open", focusHero, {
@@ -6069,7 +6344,7 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
                         `Dá pra sentir a evolução batendo na porta com {trainLabel}!`
                       ],
                       DEFAULT: [
-                        `Tô sentindo que {trainLabel} tá bem perto de sair limpa de vez!`,
+                        `Tô sentindo que {trainLabel} tá bem perto de encaixar de vez!`,
                         `Cada repetição hoje deixou a execução de {trainLabel} mais firme!`,
                         `Começou travado, mas agora {trainLabel} já tá saindo quase no reflexo!`,
                         `Quase cravei {trainLabel} sem erro hoje — só falta aquele último ajuste fino.`,
@@ -6084,16 +6359,19 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
                 text: isKeshTrain
                   ? pickFreshStoryPersonaLine(sr, "trn_k_ally", allies[0], {
                       TACTICIAN: [
-                        `Quando o Espírito Guerreiro chega perto assim, {hero}, às vezes basta a pressão de um jogo real pra destravar tudo.`,
-                        `Dá pra ver a aura rondando o treino todo — falta só um estímulo certeiro do técnico.`
+                        `Quando a Incorporação chega perto assim, {hero}, às vezes basta a pressão de um jogo real pra destravar tudo.`,
+                        `Dá pra ver a aura rondando o treino todo — falta só um estímulo certeiro do técnico.`,
+                        `O ritmo de evolução tá alto demais, {hero}. Essa Incorporação vai mudar nosso nível.`
                       ],
                       REBEL_TROLL: [
                         `Tão perto de despertar e ainda tá segurando?! Solta logo no próximo jogo kkk`,
-                        `Quero ver quando você puxar 【{keshin}】 no meio do campo — vai assustar todo mundo!`
+                        `Quero ver quando você puxar sua Incorporação no meio do campo — vai assustar todo mundo!`,
+                        `Deu até arrepio aqui do lado, {hero}! Solta essa aura de uma vez!`
                       ],
                       DEFAULT: [
                         `O ar até pesou quando você forçou a jogada hoje, {hero}! Falta só um passo pra incorporar de verdade.`,
-                        `Aposto que num duelo quente contra {opp} ou num amistoso forte essa aura explode de vez!`
+                        `Aposto que num duelo quente contra {opp} ou num amistoso forte essa aura explode de vez!`,
+                        `Todo mundo no CT sentiu a pressão subindo, {hero}! Continua nessa pegada!`
                       ]
                     }, vars)
                   : pickFreshStoryPersonaLine(sr, "trn_ally", allies[0], {
@@ -6137,11 +6415,14 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
             star: oppStar?.name || oppTeam.name
           });
           const tauntQuotes = [
-            `“Se o {team} entrar no nosso gramado achando que é amistoso, vai sentir pressão os 90 minutos.”`,
+            `“Se {team} entrar no nosso gramado achando que é amistoso, vai sentir pressão os 90 minutos.”`,
             `“Vimos o ritmo deles{lastScoreNote} — não seguram nossa troca de passes quando o jogo acelera.”`,
-            `“Tragam suas melhores técnicas porque contra o {opp} ninguém ganha só no nome.”`,
+            `“Tragam suas melhores técnicas porque contra {opp} ninguém ganha só no nome.”`,
             `“A tabela de {div} mostra quem tá pronto de verdade — quero ver eles encararem nossa marcação.”`,
-            `“Se {team} bobeia um segundo no meio, a gente resolve antes do intervalo.”`
+            `“Se {team} bobeia um segundo no meio, a gente resolve antes do intervalo.”`,
+            `“Eles correram bem até aqui, mas ainda não enfrentaram a nossa intensidade em {stage}.”`,
+            `“Podem treinar a semana inteira — contra {opp}, o campo fica pequeno pra quem hesita.”`,
+            `“Não vai ter bola fácil dessa vez. Quem quiser vencer {opp} vai ter que deixar tudo em campo!”`
           ];
           const pickedQuote = pickFreshStoryTemplate(sr, "riv_quotes", tauntQuotes, vars);
           return buildStoryEventChatObj({
@@ -6684,6 +6965,7 @@ function executeStoryManagerAction(actionKey, subKey = null) {
         return;
       }
       mgr.encounterData = buildStoryCityRivalEncounterData(nextStage, sr);
+      applyStoryCityRivalEncounterOutcome(mgr.encounterData, nextStage, sr, t, mgr);
     }
     mgr.activeLoc = loc;
     mgr.subLoc = null;
@@ -8774,11 +9056,15 @@ function buildStoryManagerPickHTML(t = state.tournament) {
     if (!enc) {
       return `<div class="story-mgr-pick-wrap">${backHead("CIDADE", "Sem Encontro Ativo", "Volte ao Mapa de Inazuma.")}</div>`;
     }
+    if (!enc.resolved) {
+      applyStoryCityRivalEncounterOutcome(enc, nextStage, sr, t, mgr);
+    }
     const isHot = (enc.heat || 0) >= 45;
     const msgs = Array.isArray(enc.messages) && enc.messages.length > 0
       ? enc.messages
       : [{ side: "rival", speakerName: enc.starName, roleTag: `${enc.oppName} · ${enc.starRole}`, sprite: enc.starSprite, text: enc.quote, time: "14:12" }];
     const alliesLead = (enc.allies || []).slice(0, 2);
+    const fmtBubble = (txt) => (typeof formatInazapTechText === "function" ? formatInazapTechText(txt || "") : escapeHtml(txt || ""));
     return `
       <div class="story-mgr-pick-wrap">
         <div class="wpp-shell story-rival-encounter-box ${isHot ? "is-hot" : ""}">
@@ -8790,7 +9076,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
                   ${alliesLead.map((al) => al?.sprite ? `<img src="${al.sprite}" alt="${escapeHtmlAttr(al.name)}" />` : "").join("")}
                 </div>
                 <div style="min-width:0;">
-                  <div class="wpp-topbar-title">InaZap · Encontro vs ${escapeHtml(enc.oppName)}</div>
+                  <div class="wpp-topbar-title">Encontro na Cidade · vs ${escapeHtml(enc.oppName)}</div>
                   <div class="wpp-topbar-sub">
                     <span class="story-rivalry-badge ${isHot ? "is-hot" : ""}" style="margin-top:0;">⚔️ ${escapeHtml(enc.tierLabel)} · Calor ${enc.heat}/100</span>
                   </div>
@@ -8799,54 +9085,43 @@ function buildStoryManagerPickHTML(t = state.tournament) {
               <button type="button" class="wpp-back-btn" id="btn-story-mgr-back">← Mapa</button>
             </div>
 
-            <div class="wpp-feed">
+            <div class="wpp-feed" id="wpp-chat-feed" data-anim-from="0" data-anim-mode="RIVAL">
               <div class="wpp-sys-row"><span class="wpp-sys-pill">⚡ Os jogadores se cruzaram nas ruas de Inazuma</span></div>
-              ${msgs.map((m) => {
+              ${msgs.map((m, i) => {
                 if (m.side === "system") {
-                  return `<div class="wpp-sys-row"><span class="wpp-sys-pill">${escapeHtml(m.text)}</span></div>`;
+                  return `<div class="wpp-sys-row is-wpp-hidden" data-msg-idx="${i}" data-msg-role="SYSTEM"><span class="wpp-sys-pill">${escapeHtml(m.text)}</span></div>`;
                 }
                 const isAlly = m.side === "ally";
                 return `
-                  <div class="wpp-row ${isAlly ? "is-out is-ally-bubble" : "is-in is-rival-bubble"}">
+                  <div class="wpp-row ${isAlly ? "is-out is-ally-bubble" : "is-in is-rival-bubble"} is-wpp-hidden" data-msg-idx="${i}" data-msg-role="PLAYER" data-speaker-name="${escapeHtmlAttr(m.speakerName || "")}" data-speaker-sprite="${escapeHtmlAttr(m.sprite || "")}">
                     ${!isAlly && m.sprite ? `<img class="wpp-msg-avatar" src="${m.sprite}" alt="${escapeHtmlAttr(m.speakerName || "")}" />` : ""}
                     <div class="wpp-bubble ${isAlly ? "is-out is-ally-bubble" : "is-in is-rival-bubble"}">
                       <div class="wpp-msg-head">
                         <span class="wpp-msg-author">${escapeHtml(m.speakerName || "")}</span>
                         ${m.roleTag ? `<span class="wpp-msg-role">${escapeHtml(m.roleTag)}</span>` : ""}
                       </div>
-                      <div class="wpp-bubble-text">${escapeHtml(m.text || "")}</div>
+                      <div class="wpp-bubble-text">${fmtBubble(m.text || "")}</div>
                       ${m.time ? `<div class="wpp-bubble-meta"><span>${escapeHtml(m.time)}</span></div>` : ""}
                     </div>
                     ${isAlly && m.sprite ? `<img class="wpp-msg-avatar" src="${m.sprite}" alt="${escapeHtmlAttr(m.speakerName || "")}" />` : ""}
                   </div>
                 `;
               }).join("")}
+              <div id="wpp-typing-indicator" class="wpp-typing-row" style="display:none;">
+                <img id="wpp-typing-avatar" class="wpp-typing-avatar" src="" alt="" style="display:none;" />
+                <div class="wpp-typing-bubble">
+                  <span id="wpp-typing-name" class="wpp-typing-name">Jogador está falando</span>
+                  <span class="wpp-typing-dots"><i></i><i></i><i></i></span>
+                </div>
+              </div>
             </div>
 
-            <div class="sre-footer-panel">
-              ${!enc.resolved ? `
-                <div class="sre-reply-prompt">Escolha qual jogador puxa a resposta do elenco:</div>
-                <div class="sre-choices-stack">
-                  ${(enc.choices || []).map((ch) => `
-                    <button type="button" class="sre-choice-btn sre-btn-${ch.key}" data-story-mgr-rival-resp="${ch.key}">
-                      ${ch.speaker?.sprite ? `<img class="sre-choice-avatar" src="${ch.speaker.sprite}" alt="" />` : ""}
-                      <div class="sre-choice-body">
-                        <div class="sre-choice-top">
-                          <span class="smc-tag">${escapeHtml(ch.tag)} · ${escapeHtml(ch.speaker?.name || "")}</span>
-                          <span class="sre-eff-pill">${escapeHtml(ch.effectLabel)}</span>
-                        </div>
-                        <p>"${escapeHtml(ch.line)}"</p>
-                      </div>
-                    </button>
-                  `).join("")}
-                </div>
-              ` : `
-                <div class="sdr-footer-actions" style="width:100%;">
-                  <button type="button" class="ie-cmd-btn ie-cmd-green" data-story-action-result-close="1">
-                    <span>Voltar ao Mapa de Inazuma ▶</span>
-                  </button>
-                </div>
-              `}
+            <div id="wpp-resolved-bar" class="sre-footer-panel is-wpp-hidden">
+              <div class="sdr-footer-actions" style="width:100%;">
+                <button type="button" class="ie-cmd-btn ie-cmd-green" data-story-action-result-close="1">
+                  <span>Voltar ao Mapa de Inazuma ▶</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -9695,7 +9970,7 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
       : ctx.reunion
       ? `Reencontrar gente de ${ctx.reunion.clubName} aqui no CT ajuda demais! Com espaço na área eu garanto perigo usando ${fwMove}.`
       : personaLine(fw.player, {
-          COLD_ACE: `Se o passe vier no tempo certo pra ${fwMove}, eu resolvo na área.`,
+          COLD_ACE: `Se o passe vier no tempo certo ${typeof moveWithArticle === "function" ? moveWithArticle(fwMove, "para") : `pra eu soltar ${fwMove}`}, eu resolvo na área.`,
           HOTHEAD: `Passa essa bola pra frente logo que com ${fwMove} a rede vai balançar!`,
           DIVINE_PRIDE: `Manda a bola no meu pé que com ${fwMove} o goleiro nem vê a cor!`,
           SPEED_SPARK: `Com espaço nas costas da zaga eu acelero fácil e fecho com ${fwMove}!`,

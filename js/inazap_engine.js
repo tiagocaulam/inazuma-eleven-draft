@@ -135,18 +135,63 @@
       [/cumprir minha parte no gramado/gi, "fazer o meu em campo"],
       [/\bdebuff\b/gi, "desgaste"],
       [/\bbuff\b/gi, "embalo"],
+      [/\bAmuleto\s+do\s+Espírito\s+Guerreiro\b/gi, "Amuleto da Incorporação"],
+      [/\b(meu|seu|teu|nosso)\s+Espírito\s+Guerreiro\b/gi, (_, p) => {
+        const map = { meu: "minha", seu: "sua", teu: "tua", nosso: "nossa" };
+        const rep = map[p.toLowerCase()] || "minha";
+        return (p[0] === p[0].toUpperCase() ? rep[0].toUpperCase() + rep.slice(1) : rep) + " Incorporação";
+      }],
+      [/\b(o|um|do|no|ao|pro|pelo|esse|este|aquele)\s+Espírito\s+Guerreiro\b/gi, (_, a) => {
+        const map = { o: "a", um: "uma", do: "da", no: "na", ao: "à", pro: "pra", pelo: "pela", esse: "essa", este: "esta", aquele: "aquela" };
+        const rep = map[a.toLowerCase()] || "a";
+        return (a[0] === a[0].toUpperCase() ? rep[0].toUpperCase() + rep.slice(1) : rep) + " Incorporação";
+      }],
+      [/\bEspíritos\s+Guerreiros\b/gi, "Incorporações"],
+      [/\bEspírito\s+Guerreiro\b/gi, "Incorporação"],
       [/\bminha\s+Keshin\b/gi, "minha Incorporação"],
       [/\bmeu\s+Keshin\b/gi, "minha Incorporação"],
-      [/\bEspírito\s+Guerreiro\b/gi, "Incorporação"],
-      [/\btécnicas?\s+Keshin\b/gi, "golpes de Incorporação"],
+      [/\bdas\s+técnicas\s+Keshin\b/gi, (m) => (m[0] === "D" ? "Dos" : "dos") + " golpes de Incorporação"],
+      [/\bnas\s+técnicas\s+Keshin\b/gi, (m) => (m[0] === "N" ? "Nos" : "nos") + " golpes de Incorporação"],
+      [/\bas\s+técnicas\s+Keshin\b/gi, (m) => (m[0] === "A" ? "Os" : "os") + " golpes de Incorporação"],
+      [/\b(a|da|na|uma)\s+técnica\s+Keshin\b/gi, (_, a) => {
+        const map = { a: "o", da: "do", na: "no", uma: "um" };
+        const rep = map[a.toLowerCase()] || "o";
+        return (a[0] === a[0].toUpperCase() ? rep[0].toUpperCase() + rep.slice(1) : rep) + " golpe de Incorporação";
+      }],
+      [/\btécnicas\s+Keshin\b/gi, "golpes de Incorporação"],
+      [/\btécnica\s+Keshin\b/gi, "golpe de Incorporação"],
       [/\bHissatsu\s+combinada\b/gi, "técnica combinada"],
       [/\bHissatsu\s+pesada\b/gi, "técnica pesada"],
+      [/\b(o|um|do|no|meu|seu|nosso|esse|este)\s+Hissatsu\b/gi, (_, a) => {
+        const map = { o: "a", um: "uma", do: "da", no: "na", meu: "minha", seu: "sua", nosso: "nossa", esse: "essa", este: "esta" };
+        const rep = map[a.toLowerCase()] || "a";
+        return (a[0] === a[0].toUpperCase() ? rep[0].toUpperCase() + rep.slice(1) : rep) + " Super Técnica";
+      }],
       [/\bHissatsu\b/gi, "Super Técnica"],
-      [/\bnossa\s+química\b/gi, "nosso entrosamento"],
-      [/\ba\s+química\b/gi, "o entrosamento"],
+      [/\b(da|na|pela)\s+nossa\s+química\b/gi, (_, p) => {
+        const map = { da: "do", na: "no", pela: "pelo" };
+        const rep = map[p.toLowerCase()] || "do";
+        return (p[0] === p[0].toUpperCase() ? rep[0].toUpperCase() + rep.slice(1) : rep) + " nosso entrosamento";
+      }],
+      [/\bnossa\s+química\b/gi, (m) => (m[0] === m[0].toUpperCase() ? "Nosso entrosamento" : "nosso entrosamento")],
+      [/\ba\s+química\b/gi, (m) => (m[0] === m[0].toUpperCase() ? "O entrosamento" : "o entrosamento")],
       [/\bde\s+química\b/gi, "de entrosamento"],
-      [/\bzero\s+química\b/gi, "zero entrosamento"],
+      [/\bzero\s+química\b/gi, (m) => (m[0] === "Z" ? "Zero entrosamento" : "zero entrosamento")],
       [/Química\s+que\s+vem/g, "Entrosamento que vem"],
+      [/\b(meu|seu|teu|nosso|o|um|do|no|ao|pro|pelo|esse|este|aquele)\s+Incorpora([çc][ãa]o)\b/gi, (_, a, tail) => {
+        const map = { meu: "minha", seu: "sua", teu: "tua", nosso: "nossa", o: "a", um: "uma", do: "da", no: "na", ao: "à", pro: "pra", pelo: "pela", esse: "essa", este: "esta", aquele: "aquela" };
+        const rep = map[a.toLowerCase()] || "a";
+        return (a[0] === a[0].toUpperCase() ? rep[0].toUpperCase() + rep.slice(1) : rep) + " Incorpora" + tail;
+      }],
+      [/\b(Incorpora[çc][ãa]o)(\s+(?:est[áa]|t[áa]|aparece|ficou|foi|veio|saiu|parece))?\s+(inteiro|desperto|despertado|ativo|pronto|carregado|quebrado|liberado|invocado|armado|evolu[íi]do|selado|esgotado|ativado)\b/gi, (_, inc, verb, adj) => {
+        const femMap = {
+          inteiro: "inteira", desperto: "desperta", despertado: "despertada", ativo: "ativa",
+          pronto: "pronta", carregado: "carregada", quebrado: "quebrada", liberado: "liberada",
+          invocado: "invocada", armado: "armada", evoluído: "evoluída", evoluido: "evoluída",
+          selado: "selada", esgotado: "esgotada", ativado: "ativada"
+        };
+        return `${inc}${verb || ""} ${femMap[adj.toLowerCase()] || adj}`;
+      }],
       [/\s*\(Respeito\s+\d+%\)/gi, ""],
       [/\s*\(\d+%\s+ou\s+abaixo\)/gi, ""],
       [/\bcom\s+o\s+elenco\s+em\s+\d+%\s+de\s+energia\b/gi, "com o elenco já sentindo o peso nas pernas"],
@@ -237,19 +282,32 @@
   function moveWithArticle(moveName, prep = "") {
     const clean = String(moveName || "técnica").trim();
     const low = clean.toLowerCase();
+    // Evita duplo artigo quando já começa com possessivo (ex.: "minha técnica", "nosso chute")
+    if (/^(minha|meu|nossa|nosso|sua|seu|tua|teu)\s+/i.test(low)) {
+      if (prep === "de") return `de ${clean}`;
+      if (prep === "em") return `em ${clean}`;
+      if (prep === "para") return `pra ${clean}`;
+      if (prep === "com") return `com ${clean}`;
+      return clean;
+    }
     // Evita duplo artigo quando a técnica já começa com O/A/Os/As (ex.: "O Muro", "A Muralha")
     if (/^(o|a|os|as)\s+/i.test(low)) {
       if (prep === "de") return low.startsWith("a ") ? `da ${clean.slice(2)}` : low.startsWith("as ") ? `das ${clean.slice(3)}` : low.startsWith("os ") ? `dos ${clean.slice(3)}` : `do ${clean.slice(2)}`;
       if (prep === "em") return low.startsWith("a ") ? `na ${clean.slice(2)}` : low.startsWith("as ") ? `nas ${clean.slice(3)}` : low.startsWith("os ") ? `nos ${clean.slice(3)}` : `no ${clean.slice(2)}`;
+      if (prep === "para") return low.startsWith("a ") ? `pra ${clean.slice(2)}` : low.startsWith("as ") ? `pras ${clean.slice(3)}` : low.startsWith("os ") ? `pros ${clean.slice(3)}` : `pro ${clean.slice(2)}`;
       if (prep === "com") return `com ${clean}`;
       return clean;
     }
+    const firstWord = (low.split(/\s+/)[0] || "").replace(/[^a-zà-ÿ]/gi, "");
     let art = "o";
-    if (/^(asas|chamas|garras|ondas|estrelas|l[aâ]minas|sombras|espadas|rosas|balas)\b/i.test(low)) {
+    if (/^(asas|chamas|garras|ondas|estrelas|l[aâ]minas|sombras|espadas|rosas|balas|cinzas|presas)\b/i.test(low)) {
       art = "as";
     } else if (/^(pinguins|raios|meteoros|lobos|drag[õo]es|ventos|golpes|punhos|canh[õo]es|furac[õo]es|tornados|disparos|chutes|olhos)\b/i.test(low)) {
       art = "os";
-    } else if (/^(grande\s+(muralha|barreira|defesa|torre)|m[aã]o|barreira|muralha|torre|rede|dan[çc]a|finta|bola|espiral|l[aâ]mina|estrela|zona|defesa|guarda|asa|chama|aura|tempestade|origem|lenda|f[eê]nix|flecha|garra|for[çc]a|onda|flor|luz|sombra|nevasca|avalanche|espada|cruz|corrida|roleta|parede|cortina|explos[aã]o|ilus[aã]o|miragem|chuva|queda|presa|serpente|corrente|pris[aã]o|esfera|rajada|lan[çc]a|ponte|roda|t[eé]cnica)\b/i.test(low)) {
+    } else if (
+      /^(grande\s+(muralha|barreira|defesa|torre)|m[aã]o|barreira|muralha|torre|rede|dan[çc]a|finta|bola|espiral|l[aâ]mina|estrela|zona|defesa|guarda|asa|chama|aura|tempestade|origem|lenda|f[eê]nix|flecha|garra|for[çc]a|onda|flor|luz|sombra|nevasca|avalanche|espada|cruz|corrida|roleta|parede|cortina|explos[aã]o|ilus[aã]o|miragem|chuva|queda|presa|serpente|corrente|pris[aã]o|esfera|rajada|lan[çc]a|ponte|roda|t[eé]cnica|alta|bala|bomba|carga|cintura|ciranda|c[úu]pula|curva|dobra|energia|estaca|fa[íi]sca|fenda|fera|foice|f[úu]ria|gaiola|gal[áa]xia|gravidade|guilhotina|h[ée]lice|l[óo]gica|mand[íi]bula|mina|n[ée]voa|palma|pena|rocha|teia|tesoura|[úu]ltima)\b/i.test(low) ||
+      /(?:ç[ãa]o|s[ãa]o|dade|agem|tude|[êe]ncia|[âa]ncia|eira|ada|ida|ina|ura)$/i.test(firstWord)
+    ) {
       art = "a";
     }
     if (prep === "de") {
@@ -271,7 +329,7 @@
   }
 
   function describeActorMoveAction(actor = {}, ctx = {}) {
-    const move = ctx.sigMove || actor.sigMove || "minha técnica";
+    const move = ctx.sigMove || actor.sigMove || "técnica";
     const cat = ctx.sigMoveCat || actor.sigMoveCat || (actor.role === "GK" ? "GK" : actor.role === "DF" ? "DF" : actor.role === "MF" ? "OF" : "SH");
     const opp = ctx.oppName || "eles";
     const mArt = moveWithArticle(move);
@@ -2773,13 +2831,19 @@
       const hN = shortFirstName(hero);
       const prevOpp = lm.oppName || opp;
       const hGoals = Number(lm.topScorerGoals) || 2;
+      const gWord = hGoals === 1 ? "gol" : "gols";
+      const gWordCap = hGoals === 1 ? "Gol" : "Gols";
+      const bWord = hGoals === 1 ? "bola" : "bolas";
+      const fWord = hGoals === 1 ? "foi" : "foram";
+      const dWord = hGoals === 1 ? "daquele" : "daqueles";
+      const sWord = hGoals === 1 ? "seu" : "seus";
       const heroVariants = [
-        { id: "hero_p1", title: `Show de ${hN} (${hGoals} Gols)`, lines: [{ idx: 1, tone: "praise", text: `${hN}, você guardou ${hGoals} gols contra ${prevOpp} com uma naturalidade absurda!!` }, { idx: 0, tone: "hype", text: `Quando a bola tá chegando redonda daquele jeito no pé, só falta empurrar com força!` }], choices: [{ label: "Elevar o artilheiro a referência do ataque contra o próximo rival!", approachTag: "Camisa 10 Quente", coachLine: `Fase iluminada, ${hN}! Continuem procurando você na área contra ${opp}!`, customEffects: { affPts: 18, chemDelta: 2, buffType: "MORALE_BOOST" }, reactions: [{ idx: 0, tone: "hype", text: `Podem mandar que eu decido!` }, { idx: 1, tone: "hype", text: `Artilheiro em chamas!` }] }, { label: "Usar a atenção sobre o artilheiro pra abrir pros companheiros", approachTag: "Isca Tática", coachLine: `A zaga de ${opp} vai dobrar em você, ${hN} — abre espaço pros meias chegarem!`, customEffects: { affPts: 15, buffType: "RIVAL_READ" }, reactions: [{ idx: 0, tone: "idea", text: `Boa, puxo dois e solto!` }, { idx: 2, tone: "hype", text: `Eu entro livre!` }] }] },
-        { id: "hero_p2", title: `Noite Iluminada de ${hN}`, lines: [{ idx: 2, tone: "praise", text: `Todo mundo viu a estrela de ${hN} brilhar hoje com ${hGoals} bolas na rede de ${prevOpp}!` }, { idx: 0, tone: "calm", text: `Mais importante que os gols foi o placar final pro clube subir na tabela.` }], choices: [{ label: "Humildade de líder — time acima de tudo!", approachTag: "Liderança", coachLine: `Mentalidade coletiva somada a faro de gol faz um craque completo, ${hN}!`, customEffects: { affPts: 18, chemDelta: 3, respectDelta: 2 }, reactions: [{ idx: 0, tone: "hype", text: `Sempre pelo escudo!` }, { idx: 1, tone: "hype", text: `Exemplo puro!` }] }, { label: "Dar sequência titular mantendo o ritmo alto", approachTag: "Ritmo Forte", coachLine: `Não mexemos em fase quente — segue firme pra enfrentar ${opp}!`, customEffects: { affPts: 14 }, reactions: [{ idx: 0, tone: "hype", text: `Bora pra mais!` }, { idx: 2, tone: "calm", text: `Tudo certo.` }] }] },
-        { id: "hero_p3", title: `Mira Calibrada`, lines: [{ idx: 0, tone: "hype", text: `Tô sentindo o gol gigante ultimamente, galera! Hoje foram ${hGoals} contra ${prevOpp}, amanhã quero mais!` }, { idx: 1, tone: "hype", text: `Esse pé calibrado aí é ouro puro pra gente contra ${opp}!` }], choices: [{ label: "Alimentar o centroavante com cruzamentos e enfiadas rápidas!", approachTag: "Servir o Craque", coachLine: `Meio e pontas trabalhando pra deixar ${hN} na cara do gol de ${opp}!`, customEffects: { affPts: 17, chemDelta: 2, buffType: "COOP_SYNC" }, reactions: [{ idx: 0, tone: "hype", text: `Só botar perto da área!` }, { idx: 2, tone: "hype", text: `Passe garantido!` }] }, { label: "Cuidar pra não depender só de um jogador", approachTag: "Ataque Plural", coachLine: `Ótima fase, ${hN}, mas quero todo setor finalizando bem vs ${opp}.`, customEffects: { affPts: 14 }, reactions: [{ idx: 0, tone: "calm", text: `Justo, quanto mais gente marcando melhor.` }, { idx: 1, tone: "calm", text: `Combinado!` }] }] },
-        { id: "hero_p4", title: `Assinatura de ${hN}`, lines: [{ idx: 1, tone: "hype", text: `Virou até manchete no estádio depois daqueles ${hGoals} gols em ${prevOpp}, ${hN}!!` }, { idx: 0, tone: "calm", text: `Agora que vão marcar mais colado, é treinar movimento diferente pra surpreender ${opp}.` }], choices: [{ label: "Treinar movimentação falsa e diagonais curtas!", approachTag: "Desmarque", coachLine: `Diagonal curta quebra marcação individual! Bom plano contra ${opp}!`, customEffects: { affPts: 16, buffType: "RIVAL_READ", chemDelta: 2 }, reactions: [{ idx: 0, tone: "idea", text: `Já visualizando os espaços!` }, { idx: 1, tone: "hype", text: `Vão ficar tontos!` }] }, { label: "Comemorar em equipe e manter leveza", approachTag: "Grupo Unido", coachLine: `Aproveitem o momento sem perder a concentração pro próximo duelo!`, customEffects: { affPts: 15, chemDelta: 2 }, reactions: [{ idx: 0, tone: "calm", text: `Com certeza!` }, { idx: 2, tone: "hype", text: `Tamo junto!` }] }] },
-        { id: "hero_p5", title: `Dupla Decisiva`, lines: [{ idx: 0, tone: "praise", text: `Eu guardei ${hGoals} contra ${prevOpp}, mas a visão de passe de vocês me deu metade do trabalho feito!` }, { idx: 2, tone: "hype", text: `Você faz a corrida perfeita na hora exata, ${hN}! Fica fácil enxergar o passe.` }], choices: [{ label: "Reconhecer a dupla e multiplicar esse entrosamento!", approachTag: "Parceria", coachLine: `Assistência e gol são irmãos gêmeos! Continuem afinando vs ${opp}!`, customEffects: { affPts: 20, chemDelta: 3, buffType: "COOP_SYNC" }, reactions: [{ idx: 0, tone: "hype", text: `Parceria fechada!` }, { idx: 2, tone: "hype", text: `Vem mais gols por aí!` }] }, { label: "Seguir o plano coletivo normalmente", approachTag: "Consistência", coachLine: `Todo o time participando torna o ataque letal.`, customEffects: { affPts: 14 }, reactions: [{ idx: 0, tone: "calm", text: `Certo.` }, { idx: 1, tone: "calm", text: `Fechado.` }] }] },
-        { id: "hero_p6", title: `Pressão nos Rivais`, lines: [{ idx: 1, tone: "idea", text: `Os defensores de ${opp} já devem estar perdendo o sono vendo seus ${hGoals} gols de hoje, ${hN} kkk` }, { idx: 0, tone: "hype", text: `Se derem meio metro na frente da área, solto tudo sem pensar duas vezes!` }], choices: [{ label: "Manter postura agressiva e confiança no limite!", approachTag: "Confiança Alta", coachLine: `Chutem quando abrir ângulo — fase boa se aproveita até o fim!`, customEffects: { affPts: 16, chemDelta: 2, buffType: "MORALE_BOOST" }, reactions: [{ idx: 0, tone: "hype", text: `Bola na rede garantida!` }, { idx: 1, tone: "hype", text: `Bora pra cima!` }] }, { label: "Calma nas escolhas pra não desperdiçar posse", approachTag: "Eficiência", coachLine: `Escolher a melhor hora de bater é sinal de craque.`, customEffects: { affPts: 14 }, reactions: [{ idx: 0, tone: "calm", text: `Sim, professor.` }, { idx: 2, tone: "calm", text: `Boa!` }] }] }
+        { id: "hero_p1", title: `Show de ${hN} (${hGoals} ${gWordCap})`, lines: [{ idx: 1, tone: "praise", text: `${hN}, você guardou ${hGoals} ${gWord} contra ${prevOpp} com uma naturalidade absurda!!` }, { idx: 0, tone: "hype", text: `Quando a bola tá chegando redonda daquele jeito no pé, só falta empurrar com força!` }], choices: [{ label: "Elevar o artilheiro a referência do ataque contra o próximo rival!", approachTag: "Camisa 10 Quente", coachLine: `Fase iluminada, ${hN}! Continuem procurando você na área contra ${opp}!`, customEffects: { affPts: 18, chemDelta: 2, buffType: "MORALE_BOOST" }, reactions: [{ idx: 0, tone: "hype", text: `Podem mandar que eu decido!` }, { idx: 1, tone: "hype", text: `Artilheiro em chamas!` }] }, { label: "Usar a atenção sobre o artilheiro pra abrir pros companheiros", approachTag: "Isca Tática", coachLine: `A zaga de ${opp} vai dobrar em você, ${hN} — abre espaço pros meias chegarem!`, customEffects: { affPts: 15, buffType: "RIVAL_READ" }, reactions: [{ idx: 0, tone: "idea", text: `Boa, puxo dois e solto!` }, { idx: 2, tone: "hype", text: `Eu entro livre!` }] }] },
+        { id: "hero_p2", title: `Noite Iluminada de ${hN}`, lines: [{ idx: 2, tone: "praise", text: `Todo mundo viu a estrela de ${hN} brilhar hoje com ${hGoals} ${bWord} na rede de ${prevOpp}!` }, { idx: 0, tone: "calm", text: `Mais importante que os gols foi o placar final pro clube subir na tabela.` }], choices: [{ label: "Humildade de líder — time acima de tudo!", approachTag: "Liderança", coachLine: `Mentalidade coletiva somada a faro de gol faz um craque completo, ${hN}!`, customEffects: { affPts: 18, chemDelta: 3, respectDelta: 2 }, reactions: [{ idx: 0, tone: "hype", text: `Sempre pelo escudo!` }, { idx: 1, tone: "hype", text: `Exemplo puro!` }] }, { label: "Dar sequência titular mantendo o ritmo alto", approachTag: "Ritmo Forte", coachLine: `Não mexemos em fase quente — segue firme pra enfrentar ${opp}!`, customEffects: { affPts: 14 }, reactions: [{ idx: 0, tone: "hype", text: `Bora pra mais!` }, { idx: 2, tone: "calm", text: `Tudo certo.` }] }] },
+        { id: "hero_p3", title: `Mira Calibrada`, lines: [{ idx: 0, tone: "hype", text: `Tô sentindo o gol gigante ultimamente, galera! Hoje ${fWord} ${hGoals} contra ${prevOpp}, amanhã quero mais!` }, { idx: 1, tone: "hype", text: `Esse pé calibrado aí é ouro puro pra gente contra ${opp}!` }], choices: [{ label: "Alimentar o centroavante com cruzamentos e enfiadas rápidas!", approachTag: "Servir o Craque", coachLine: `Meio e pontas trabalhando pra deixar ${hN} na cara do gol de ${opp}!`, customEffects: { affPts: 17, chemDelta: 2, buffType: "COOP_SYNC" }, reactions: [{ idx: 0, tone: "hype", text: `Só botar perto da área!` }, { idx: 2, tone: "hype", text: `Passe garantido!` }] }, { label: "Cuidar pra não depender só de um jogador", approachTag: "Ataque Plural", coachLine: `Ótima fase, ${hN}, mas quero todo setor finalizando bem vs ${opp}.`, customEffects: { affPts: 14 }, reactions: [{ idx: 0, tone: "calm", text: `Justo, quanto mais gente marcando melhor.` }, { idx: 1, tone: "calm", text: `Combinado!` }] }] },
+        { id: "hero_p4", title: `Assinatura de ${hN}`, lines: [{ idx: 1, tone: "hype", text: `Virou até manchete no estádio depois ${dWord} ${hGoals} ${gWord} em ${prevOpp}, ${hN}!!` }, { idx: 0, tone: "calm", text: `Agora que vão marcar mais colado, é treinar movimento diferente pra surpreender ${opp}.` }], choices: [{ label: "Treinar movimentação falsa e diagonais curtas!", approachTag: "Desmarque", coachLine: `Diagonal curta quebra marcação individual! Bom plano contra ${opp}!`, customEffects: { affPts: 16, buffType: "RIVAL_READ", chemDelta: 2 }, reactions: [{ idx: 0, tone: "idea", text: `Já visualizando os espaços!` }, { idx: 1, tone: "hype", text: `Vão ficar tontos!` }] }, { label: "Comemorar em equipe e manter leveza", approachTag: "Grupo Unido", coachLine: `Aproveitem o momento sem perder a concentração pro próximo duelo!`, customEffects: { affPts: 15, chemDelta: 2 }, reactions: [{ idx: 0, tone: "calm", text: `Com certeza!` }, { idx: 2, tone: "hype", text: `Tamo junto!` }] }] },
+        { id: "hero_p5", title: `Dupla Decisiva`, lines: [{ idx: 0, tone: "praise", text: `Eu guardei ${hGoals} contra ${prevOpp}, mas a visão de passe de vocês me deu metade do trabalho feito!` }, { idx: 2, tone: "hype", text: `Você faz a corrida perfeita na hora exata, ${hN}! Fica fácil enxergar o passe.` }], choices: [{ label: "Reconhecer a dupla e multiplicar esse entrosamento!", approachTag: "Parceria", coachLine: `Assistência e gol são irmãos gêmeos! Continuem afinando vs ${opp}!`, customEffects: { affPts: 20, chemDelta: 3, buffType: "COOP_SYNC" }, reactions: [{ idx: 0, tone: "hype", text: `Parceria fechada!` }, { idx: 2, tone: "hype", text: `Vêm mais gols por aí!` }] }, { label: "Seguir o plano coletivo normalmente", approachTag: "Consistência", coachLine: `Todo o time participando torna o ataque letal.`, customEffects: { affPts: 14 }, reactions: [{ idx: 0, tone: "calm", text: `Certo.` }, { idx: 1, tone: "calm", text: `Fechado.` }] }] },
+        { id: "hero_p6", title: `Pressão nos Rivais`, lines: [{ idx: 1, tone: "idea", text: `Os defensores de ${opp} já devem estar perdendo o sono vendo ${sWord} ${hGoals} ${gWord} de hoje, ${hN} kkk` }, { idx: 0, tone: "hype", text: `Se derem meio metro na frente da área, solto tudo sem pensar duas vezes!` }], choices: [{ label: "Manter postura agressiva e confiança no limite!", approachTag: "Confiança Alta", coachLine: `Chutem quando abrir ângulo — fase boa se aproveita até o fim!`, customEffects: { affPts: 16, chemDelta: 2, buffType: "MORALE_BOOST" }, reactions: [{ idx: 0, tone: "hype", text: `Bola na rede garantida!` }, { idx: 1, tone: "hype", text: `Bora pra cima!` }] }, { label: "Calma nas escolhas pra não desperdiçar posse", approachTag: "Eficiência", coachLine: `Escolher a melhor hora de bater é sinal de craque.`, customEffects: { affPts: 14 }, reactions: [{ idx: 0, tone: "calm", text: `Sim, professor.` }, { idx: 2, tone: "calm", text: `Boa!` }] }] }
       ];
       return buildPoolScenarioChat(
         "HERO_PROC",
@@ -3142,7 +3206,7 @@
                 coachLine: `Não precisa inventar nada mirabolante: só repitam essa troca rápida contra ${opp} que os espaços abrem sozinhos.`,
                 customEffects: { affPts: 16, chemDelta: 3, xpAmt: 24 },
                 reactions: [
-                  makeProcMsg(c, 1, `Cirúrgico. Posse curta aproveita 100% da nossa química atual.`, "calm"),
+                  makeProcMsg(c, 1, `Cirúrgico. Posse curta aproveita 100% do nosso entrosamento atual.`, "calm"),
                   makeProcMsg(c, 0, `Bora manter a bola rodando limpa!`, "calm")
                 ]
               },
@@ -4077,7 +4141,7 @@
         const sparOpener = pickVariant([
           `Bora apostar no treino de hoje, ${shortFirstName(a1)}? Quero ver se você aguenta o ritmo ${moveWithArticle(d0.move, "de")}!`,
           `Desafio relâmpago depois do aquecimento, ${shortFirstName(a1)}: se você passar ${moveWithArticle(d0.move, "de")}, eu pago o lanche!`,
-          `Hoje eu tô afim de testar ${moveWithArticle(d0.move)} em 1x1 contra você, ${shortFirstName(a1)}! Topa ou vai correr?`
+          `Hoje eu tô a fim de testar ${moveWithArticle(d0.move)} em 1x1 contra você, ${shortFirstName(a1)}! Topa ou vai correr?`
         ]);
         msgs = [
           makeProcMsg(core, 0, sparOpener, "banter"),
@@ -4177,8 +4241,18 @@
       const core = [tact, fw, med].filter((v, i, arr) => v && arr.findIndex((x) => x.id === v.id) === i);
       const star = ctx.rivalStar?.name || `o craque de ${opp}`;
       const msgs = [
-        makeProcMsg(core, 0, `Revendo o último jogo de ${opp}, quase toda jogada perigosa passa pelos pés de ${star}. Se cortarmos essa linha de passe, eles travam.`, "idea"),
-        makeProcMsg(core, 1, `E quando recuperarmos a bola, dá pra sair rápido nas costas dos laterais deles que sobem muito!`, "hype")
+        makeProcMsg(core, 0, pickVariant([
+          `Revendo o último jogo de ${opp}, quase toda jogada perigosa passa pelos pés de ${star}. Se cortarmos essa linha de passe, eles travam.`,
+          `Assisti ao vídeo de ${opp} ontem à noite: ${star} é o motor do time. Travou a recepção dele, metade do ataque deles desaparece.`,
+          `Se deixarmos ${star} receber de frente, ${opp} empurra a gente pra área. A chave é negar o primeiro passe.`,
+          `Reparei num padrão claro de ${opp}: toda vez que recuperam a bola, já procuram ${star} no corredor central.`
+        ]), "idea"),
+        makeProcMsg(core, 1, pickVariant([
+          `E quando recuperarmos a bola, dá pra sair rápido nas costas dos laterais deles que sobem muito!`,
+          `Fechado! Assim que interceptar no meio eu já acelero no espaço que a zaga deixa aberta.`,
+          `Eles adiantam demais a linha sem bola — uma enfiada rápida deixa a gente na cara do gol!`,
+          `Boa leitura! Com ${star} desligado da jogada, o contra-ataque vai sair limpo!`
+        ]), "hype")
       ];
       const choices = shuffleChoices([
         {
@@ -4625,8 +4699,18 @@
       const core = [hot, tact, cap].filter((v, i, arr) => v && arr.findIndex((x) => x.id === v.id) === i);
       const star = ctx.rivalStar?.name || `o craque de ${opp}`;
       const msgs = [
-        makeProcMsg(core, 0, `Viram a entrevista do ${star} hoje?! Falou que o ${teamName} só chegou até aqui na sorte e que passa fácil pela gente!!`, "tense"),
-        makeProcMsg(core, 1, `Ele falou isso justamente pra fazer a gente perder a cabeça e correr errado amanhã. Não caiam na pilha fácil.`, "calm")
+        makeProcMsg(core, 0, pickVariant([
+          `Viram a entrevista de ${star} hoje?! Falou que o ${teamName} só chegou até aqui na sorte e que passa fácil pela gente!!`,
+          `Não acredito no que ${star} soltou pra imprensa! Disse que o nosso estilo é previsível e que o jogo já tá resolvido!`,
+          `Olha o recado que ${star} deixou falando do ${teamName}: prometeu placar largo antes mesmo da bola rolar!!`,
+          `A coletiva de ${star} só falou bobagem! Provocou o elenco inteiro dizendo que a gente não aguenta a pressão!`
+        ]), "tense"),
+        makeProcMsg(core, 1, pickVariant([
+          `Ele falou isso justamente pra fazer a gente perder a cabeça e correr errado amanhã. Não caiam na pilha fácil.`,
+          `Provocação antes do apito é truque velho. Quem responde de verdade é o placar.`,
+          `Deixa ${star} falar pro microfone. Em campo ele vai ter que mostrar se sustenta esse discurso.`,
+          `Respirar fundo e usar isso como combustível. Sem perder o controle na hora de dividir.`
+        ]), "calm")
       ];
       const choices = shuffleChoices([
         {
@@ -4760,7 +4844,7 @@
         const defaultWishes = [
           { itemTitle: "Óculos Táticos do Estrategista", targetRoles: ["MF", "DF"], combo: "Cérebro do Time" },
           { itemTitle: "Luvas da Torre de Aço", targetRoles: ["GK"], combo: "Guardião da Torre" },
-          { itemTitle: "Amuleto do Espírito Guerreiro", targetRoles: ["FW", "MF", "DF"], combo: "Guardião da Torre" },
+          { itemTitle: "Amuleto da Incorporação", targetRoles: ["FW", "MF", "DF"], combo: "Guardião da Torre" },
           { itemTitle: "Talismã da Fortuna de Inazuma", targetRoles: ["MF", "FW"], combo: "Vínculo Inazuma" }
         ];
         wish = defaultWishes[Math.floor(Math.random() * defaultWishes.length)];
@@ -5331,98 +5415,194 @@
         const oppAheadByVoice = {
           CAPTAIN_FIRE: [
             { key: "rv_a_cf1", text: `É isso, ${oppName}! Esse ${oG}×${uG} prova que o nosso time tem fogo de sobra! No 2º tempo vamos dobrar a entrega!` },
-            { key: "rv_a_cf2", text: `Sentiu o peso da camisa do ${oppName}? Segurem o fôlego no intervalo porque o segundo tempo vai ser ainda mais intenso!` }
+            { key: "rv_a_cf2", text: `Sentiu o peso da camisa de ${oppName}? Segurem o fôlego no intervalo porque o segundo tempo vai ser ainda mais intenso!` },
+            { key: "rv_a_cf3", text: `Cada dividida ganha valeu demais nesse ${oG}×${uG}! Vamos voltar pro gramado com o mesmo coração!` },
+            { key: "rv_a_cf4", text: `Boa vantagem, mas ninguém relaxa ainda! A torcida de ${oppName} quer ver a gente lutar até o apito final!` }
           ],
           COLD_ACE: [
-            { key: "rv_a_ca1", text: `${oG}×${uG} é só o começo. Se deixarem a mesma brecha na volta do intervalo, o ${oppName} liquida o placar.` },
-            { key: "rv_a_ca2", text: `Vocês correm muito, mas não seguram nossa definição. Foco total pra fechar o jogo nos próximos minutos.` }
+            { key: "rv_a_ca1", text: `${oG}×${uG} é só o começo. Se deixarem a mesma brecha na volta do intervalo, ${oppName} liquida o placar.` },
+            { key: "rv_a_ca2", text: `Vocês correm muito, mas não seguram nossa definição. Foco total pra fechar o jogo nos próximos minutos.` },
+            { key: "rv_a_ca3", text: `Vantagem justa. Sem emoção desnecessária: mais dois lances limpos e o confronto acaba.` },
+            { key: "rv_a_ca4", text: `A linha de vocês já cedeu espaço demais. Na volta, não vamos perdoar.` }
           ],
           TACTICIAN: [
             { key: "rv_a_tc1", text: `Nosso desenho tático travou a saída de vocês em ${oG}×${uG}. Vamos ajustar a linha pro 2º tempo não ter surpresa.` },
-            { key: "rv_a_tc2", text: `Cada corredor que vocês deixaram aberto virou chance nossa. Boa sorte tentando decifrar no segundo tempo.` }
+            { key: "rv_a_tc2", text: `Cada corredor que vocês deixaram aberto virou chance nossa. Boa sorte tentando decifrar no segundo tempo.` },
+            { key: "rv_a_tc3", text: `Lemos o meio de campo inteiro até aqui. Se não mudarem a estrutura no vestiário, o placar só aumenta.` },
+            { key: "rv_a_tc4", text: `${oG}×${uG} saiu exatamente do plano. Agora é controlar o relógio e fechar os espaços.` }
           ],
           HOTHEAD: [
-            { key: "rv_a_hh1", text: `Hah! Cadê toda aquela marra agora, ${uName}? Tá ${oG}×${uG} pro ${oppName} e vamos atropelar ainda mais na volta!` },
-            { key: "rv_a_hh2", text: `Achei que iam dar mais trabalho! O ${oppName} já pegou o ritmo de vocês e ninguém para a gente agora!` }
+            { key: "rv_a_hh1", text: `Hah! Cadê toda aquela marra agora, ${uName}? Tá ${oG}×${uG} pra ${oppName} e vamos atropelar ainda mais na volta!` },
+            { key: "rv_a_hh2", text: `Achei que iam dar mais trabalho! Nossa equipe já pegou o ritmo de vocês e ninguém para a gente agora!` },
+            { key: "rv_a_hh3", text: `É só isso que têm? Na segunda etapa vou passar correndo por cima da marcação de novo!` },
+            { key: "rv_a_hh4", text: `Adrenalina lá em cima! ${oG}×${uG} ainda tá barato — quero mais gols no 2º tempo!` }
           ],
           REBEL_TROLL: [
             { key: "rv_a_rt1", text: `Olha só, ${oG}×${uG} antes mesmo do café ficar frio kkk! Querem que a gente tire o pé no 2º tempo ou aguenta mais?` },
-            { key: "rv_a_rt2", text: `Vestiário de vocês deve estar uma alegria só agora, né? No segundo tempo o ${oppName} vai se divertir ainda mais.` }
+            { key: "rv_a_rt2", text: `Vestiário de vocês deve estar uma alegria só agora, né? No segundo tempo a gente vai se divertir ainda mais.` },
+            { key: "rv_a_rt3", text: `Já cansaram de correr atrás da sombra? Espera só o que eu guardei pros últimos minutos kkk!` },
+            { key: "rv_a_rt4", text: `Tá fácil demais driblar por aqui... só cuidado pra não escorregar na volta do intervalo!` }
           ],
           DIVINE_PRIDE: [
-            { key: "rv_a_dp1", text: `Previsível demais. O ${oppName} domina o palco em ${oG}×${uG} e o segundo tempo será apenas a coroação.` },
-            { key: "rv_a_dp2", text: `Tentaram acompanhar o brilho do ${oppName}, mas falta classe pra segurar esse ritmo no segundo tempo.` }
+            { key: "rv_a_dp1", text: `Previsível demais. ${oppName} domina o palco em ${oG}×${uG} e o segundo tempo será apenas a coroação.` },
+            { key: "rv_a_dp2", text: `Tentaram acompanhar nosso brilho, mas falta classe pra segurar esse ritmo no segundo tempo.` },
+            { key: "rv_a_dp3", text: `Há níveis diferentes em campo, e ${oG}×${uG} deixa isso cristalino.` },
+            { key: "rv_a_dp4", text: `Descansem bastante no vestiário. A diferença técnica ainda vai aparecer muito mais.` }
           ],
           STOIC_WALL: [
             { key: "rv_a_sw1", text: `${oppSaves >= 2 ? `Já parei tudo até aqui (${oppSaves} defesas) e` : "Nossa defesa fechou a porta e"} o placar já mostra ${oG}×${uG}. No 2º tempo ninguém passa!` },
-            { key: "rv_a_sw2", text: `Podem chutar de qualquer ângulo na segunda etapa. O gol do ${oppName} continua trancado hoje.` }
+            { key: "rv_a_sw2", text: `Podem chutar de qualquer ângulo na segunda etapa. Nossa meta continua trancada hoje.` },
+            { key: "rv_a_sw3", text: `Disciplina lá atrás é o que segura esse ${oG}×${uG}. Não vamos dar uma bola fácil.` },
+            { key: "rv_a_sw4", text: `Nossa área está fechada. Qualquer tentativa de vocês vai parar no nosso muro.` }
+          ],
+          SPEED_SPARK: [
+            { key: "rv_a_ss1", text: `Vocês ainda tão tentando ver a placa nesse ${oG}×${uG}! No 2º tempo vamos acelerar ainda mais!` },
+            { key: "rv_a_ss2", text: `Se já estão sem perna agora, imagina quando eu arrancar de novo na volta do intervalo!` },
+            { key: "rv_a_ss3", text: `Velocidade pura desmontou a marcação de ${uName}. Próxima etapa é pisar fundo!` },
+            { key: "rv_a_ss4", text: `Nem deu tempo de respirar, né? Prepara o fôlego que eu nem comecei!` }
+          ],
+          HEART_TEAM: [
+            { key: "rv_a_ht1", text: `O placar em ${oG}×${uG} veio porque todo mundo aqui se ajudou em campo. Vamos seguir unidos!` },
+            { key: "rv_a_ht2", text: `Respeitamos muito ${uName}, mas nosso grupo tá jogando com a alma hoje!` },
+            { key: "rv_a_ht3", text: `Cada passe bem dado mostrou a força do coletivo. Foco total pra fechar bem o jogo!` },
+            { key: "rv_a_ht4", text: `Ninguém largou a mão de ninguém no 1º tempo — é assim que seguramos essa vantagem!` }
+          ],
+          CHILL_JOKER: [
+            { key: "rv_a_cj1", text: `Eita, ${oG}×${uG} já? Nem suei direito ainda! Bora ver se o 2º tempo esquenta!` },
+            { key: "rv_a_cj2", text: `Dá tempo de tomar uma água tranquila no vestiário enquanto a bola gira a nosso favor kkk!` },
+            { key: "rv_a_cj3", text: `Clima ótimo desse lado da arquibancada! Mas ó, na volta não vamos bobear não!` },
+            { key: "rv_a_cj4", text: `Jogando leve desse jeito até a bola entra mais fácil. Quero ver o que vocês inventam na volta!` }
           ]
         };
 
         const oppBehindByVoice = {
           CAPTAIN_FIRE: [
-            { key: "rv_b_cf1", text: `Ainda estamos atrás no ${oG}×${uG}, mas ninguém no ${oppName} abaixa a cabeça! O 2º tempo vai pegar fogo!` },
-            { key: "rv_b_cf2", text: `Não comemorem antes da hora, ${uName}! O ${oppName} já virou jogos piores e vamos buscar cada bola!` }
+            { key: "rv_b_cf1", text: `Ainda estamos atrás no ${oG}×${uG}, mas ninguém em ${oppName} abaixa a cabeça! O 2º tempo vai pegar fogo!` },
+            { key: "rv_b_cf2", text: `Não comemorem antes da hora, ${uName}! Já viramos jogos piores e vamos buscar cada bola!` },
+            { key: "rv_b_cf3", text: `O jogo só acaba no apito final! Na volta vamos lutar com o dobro de garra!` },
+            { key: "rv_b_cf4", text: `Dói estar em desvantagem, mas é agora que o caráter do nosso time aparece!` }
           ],
           COLD_ACE: [
-            { key: "rv_b_ca1", text: `Vocês acham que ${uG}×${oG} garante vitória? Um vacilo na saída de bola e o ${oppName} empata em dois lances.` },
-            { key: "rv_b_ca2", text: `Primeiro tempo de vocês acabou. Agora começa a parte em que nossa mira não perdoa.` }
+            { key: "rv_b_ca1", text: `Vocês acham que ${uG}×${oG} garante vitória? Um vacilo na saída de bola e empatamos em dois lances.` },
+            { key: "rv_b_ca2", text: `Primeiro tempo de vocês acabou. Agora começa a parte em que nossa mira não perdoa.` },
+            { key: "rv_b_ca3", text: `A vantagem de ${uG}×${oG} é mínima. Basta uma brecha no segundo tempo.` },
+            { key: "rv_b_ca4", text: `Não estamos preocupados. Agora que entendemos o ritmo de vocês, a virada é questão de tempo.` }
           ],
           TACTICIAN: [
-            { key: "rv_b_tc1", text: `Já mapeamos o ponto fraco desse ${uG}×${oG}. Na volta do intervalo o ${oppName} muda a marcação e vira a chave.` },
-            { key: "rv_b_tc2", text: `Aproveitaram o primeiro tempo, mas deixaram pistas demais de cansaço. O segundo tempo é xadrez nosso.` }
+            { key: "rv_b_tc1", text: `Já mapeamos o ponto fraco desse ${uG}×${oG}. Na volta do intervalo mudamos a marcação e viramos a chave.` },
+            { key: "rv_b_tc2", text: `Aproveitaram o primeiro tempo, mas deixaram pistas demais de cansaço. O segundo tempo é xadrez nosso.` },
+            { key: "rv_b_tc3", text: `Dois ajustes na saída de bola e esse bloco de ${uName} desmonta sozinho.` },
+            { key: "rv_b_tc4", text: `O placar momentâneo em ${uG}×${oG} não reflete o que ajustamos para os próximos 45 minutos.` }
           ],
           HOTHEAD: [
             { key: "rv_b_hh1", text: `Tsc, essa vantagem de ${uG}×${oG} não vai durar dez minutos da segunda etapa! Vem pro choque se tiver coragem!` },
-            { key: "rv_b_hh2", text: `Me irritaram nesse 1º tempo! Agora o ${oppName} vai voltar mordendo cada dividida até virar!` }
+            { key: "rv_b_hh2", text: `Me irritaram nesse 1º tempo! Agora vamos voltar mordendo cada dividida até virar!` },
+            { key: "rv_b_hh3", text: `Nem pisca! No primeiro chute limpo que eu achar na volta, eu rasgo essa rede!` },
+            { key: "rv_b_hh4", text: `Aproveita o intervalo porque a pressão que vem agora vai sufocar vocês!` }
           ],
           REBEL_TROLL: [
             { key: "rv_b_rt1", text: `Bonitinho esse ${uG}×${oG} aí no placar, pena que tem 2º tempo pra estragar a festa de vocês kkk.` },
-            { key: "rv_b_rt2", text: `Gastar toda a bateria no 1º tempo é clássico de novato. Quero só ver na reta final contra o ${oppName}!` }
+            { key: "rv_b_rt2", text: `Gastar toda a bateria no 1º tempo é clássico de novato. Quero só ver na reta final!` },
+            { key: "rv_b_rt3", text: `Deram sorte na primeira metade — agora deixa eu mostrar o truque que eu guardei!` },
+            { key: "rv_b_rt4", text: `Calma que eu só tava aquecendo a perna. Agora começa a parte divertida kkk!` }
           ],
           DIVINE_PRIDE: [
-            { key: "rv_b_dp1", text: `Um tropeço momentâneo em ${uG}×${oG} não muda o desfecho. Quando o ${oppName} acelerar de verdade, acabou o show.` },
-            { key: "rv_b_dp2", text: `Apreciem essa vantagem temporária no intervalo. O 2º tempo pertence inteiramente ao ${oppName}.` }
+            { key: "rv_b_dp1", text: `Um tropeço momentâneo em ${uG}×${oG} não muda o desfecho. Quando acelerarmos de verdade, acabou o show.` },
+            { key: "rv_b_dp2", text: `Apreciem essa vantagem temporária no intervalo. O 2º tempo pertence inteiramente a ${oppName}.` },
+            { key: "rv_b_dp3", text: `A sorte sorriu para vocês uma vez. Não espere o mesmo milagre no segundo tempo.` },
+            { key: "rv_b_dp4", text: `Já viramos páginas muito mais difíceis que esse ${uG}×${oG}. Preparem-se.` }
           ],
           STOIC_WALL: [
-            { key: "rv_b_sw1", text: `Não entra mais nenhuma bola nas redes do ${oppName} hoje! Agora nosso ataque vai buscar esse ${uG}×${oG}!` },
-            { key: "rv_b_sw2", text: `Fechei o cadeado pra segunda etapa. Podem segurar lá atrás que a reação do ${oppName} começa no apito!` }
+            { key: "rv_b_sw1", text: `Não entra mais nenhuma bola nas nossas redes hoje! Agora nosso ataque vai buscar esse ${uG}×${oG}!` },
+            { key: "rv_b_sw2", text: `Fechei o cadeado pra segunda etapa. Podem segurar lá atrás que a reação começa no apito!` },
+            { key: "rv_b_sw3", text: `Um erro atrás não se repete duas vezes. Na volta, nossa defesa vira fortaleza.` },
+            { key: "rv_b_sw4", text: `Podem tentar ampliar — daqui pra frente não passa nem vento pela nossa área.` }
+          ],
+          SPEED_SPARK: [
+            { key: "rv_b_ss1", text: `A vantagem de ${uG}×${oG} tá de pé só até eu ligar o turbo no 2º tempo!` },
+            { key: "rv_b_ss2", text: `Quero ver a zaga de ${uName} acompanhar nosso ritmo na segunda etapa!` },
+            { key: "rv_b_ss3", text: `Um lance de velocidade vira esse placar em segundos. Espera pra ver!` },
+            { key: "rv_b_ss4", text: `Agora que sabemos o tempo de vocês, vou passar rasgando pelas pontas!` }
+          ],
+          HEART_TEAM: [
+            { key: "rv_b_ht1", text: `Mesmo atrás em ${uG}×${oG}, ninguém solta a mão aqui! Vamos correr uns pelos outros na volta!` },
+            { key: "rv_b_ht2", text: `É na dificuldade que a gente cresce. Segundo tempo vai ser de união total!` },
+            { key: "rv_b_ht3", text: `Respeitamos o 1º tempo de vocês, mas não vamos entregar esse jogo sem lutar até o fim!` },
+            { key: "rv_b_ht4", text: `Acreditamos até o último segundo — um gol de cada vez que a virada vem!` }
+          ],
+          CHILL_JOKER: [
+            { key: "rv_b_cj1", text: `Ah, que susto nada! ${uG}×${oG} só deixa a virada mais emocionante kkk!` },
+            { key: "rv_b_cj2", text: `Tava só dando uma colher de chá no 1º tempo. Agora bora jogar sério!` },
+            { key: "rv_b_cj3", text: `Sem estresse do nosso lado — ainda tem um tempo inteiro pra virar esse placar!` },
+            { key: "rv_b_cj4", text: `Adoro jogo com reviravolta! Segura firme na volta aí, ${uName}!` }
           ]
         };
 
         const oppTiedByVoice = {
           CAPTAIN_FIRE: [
             { key: "rv_t_cf1", text: `Empate em ${oG}×${uG} digno de decisão! Quem tiver mais coração no 2º tempo leva essa!` },
-            { key: "rv_t_cf2", text: `Tá um jogaço contra o ${uName}! Vamos voltar com tudo pra fazer a torcida do ${oppName} explodir!` }
+            { key: "rv_t_cf2", text: `Tá um jogaço contra ${uName}! Vamos voltar com tudo pra fazer nossa torcida explodir!` },
+            { key: "rv_t_cf3", text: `Duelo parelho do jeito que a gente gosta! Que o 2º tempo pegue fogo!` },
+            { key: "rv_t_cf4", text: `Zero espaço pra desistir nesse ${oG}×${uG}! Vamos decidir na garra!` }
           ],
           COLD_ACE: [
             { key: "rv_t_ca1", text: `Empate em ${oG}×${uG} no intervalo. A primeira bola limpa do 2º tempo decide o vencedor.` },
-            { key: "rv_t_ca2", text: `Ninguém pisca agora. Quem errar o próximo passe perde pro ${oppName}.` }
+            { key: "rv_t_ca2", text: `Ninguém pisca agora. Quem errar o próximo passe perde pra ${oppName}.` },
+            { key: "rv_t_ca3", text: `Equilíbrio absoluto até aqui. Na segunda etapa, a eficiência vai decidir.` },
+            { key: "rv_t_ca4", text: `Tensão alta em ${oG}×${uG}. Vamos buscar uma única falha e encerrar a partida.` }
           ],
           TACTICIAN: [
-            { key: "rv_t_tc1", text: `${oG}×${uG} equilibrado no papel, mas já vimos onde furar o bloqueio do ${uName} na volta.` },
-            { key: "rv_t_tc2", text: `Primeiro tempo de estudo completo. No segundo, o ajuste do ${oppName} vai pesar.` }
+            { key: "rv_t_tc1", text: `${oG}×${uG} equilibrado no papel, mas já vimos onde furar o bloqueio de ${uName} na volta.` },
+            { key: "rv_t_tc2", text: `Primeiro tempo de estudo completo. No segundo, nosso ajuste vai pesar.` },
+            { key: "rv_t_tc3", text: `Partida de xadrez puro. Quem errar o primeiro movimento perde o meio-campo.` },
+            { key: "rv_t_tc4", text: `Cada setor se anulou até aqui. Na volta, vamos atacar o lado mais fraco.` }
           ],
           HOTHEAD: [
-            { key: "rv_t_hh1", text: `${oG}×${uG} é pouco! Quero arrancar a vitória na raça e calar o vestiário do ${uName} no 2º tempo!` },
-            { key: "rv_t_hh2", text: `Até que estão aguentando a pressão, mas no segundo tempo o ${oppName} quebra esse empate na força!` }
+            { key: "rv_t_hh1", text: `${oG}×${uG} é pouco! Quero arrancar a vitória na raça e calar o vestiário de ${uName} no 2º tempo!` },
+            { key: "rv_t_hh2", text: `Até que estão aguentando a pressão, mas no segundo tempo quebramos esse empate na força!` },
+            { key: "rv_t_hh3", text: `Empate não serve pra ninguém aqui! Na volta é tudo ou nada!` },
+            { key: "rv_t_hh4", text: `Tô fervendo pra voltar pro campo logo! Alguém vai ter que cair nesse 2º tempo!` }
           ],
           REBEL_TROLL: [
             { key: "rv_t_rt1", text: `${oG}×${uG} bem travado, hein? Quero ver quem tem perna sobrando aos 80 minutos, kkk!` },
-            { key: "rv_t_rt2", text: `Empate no intervalo com cheiro de treta no 2º tempo! Do jeito que o ${oppName} gosta.` }
+            { key: "rv_t_rt2", text: `Empate no intervalo com cheiro de treta no 2º tempo! Do jeito que a gente gosta.` },
+            { key: "rv_t_rt3", text: `Até que vocês não correram da briga... agora quero ver segurar o meu segundo tempo kkk!` },
+            { key: "rv_t_rt4", text: `Esse placar tá pedindo um lance maluco pra decidir. Pode deixar comigo!` }
           ],
           DIVINE_PRIDE: [
-            { key: "rv_t_dp1", text: `Um empate em ${oG}×${uG} apenas adia o inevitável. Na volta o ${oppName} mostra a diferença técnica.` },
-            { key: "rv_t_dp2", text: `Parabéns por resistirem um tempo inteiro ao ${oppName}. No segundo o nível sobe.` }
+            { key: "rv_t_dp1", text: `Um empate em ${oG}×${uG} apenas adia o inevitável. Na volta mostramos a diferença técnica.` },
+            { key: "rv_t_dp2", text: `Parabéns por resistirem um tempo inteiro. No segundo o nível sobe.` },
+            { key: "rv_t_dp3", text: `Segurar o placar por 45 minutos é um mérito, mas não basta para nos parar.` },
+            { key: "rv_t_dp4", text: `O roteiro da segunda etapa já está escrito a nosso favor.` }
           ],
           STOIC_WALL: [
-            { key: "rv_t_sw1", text: `${oppSaves >= 2 ? `${oppSaves} defesas e contando!` : "Linha fechada!"} Nesse ${oG}×${uG}, nosso gol não abre pro ${uName} nem a pau.` },
-            { key: "rv_t_sw2", text: `Empate sólido até aqui. Seguramos atrás e decidimos lá na frente pro ${oppName}.` }
+            { key: "rv_t_sw1", text: `${oppSaves >= 2 ? `${oppSaves} defesas e contando!` : "Linha fechada!"} Nesse ${oG}×${uG}, nosso gol não abre pra ${uName} nem a pau.` },
+            { key: "rv_t_sw2", text: `Empate sólido até aqui. Seguramos atrás e decidimos lá na frente.` },
+            { key: "rv_t_sw3", text: `Cada duelo no limite. Nossa linha não vai rachar nesse segundo tempo.` },
+            { key: "rv_t_sw4", text: `Tranca passada na área. Quem tiver paciência leva esse ${oG}×${uG}.` }
+          ],
+          SPEED_SPARK: [
+            { key: "rv_t_ss1", text: `Empate quente em ${oG}×${uG}! Agora quero ver quem aguenta correr nos contra-ataques!` },
+            { key: "rv_t_ss2", text: `O primeiro espaço livre na segunda etapa eu transformo em gol na velocidade!` },
+            { key: "rv_t_ss3", text: `Boa correria de vocês até aqui. Na volta eu aumento o ritmo em dois níveis!` },
+            { key: "rv_t_ss4", text: `Jogo aberto demais pro empate durar! Prepara as pernas!` }
+          ],
+          HEART_TEAM: [
+            { key: "rv_t_ht1", text: `Que jogaço! ${oG}×${uG} mostra o quanto os dois times querem vencer!` },
+            { key: "rv_t_ht2", text: `Muito respeito por ${uName}! Vamos decidir no esforço coletivo até o final!` },
+            { key: "rv_t_ht3", text: `União e foco total agora — cada bola dividida vai fazer a diferença!` },
+            { key: "rv_t_ht4", text: `Tudo em aberto! Quem jogar mais junto sai com a vitória hoje!` }
+          ],
+          CHILL_JOKER: [
+            { key: "rv_t_cj1", text: `Clássico equilibrado em ${oG}×${uG}! Assim que é bom assistir — ou jogar kkk!` },
+            { key: "rv_t_cj2", text: `Bora desempatar logo isso no 2º tempo pra ninguém ficar roendo unha!` },
+            { key: "rv_t_cj3", text: `Olha só que jogo tenso! Respira fundo aí porque na volta vai ter emoção!` },
+            { key: "rv_t_cj4", text: `Empate honesto até aqui, mas agora alguém vai ter que levar a melhor!` }
           ]
         };
 
         const table = tauntCtx === "AHEAD" ? oppAheadByVoice : tauntCtx === "BEHIND" ? oppBehindByVoice : oppTiedByVoice;
-        const voiceGroup = table[rVoice] || table[rVoice === "SPEED_SPARK" ? "HOTHEAD" : rVoice === "HEART_TEAM" || rVoice === "CHILL_JOKER" ? "CAPTAIN_FIRE" : "HOTHEAD"];
+        const voiceGroup = table[rVoice] || table.HOTHEAD;
         const pickedTaunt = pickFreshWeighted(tourney, voiceGroup, threadUsed);
         const rawText = humanizeInaZapText(pickedTaunt?.text || voiceGroup[0].text, rPlayer);
         const cleanText = String(rawText || "").replace(/—|--/g, ", ");
