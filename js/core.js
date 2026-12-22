@@ -257,15 +257,15 @@ const HEAD_NORM_PENDING = new Map();
 function isHeadSkinPixel(r, g, b, a) {
   return (
     a > 140 &&
-    r > 125 &&
-    g > 72 &&
-    b > 42 &&
+    r > 88 &&
+    g > 52 &&
+    b > 32 &&
     r > g &&
-    g >= b * 0.82 &&
-    (r - b) > 16 &&
-    (r - b) < 115 &&
-    (r - g) < 88 &&
-    (g - b) < 62
+    g >= b * 0.78 &&
+    (r - b) >= 10 &&
+    (r - b) <= 108 &&
+    (r - g) <= 78 &&
+    (g - b) <= 55
   );
 }
 
@@ -317,55 +317,126 @@ function cropHeadOnlyDataUrl(img) {
         midCnt++;
       }
     }
-    const centerX = midCnt > 0 ? midSum / midCnt : size / 2;
-    const skinHalf = Math.max(8, Math.round(opaqueW * 0.24));
-    const chinTipHalf = Math.max(8, Math.round(opaqueW * 0.22));
-    const collarHalf = Math.max(10, Math.round(opaqueW * 0.29));
+    const roughCenterX = midCnt > 0 ? midSum / midCnt : size / 2;
 
-    // Detecta o limite exato do queixo pela pele e para se houver faixa sem pele (gola amarela/clara abaixo)
-    const skinStart = Math.floor(topY + opaqueH * 0.36);
+    // 1) Calcula centro real da pele do rosto e largura do maxilar na faixa facial
+    const faceBandStart = Math.max(0, Math.floor(topY + opaqueH * 0.30));
+    const faceBandEnd = Math.min(size - 1, Math.floor(topY + opaqueH * 0.72));
+    let faceXSum = 0;
+    let faceXCnt = 0;
+    let maxRowSkinW = 0;
+    for (let y = faceBandStart; y <= faceBandEnd; y++) {
+      let rMin = size;
+      let rMax = -1;
+      let rCnt = 0;
+      const sx0 = Math.max(0, Math.floor(roughCenterX - 18));
+      const sx1 = Math.min(size - 1, Math.ceil(roughCenterX + 18));
+      for (let x = sx0; x <= sx1; x++) {
+        const i = (y * size + x) * 4;
+        if (isHeadSkinPixel(data[i], data[i + 1], data[i + 2], data[i + 3])) {
+          faceXSum += x;
+          faceXCnt++;
+          if (x < rMin) rMin = x;
+          if (x > rMax) rMax = x;
+          rCnt++;
+        }
+      }
+      if (rCnt >= 3 && rMax >= rMin) {
+        const rw = rMax - rMin + 1;
+        if (rw > maxRowSkinW && rw <= 34) maxRowSkinW = rw;
+      }
+    }
+    const faceCenterX = faceXCnt >= 10 ? faceXSum / faceXCnt : roughCenterX;
+    const faceSkinHalf = maxRowSkinW >= 8 ? Math.round(maxRowSkinW * 0.5) : Math.max(9, Math.round(opaqueW * 0.24));
+    const chinScanHalf = Math.min(11, Math.max(8, faceSkinHalf - 1));
+    const chinTipHalf = Math.max(7, Math.min(12, Math.round(faceSkinHalf * 0.85)));
+
+    // 2) Detecta o limite exato do queixo pela pele, ignorando pixels escuros de boca/contorno
+    const skinStart = Math.max(0, Math.floor(topY + opaqueH * 0.36));
     const skinEnd = Math.min(62, Math.floor(topY + opaqueH * 0.88));
     let lastSkinRow = -1;
     let nonSkinGap = 0;
     for (let y = skinStart; y <= skinEnd; y++) {
       let skinCount = 0;
-      const x0 = Math.max(0, Math.floor(centerX - skinHalf));
-      const x1 = Math.min(size - 1, Math.ceil(centerX + skinHalf));
+      let darkOutlineCount = 0;
+      const x0 = Math.max(0, Math.floor(faceCenterX - chinScanHalf));
+      const x1 = Math.min(size - 1, Math.ceil(faceCenterX + chinScanHalf));
       for (let x = x0; x <= x1; x++) {
         const i = (y * size + x) * 4;
-        if (isHeadSkinPixel(data[i], data[i + 1], data[i + 2], data[i + 3])) skinCount++;
+        const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+        if (isHeadSkinPixel(r, g, b, a)) skinCount++;
+        else if (a > 110 && r < 55 && g < 55 && b < 55) darkOutlineCount++;
       }
       if (skinCount >= 2) {
         lastSkinRow = y;
         nonSkinGap = 0;
       } else if (lastSkinRow >= 0) {
-        nonSkinGap++;
+        if (darkOutlineCount === 0) nonSkinGap++;
+        else nonSkinGap += 0.5;
         if (nonSkinGap >= 3) break;
       }
     }
     const chinY =
       lastSkinRow >= 0
-        ? Math.max(Math.floor(topY + opaqueH * 0.62), lastSkinRow)
-        : Math.min(62, Math.round(topY + opaqueH * 0.80));
+        ? Math.min(62, Math.max(Math.floor(topY + opaqueH * 0.66), lastSkinRow + 1))
+        : Math.min(62, Math.round(topY + opaqueH * 0.82));
 
-    // Preserva 100% do cabelo e rosto acima de (chinY - 1); remove ombros só abaixo do queixo
-    for (let y = Math.max(0, chinY - 1); y < size; y++) {
-      if (y > chinY + 2) {
-        for (let x = 0; x < size; x++) data[(y * size + x) * 4 + 3] = 0;
-      } else if (y === chinY + 2) {
-        for (let x = 0; x < size; x++) {
-          const i = (y * size + x) * 4;
-          if (Math.abs(x - centerX) > chinTipHalf) data[i + 3] = 0;
-          else data[i + 3] = Math.round(data[i + 3] * 0.35);
+    // 3) Amostra cores do tronco/ombros estritamente abaixo do queixo (buckets RGB 16)
+    const torsoBuckets = new Set();
+    const qKey = (r, g, b) => `${r >> 4},${g >> 4},${b >> 4}`;
+    const isTorsoColor = (r, g, b) => {
+      const qr = r >> 4, qg = g >> 4, qb = b >> 4;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dg = -1; dg <= 1; dg++) {
+          for (let db = -1; db <= 1; db++) {
+            if (torsoBuckets.has(`${qr + dr},${qg + dg},${qb + db}`)) return true;
+          }
         }
-      } else {
-        // [chinY - 1 .. chinY + 1]: remove golas/ombros fora do maxilar sem tocar em pele
+      }
+      return false;
+    };
+    for (let y = Math.min(size - 1, chinY + 2); y <= botY; y++) {
+      for (let x = 0; x < size; x++) {
+        const i = (y * size + x) * 4;
+        const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+        if (a > 120 && !isHeadSkinPixel(r, g, b, a) && !(r < 42 && g < 42 && b < 42)) {
+          torsoBuckets.add(qKey(r, g, b));
+        }
+      }
+    }
+
+    // 4) Remove ombros baixos abaixo do queixo E ombros/golas erguidos ao lado do rosto sem cortar pele
+    for (let y = chinY + 2; y < size; y++) {
+      for (let x = 0; x < size; x++) data[(y * size + x) * 4 + 3] = 0;
+    }
+    if (chinY + 1 < size) {
+      const y = chinY + 1;
+      for (let x = 0; x < size; x++) {
+        const i = (y * size + x) * 4;
+        if (Math.abs(x - faceCenterX) > chinTipHalf) data[i + 3] = 0;
+        else data[i + 3] = Math.round(data[i + 3] * 0.45);
+      }
+    }
+    const sideStart = Math.max(Math.floor(topY + opaqueH * 0.56), chinY - 8);
+    if (torsoBuckets.size > 0) {
+      const erased = new Uint8Array(size * size);
+      for (let y = chinY; y >= sideStart; y--) {
+        const lift = chinY - y;
+        const sideLimit = Math.max(faceSkinHalf + 3, 12) + Math.floor(lift * 0.35);
         for (let x = 0; x < size; x++) {
-          if (Math.abs(x - centerX) > collarHalf) {
-            const i = (y * size + x) * 4;
-            if (!isHeadSkinPixel(data[i], data[i + 1], data[i + 2], data[i + 3])) {
-              data[i + 3] = 0;
-            }
+          if (Math.abs(x - faceCenterX) <= sideLimit) continue;
+          const idx = y * size + x;
+          const i = idx * 4;
+          const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+          if (a <= 40 || isHeadSkinPixel(r, g, b, a)) continue;
+          const nearErased =
+            (y + 1 < size && erased[(y + 1) * size + x]) ||
+            (x > 0 && erased[idx - 1]) ||
+            (x + 1 < size && erased[idx + 1]);
+          const isDarkOutline = r < 52 && g < 52 && b < 52;
+          if (isTorsoColor(r, g, b) || (isDarkOutline && nearErased)) {
+            data[i + 3] = 0;
+            erased[idx] = 1;
           }
         }
       }
@@ -2277,8 +2348,18 @@ function teachCoopMoveToGroup(groupEntries, minAffinityLvl = 1, preferredCat = n
     if (!Array.isArray(player.learnedCoopMoves)) {
       player.learnedCoopMoves = [];
     }
-    if (!player.learnedCoopMoves.some((x) => normalizeLearnableCoopName(x?.move) === chosenKey)) {
-      player.learnedCoopMoves.push({ move: chosen.move, cat: chosen.cat, tier: chosen.tier });
+    const partnerIds = valid
+      .filter((v) => String(v.player.id) !== String(player.id))
+      .map((v) => String(v.player.id));
+    const partnerNames = valid
+      .filter((v) => String(v.player.id) !== String(player.id))
+      .map((v) => v.player.name || v.player.fullName || "Jogador");
+    const existingCoop = player.learnedCoopMoves.find((x) => normalizeLearnableCoopName(x?.move) === chosenKey);
+    if (!existingCoop) {
+      player.learnedCoopMoves.push({ move: chosen.move, cat: chosen.cat, tier: chosen.tier, partnerIds, partnerNames });
+    } else if (!Array.isArray(existingCoop.partnerIds) || existingCoop.partnerIds.length === 0) {
+      existingCoop.partnerIds = partnerIds;
+      existingCoop.partnerNames = partnerNames;
     }
   });
 
@@ -3472,10 +3553,37 @@ function pickStaminaGatedMove(node, category) {
     };
   }
 
+  // Técnicas em dupla/trio aprendidas com parceiros fixos só podem ser usadas se todos os parceiros estiverem em campo
+  const learnedCoopList = Array.isArray(node?.player?.learnedCoopMoves) ? node.player.learnedCoopMoves : [];
+  let filteredList = list;
+  if (learnedCoopList.length > 0 && typeof normalizeLearnableCoopName === "function") {
+    const active5v5 = state.tournament?.prep?.clash5v5?.miniSt;
+    const isIn5v5 = Boolean(active5v5 && active5v5.running && !active5v5.finished);
+    const activePitch = isIn5v5
+      ? active5v5.pitch
+      : state.tournament?.stages?.[state.tournament?.stageIndex]?.pitch;
+    const teamNodes = activePitch
+      ? (node?.side === "opp" ? activePitch.oppNodes : activePitch.userNodes) || []
+      : null;
+    if (Array.isArray(teamNodes) && teamNodes.length > 0) {
+      const onPitchIds = new Set(
+        teamNodes
+          .filter((n) => n && !n.sentOff && n.player?.id != null)
+          .map((n) => String(n.player.id))
+      );
+      filteredList = list.filter((m) => {
+        const mKey = normalizeLearnableCoopName(m);
+        const rec = learnedCoopList.find((x) => normalizeLearnableCoopName(x?.move) === mKey);
+        if (!rec || !Array.isArray(rec.partnerIds) || rec.partnerIds.length === 0) return true;
+        return rec.partnerIds.every((pid) => onPitchIds.has(String(pid)));
+      });
+    }
+  }
+
   const heavyMoves = [];
   const standardMoves = [];
-  list.forEach((m, idx) => {
-    const isSup = isHeavyHissatsu(m, list, idx);
+  filteredList.forEach((m, idx) => {
+    const isSup = isHeavyHissatsu(m, filteredList, idx);
     if (isSup) heavyMoves.push(m);
     else standardMoves.push(m);
   });

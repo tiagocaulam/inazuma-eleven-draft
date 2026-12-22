@@ -4311,8 +4311,8 @@ body.phase-menu .screen-card,
 .pitch-ball-shadow {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 15px;
-  height: 6px;
+  width: 12px;
+  height: 5px;
   border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(2, 6, 23, 0.82) 0%, rgba(2, 6, 23, 0) 76%);
   z-index: 6;
@@ -18674,8 +18674,8 @@ body.phase-menu .screen-card,
 }
 
 .pitch-ball-dot {
-  width: 16px;
-  height: 16px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   transform-style: flat;
   transform-origin: 50% 50%;
@@ -18782,8 +18782,8 @@ body.phase-menu .screen-card,
     padding: 0 3px;
   }
   .pitch-ball-dot {
-    width: 14px;
-    height: 14px;
+    width: 11px;
+    height: 11px;
   }
 }
 
@@ -19977,14 +19977,14 @@ body.phase-menu .screen-card,
    ========================================================================== */
 .pitch-gk-tech-fx {
   position: absolute;
-  width: 96px;
-  height: 96px;
+  width: 64px;
+  height: 64px;
   pointer-events: none;
   z-index: 125;
   opacity: 0;
   transform-origin: 50% 55%;
-  transform: translate(-50%, -62%) translateZ(14px) rotateX(-22deg);
-  filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.78));
+  transform: translate(-50%, -56%) translateZ(14px) rotateX(-22deg);
+  filter: drop-shadow(0 0 9px rgba(250, 204, 21, 0.72));
 }
 
 .pitch-gk-tech-fx.is-active {
@@ -20179,8 +20179,8 @@ body.phase-menu .screen-card,
 
 @media (max-width: 640px) {
   .pitch-gk-tech-fx {
-    width: 74px;
-    height: 74px;
+    width: 50px;
+    height: 50px;
   }
 }
 

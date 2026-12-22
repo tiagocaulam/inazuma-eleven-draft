@@ -432,6 +432,38 @@ function getCoopShotPartners(moveName, shooterNode, teamNodes, pitch, cat = "SH"
     return r === "FW" ? 0 : r === "MF" ? 1 : 2;
   };
 
+  // Se a técnica combinada foi aprendida com parceiros fixos, exige exatamente esses parceiros em campo
+  const learnedList = Array.isArray(shooterNode.player?.learnedCoopMoves) ? shooterNode.player.learnedCoopMoves : [];
+  if (learnedList.length > 0) {
+    const mvKey = normalizeCoopMoveKey(moveName);
+    const fixedRec = learnedList.find((x) => normalizeCoopMoveKey(x?.move) === mvKey);
+    if (fixedRec && Array.isArray(fixedRec.partnerIds) && fixedRec.partnerIds.length > 0) {
+      const reqIds = fixedRec.partnerIds.map((id) => String(id));
+      const fixedNodes = teamNodes.filter(
+        (n) => n && !n.sentOff && n.uid !== shooterNode.uid && n.player?.id != null && reqIds.includes(String(n.player.id))
+      );
+      if (fixedNodes.length < reqIds.length) return [];
+      return fixedNodes.slice(0, count).map((n) => {
+        const affLevel = getAffLv(n);
+        const hasBond = hasFriendshipLinkBetween(shooterNode.player, n.player);
+        const sameTeam = Boolean(shooterNode.player?.teamId && n.player?.teamId === shooterNode.player.teamId);
+        const sameElem = Boolean(shooterNode.player?.element && n.player?.element === shooterNode.player.element);
+        const dist = Math.hypot(n.x - shooterNode.x, n.y - shooterNode.y);
+        return {
+          uid: n.uid,
+          node: n,
+          name: n.player.name,
+          sprite: typeof resolveDynamicNodeSprite === "function" ? resolveDynamicNodeSprite(n, pitch) : n.player.sprite,
+          affinityLevel: affLevel,
+          hasBond,
+          sameTeam,
+          sameElem,
+          dist
+        };
+      });
+    }
+  }
+
   const eligible = teamNodes.filter((n) => n && n.uid !== shooterNode.uid && n.role !== "GK" && (n.staggerTimer || 0) <= 0);
   const fallbackPool = eligible.length >= count ? eligible : teamNodes.filter((n) => n && n.uid !== shooterNode.uid && n.role !== "GK");
   const pool = [...fallbackPool].sort((a, b) => {
