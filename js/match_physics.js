@@ -1646,20 +1646,30 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
     carrier.staggerTimer = 1.05;
     carrier.vx *= 0.15;
     carrier.vy *= 0.15;
-    const stealFootX = marker.x + (marker.side === "user" ? 1.9 : -1.9);
-    const stealFootY = marker.y + 1.0;
-    if (state.simSpeed === 1) {
-      startBallFlight(pitch, pitch.ballX, pitch.ballY, stealFootX, stealFootY, 145, 0, "CONTROL", null);
+    // Jogador desliza/dá o carrinho até a bola (a bola NÃO teletransporta para o pé parado do marcador!)
+    const contactX = Number.isFinite(pitch.ballX) ? pitch.ballX : carrier.x;
+    const contactY = Number.isFinite(pitch.ballY) ? pitch.ballY : carrier.y;
+    const stealRollX = Math.max(6, Math.min(94, contactX - dir * 1.4));
+    const stealRollY = Math.max(9, Math.min(91, contactY));
+    if (typeof startNodeInterceptTween === "function") {
+      startNodeInterceptTween(pitch, marker, contactX, contactY, 200, state.simSpeed !== 1);
     } else {
-      pitch.ballX = stealFootX;
-      pitch.ballY = stealFootY;
+      marker.x = contactX;
+      marker.y = contactY;
+    }
+    if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "dust", contactX, contactY);
+    if (state.simSpeed === 1) {
+      startBallFlight(pitch, contactX, contactY, stealRollX, stealRollY, 175, 0, "CONTROL", null);
+    } else {
+      pitch.ballX = stealRollX;
+      pitch.ballY = stealRollY;
     }
 
     const spdDefTag = spdDiff <= -5 ? ` <span style="color:#7dd3fc; font-size:0.75rem;">(⚡ +${Math.abs(spdDiff)} VEL marcador)</span>` : "";
     const dfCoopNames = coopDf.partners.length > 0 ? ` c/ ${coopDf.partners.map((p) => p.name).join(" & ")}` : "";
     pitch.ballZ = 0;
     pitch.ballVz = 0;
-    triggerStealShockwave(pitch, marker.x, marker.y, marker.uid, carrier.uid);
+    triggerStealShockwave(pitch, contactX, contactY, marker.uid, carrier.uid);
     if (typeof triggerNodeAnim === "function") {
       triggerNodeAnim(marker, "tackle", 440);
       triggerNodeAnim(carrier, "stagger", 520);
@@ -2241,109 +2251,6 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
       ? Math.min(0.90, Math.max(0.76, 0.78 + ((carrier.effOvr || 75) - 70) * 0.0035))
       : null;
   pitch.ballSpinVel = 0;
-
-  const isLiveBallBeta = typeof isStoryBetaMode === "function" && isStoryBetaMode() && !isKickoffPass;
-  if (isLiveBallBeta) {
-    // Física de projétil livre no Teste Beta: rápida, leve, sem teleporte e com rastro vivo!
-    const GRAVITY_BETA = 8.2;
-    const startX = Number.isFinite(pitch.ballX) ? pitch.ballX : fromX;
-    const startY = Number.isFinite(pitch.ballY) ? pitch.ballY : fromY;
-    const recTec = carrier.attrs?.tec || 76;
-    const errMag = Math.max(0.20, (94 - recTec) * 0.045);
-    const errX = (Math.random() - 0.5) * errMag * 2;
-    const errY = (Math.random() - 0.5) * errMag * 2;
-    const leadTime = Math.min(0.60, Math.max(0.16, dist / 38));
-    const targetX = Math.max(9, Math.min(91, leadX + (receiver.vx || 0) * leadTime * 0.25 + errX));
-    const targetY = Math.max(11, Math.min(89, leadY + (receiver.vy || 0) * leadTime * 0.25 + errY));
-    const dxT = targetX - startX;
-    const dyT = targetY - startY;
-    const distT = Math.hypot(dxT, dyT) || 1;
-    let launchVz = 0;
-    let launchSpd = 0;
-    if (peakZ >= 0.25) {
-      const clampedPeak = Math.min(1.22, Math.max(0.45, peakZ));
-      launchVz = Math.sqrt(2 * GRAVITY_BETA * clampedPeak);
-      const tAir = (2 * launchVz) / GRAVITY_BETA;
-      launchSpd = passOptions.isCross
-        ? Math.min(56, Math.max(26, (distT / Math.max(0.38, tAir)) * 1.15))
-        : Math.min(52, Math.max(22, (distT / Math.max(0.38, tAir)) * 1.08));
-    } else {
-      launchVz = 0;
-      launchSpd = Math.min(54, Math.max(26, distT * 0.85 + 16));
-    }
-    const freeVx = (dxT / distT) * launchSpd;
-    const freeVy = (dyT / distT) * launchSpd;
-
-    const freeTrailColor = passOptions.isCross
-      ? "#fb923c"
-      : isCutback
-      ? "#22d3ee"
-      : (isOneTwoPass || passOptions.isReturnOneTwo)
-      ? "#facc15"
-      : isWingSwitch
-      ? "#38bdf8"
-      : isOneTouch
-      ? "#a7f3d0"
-      : isThroughBall
-      ? (attIsUser ? "#38bdf8" : "#f472b6")
-      : peakZ > 0
-      ? (attIsUser ? "#60a5fa" : "#fb7185")
-      : (attIsUser ? "#4ade80" : "#f87171");
-
-    pitch.ballMode = "LOOSE_BALL";
-    pitch.passState = null;
-    pitch.carrierUid = null;
-    pitch.challengerUid = null;
-    pitch.holdBallPos = null;
-    pitch.ballX = startX;
-    pitch.ballY = startY;
-    pitch.ballZ = peakZ >= 0.25 ? Math.max(pitch.ballZ || 0, 0.08) : 0;
-    pitch.ballVz = launchVz;
-    pitch.ballSpinVel = isCurvedPass ? curveSpinSign * 340 : (Math.random() < 0.5 ? 120 : -120);
-    pitch.lastAction = passOptions.isCross ? "CROSS" : isCutback ? "CUTBACK" : (isOneTwoPass || passOptions.isReturnOneTwo) ? "ONE_TWO" : isWingSwitch ? "WING_SWITCH" : isThroughBall ? "THROUGH_BALL" : "PASS";
-    pitch.teamConsecutivePasses = (pitch.teamConsecutivePasses || 0) + 1;
-    pitch.looseState = {
-      vx: freeVx,
-      vy: freeVy,
-      passerUid: carrier.uid,
-      passerNode: carrier,
-      receiverUid: receiver.uid,
-      isBetaFreeBall: true,
-      isGkOutlet,
-      isOneTwoPass,
-      isThroughBall,
-      isCross: Boolean(passOptions.isCross),
-      wasOffsideAtPassTime,
-      targetX,
-      targetY,
-      age: 0
-    };
-    pitch.looseAttChaserUid = receiver.uid;
-    const nearestDef = (defNodes || [])
-      .filter((d) => d && d.role !== "GK" && !d.sentOff && d.staggerTimer <= 0)
-      .sort((a, b) => Math.hypot(a.x - targetX, a.y - targetY) - Math.hypot(b.x - targetX, b.y - targetY))[0];
-    pitch.looseDefChaserUid = nearestDef ? nearestDef.uid : null;
-    pitch.passTrail = {
-      isFreeTrail: true,
-      isAerial: peakZ >= 0.25,
-      color: freeTrailColor,
-      points: [{ x: startX, y: startY, z: pitch.ballZ }],
-      fromX: startX,
-      fromY: startY,
-      ctrlX: null,
-      ctrlY: null,
-      toX: targetX,
-      toY: targetY,
-      curX: startX,
-      curY: startY,
-      peakZ,
-      progress: 1,
-      fadeUntil: performance.now() + 900
-    };
-    if (typeof triggerNodeAnim === "function") triggerNodeAnim(carrier, "kick", 260);
-    if (typeof playSfx === "function") playSfx("pass");
-    return;
-  }
 
   pitch.ballMode = "PASS_FLIGHT";
   pitch.carrierUid = null;
@@ -4852,33 +4759,11 @@ function stepContinuousPhysics(st, pitch, dt) {
   const defSupport = attIsUser ? oppTeamSupport : userTeamSupport;
 
   // Watchdog anti-travamento: se a física rodar sem modal ativo e a bola ficar presa fora dos modos ativos (ou LOOSE_BALL expirada), devolve posse ao goleiro defensor
-  const isFreeLooseStalled = Boolean(
-    pitch.ballMode === "LOOSE_BALL" &&
-    pitch.looseState?.isBetaFreeBall &&
-    (pitch.looseState.age || 0) > 6.5 &&
-    Math.hypot(pitch.looseState.vx || 0, pitch.looseState.vy || 0) < 1.2
-  );
-  const isStuckLoose = pitch.ballMode === "LOOSE_BALL" && (
-    pitch.looseState?.isBetaFreeBall
-      ? isFreeLooseStalled
-      : (pitch.looseState?.age || 0) > 4.2
-  );
+  const isStuckLoose = pitch.ballMode === "LOOSE_BALL" && (pitch.looseState?.age || 0) > 4.2;
   if ((pitch.ballMode !== "CARRIED" && pitch.ballMode !== "PASS_FLIGHT" && pitch.ballMode !== "LOOSE_BALL") || isStuckLoose) {
     pitch._stuckBallTime = (pitch._stuckBallTime || 0) + dt;
     if (pitch._stuckBallTime > 0.85 || isStuckLoose) {
       pitch._stuckBallTime = 0;
-      if (isFreeLooseStalled) {
-        const allActive = [...attNodes, ...defNodes].filter((n) => n && !n.sentOff && n.staggerTimer <= 0);
-        const closest = allActive.sort((a, b) => Math.hypot(a.x - pitch.ballX, a.y - pitch.ballY) - Math.hypot(b.x - pitch.ballX, b.y - pitch.ballY))[0];
-        if (closest) {
-          pitch.looseState.age = 0;
-          pitch.looseAttChaserUid = closest.uid;
-          closest.targetX = pitch.ballX;
-          closest.targetY = pitch.ballY;
-          closest.targetSprint = 1.65;
-        }
-        return;
-      }
       const recoveryGk = defNodes.find((n) => n.role === "GK") || defNodes[0];
       if (recoveryGk) {
         pitch.ballSide = recoveryGk.side;
@@ -4923,9 +4808,7 @@ function stepContinuousPhysics(st, pitch, dt) {
       const phase = (pitch.simTime * strideFreq) % 1;
       // Toque seco no pé (phase ~0) empurrando a bola levemente à frente e retomando o contato na passada
       const tapArc = Math.sin(Math.pow(phase, 0.58) * Math.PI);
-      const tapForward = typeof isStoryBetaMode === "function" && isStoryBetaMode()
-        ? Math.min(2.15, 0.85 + cSpd * 0.085)
-        : Math.min(1.45, 0.55 + cSpd * 0.065);
+      const tapForward = Math.min(1.45, 0.55 + cSpd * 0.065);
       reach = 0.72 + tapArc * tapForward;
       latWeave = Math.sin(pitch.simTime * 5.8) * 0.16;
     }
@@ -4933,8 +4816,8 @@ function stepContinuousPhysics(st, pitch, dt) {
     const footY = carrier.y + 0.35 + dirY * (reach * 0.82) + latWeave;
     // Domínio suave sem teleporte: puxa a bola naturalmente do ponto de contato até o pé de condução
     if (!pitch.ballFlight) {
-      const betaSoft = typeof isStoryBetaMode === "function" && isStoryBetaMode();
-      const settleRate = carrier.carryTime < 0.25 ? (betaSoft ? 8 : 14) : (betaSoft ? 18 : 28);
+      const betaSoft = true;
+      const settleRate = carrier.carryTime < 0.25 ? (betaSoft ? 10 : 14) : 28;
       const alpha = Math.min(1, dt * settleRate);
       pitch.ballX += (footX - pitch.ballX) * alpha;
       pitch.ballY += (footY - pitch.ballY) * alpha;
@@ -6222,16 +6105,18 @@ function stepContinuousPhysics(st, pitch, dt) {
           pitch.ballVz = 0;
           interceptor.carryTime = 0;
           interceptor.decisionTimer = 0.25;
-          const intFootX = interceptor.x + (interceptor.side === "user" ? 1.9 : -1.9);
-          const intFootY = interceptor.y + 1.0;
-          if (state.simSpeed === 1) {
-            startBallFlight(pitch, pitch.ballX, pitch.ballY, intFootX, intFootY, 145, 0, "CONTROL", null);
+          // Interceptador dá o bote/carrinho até onde a bola realmente está (sem teletransportá-la!)
+          const intContactX = Number.isFinite(pitch.ballX) ? pitch.ballX : interceptor.x;
+          const intContactY = Number.isFinite(pitch.ballY) ? pitch.ballY : interceptor.y;
+          if (typeof startNodeInterceptTween === "function") {
+            startNodeInterceptTween(pitch, interceptor, intContactX, intContactY, 170, state.simSpeed !== 1);
           } else {
-            pitch.ballX = intFootX;
-            pitch.ballY = intFootY;
+            interceptor.x = intContactX;
+            interceptor.y = intContactY;
           }
+          if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "dust", intContactX, intContactY);
 
-          triggerStealShockwave(pitch, interceptor.x, interceptor.y, interceptor.uid, ps.passerNode?.uid || null, "INTERCEPT");
+          triggerStealShockwave(pitch, intContactX, intContactY, interceptor.uid, ps.passerNode?.uid || null, "INTERCEPT");
           if (typeof triggerNodeAnim === "function") triggerNodeAnim(interceptor, "tackle", 400);
           if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "tackle", interceptor.x, interceptor.y);
           if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
@@ -6402,16 +6287,14 @@ function stepContinuousPhysics(st, pitch, dt) {
   // FASE C: BOLA SOLTA ROLANDO/QUICANDO NO GRAMADO (ATÉ ALGUÉM CHEGAR FISICAMENTE E DOMINAR)
   if (pitch.ballMode === "LOOSE_BALL" && pitch.looseState) {
     const ls = pitch.looseState;
-    const isFree = Boolean(ls.isBetaFreeBall);
     ls.age += dt;
-    const dragRate = isFree ? ((pitch.ballZ || 0) > 0.04 ? 0.18 : 0.58) : 2.85;
-    const damp = Math.exp(-dragRate * dt);
+    const damp = Math.exp(-2.85 * dt);
     ls.vx *= damp;
     ls.vy *= damp;
     pitch.ballX += ls.vx * dt;
     pitch.ballY += ls.vy * dt;
 
-    const GRAVITY = isFree ? 8.2 : 6.2;
+    const GRAVITY = 6.2;
     pitch.ballVz = (pitch.ballVz || 0) - GRAVITY * dt;
     pitch.ballZ = (pitch.ballZ || 0) + pitch.ballVz * dt;
     if (pitch.ballZ <= 0) {
@@ -6420,23 +6303,7 @@ function stepContinuousPhysics(st, pitch, dt) {
       if (bounceVz > 0.65 && typeof spawnPitchVfx === "function") {
         spawnPitchVfx(pitch, "dust", pitch.ballX, pitch.ballY);
       }
-      pitch.ballVz = bounceVz > 0.45 ? bounceVz * (isFree ? 0.54 : 0.52) : 0;
-    }
-    // Atualiza o rastro dinâmico vivo da bola livre (incluindo curvas e quiques!)
-    const spdNowTrail = Math.hypot(ls.vx, ls.vy);
-    if (isFree && pitch.passTrail?.isFreeTrail) {
-      const tr = pitch.passTrail;
-      if (!Array.isArray(tr.points)) tr.points = [];
-      const lastPt = tr.points[tr.points.length - 1];
-      if (!lastPt || Math.hypot(pitch.ballX - lastPt.x, pitch.ballY - lastPt.y) >= 0.75) {
-        tr.points.push({ x: pitch.ballX, y: pitch.ballY, z: pitch.ballZ || 0 });
-        if (tr.points.length > 26) tr.points.shift();
-      }
-      tr.curX = pitch.ballX;
-      tr.curY = pitch.ballY;
-      if (spdNowTrail > 3.5) {
-        tr.fadeUntil = performance.now() + 380;
-      }
+      pitch.ballVz = bounceVz > 0.45 ? bounceVz * 0.52 : 0;
     }
     // Desaceleração natural do spin na grama e leve curva magnus em bolas com efeito
     pitch.ballSpinVel = (pitch.ballSpinVel || 0) * Math.exp(-1.9 * dt);
@@ -6447,120 +6314,19 @@ function stepContinuousPhysics(st, pitch, dt) {
       ls.vy += (ls.vx / spdNow) * swerve;
     }
 
-    const wallDamp = isFree ? 0.35 : 0.45;
-    if (pitch.ballX < 4.8 && ls.vx < 0) {
-      pitch.ballX = 4.8;
-      ls.vx = Math.abs(ls.vx) * wallDamp;
-    } else if (pitch.ballX > 95.2 && ls.vx > 0) {
-      pitch.ballX = 95.2;
-      ls.vx = -Math.abs(ls.vx) * wallDamp;
+    if (pitch.ballX < 7.0) {
+      pitch.ballX = 7.0;
+      ls.vx = Math.abs(ls.vx) * 0.45;
+    } else if (pitch.ballX > 93.0) {
+      pitch.ballX = 93.0;
+      ls.vx = -Math.abs(ls.vx) * 0.45;
     }
-    if (pitch.ballY < 6.2 && ls.vy < 0) {
-      pitch.ballY = 6.2;
-      ls.vy = Math.abs(ls.vy) * wallDamp;
-    } else if (pitch.ballY > 93.8 && ls.vy > 0) {
-      pitch.ballY = 93.8;
-      ls.vy = -Math.abs(ls.vy) * wallDamp;
-    }
-
-    // Disputa / Recepção aérea realista: só no ápice/descida e dentro da altura de pulo (bolas altas passam por cima!)
-    const curZ = pitch.ballZ || 0;
-    const curVz = pitch.ballVz || 0;
-    if (isFree && curZ > 0.34 && curZ <= 0.96 && curVz <= 0.65 && ls.age > 0.16) {
-      let bestAttAir = null;
-      let bestAttDist = 99;
-      let bestDefAir = null;
-      let bestDefDist = 99;
-      attNodes.forEach((n) => {
-        if (n.staggerTimer > 0 || n.sentOff || n.uid === ls.passerUid || (n.stamina ?? 80) < 22) return;
-        const maxZ = n.role === "GK" ? 0.96 : 0.72;
-        if (curZ > maxZ) return;
-        const d = visualPitchDist(n.x, n.y, pitch.ballX, pitch.ballY);
-        const reach = n.role === "GK" ? 3.15 : 2.65;
-        if (d <= reach && d < bestAttDist) { bestAttDist = d; bestAttAir = n; }
-      });
-      defNodes.forEach((n) => {
-        if (n.staggerTimer > 0 || n.sentOff || (n.stamina ?? 80) < 22) return;
-        const maxZ = n.role === "GK" ? 0.96 : 0.72;
-        if (curZ > maxZ) return;
-        const d = visualPitchDist(n.x, n.y, pitch.ballX, pitch.ballY);
-        const reach = n.role === "GK" ? 3.15 : 2.65;
-        if (d <= reach && d < bestDefDist) { bestDefDist = d; bestDefAir = n; }
-      });
-
-      const smoothAirDropZ = Math.min(0.45, curZ * 0.72);
-      if (bestAttAir && bestDefAir) {
-        const jPeak = Math.min(0.88, curZ + 0.14);
-        if (typeof triggerNodeJump === "function") {
-          triggerNodeJump(bestAttAir, jPeak, 0.46);
-          triggerNodeJump(bestDefAir, jPeak * 0.94, 0.44);
-        }
-        const attAirScore = (bestAttAir.attrs?.fis || 80) * 0.55 + (bestAttAir.effOvr || 80) * 0.45 + ((bestAttAir.stamina || 80) - 70) * 0.12;
-        const defAirScore = (bestDefAir.attrs?.fis || 80) * 0.55 + (bestDefAir.effOvr || 80) * 0.45 + ((bestDefAir.stamina || 80) - 70) * 0.12;
-        if (Math.random() < logisticWinProb(attAirScore, defAirScore, 1.5, 0.25, 0.85)) {
-          showNodeBadge(pitch, bestAttAir.uid, "Ganhou no Alto!", "badge-pass", 1100, "BALL");
-          completeAttackingPassCatch(ls, bestAttAir);
-          pitch.ballZ = smoothAirDropZ;
-          pitch.ballVz = 0;
-        } else {
-          spendStamina(bestDefAir, 0.9);
-          pitch.ballSide = bestDefAir.side;
-          pitch.ballMode = "CARRIED";
-          pitch.carrierUid = bestDefAir.uid;
-          pitch.challengerUid = null;
-          pitch.passState = null;
-          pitch.looseState = null;
-          pitch.lastAction = "STEAL";
-          pitch.teamConsecutivePasses = 0;
-          pitch.ballZ = smoothAirDropZ;
-          pitch.ballVz = 0;
-          bestDefAir.carryTime = 0;
-          bestDefAir.decisionTimer = 0.25;
-          showNodeBadge(pitch, bestDefAir.uid, "Interceptou no Ar!", "badge-steal", 1200, "DF");
-          if (bestDefAir.side === "user") {
-            pitch.stats.userSteals++;
-            recordUserPlayerStat(pitch, bestDefAir, "steals", 1);
-          }
-          pitch.ticker = `${st.minute}' ${bestDefAir.player.name} saltou mais alto e cortou o lançamento!`;
-          syncLivePitchDOM(st);
-          if (typeof playSfx === "function") playSfx("slide_tackle");
-        }
-        return;
-      } else if (bestAttAir || bestDefAir) {
-        const winner = bestAttAir || bestDefAir;
-        const isAtt = Boolean(bestAttAir);
-        if (typeof triggerNodeJump === "function") {
-          triggerNodeJump(winner, Math.min(0.82, curZ + 0.12), 0.42);
-        }
-        if (isAtt) {
-          showNodeBadge(pitch, winner.uid, "Dominou no Alto!", "badge-pass", 1000, "BALL");
-          completeAttackingPassCatch(ls, winner);
-          pitch.ballZ = smoothAirDropZ;
-          pitch.ballVz = 0;
-        } else {
-          spendStamina(winner, 0.8);
-          pitch.ballSide = winner.side;
-          pitch.ballMode = "CARRIED";
-          pitch.carrierUid = winner.uid;
-          pitch.challengerUid = null;
-          pitch.passState = null;
-          pitch.looseState = null;
-          pitch.lastAction = "STEAL";
-          pitch.teamConsecutivePasses = 0;
-          pitch.ballZ = smoothAirDropZ;
-          pitch.ballVz = 0;
-          winner.carryTime = 0;
-          winner.decisionTimer = 0.25;
-          showNodeBadge(pitch, winner.uid, "Cortou no Ar!", "badge-steal", 1100, "DF");
-          if (winner.side === "user") {
-            pitch.stats.userSteals++;
-            recordUserPlayerStat(pitch, winner, "steals", 1);
-          }
-          syncLivePitchDOM(st);
-        }
-        return;
-      }
-      return;
+    if (pitch.ballY < 9.0) {
+      pitch.ballY = 9.0;
+      ls.vy = Math.abs(ls.vy) * 0.45;
+    } else if (pitch.ballY > 91.0) {
+      pitch.ballY = 91.0;
+      ls.vy = -Math.abs(ls.vy) * 0.45;
     }
 
     let bestCollector = null;
@@ -6568,12 +6334,10 @@ function stepContinuousPhysics(st, pitch, dt) {
     [...attNodes, ...defNodes].forEach((n) => {
       if (n.staggerTimer > 0 || n.sentOff) return;
       if (n.uid === ls.passerUid && ls.age < 0.35) return;
-      const maxCatchZ = n.role === "GK" ? (isFree ? 0.65 : 0.85) : (isFree ? 0.34 : 0.48);
-      if (curZ > maxCatchZ) return;
+      const maxCatchZ = n.role === "GK" ? 0.85 : 0.48;
+      if ((pitch.ballZ || 0) > maxCatchZ) return;
       const d = visualPitchDist(n.x, n.y, pitch.ballX, pitch.ballY);
-      const reach = isFree
-        ? (n.role === "GK" ? 2.75 : 2.15)
-        : (n.uid === ls.receiverUid || n.role === "GK" ? 2.75 : 2.35);
+      const reach = n.uid === ls.receiverUid || n.role === "GK" ? 2.75 : 2.35;
       if (d <= reach) {
         const priorityScore = n.uid === ls.receiverUid ? d - 0.35 : n.side === (attIsUser ? "user" : "opp") ? d - 0.1 : d;
         if (priorityScore < bestScore) {
@@ -6584,17 +6348,6 @@ function stepContinuousPhysics(st, pitch, dt) {
     });
 
     if (bestCollector) {
-      // Toque pesado realista em bola muito rápida para jogadores com TEC baixa (Teste Beta)
-      if (isFree && spdNow > 22 && bestCollector.role !== "GK" && (bestCollector.attrs?.tec || 75) < 80 && ls.age > 0.25 && Math.random() < 0.22) {
-        ls.vx *= 0.38;
-        ls.vy *= 0.38;
-        ls.passerUid = bestCollector.uid;
-        ls.age = 0;
-        pitch.ballZ = 0.08;
-        pitch.ballVz = 1.05;
-        showNodeBadge(pitch, bestCollector.uid, "Toque longo!", "badge-lost", 900);
-        return;
-      }
       const wonByAttack = bestCollector.side === (attIsUser ? "user" : "opp");
       if (wonByAttack) {
         completeAttackingPassCatch(ls, bestCollector);
