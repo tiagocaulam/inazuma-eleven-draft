@@ -8153,14 +8153,14 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     dialogue: (a) => [
       { idx: 0, text: `Perder aquele Gol de Ouro foi ridículo! ${a[1].name}, você perdeu a bola na frente e nem voltou para marcar!`, tone: "toxic" },
       { idx: 1, text: `E você deu espaço para o cara chutar limpo! Não joga tudo nas minhas costas não.`, tone: "toxic", quote: { speakerName: a[0].name, text: "você perdeu a bola na frente e nem voltou para marcar!" } },
-      { idx: 0, text: `Se jogar com essa moleza no torneio vamos rodar cedo, professor!` }
+      { idx: 0, text: `Se jogar com essa moleza ${typeof isStoryMode === "function" && isStoryMode() ? "na temporada vamos penar" : "no torneio vamos rodar cedo"}, professor!` }
     ],
     options: (a) => [
       {
         label: `Assumir a responsabilidade como técnico e proteger os dois`,
         approachTag: "+Respeito / +Química",
         effects: { respectDelta: 5, indivRespectDelta: 4, chemDelta: 2, affPts: 10, note: "Elenco valoriza técnico que segura a bronca" },
-        coachLine: `A derrota no 5x5 é minha conta. Esqueçam a culpa e transformem isso em foco para o torneio.`,
+        coachLine: `A derrota no 5x5 é minha conta. Esqueçam a culpa e transformem isso em foco para ${typeof isStoryMode === "function" && isStoryMode() ? "o campeonato" : "o torneio"}.`,
         reactions: [{ idx: 0, text: `Valeu, professor... foi mal pelo estouro, ${a[1].name}.` }]
       },
       {
@@ -8187,7 +8187,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     actorSpecs: [{ role: "MF" }, { role: "GK" }],
     dialogue: (a) => [
       { idx: 0, text: `Ainda está entalado aquele Gol de Ouro que tomamos na Margem do Rio...` },
-      { idx: 1, text: `Bom! Deixa arder mesmo. Prefiro levar esse susto agora do que no torneio oficial.` },
+      { idx: 1, text: `Bom! Deixa arder mesmo. Prefiro levar esse susto agora do que ${typeof isStoryMode === "function" && isStoryMode() ? "no jogo oficial" : "no torneio oficial"}.` },
       { idx: 0, text: `Verdade. Próximo adversário vai pagar a conta desse 5x5!`, tone: "hype" },
       { idx: 1, text: `Fechado. Hoje ninguém tira a bola da nossa área.` }
     ],
@@ -9502,6 +9502,7 @@ const CITY_PLOT_LOC_LABELS = {
 
 function ensureCityPlotForFeud(t, pA, pB, topic = "", preferredLocId = null) {
   if (typeof isBetaMode === "function" && !isBetaMode()) return null;
+  if (typeof isStoryMode === "function" && isStoryMode()) return null;
   if (!t || !pA || !pB) return null;
   if (typeof ensureBetaDynamicsState === "function") ensureBetaDynamicsState(t);
   if (!Array.isArray(t.activeCityPlots)) t.activeCityPlots = [];
@@ -10152,7 +10153,8 @@ function generateInitialRoundTeamChats(t = state.tournament) {
     }
   }
 
-  if (created.length === 0 && Array.isArray(t.activeCityPlots)) {
+  const isStoryGen = typeof isStoryMode === "function" && isStoryMode();
+  if (!isStoryGen && created.length === 0 && Array.isArray(t.activeCityPlots)) {
     const openPlot = t.activeCityPlots.find((pl) => pl && !pl.resolved);
     if (openPlot && Math.random() < 0.62 && typeof spawnProceduralBetaChat === "function") {
       const ch = spawnProceduralBetaChat(t, "PLOT_FEUD_ESCALATION", {
@@ -10205,20 +10207,22 @@ function generateInitialRoundTeamChats(t = state.tournament) {
     }
   }
 
-  // 2. Complemento espontâneo (respeita teto 2 e mantém rodadas silenciosas quando nada especial ocorreu)
-  const teamChem = typeof calcSquadStats === "function" ? (calcSquadStats()?.chem || 45) : 45;
-  const r = Math.random();
-  let extraSpontaneous = 0;
-  if (created.length > 0) {
-    extraSpontaneous = r < 0.25 ? 1 : 0;
-  } else if (teamChem < 42) {
-    extraSpontaneous = r < 0.25 ? 0 : r < 0.80 ? 1 : 2;
-  } else {
-    extraSpontaneous = r < 0.35 ? 0 : r < 0.85 ? 1 : 2;
-  }
-  for (let i = 0; i < extraSpontaneous; i++) {
-    const ch = spawnSpontaneousTeamChat(t);
-    if (ch) created.push(ch);
+  // 2. Complemento espontâneo (no Modo História, o calendário diário já gera conversas sob medida)
+  if (!isStoryGen) {
+    const teamChem = typeof calcSquadStats === "function" ? (calcSquadStats()?.chem || 45) : 45;
+    const r = Math.random();
+    let extraSpontaneous = 0;
+    if (created.length > 0) {
+      extraSpontaneous = r < 0.25 ? 1 : 0;
+    } else if (teamChem < 42) {
+      extraSpontaneous = r < 0.25 ? 0 : r < 0.80 ? 1 : 2;
+    } else {
+      extraSpontaneous = r < 0.35 ? 0 : r < 0.85 ? 1 : 2;
+    }
+    for (let i = 0; i < extraSpontaneous; i++) {
+      const ch = spawnSpontaneousTeamChat(t);
+      if (ch) created.push(ch);
+    }
   }
   return created;
 }
@@ -10400,8 +10404,8 @@ function finalizeAutonomousTeamChat(chatId, skipRender = false) {
 
   if (affPts > 0) autoChips.push(`<span class="b-tech">+${affPts} Sintonia</span>`);
   else if (affPts < 0) autoChips.push(`<span style="color:#fca5a5;">${affPts} Sintonia</span>`);
-  if (chemDelta > 0) autoChips.push(`<span class="b-chem">+${chemDelta}% Química</span>`);
-  else if (chemDelta < 0) autoChips.push(`<span style="color:#fca5a5;">${chemDelta}% Química</span>`);
+  if (chemDelta > 0) autoChips.push(`<span class="b-chem">+${chemDelta}% ${isStoryChat ? "Entros." : "Química"}</span>`);
+  else if (chemDelta < 0) autoChips.push(`<span style="color:#fca5a5;">${chemDelta}% ${isStoryChat ? "Entros." : "Química"}</span>`);
   if (!isStoryChat && pwrDelta > 0) autoChips.push(`<span class="b-pwr">+${pwrDelta} Poder</span>`);
   if (effectiveXpAmt > 0) autoChips.push(`<span class="b-lvl">+${effectiveXpAmt} XP</span>`);
   if (energyDelta > 0) autoChips.push(`<span class="b-chem">+${energyDelta}% Energia</span>`);
@@ -10717,6 +10721,7 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
         const p = state.squad[sid];
         if (p) p.fatigueLoad = Math.max(0, Math.min(100, (Number(p.fatigueLoad) || 0) + fDelta));
       });
+      statChips.push(fDelta < 0 ? `<span class="b-chem">${fDelta} Desgaste</span>` : `<span style="color:#fca5a5;">+${fDelta} Desgaste</span>`);
     }
     if (ce.attrBoost && ce.attrBoost.stat && Number(ce.attrBoost.amt)) {
       const statKey = String(ce.attrBoost.stat);
@@ -10927,16 +10932,24 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
       TATICA_RIVAL: "RIVAL_READ",
       RESENHA: "LIGHT_LOCKER"
     };
-    if (chat.category === "ELOGIO") {
+    if (chat.category === "ELOGIO" && !Number.isFinite(Number(ce?.energyDelta))) {
       const prevE = typeof getTeamEnergy === "function" ? Math.round(getTeamEnergy()) : 80;
       const nextE = applyChatEnergyDeltaSafe(6);
       statChips.push(`<span class="b-chem">+6% Energia</span>`);
       detailRows.push(`🔋 Energia do time: ${prevE}% ➔ ${nextE}%`);
     }
-    grantedBuff = makeChatBuffByType(catToBuff[chat.category] || "LIGHT_LOCKER", playerIds);
+    grantedBuff = makeChatBuffByType(ce?.buffType || catToBuff[chat.category] || "LIGHT_LOCKER", playerIds);
     if (grantedBuff) {
       pushNextMatchChatBuff(t, grantedBuff);
       detailRows.push(`✨ Buff ativo: <strong>${grantedBuff.label}</strong>`);
+    }
+  } else if (quality === "GOOD") {
+    if (ce?.buffType) {
+      grantedBuff = makeChatBuffByType(ce.buffType, playerIds);
+      if (grantedBuff) {
+        pushNextMatchChatBuff(t, grantedBuff);
+        detailRows.push(`✨ Buff ativo: <strong>${grantedBuff.label}</strong>`);
+      }
     }
   } else if (quality === "POOR") {
     if (chat.category === "CRIAR_TECNICA" && typeof getTeamEnergy === "function") {
@@ -10946,7 +10959,7 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
         detailRows.push(`<span style="color:#fca5a5;">😓 Desgaste forçado no treino extra.</span>`);
       }
     } else if (chat.category === "RAIVA") {
-      detailRows.push(`<span style="color:#fca5a5;">⚠️ Atrito reduziu -6 Sintonia e -2% Química.</span>`);
+      detailRows.push(`<span style="color:#fca5a5;">⚠️ Atrito reduziu -6 Sintonia e -2% ${isStoryChat ? "Entrosamento" : "Química"}.</span>`);
     }
   }
 
@@ -10961,8 +10974,8 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
   if (affPts > 0) baseStatChips.push(`<span class="b-tech">+${affPts} Sintonia</span>`);
   else if (affPts < 0) baseStatChips.push(`<span style="color:#fca5a5;">${affPts} Sintonia</span>`);
   if (effectiveXpAmt > 0) baseStatChips.push(`<span class="b-lvl">+${effectiveXpAmt} XP</span>`);
-  if (chemDelta > 0) baseStatChips.push(`<span class="b-chem">+${chemDelta}% Química</span>`);
-  else if (chemDelta < 0) baseStatChips.push(`<span style="color:#fca5a5;">${chemDelta}% Química</span>`);
+  if (chemDelta > 0) baseStatChips.push(`<span class="b-chem">+${chemDelta}% ${isStoryChat ? "Entros." : "Química"}</span>`);
+  else if (chemDelta < 0) baseStatChips.push(`<span style="color:#fca5a5;">${chemDelta}% ${isStoryChat ? "Entros." : "Química"}</span>`);
   if (!isStoryChat && pwrDelta > 0) baseStatChips.push(`<span class="b-pwr">+${pwrDelta} Poder</span>`);
   if (energyDelta > 0) baseStatChips.push(`<span class="b-chem">+${energyDelta}% Energia</span>`);
   else if (energyDelta < 0) baseStatChips.push(`<span style="color:#fca5a5;">${energyDelta}% Energia</span>`);
@@ -11872,9 +11885,10 @@ function buildActiveScalableBuffsHTML(t) {
   `;
 }
 
-function buildOpponentScoutCardHTML(nextStage, stageIdx) {
+function buildOpponentScoutCardHTML(nextStage, stageIdx, opts = {}) {
   const oppTeam = nextStage?.oppTeam;
   if (!oppTeam) return "";
+  const isCompact = Boolean(opts?.compact);
   const isStory = typeof isStoryMode === "function" && isStoryMode();
   const oppStats = calcOpponentStats(oppTeam, stageIdx);
   const highlights = oppStats.highlights || [];
@@ -11887,10 +11901,9 @@ function buildOpponentScoutCardHTML(nextStage, stageIdx) {
   }
   const rivInfo = isStory && typeof getStoryRivalryInfo === "function" ? getStoryRivalryInfo(oppTeam.id) : null;
   const rivBadgeHTML = rivInfo && (rivInfo.heat > 0 || rivInfo.meetings > 0)
-    ? `<span class="story-rivalry-badge ${rivInfo.heat >= 45 ? "is-hot" : ""}">⚔️ Rixa Ativa · ${rivInfo.tierLabel} (${rivInfo.heat}/100)</span>`
+    ? `<span class="story-rivalry-badge ${rivInfo.heat >= 45 ? "is-hot" : ""}">⚔️ Rixa · ${rivInfo.tierLabel} (${rivInfo.heat}/100)</span>`
     : "";
-  return `
-    <div class="opp-scout-card">
+  const headerHTML = isCompact ? "" : `
       <div class="opp-scout-head">
         <div class="opp-scout-team-info">
           ${oppTeam.emblem ? `<img src="${oppTeam.emblem}" alt="" class="opp-scout-emblem" />` : ""}
@@ -11905,16 +11918,19 @@ function buildOpponentScoutCardHTML(nextStage, stageIdx) {
           <span class="opp-stat-pill">MEI <strong>${oppStats.mid}</strong></span>
           <span class="opp-stat-pill">DEF <strong>${oppStats.def}</strong></span>
           <span class="opp-stat-pill">OVR <strong>${oppStats.ovr}</strong></span>
-          <span class="opp-stat-pill">Quím <strong>${oppStats.chem}%</strong></span>
+          <span class="opp-stat-pill">${isStory ? "Entros." : "Quím"} <strong>${oppStats.chem}%</strong></span>
           ${isStory ? "" : `<span class="opp-stat-pill is-pwr">Poder <strong>${oppStats.power.toLocaleString("pt-BR")}</strong></span>`}
         </div>
-      </div>
+      </div>`;
+  return `
+    <div class="opp-scout-card${isCompact ? " is-compact" : ""}">
+      ${headerHTML}
       <div class="opp-scout-subhead-row">
-        <span class="opp-scout-subhead">4 Destaques do Rival</span>
+        <span class="opp-scout-subhead">Destaques do Rival</span>
         <span class="opp-scout-mark-hint">
           ${markedHighlight
-            ? `Marcação Especial ativa em <strong>${markedHighlight.player.name}</strong> (-4% ofensivo + cobertura próxima)`
-            : "Clique em 1 jogador de linha rival para ativar Marcação Especial (-4% ofensivo + cobertura próxima)"}
+            ? `Marcando: <strong>${markedHighlight.player.name}</strong> (-4% of.)`
+            : "Marcação Especial (-4% of.): clique em 1 jogador de linha"}
         </span>
       </div>
       <div class="opp-scout-highlights-grid">
@@ -11923,10 +11939,9 @@ function buildOpponentScoutCardHTML(nextStage, stageIdx) {
             const p = h.player;
             const canMark = h.role !== "GK";
             const isMarked = Boolean(canMark && markedId && p.id === markedId);
-            const attrAvg = h.attrAvg || Math.round(((h.attrs?.for || 80) + (h.attrs?.tec || 80) + (h.attrs?.def || 80) + (h.attrs?.vel || 80) + (h.attrs?.fis || 80)) / 5);
             const strengthLabel = isStory
-              ? `<span class="b-lvl">Média ${attrAvg}</span>`
-              : `<span class="b-pwr">Poder ${h.indivPower}</span>`;
+              ? ""
+              : ` • <span class="b-pwr">Poder ${h.indivPower}</span>`;
             const innerHTML = `
                 <img class="opp-scout-avatar" src="${getPlayerFormSprite(p, h.role)}" alt="${p.name}" />
                 <div class="opp-scout-pinfo">
@@ -11936,16 +11951,16 @@ function buildOpponentScoutCardHTML(nextStage, stageIdx) {
                     <span class="opp-scout-pname">${p.name}</span>
                   </div>
                   <div class="opp-scout-pmeta">
-                    <span>OVR ${h.effOvr}</span> • ${strengthLabel}
+                    <span>OVR ${h.effOvr}</span>${strengthLabel}
                   </div>
                   <div class="opp-scout-pmove">${h.primaryMove}</div>
                   ${
                     h.keshin
-                      ? `<div class="opp-scout-keshin-pill">Keshin: ${h.keshin.name}</div>`
+                      ? `<div class="opp-scout-keshin-pill">Incorporação: ${h.keshin.name}</div>`
                       : ""
                   }
                   <div class="opp-scout-mark-tag ${isMarked ? "is-active" : ""} ${!canMark ? "is-gk-locked" : ""}">
-                    ${!canMark ? "Goleiro (não marcável)" : isMarked ? "MARCAÇÃO ESPECIAL ATIVA" : "Marcar este jogador"}
+                    ${!canMark ? "Goleiro" : isMarked ? "MARCANDO" : "Marcar"}
                   </div>
                 </div>
             `;
@@ -12189,9 +12204,16 @@ function buildInaZapShellHTML(threads = [], activeChatId = null, t = state.tourn
           ${(activeChat.choices || [])
             .map(
               (ch, idx) => {
-                const rawTag = ch.approachTag || "Orientar";
+                const rawTag = ch.approachTag || ch.hint || "Orientar";
                 const dispTag = (typeof isStoryMode === "function" && isStoryMode())
-                  ? rawTag.replace(/\+?\s*\d*\s*Poder/gi, "+XP")
+                  ? rawTag
+                      .replace(/\+?\s*\d*\s*Poder\s+Combinado/gi, "+XP Coletivo")
+                      .replace(/\+?\s*\d*\s*Poder/gi, "+XP")
+                      .replace(/(\+XP\s*){2,}/gi, "+XP Forte ")
+                      .replace(/\bQu[íi]mica\b/gi, "Entros.")
+                      .replace(/\bQu[íi]m\b/gi, "Entros.")
+                      .replace(/\s{2,}/g, " ")
+                      .trim()
                   : rawTag;
                 return `
                 <button type="button" class="wpp-reply-option" data-chat-choice="${idx}" data-preview-line="${escapeHtmlAttr(String(ch.coachLine || ch.label || "").replace(/[【】]/g, ""))}">
@@ -12318,11 +12340,11 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
     ? `<img class="pmd-emblem" src="${oppTeam.emblem}" alt="${escapeHtml(oppTeam.name)}" />`
     : `<span class="pmd-emblem-fallback">🛡️</span>`;
   const userStatLine = isStory
-    ? `OVR ${stats?.ovr || 0} • ATQ ${stats?.atk || 0} · MEI ${stats?.mid || 0} · DEF ${stats?.def || 0} • Quím ${stats?.chem || 0}%`
+    ? `OVR ${stats?.ovr || 0} • ATQ ${stats?.atk || 0} · MEI ${stats?.mid || 0} · DEF ${stats?.def || 0} • Entros. ${stats?.chem || 0}%`
     : `Poder ${(stats?.power || 0).toLocaleString("pt-BR")} • OVR ${stats?.ovr || 0} • Quím ${stats?.chem || 0}%`;
   const oppStatLine = oppStats
     ? isStory
-      ? `OVR ${oppStats.ovr || 0} • ATQ ${oppStats.atk || 0} · MEI ${oppStats.mid || 0} · DEF ${oppStats.def || 0} • Quím ${oppStats.chem || 0}%`
+      ? `OVR ${oppStats.ovr || 0} • ATQ ${oppStats.atk || 0} · MEI ${oppStats.mid || 0} · DEF ${oppStats.def || 0} • Entros. ${oppStats.chem || 0}%`
       : `Poder ${(oppStats.power || 0).toLocaleString("pt-BR")} • OVR ${oppStats.ovr || 0} • Quím ${oppStats.chem || 0}%`
     : "";
   const chatBtnHTML = opts.showBetaChatFab
@@ -12360,7 +12382,7 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
       </div>
     </div>
     <div class="prep-matchday-marking-wrap">
-      ${buildOpponentScoutCardHTML(nextStage, t.prep?.nextStageIdx || 0)}
+      ${buildOpponentScoutCardHTML(nextStage, t.prep?.nextStageIdx || 0, { compact: true })}
     </div>
   `;
 }
@@ -12474,10 +12496,12 @@ function buildBetweenMatchPrepHTML(t, stats) {
 
     const proceedCTA = isStory
       ? (!isMatchDay
-        ? `
+        ? (activeTab !== "city"
+          ? `
       <button type="button" class="ie-cmd-btn ie-cmd-slate ie-cmd-secondary game-tabs-cta-btn is-secondary-cta" id="btn-prep-skip-matchday">
-        <span>⏭ Simular até o Dia de Jogo</span>
+        <span>⏭ Simular até o Jogo</span>
       </button>`
+          : "")
         : activeTab !== "city"
         ? `
       <button type="button" class="ie-cmd-btn ie-cmd-green game-tabs-cta-btn" id="btn-prep-goto-matchday">
@@ -12600,7 +12624,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
         <div class="game-tab-panel is-team-panel" id="prep-inline-team-panel">
           <div class="game-tab-panel-head">
             <span class="btn-inline-flex">${formIco} Escalação &amp; Formação (<strong id="prep-inline-form-val">${state.formation}</strong>)</span>
-            <small>${isStory ? `Média Status ${stats.avgAttr || stats.ovr} • Química ${stats.chem}%` : `Poder ${stats.power.toLocaleString("pt-BR")} • Química ${stats.chem}%`}</small>
+            <small>${isStory ? `OVR Médio ${stats.ovr} • Entrosamento ${stats.chem}%` : `Poder ${stats.power.toLocaleString("pt-BR")} • Química ${stats.chem}%`}</small>
           </div>
           ${buildFormationSelectorStripHTML()}
           <div id="prep-inline-pitch-wrap">${buildPitchHTML(true)}</div>
@@ -12820,7 +12844,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
     }).join("");
     const recKeshin = rec.previewKeshin || recPlayer.keshin || null;
     const recKeshinHTML = recKeshin
-      ? `<div class="prep-recruit-keshin-pill">${recKeshin.icon ? `<img src="${recKeshin.icon}" alt="" />` : (typeof buildInazumaBoltSVG === "function" ? buildInazumaBoltSVG("inline-svg-icon") : "")} <span>Keshin: <strong>${escapeHtml(recKeshin.name)}</strong>${recKeshin.move ? ` (${escapeHtml(recKeshin.move)})` : ""}</span></div>`
+      ? `<div class="prep-recruit-keshin-pill">${recKeshin.icon ? `<img src="${recKeshin.icon}" alt="" />` : (typeof buildInazumaBoltSVG === "function" ? buildInazumaBoltSVG("inline-svg-icon") : "")} <span>Incorporação: <strong>${escapeHtml(recKeshin.name)}</strong>${recKeshin.move ? ` (${escapeHtml(recKeshin.move)})` : ""}</span></div>`
       : `<div class="prep-recruit-keshin-pill" style="opacity:0.78; border-color:rgba(148,163,184,0.35); background:rgba(15,23,42,0.55); color:#cbd5e1;"><span>Incorporação: Nenhuma (pode despertar depois)</span></div>`;
     const isStoryFreeAgent = typeof isStoryMode === "function" && isStoryMode() && state.storyRun;
     const curBench = isStoryFreeAgent && Array.isArray(state.storyRun.bench) ? state.storyRun.bench : [];
@@ -12936,10 +12960,10 @@ function buildBetweenMatchPrepHTML(t, stats) {
             <div style="font-size:0.78rem; color:#cbd5e1; max-width:620px; margin:4px auto 0;">
               ${
                 isCityScoutOffer
-                  ? `${prep.appliedMsg || "3 titulares ganharam Status e XP na cidade!"} Além disso, este agente livre aceitou assinar para o banco (${curBench.length}/5) ou assumir vaga titular:`
+                  ? `${prep.appliedMsg || "3 titulares evoluíram na cidade!"} Escolha uma vaga no banco (${curBench.length}/5) ou entre os titulares.`
                   : isStoryFreeAgent
-                  ? `Após a vitória no 5x5, este agente livre sem clube se apresentou para assinar contrato com sua equipe. Contrate para o banco (${curBench.length}/5) ou assuma como titular!`
-                  : `Após a vitória no 5x5, este craque do ${rec.teamName} reconheceu a força da sua equipe e quer uma vaga como titular. Selecione quem você deseja substituir no seu time principal:`
+                  ? `Contrate para o banco (${curBench.length}/5) ou escale direto como titular.`
+                  : `Selecione o titular que sairá para dar lugar a ${escapeHtml(recPlayer.name)}:`
               }
             </div>
           </div>
@@ -13246,10 +13270,10 @@ function buildBetweenMatchPrepHTML(t, stats) {
               <div style="font-size:0.92rem; font-weight:800; color:#fff; margin-top:2px;">${prep.appliedMsg || "Bônus aplicado."}</div>
               <div class="prep-summary-pills-row">
                 <span class="prep-summary-stat-pill">Nível Médio <span class="b-lvl">${stats.avgLevel || 1}</span></span>
-                <span class="prep-summary-stat-pill">${typeof isStoryMode === "function" && isStoryMode() ? `Status <span class="b-pwr">${stats.avgAttr || stats.ovr}</span>` : `Poder <span class="b-pwr">${stats.power.toLocaleString("pt-BR")}</span>`}</span>
+                ${typeof isStoryMode === "function" && isStoryMode() ? "" : `<span class="prep-summary-stat-pill">Poder <span class="b-pwr">${stats.power.toLocaleString("pt-BR")}</span></span>`}
                 <span class="prep-summary-stat-pill">OVR ${stats.ovr}</span>
-                <span class="prep-summary-stat-pill">Química <span class="b-chem">${stats.chem}%</span></span>
-                <span class="prep-summary-stat-pill">Energia <span class="b-chem">${Math.round(getTeamEnergy())}%</span></span>
+                <span class="prep-summary-stat-pill">${typeof isStoryMode === "function" && isStoryMode() ? "Entrosamento" : "Química"} <span class="b-chem">${stats.chem}%</span></span>
+                ${typeof isStoryMode === "function" && isStoryMode() ? "" : `<span class="prep-summary-stat-pill">Energia <span class="b-chem">${Math.round(getTeamEnergy())}%</span></span>`}
               </div>
             </div>
             <div class="prep-reward-actions">

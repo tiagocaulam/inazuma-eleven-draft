@@ -1075,11 +1075,12 @@ function calcNodeDuelScore(node, teamSupportBonus, opponentElem = null, actionKi
           }
         }
       }
-      const gkReflexLvl = state.tournament?.prepBonuses?.gkReflexLvl || 0;
+      const isStoryNow = typeof isStoryMode === "function" && isStoryMode();
+      const gkReflexLvl = !isStoryNow ? (state.tournament?.prepBonuses?.gkReflexLvl || 0) : 0;
       if (gkReflexLvl > 0 && roleOrAction === "GK") {
         tacticalAndEnergyAdj += [0, 0.8, 1.6, 2.4][gkReflexLvl] || 0;
       }
-      const pressStealLvl = state.tournament?.prepBonuses?.pressStealLvl || 0;
+      const pressStealLvl = !isStoryNow ? (state.tournament?.prepBonuses?.pressStealLvl || 0) : 0;
       if (pressStealLvl > 0 && roleOrAction === "DF") {
         tacticalAndEnergyAdj += [0, 0.7, 1.4, 2.1][pressStealLvl] || 0;
       }
@@ -1200,7 +1201,13 @@ function spendStamina(node, cost) {
 
   const snackMul = !isIn5v5 && node.side === "user" ? (state.tournament?.nextMatchEnergyMul || 1) : 1;
   const prepStamMul = !isStorySpend && node.side === "user" ? (state.tournament?.prepBonuses?.staminaMul || 1) : 1;
-  const mul = prepStamMul * snackMul * fisMul * tacIntMul * lateMul * extraMul;
+  const gkGloveMul =
+    node?.role === "GK" &&
+    typeof hasPlayerEquippedItem === "function" &&
+    hasPlayerEquippedItem(node.player, "raimon_keeper_gloves")
+      ? 0.85
+      : 1;
+  const mul = prepStamMul * snackMul * fisMul * tacIntMul * lateMul * extraMul * gkGloveMul;
   node.stamina = Math.max(5, node.stamina - cost * mul);
 }
 

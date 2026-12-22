@@ -1783,12 +1783,18 @@
 
     let kind = forcedKind;
     if (!kind) {
+      const isStoryProc = typeof isStoryMode === "function" && isStoryMode();
+      const nextStgObj = t?.stages?.[t?.prep?.nextStageIdx ?? t?.stageIndex ?? 0];
+      const isStoryKnockout = Boolean(nextStgObj?.isStoryCup || nextStgObj?.isStoryPlayoff || nextStgObj?.isStoryCwc);
       const candidates = kindsPool.filter((k) => {
-        if (k === "QUEST_AWAKEN_KESHIN" && !eligibleKeshin) return false;
+        if (k === "QUEST_AWAKEN_KESHIN" && (!eligibleKeshin || isStoryProc)) return false;
+        if (k === "QUEST_LEARN_MOVE" && isStoryProc) return false;
+        if (k === "PROC_ITEM_WISHLIST" && isStoryProc) return false;
+        if (k === "PROC_ITEM_ENVY" && (!hasGearEnvyPair || isStoryProc)) return false;
+        if (k === "PROC_TOURNAMENT_FEVER" && isStoryProc && !isStoryKnockout) return false;
         if (k === "PROC_EX_CLUB_REUNION" && !exClubActor && !sharedSchoolPair) return false;
         if (k === "PROC_ELEMENTAL_MATCHUP" && !hasElemEdge) return false;
-        if (k === "PROC_ITEM_ENVY" && !hasGearEnvyPair) return false;
-        if (k === "PROC_GEAR_COMBO_HYPE" && !hasGearComboOrPair) return false;
+        if (k === "PROC_GEAR_COMBO_HYPE" && (!hasGearComboOrPair || isStoryProc)) return false;
         return true;
       });
       const recentProc = t && Array.isArray(t._usedProcKinds) ? t._usedProcKinds.slice(-6) : [];
@@ -3376,7 +3382,7 @@
                 customEffects: { energyDelta: 6, affPts: 20, chemDelta: 3, respectDelta: 2, buffType: "LIGHT_LOCKER" },
                 reactions: [
                   makeProcMsg(c, 0, reactByVoice(c[0], {
-                    REBEL_TROLL: `Aeeeee!! Melhor técnico do torneio disparado kkk`,
+                    REBEL_TROLL: `Aeeeee!! Melhor técnico do campeonato disparado kkk`,
                     CHILL_JOKER: `Partiu Rairaiken comemorar esse ${placar}!!`
                   }, `Aeee!! Moral no teto pro duelo contra ${opp}!`), "hype"),
                   makeProcMsg(c, 1, `Boa, professor! Amanhã a gente retribui correndo tudo em campo.`, "hype")
@@ -5055,7 +5061,7 @@
       {
         id: "bn_photo",
         title: "Foto Oficial do Elenco",
-        m0: `O fotógrafo do torneio pediu uma pose nova pro ${teamName} antes do jogo contra ${opp}! Quem vai puxar a careta no fundo? kkk`,
+        m0: `O fotógrafo do campeonato pediu uma pose nova pro ${teamName} antes do jogo contra ${opp}! Quem vai puxar a careta no fundo? kkk`,
         m1: `Haha eu juro que tentei ficar sério na última, mas sempre tem alguém piscando na hora!`,
         c0: `Haha podem caprichar na foto de equipe unida — só quero esse mesmo sorriso depois dos três apitos contra ${opp}!`,
         goodLine: `Essa foto vai entrar pra história da campanha!`,

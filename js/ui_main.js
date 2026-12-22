@@ -652,7 +652,7 @@ function renderTournamentScreen() {
           const stNow = calcSquadStats();
           inlineMetaEl.textContent =
             typeof isStoryMode === "function" && isStoryMode()
-              ? `OVR Médio ${stNow.ovr} • Química ${stNow.chem}%`
+              ? `OVR Médio ${stNow.ovr} • Entrosamento ${stNow.chem}%`
               : `Poder ${stNow.power.toLocaleString("pt-BR")} • Química ${stNow.chem}%`;
         }
       }

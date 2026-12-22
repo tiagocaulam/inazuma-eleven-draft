@@ -181,7 +181,7 @@ function applyStorySquadAttrGain(amount = 1) {
   });
 }
 
-function wrapStoryClipboardHTML(innerHTML, clipTitle = "PRANCHETA TÁTICA • MODO HISTÓRIA (WIP)") {
+function wrapStoryClipboardHTML(innerHTML, clipTitle = "PRANCHETA TÁTICA • MODO HISTÓRIA") {
   if (typeof isStoryMode !== "function" || !isStoryMode()) return innerHTML;
   return `
     <div class="story-clipboard-frame">
@@ -189,7 +189,6 @@ function wrapStoryClipboardHTML(innerHTML, clipTitle = "PRANCHETA TÁTICA • MO
         <div class="story-clip-clamp" aria-hidden="true"><span></span></div>
         <div class="story-clipboard-title-row">
           <span class="story-clip-label">${escapeHtml(clipTitle)}</span>
-          <span class="story-wip-pill">BETA WIP</span>
         </div>
       </div>
       <div class="story-clipboard-body">
@@ -433,7 +432,6 @@ function renderStoryIntroScreen() {
         <div class="story-vn-topbar">
           <div class="story-vn-top-left">
             <span class="story-phase-badge">${ffIco} ${escapeHtml(scene.chapter)}</span>
-            <span class="story-wip-pill">WIP</span>
             <div class="story-vn-progress" aria-label="Progresso da introdução">
               ${scenes
                 .map((_, idx) => `<span class="story-vn-pip ${idx < step ? "is-done" : idx === step ? "is-active" : ""}"></span>`)
@@ -4769,8 +4767,8 @@ const STORY_MGR_EQUIPMENT = [
   { id: "spike_block", title: "Travas de Bloqueio", desc: "+2 DEF e +1 FIS permanentes para desarmes e bloqueios", roles: ["DF"], iconKey: "itemSpikeBlock" },
   { id: "glove_legend", title: "Luvas Lendárias", desc: "+2 DEF e +1 FIS permanentes sob as traves", roles: ["GK"], iconKey: "itemGloveLegend" },
   { id: "raimon_keeper_gloves", title: "Luvas Torre de Aço", desc: "+2 DEF e +1 FIS permanentes + 15% menos desgaste de fôlego no gol", roles: ["GK"], iconKey: "itemGloveRaimon" },
-  { id: "keshin_charm", title: "Amuleto Keshin", desc: "+1 FOR/+1 TEC/+1 FIS + -20% custo Keshin em campo", roles: ["GK", "DF", "MF", "FW"], iconKey: "keshinCoin" },
-  { id: "captain_armband", title: "Braçadeira do Líder", desc: "+1 TEC/+2 FIS permanentes e +2% Química do elenco", roles: ["GK", "DF", "MF", "FW"], iconKey: "captain" }
+  { id: "keshin_charm", title: "Amuleto da Incorporação", desc: "+1 FOR/+1 TEC/+1 FIS + -20% custo de Incorporação em campo", roles: ["GK", "DF", "MF", "FW"], iconKey: "keshinCoin" },
+  { id: "captain_armband", title: "Braçadeira do Líder", desc: "+1 TEC/+2 FIS permanentes e +2% Entrosamento do elenco", roles: ["GK", "DF", "MF", "FW"], iconKey: "captain" }
 ];
 
 function getStoryRoutineMoveCatRole(cat) {
@@ -5340,6 +5338,7 @@ function buildStoryEventChatObj({ t, sr, idSuffix, category, categoryLabel, cate
 
   const cleanChoices = (choices || []).map((c) => ({
     ...c,
+    approachTag: c.approachTag || c.hint || "Orientar",
     coachLine: typeof humanizeInaZapText === "function" ? humanizeInaZapText(c.coachLine, null) : c.coachLine,
     reactions: (c.reactions || []).map((r) => {
       const pIdx = Math.max(0, Math.min(participants.length - 1, Number(r.senderIdx) || 0));
@@ -5741,9 +5740,9 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
         t,
         sr,
         idSuffix: `move_${isCoop ? "coop" : "ind"}_${rep.toAbs}`,
-        noCoopLearn: !isCoop,
+        noCoopLearn: true,
         category: "CRIAR_TECNICA",
-        categoryLabel: isCoop ? "Técnica Conjunta" : `Super Técnica de {cat}`,
+        categoryLabel: isCoop ? "Técnica Conjunta" : `Super Técnica de ${vars.cat}`,
         categoryIcon: isCoop ? "🤝" : "🔥",
         badgeClass: "cat-tech",
         title: pickFreshStoryTemplate(sr, "mv_title", [
@@ -6598,7 +6597,7 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
               },
               {
                 label: "Manter disputa sadia no elenco todo",
-                hint: "+30 XP no banco e titulares · +1% Química",
+                hint: "+35 XP no banco · +30 XP titulares · +1% Entrosamento",
                 quality: "GOOD",
                 coachLine: "Aqui ninguém tem vaga cativa. Quem entregar mais nos treinos e nos jogos conquista o espaço!",
                 customEffects: { xpAmt: 30, benchIdx: benchP.benchIdx, benchXp: 35, chemDelta: 1, pwrDelta: 0 },
@@ -7988,7 +7987,7 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
       mapY: 36,
       badgeIcon: UI.iconSecretTrain || UI.keshinPegasus || UI.keshinIcon || "",
       subIcon: UI.keshinCoin || UI.manualInazuma || "",
-      tag: `K${keshinCnt}/1 · T${moveCnt}/2${coopActive ? ` · 🔥${coopN}J` : ""}`,
+      tag: `⚡${keshinCnt}/1 · T${moveCnt}/2${coopActive ? ` · 🔥${coopN}J` : ""}`,
       tagCls: (rt.secretSlots.length > 0 || coopActive) ? "is-cost" : "is-gain",
       title: "Centro Inabikari: 1 Incorporação, 2 Técnicas Especiais e Dupla/Trio"
     },
@@ -8155,7 +8154,6 @@ function buildStorySlotPickerDrawerHTML(opts) {
       <div class="spd-head">
         <div>
           <span class="story-wip-pill">SELECIONAR ATLETA · ${escapeHtml(title)} #${slotIdx + 1}</span>
-          <p class="spd-sub">Atletas já alocados em outras atividades ficam bloqueados abaixo com o motivo.</p>
         </div>
         <button type="button" class="ie-cmd-btn" style="background:#334155; padding:5px 10px; font-size:0.72rem;" data-story-close-pick-slot="1"><span>Fechar ✕</span></button>
       </div>
@@ -8370,7 +8368,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
       ];
       return `
         <div class="story-mgr-pick-wrap">
-          ${backHead("CENTRO DE TREINO", "Foco Coletivo & Intensidade", "Escolha a área do campo e a carga de treino para a virada do dia.", true)}
+          ${backHead("CENTRO DE TREINO", "Foco Coletivo & Intensidade", "", true)}
           <div class="story-mgr-pick-grid">
             ${areas.map((a) => `
               <button type="button" class="story-mgr-pick-card has-ico ${rt.teamFocus === a.k ? "is-selected" : ""}" data-story-ct-focus="${a.k}">
@@ -8405,12 +8403,12 @@ function buildStoryManagerPickHTML(t = state.tournament) {
         { k: "atq", tag: "ATAQUE", t: "Pressão Ofensiva", d: "+3 ATQ próximo jogo", ico: UI.iconBattleVR || UI.itemShoesLegend || "", match: "Plano Ofensivo" },
         { k: "mei", tag: "MEIO", t: "Controle de Posse", d: "+3 MEI próximo jogo", ico: UI.formation || UI.manualSkill || "", match: "Controle de Meio" },
         { k: "def", tag: "DEFESA", t: "Ferrolho Compacto", d: "+3 DEF próximo jogo", ico: UI.steelTowerIcon || UI.itemSpikeBlock || "", match: "Ferrolho Defensivo" },
-        { k: "all", tag: "GERAL", t: "Equilíbrio Total", d: "+1 ATQ/MEI/DEF + Química", ico: UI.captain || UI.ffLogo || "", match: "Equilíbrio Total" }
+        { k: "all", tag: "GERAL", t: "Equilíbrio Total", d: "+1 ATQ/MEI/DEF + Entrosamento", ico: UI.captain || UI.ffLogo || "", match: "Equilíbrio Total" }
       ];
       const activeTacLabel = t.storyNextMatchPrepBonus?.label || "";
       return `
         <div class="story-mgr-pick-wrap">
-          ${backHead("SALA TÁTICA", "Plano para o Próximo Jogo", activeTacLabel || "Escolha 1 foco tático (+1% Química e bônus no próximo jogo).", true)}
+          ${backHead("SALA TÁTICA", "Plano para o Próximo Jogo", activeTacLabel || "1 foco tático (+1% Entrosamento no próximo jogo).", true)}
           <div class="story-mgr-pick-grid">
             ${tactics.map((tc) => {
               const isAct = activeTacLabel.includes(tc.match);
@@ -8434,7 +8432,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
     }
     return `
       <div class="story-mgr-pick-wrap">
-        ${backHead("CENTRO DE TREINO", `Dia ${md.day} · Escolha uma Área`, "")}
+        ${backHead("CENTRO DE TREINO", "Escolha uma Área", "")}
         <div class="story-loc-menu-grid">
           <button type="button" class="story-mgr-pick-card has-ico" data-story-subloc="drill">
             <img class="smp-card-ico" src="${UI.iconSpecialTrainVR || UI.formation || ""}" alt="" />
@@ -8516,7 +8514,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
         ? buildStorySlotPickerDrawerHTML({
             bucket: "keshin",
             slotIdx: 0,
-            title: "Despertar Keshin (1 Vaga)",
+            title: "Despertar Incorporação (1 Vaga)",
             entries: allEntries,
             actionAttr: "data-story-secret-assign-keshin",
             sr,
@@ -8531,7 +8529,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
 
       return `
         <div class="story-mgr-pick-wrap">
-          ${backHead("INABIKARI · INCORPORAÇÃO", `Despertar Keshin (${keshinCount}/1 Vaga Exclusiva)`, "Toque na vaga acima para escalar ou trocar o atleta (-17% Energia/dia).", true)}
+          ${backHead("INABIKARI · INCORPORAÇÃO", `Despertar Incorporação (${keshinCount}/1)`, "-17% Fôlego/dia", true)}
           <div class="story-slot-strip">${slotsHTML}</div>
           ${drawerHTML}
         </div>
@@ -8611,12 +8609,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
 
       const pickCat = pickingIdx >= 0 ? getSlotCat(pickingIdx) : getSlotCat(0);
       const drawerHTML = pickingIdx >= 0
-        ? `
-          <div class="story-move-drawer-cats">
-            <small class="smdc-lbl">Tipo de Técnica da Vaga ${pickingIdx + 1}:</small>
-            ${buildStoryMoveCatGridHTML(pickCat, "data-story-secret-cat")}
-          </div>
-          ${buildStorySlotPickerDrawerHTML({
+        ? buildStorySlotPickerDrawerHTML({
             bucket: "move",
             slotIdx: pickingIdx,
             title: `Técnica ${pickCat}`,
@@ -8629,13 +8622,12 @@ function buildStoryManagerPickHTML(t = state.tournament) {
               const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(e.player) : 100;
               return `Energia ${cond}% · ${pickCat} ${prog}%`;
             }
-          })}
-        `
+          })
         : "";
 
       return `
         <div class="story-mgr-pick-wrap">
-          ${backHead("INABIKARI · TÉCNICA ESPECIAL", `Nova Hissatsu (${moveCount}/2 Vagas Individuais)`, "Escolha o tipo de técnica de cada vaga de forma independente e selecione o atleta (-17% Energia/dia).", true)}
+          ${backHead("INABIKARI · TÉCNICA ESPECIAL", `Nova Super Técnica (${moveCount}/2)`, "-17% Fôlego/dia · 2 vagas", true)}
           <div class="story-slot-strip">${slotsHTML}</div>
           ${drawerHTML}
         </div>
@@ -8700,13 +8692,8 @@ function buildStoryManagerPickHTML(t = state.tournament) {
 
       return `
         <div class="story-mgr-pick-wrap">
-          ${backHead("LABORATÓRIO DE TÉCNICA CONJUNTA", `Dupla ou Trio (${coopRefs.length}/3 Atletas · Separado das 3 Vagas Individuais)`, coopActive ? "Treino contínuo ativo! Eles seguem treinando todo dia até concluir ou você cancelar." : "Escolha o tipo, selecione 2 ou 3 atletas e clique em Começar Treino.", true)}
-          ${coopActive ? `
-            <div class="story-coop-active-box">
-              <strong>🔥 Treino Conjunto Contínuo em Curso (${coopCat})</strong>
-              <small>Os atletas permanecem dedicados à técnica conjunta ao virar os dias até dominarem ou o treino ser cancelado.</small>
-            </div>
-          ` : buildStoryMoveCatGridHTML(coopCat, "data-story-coop-cat")}
+          ${backHead("TÉCNICA CONJUNTA", `Técnica Conjunta (${coopRefs.length}/3)`, "", true)}
+          ${coopActive ? "" : buildStoryMoveCatGridHTML(coopCat, "data-story-coop-cat")}
 
           <div class="story-slot-strip is-trio" style="margin-top:10px;">${slotsHTML}</div>
 
@@ -8735,14 +8722,14 @@ function buildStoryManagerPickHTML(t = state.tournament) {
 
     return `
       <div class="story-mgr-pick-wrap">
-        ${backHead("CENTRO INABIKARI", "Modalidades de Treino Secreto (1 Incorporação + 2 Técnicas + Conjunta)", "")}
+        ${backHead("CENTRO INABIKARI", "Treino Secreto", "")}
         <div class="story-loc-menu-grid">
           <button type="button" class="story-mgr-pick-card has-ico" data-story-subloc="keshin">
             <img class="smp-card-ico" src="${UI.keshinPegasus || UI.keshinIcon || UI.iconSecretTrain || ""}" alt="" />
             <div class="smp-card-body">
               <span class="smc-tag">EXCLUSIVA · ${keshinCount}/1 VAGA</span>
               <strong>Despertar Incorporação</strong>
-              <small>${keshinSlot ? `${escapeHtml(resolveStoryRosterRef(keshinSlot.playerRef, sr)?.player?.name || "Atleta")} escalado` : "1 vaga exclusiva de Keshin"}</small>
+              <small>${keshinSlot ? `${escapeHtml(resolveStoryRosterRef(keshinSlot.playerRef, sr)?.player?.name || "Atleta")} escalado` : "1 vaga exclusiva de Incorporação"}</small>
             </div>
             <span class="smp-card-chevron">›</span>
           </button>
@@ -8792,14 +8779,14 @@ function buildStoryManagerPickHTML(t = state.tournament) {
     }
     return `
       <div class="story-mgr-pick-wrap">
-        ${backHead("CAMPINHO", "5×5 Interno, Peneira de Scouts ou Amistoso 11×11", "")}
+        ${backHead("CAMPINHO", "Jogos no Campinho", "")}
         <div class="story-loc-menu-grid">
           <button type="button" class="story-mgr-pick-card has-ico ${mgr.scrim5v5DoneToday ? "is-disabled" : ""}" ${mgr.scrim5v5DoneToday ? "disabled" : ""} data-story-mgr-scrim="internal">
             <img class="smp-card-ico" src="${UI.locRiverbank || UI.ffLogo || ""}" alt="" />
             <div class="smp-card-body">
               <span class="smc-tag">${mgr.scrim5v5DoneToday ? "FEITO HOJE ✓" : "TIME AZUL × TIME DOURADO"}</span>
               <strong>Coletivo 5×5 Interno</strong>
-              <small>Divide 10 atletas em 2 times · Placar, MVP, XP e +2% Química</small>
+              <small>Divide 10 atletas em 2 times · Placar, MVP, XP e +2% Entrosamento</small>
             </div>
           </button>
           <button type="button" class="story-mgr-pick-card has-ico ${mgr.freeAgent5v5DoneThisCycle ? "is-disabled" : ""}" ${mgr.freeAgent5v5DoneThisCycle ? "disabled" : ""} data-story-mgr-scrim="freeagent">
@@ -8972,7 +8959,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
 
       return `
         <div class="story-mgr-pick-wrap">
-          ${backHead("FISIOTERAPIA & DM", `Recuperação Noturna (${rt.physioRefs.length}/2 Macas)`, "+18% Condição extra + -1J DM ao dormir. Toque numa maca para escalar.", true)}
+          ${backHead("FISIOTERAPIA & DM", `Recuperação Noturna (${rt.physioRefs.length}/2 Macas)`, "+18% Condição extra + -1J DM ao dormir.", true)}
           <div class="story-slot-strip">${slotsHTML}</div>
           ${drawerHTML}
         </div>
@@ -9022,7 +9009,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
       : "Ninguém escalado";
     return `
       <div class="story-mgr-pick-wrap">
-        ${backHead("DORMITÓRIO DO CLUBE", `Encerrar Dia ${md.day}`, "Revise o planejamento diário antes de descansar e virar o dia.")}
+        ${backHead("DORMITÓRIO DO CLUBE", `Encerrar Dia ${md.day}`, "")}
         <div class="story-dorm-grid">
           <div class="sdg-tile">
             <span class="sdg-lbl">Treino Coletivo (CT)</span>
@@ -9976,12 +9963,12 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
           SPEED_SPARK: `Com espaço nas costas da zaga eu acelero fácil e fecho com ${fwMove}!`,
           default: `Se a tabela entrar limpa perto da área pra encaixar ${fwMove}, ninguém segura nosso ataque!`
         });
-    const thirdLine = `Ainda estamos calibrando ${mfMove} na transição (${ctx.stats.chem}% Química). Um Amistoso ou treino setorial já vai mostrar o caminho!`;
+    const thirdLine = `Ainda estamos calibrando ${mfMove} na transição (${ctx.stats.chem}% Entrosamento). Um Amistoso ou treino setorial já vai mostrar o caminho!`;
     return {
       topicTag: ctx.yearNum > 1 ? `Ano ${ctx.yearNum} · CT` : "Entrosamento",
       topicTitle: ctx.bond ? `Dia 1 • Conexão no Vestiário (${ctx.divLabel})` : `Dia 1 • Primeiro Encontro no CT (${ctx.divLabel})`,
       title: `Dia 1 • Abertura da ${ctx.divLabel}`,
-      subtitle: ctx.reunion ? `Reencontro de ${ctx.reunion.clubName} e adaptação do grupo` : "Jogadores de clubes distintos formando química",
+      subtitle: ctx.reunion ? `Reencontro de ${ctx.reunion.clubName} e adaptação do grupo` : "Jogadores de clubes distintos formando entrosamento",
       categoryIcon: "⚡",
       badgeClass: "is-hype",
       oppName: nextRival,
@@ -9995,10 +9982,11 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
       choices: [
         {
           label: "Vamos entrosar rápido e testar num Amistoso!",
-          coachLine: "Bora fechar a linha de passe desde hoje e testar a química num Amistoso!",
-          approachTag: "Química +4%",
-          configTag: "+4% Quím · +Sintonia · +20 XP",
+          coachLine: "Bora fechar a linha de passe desde hoje e testar o entrosamento num Amistoso!",
+          approachTag: "+4% Entros. · +20 XP",
+          configTag: "+4% Entros. · +Sintonia · +20 XP",
           quality: "GREAT",
+          customEffects: { chemDelta: 4, affPts: 18, xpAmt: 20, pwrDelta: 0 },
           effect: { type: "chem", val: 4, chemBonus: 4, aff: 18, bonusType: "xp", bonusVal: 20 },
           reactions: [
             { senderIdx: 0, ...s0, tone: "hype", text: `Fechado, professor! Vamos conversar em campo e acertar o tempo das jogadas!` },
@@ -10009,9 +9997,10 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
         {
           label: "Hoje é dia de puxar treino e ritmo forte.",
           coachLine: "Quero intensidade nos fundamentos hoje: ritmo de jogo alto desde o início!",
-          approachTag: "Ritmo +35 XP",
-          configTag: "+3% Quím · +Sintonia · +35 XP",
+          approachTag: "+3% Entros. · +35 XP",
+          configTag: "+3% Entros. · +Sintonia · +35 XP",
           quality: "GREAT",
+          customEffects: { chemDelta: 3, affPts: 14, xpAmt: 35, pwrDelta: 0 },
           effect: { type: "xp", val: 35, chemBonus: 3, aff: 14, bonusType: "xp", bonusVal: 35 },
           reactions: [
             { senderIdx: 2, ...s2, tone: "idea", text: `Entendido, técnico! Vou ditar o ritmo com ${mfMove} no meio.` },
@@ -10022,15 +10011,16 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
         {
           label: "Primeiro vamos alinhar tática e funções em campo.",
           coachLine: "Organização primeiro: cada um entendendo seu espaço para ganhar os duelos.",
-          approachTag: "Tática +1 Status",
-          configTag: "+3% Quím · +Sintonia · +1 Status",
+          approachTag: "+3% Entros. · +1 TEC",
+          configTag: "+3% Entros. · +Sintonia · +1 TEC",
           quality: "GOOD",
+          customEffects: { chemDelta: 3, affPts: 15, attrBoost: { stat: "tec", amt: 1 }, pwrDelta: 0 },
           effect: { type: "attr", val: 1, chemBonus: 3, aff: 15, bonusType: "attr", bonusVal: 1 },
           reactions: [
             { senderIdx: 2, ...s2, tone: "calm", text: `Boa, professor! Fica muito mais fácil distribuir a bola sabendo onde cada um corre.` },
             { senderIdx: 1, ...s1, tone: "idea", text: `Alinhado aqui na frente!` }
           ],
-          reaction: "+3% Entrosamento, +Sintonia e +1 Status em campo!"
+          reaction: "+3% Entrosamento, +Sintonia e +1 TEC em campo!"
         }
       ]
     };
@@ -10062,7 +10052,7 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
       lines: [
         { senderIdx: 0, ...s2, tone: "idea", text: mfMsg },
         { senderIdx: 1, ...s1, tone: "hype", text: fwMsg },
-        { senderIdx: 2, ...s0, tone: "calm", text: `Temos 3 ações hoje antes de descansar. Qual a prioridade do Dia 2, técnico?` }
+        { senderIdx: 2, ...s0, tone: "calm", text: `Dia cheio pela frente no CT. Qual a prioridade de hoje, técnico?` }
       ],
       choices: [
         {
@@ -12123,7 +12113,7 @@ function buildStoryBenchSectionHTML() {
       slotsCards.push(`
         <div class="story-bench-card is-empty">
           <div class="story-bench-empty-idx">VAGA ${i + 1}/5</div>
-          <span>Recrute no 5x5 do Campinho</span>
+          <span>Vaga livre</span>
         </div>
       `);
     } else {
@@ -12194,7 +12184,6 @@ function buildStoryLeagueHubBarHTML(t) {
       <div class="story-league-bar-left">
         <div class="story-league-eyebrow">
           ${ffIco} <span>${isCwcStage ? "MUNDIAL DE CLUBES · FASE 3" : `SÉRIE A INAZUMA • RODADA ${roundIdx + 1} DE 9`}</span>
-          <span class="story-wip-pill">WIP</span>
         </div>
         <div class="story-league-pos-row">
           ${isCwcStage ? `<span class="story-rank-chip is-g2">Internacional</span>` : `<span class="story-rank-chip ${zoneCls}">${rank}º Lugar • ${userRow.pts || 0} pts</span><span class="story-record-txt">${userRow.w || 0}V ${userRow.d || 0}E ${userRow.l || 0}D</span>`}
@@ -12494,6 +12483,7 @@ function buildStoryNewsModalBodyHTML(sr) {
       .replace("Edição Especial · ", "")
       .replace("Rodada ", "R")
       .replace(" · Série A", "")
+      .replace(" · Série B", "")
       .replace("Mundial · ", "Mun · ");
     return `<button type="button" class="inanews-ed-pill ${idx === activeIdx ? "is-active" : ""}" data-news-issue-idx="${idx}">${escapeHtml(shortLbl)}</button>`;
   }).join("");
@@ -12621,7 +12611,7 @@ function buildStoryNewsModalBodyHTML(sr) {
             : kind === "TRANSFER"
             ? (UI.iconBattleVR || UI.captain || UI.ffLogo || "")
             : (UI.captain || UI.ffLogo || "");
-          const badgeLbl = kind === "KESHIN" ? "KESHIN" : kind === "EVO" ? "EVO" : kind === "TRANSFER" ? "MERCADO" : "DESTAQUE";
+          const badgeLbl = kind === "KESHIN" ? "INCORP." : kind === "EVO" ? "EVO" : kind === "TRANSFER" ? "MERCADO" : "DESTAQUE";
           const cCrest = resolveStoryClubCrest(r.clubId, r.clubName, sr);
           const pSpr = kind === "TRANSFER"
             ? (r.playerSprite || resolveStoryPlayerPortrait(r.playerId, r.playerName, r.role, sr, playerIdx))
@@ -12674,7 +12664,7 @@ function buildStoryNewsModalBodyHTML(sr) {
       <div>
         <div class="inanews-v2-section-title">
           ${UI.iconSpecialTrainVR ? `<img src="${UI.iconSpecialTrainVR}" alt="" />` : ""}
-          <span>Seleção da Rodada (Best XI · 0–10)</span>
+          <span>Seleção da Rodada</span>
         </div>
         <div class="inanews-v2-bestxi-grid inanews-bestxi-pitch">
           <div class="ibp-line-half"></div>
@@ -12695,7 +12685,7 @@ function buildStoryNewsModalBodyHTML(sr) {
             ${mastIco ? `<img class="inanews-v2-brand-ico" src="${mastIco}" alt="" />` : ""}
             <div>
               <div class="inanews-v2-brand-title">INANEWS • PORTAL DA LIGA</div>
-              <div class="inanews-v2-brand-sub">Cobertura Oficial Série A &amp; Mundial de Clubes</div>
+              <div class="inanews-v2-brand-sub">Cobertura Oficial da Temporada</div>
             </div>
           </div>
           <span class="inanews-v2-counter">Edição ${activeIdx + 1} de ${issues.length}</span>
@@ -13006,7 +12996,7 @@ function buildStoryStatsRowsHTML(league, tabKey, compLabel = null) {
         </div>
         <div class="ssr-metric" aria-label="${metricHeader}">
           ${getMetricHTML(p)}
-          <small>Média ${p.avgRating.toFixed(1)}</small>
+          ${tabKey === "ratings" ? "" : `<small>Média ${p.avgRating.toFixed(1)}</small>`}
         </div>
       </div>
     `)
@@ -13050,10 +13040,10 @@ function buildStoryFullScoutBodyHTML(t) {
       effOvr >= 100 ? "ovr-t100" : effOvr >= 90 ? "ovr-t90" : effOvr >= 80 ? "ovr-t80" : effOvr >= 70 ? "ovr-t70" : effOvr >= 60 ? "ovr-t60" : "ovr-t50";
     const moveName = typeof getPrimaryMoveForRole === "function" ? getPrimaryMoveForRole(p, slot.role) : (p.hissatsu || "Jogada Direta");
     const renderY = slot.role === "GK" ? 90.5 : slot.role === "DF" && slot.y >= 73 ? 71.5 : slot.y;
-    const tipText = `${p.name} • OVR ${effOvr} (${slot.label}) • ${moveName}${p.keshin ? ` • Keshin: ${p.keshin.name}` : ""}`;
+    const tipText = `${p.name} • OVR ${effOvr} (${slot.label}) • ${moveName}${p.keshin ? ` • Incorporação: ${p.keshin.name}` : ""}`;
     return `
       <div class="field-node occupied is-scout-rival story-scout-pitch-node" style="left:${slot.x}%; top:${renderY}%;" title="${escapeHtmlAttr(tipText)}">
-        ${p.keshin ? `<span class="node-keshin-dot" title="Keshin: ${escapeHtmlAttr(p.keshin.name)}">⚡</span>` : ""}
+        ${p.keshin ? `<span class="node-keshin-dot" title="Incorporação: ${escapeHtmlAttr(p.keshin.name)}">⚡</span>` : ""}
         <div class="node-ovr ${ovrTierCls}">${effOvr}</div>
         <div class="node-avatar-wrap">
           <img class="node-avatar" src="${getPlayerFormSprite(p, slot.role)}" alt="${escapeHtml(p.name)}" />
@@ -13113,7 +13103,7 @@ function buildStoryModalsHTML(t) {
       <div class="live-tactics-modal-card story-modal-card">
         <div class="live-tactics-modal-head">
           <div>
-            <div style="font-size:0.66rem; font-weight:900; color:#facc15; text-transform:uppercase;">Série A Inazuma • Turno Único (10 Clubes)</div>
+            <div style="font-size:0.66rem; font-weight:900; color:#facc15; text-transform:uppercase;">${escapeHtml(typeof getStoryActiveDivisionLabel === "function" ? getStoryActiveDivisionLabel(state.storyRun) : "Liga Inazuma")} • Turno Único (10 Clubes)</div>
             <h4 style="margin:0; font-size:1rem; font-weight:900; color:#fff;">Classificação &amp; Rodada</h4>
           </div>
           <button type="button" class="ie-cmd-btn" id="btn-close-story-table" style="padding:5px 12px; font-size:0.74rem; background:#334155;"><span>Fechar ✕</span></button>

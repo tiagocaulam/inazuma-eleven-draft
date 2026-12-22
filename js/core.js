@@ -3820,8 +3820,9 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
   // 1. Química & Poder por Sinergia Elemental em PROXIMIDADE (Dream Team)
   const isStory = typeof isStoryMode === "function" && isStoryMode();
   const fmtBondStat = (chemB, pwrB, extra = "") =>
-    isStory ? `(+${chemB}% Quím${extra})` : `(+${chemB}% • +${pwrB}${extra})`;
+    isStory ? `(+${chemB}% Entros.${extra})` : `(+${chemB}% • +${pwrB}${extra})`;
   const prepB = (!isOpponent && !isStory && state.phase === "tournament") ? (state.tournament?.prepBonuses || null) : null;
+  const storyPrepB = (!isOpponent && isStory && state.phase === "tournament") ? (state.tournament?.prepBonuses || null) : null;
   const elemResonanceActive = Boolean(prepB?.elemResonance);
   if (activeElemPairs.length > 0) {
     const linkChem = isStory ? Math.min(20, activeElemPairs.length * 3) : Math.min(35, activeElemPairs.length * 5);
@@ -4062,18 +4063,22 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
     });
   });
 
-  if (prepB && (prepB.chem > 0 || prepB.power > 0 || (prepB.log && prepB.log.length > 0))) {
-    const prepChemAdd = isStory ? Math.min(25, prepB.chem || 0) : (prepB.chem || 0);
+  const chemPrepSrc = prepB || storyPrepB;
+  if (chemPrepSrc && (chemPrepSrc.chem > 0 || (!isStory && chemPrepSrc.power > 0) || (!isStory && chemPrepSrc.log && chemPrepSrc.log.length > 0))) {
+    const prepChemAdd = isStory ? Math.min(25, chemPrepSrc.chem || 0) : (chemPrepSrc.chem || 0);
     chem += prepChemAdd;
-    if (!isStory) bondsPower += prepB.power || 0;
-    const evtCnt = prepB.log ? prepB.log.length : 0;
+    if (!isStory) bondsPower += chemPrepSrc.power || 0;
+    const evtCnt = chemPrepSrc.log ? chemPrepSrc.log.length : 0;
     const prepIcon = UI.steelTowerIcon
       ? `<img class="inline-ui-icon" src="${UI.steelTowerIcon}" alt="" />`
       : "";
     if (prepChemAdd > 0 || !isStory) {
+      const labelTitle = isStory
+        ? (evtCnt > 0 ? `Treinos &amp; Ações (${evtCnt}x)` : `Treinos &amp; Elenco`)
+        : `Treinos &amp; Itens (${evtCnt}x)`;
       activeBonds.push({
         type: "friendship",
-        label: `${prepIcon} Treinos &amp; Itens (${evtCnt}x) ${isStory ? `(+${prepChemAdd}% Quím)` : `(+${prepChemAdd}% • +${prepB.power || 0})`}`,
+        label: `${prepIcon} ${labelTitle} ${isStory ? `(+${prepChemAdd}% Entros.)` : `(+${prepChemAdd}% • +${chemPrepSrc.power || 0})`}`,
         players: trainedPlayersList.length > 0 ? mergeUnique(trainedPlayersList) : ["Elenco completo"]
       });
     }

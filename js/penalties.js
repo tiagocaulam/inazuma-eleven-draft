@@ -59,7 +59,9 @@ function awardPostMatchExperience(st) {
   const baseXp = st.won ? 88 : st.isDraw ? 62 : 42;
   const cleanSheetBonus = st.won && st.oppScore === 0 ? 6 : 0;
   const marginBonus = st.won && (st.userScore - st.oppScore) >= 2 ? 5 : 0;
-  const xpSpiritLvl = Math.min(3, state.tournament?.prepBonuses?.xpSpiritLvl || 0);
+  const xpSpiritLvl = !(typeof isStoryMode === "function" && isStoryMode())
+    ? Math.min(3, state.tournament?.prepBonuses?.xpSpiritLvl || 0)
+    : 0;
   const xpMult = [1, 1.12, 1.24, 1.36][xpSpiritLvl] || 1;
 
   const pStats = st.pitch?.stats?.playerStats || {};

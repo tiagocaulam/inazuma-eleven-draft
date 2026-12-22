@@ -18,8 +18,8 @@ function renderHeaderAndBonds() {
   const subEl = document.getElementById("topbar-brand-sub");
   const tagsEl = document.getElementById("topbar-status-tags");
   const isStory = typeof isStoryMode === "function" && isStoryMode();
-  const modeLabel = isStory ? "MODO HISTÓRIA (WIP)" : "MODO RELÂMPAGO";
-  const modeShort = isStory ? "História WIP" : "Relâmpago";
+  const modeLabel = isStory ? "MODO HISTÓRIA" : "MODO RELÂMPAGO";
+  const modeShort = isStory ? "História" : "Relâmpago";
   const modePillHTML = `<span class="topbar-mode-tag ${isStory ? "is-story" : "is-relampago"}">${modeShort}</span>`;
   const activeTeamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
   const activeUpper = activeTeamDisp.toUpperCase();
@@ -38,19 +38,35 @@ function renderHeaderAndBonds() {
       ? "AMISTOSO"
       : isPreseasonHub
       ? "PRÉ-TEMPORADA"
+      : comp === "SERIE_B"
+      ? "SÉRIE B INAZUMA"
       : comp === "SERIE_A"
       ? "SÉRIE A INAZUMA"
+      : comp === "CUP"
+      ? "COPA INAZUMA"
+      : comp === "PLAYOFF"
+      ? "PLAYOFFS"
       : comp === "WORLD"
-      ? "MUNDIAL (FFI)"
+      ? (isStory ? "MUNDIAL DE CLUBES" : "MUNDIAL (FFI)")
+      : isStory
+      ? "LIGA INAZUMA"
       : "FUTEBOL FRONTEIRA";
     const compPretty = isFriendlyView
       ? "Amistoso"
       : isPreseasonHub
       ? "Pré-Temporada"
+      : comp === "SERIE_B"
+      ? "Série B Inazuma"
       : comp === "SERIE_A"
       ? "Série A Inazuma"
+      : comp === "CUP"
+      ? "Copa Inazuma"
+      : comp === "PLAYOFF"
+      ? "Playoffs"
       : comp === "WORLD"
-      ? "Mundial FFI"
+      ? (isStory ? "Mundial de Clubes" : "Mundial FFI")
+      : isStory
+      ? "Liga Inazuma"
       : "Futebol Fronteira";
     if (subEl) {
       subEl.textContent =
@@ -103,7 +119,12 @@ function renderHeaderAndBonds() {
   document.getElementById("val-atk").textContent = stats.atk;
   document.getElementById("val-mid").textContent = stats.mid;
   document.getElementById("val-def").textContent = stats.def;
-  document.getElementById("val-chem").textContent = `${stats.chem}%`;
+  const chemEl = document.getElementById("val-chem");
+  if (chemEl) {
+    chemEl.textContent = `${stats.chem}%`;
+    const chemLbl = chemEl.closest?.(".ovr-pill")?.querySelector("small");
+    if (chemLbl) chemLbl.textContent = isStory ? "ENTROSAMENTO" : "QUÍMICA";
+  }
 
   const bondsBar = document.getElementById("bonds-bar");
   if (bondsBar) {
