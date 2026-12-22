@@ -1693,8 +1693,9 @@ function resolveGkRushClash(st, pitch, carrier, oppGk, attSupport, defSupport, o
 
   const isStoryRush = typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive();
   let gkWon = handGrabSure;
+  let ofPick = null;
   if (!handGrabSure) {
-    const ofPick = pickStaminaGatedMove(carrier, "OF");
+    ofPick = pickStaminaGatedMove(carrier, "OF");
     const gkRefLvl = oppGk.side === "user" && !pitch?.is5v5 ? getStorySafePrepBonus("gkReflexLvl", 0) : 0;
     const gkRefBonus = [0, 0.6, 1.2, 1.8][gkRefLvl] || 0;
     const gkScore = calcNodeDuelScore(oppGk, defSupport, carrier?.player?.element, "GK") + gkPick.duelBonus + 2.4 + gkRefBonus;
@@ -1717,7 +1718,7 @@ function resolveGkRushClash(st, pitch, carrier, oppGk, attSupport, defSupport, o
     carrier.y = Math.max(14, Math.min(86, carrier.y + dodgeSign * 4.6));
     carrier.decisionTimer = 0.04;
     oppGk.staggerTimer = 0.72;
-    showNodeBadge(pitch, carrier.uid, "Passou pelo Goleiro!", "badge-dribble", 1300, "OF");
+    showNodeBadge(pitch, carrier.uid, ofPick?.move || "Passou pelo Goleiro!", "badge-dribble", ofPick?.move ? 1550 : 1300, "OF");
     pitch.ticker = `${st.minute}' ${carrier.player.name} tirou do alcance de ${oppGk.player.name} na área!`;
     syncLivePitchDOM(st);
     pauseForPitchBeat(st, "", "", 650, ovrDiff);

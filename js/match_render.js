@@ -3077,12 +3077,12 @@ function showNodeBadge(pitch, uid, text, cls = "badge-dribble", durationMs = 145
   if (!pitch || !uid) return;
   const rawText = String(text || "").trim();
   if (/^Defesa sem t[eé]cnica|^Bloqueio sem t[eé]cnica|^Defesa Direta$|^Bloqueio de Corpo$/i.test(rawText)) return;
-  const isNoisy = /^(Avançou|Roubou \(Sem|Perdeu a bola|Abafado|Saída de Bola|De Primeira|Passe p\/|Virada de Jogo|⚡ Dash|⚡ Tabela|Cruzamento|Recuperou|Interceptou|Interceptado|Adiantou|Alcançado|Passe Forte|Ganhou no Alto|Passou pelo Goleiro|Pegou com as mãos|Saída Corajosa|Saída pelo Alto|⚡ Arranque|⚡ Recuperação|💢 Ignorou|😤 Segurou|Falta marcada|★ Passe do Cap|⚡ Avançou|✨ De Primeira)/i.test(rawText);
+  const isNoisy = /^(Avançou(?:\s*\(Sem|$)|Roubou \(Sem|Perdeu a bola|Abafado|Saída de Bola|De Primeira|Passe p\/|Virada de Jogo|⚡ Dash|⚡ Tabela|Cruzamento|Recuperou|Interceptou|Interceptado|Adiantou|Alcançado|Passe Forte|Ganhou no Alto|Passou pelo Goleiro|Pegou com as mãos|Saída Corajosa|Saída pelo Alto|⚡ Arranque|⚡ Recuperação|💢 Ignorou|😤 Segurou|Falta marcada|★ Passe do Cap|⚡ Avançou|✨ De Primeira)/i.test(rawText);
   if (isNoisy) return;
-  const cleanText = rawText.replace(/^(Defendeu|Bloqueou|Roubou|GOOOL!)\s*•\s*/i, "").trim();
+  const cleanText = rawText.replace(/^(Defendeu|Bloqueou|Roubou|Avançou|GOOOL!)\s*•\s*/i, "").trim();
   if (!cleanText) return;
   const finalDuration =
-    iconCat === "GK" || iconCat === "SH" || iconCat === "DF"
+    iconCat === "GK" || iconCat === "SH" || iconCat === "DF" || iconCat === "OF"
       ? Math.max(durationMs, 1550)
       : durationMs;
   if (!pitch.nodeBadges) pitch.nodeBadges = {};
