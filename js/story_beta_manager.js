@@ -951,10 +951,10 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
   const bg = bgMap[loc] || UI.stadiumBg || "";
   const title = titleMap[loc] || "INAZUMA";
   const floorSlots = picked.length === 3
-    ? [{ x: 22, y: 12, z: 2 }, { x: 50, y: 20, z: 1 }, { x: 78, y: 13, z: 2 }]
+    ? [{ x: 22, y: 8, z: 2 }, { x: 50, y: 11, z: 1 }, { x: 78, y: 8, z: 2 }]
     : picked.length === 2
-    ? [{ x: 32, y: 14, z: 2 }, { x: 68, y: 14, z: 2 }]
-    : [{ x: 16, y: 11, z: 2 }, { x: 38, y: 20, z: 1 }, { x: 62, y: 18, z: 1 }, { x: 84, y: 11, z: 2 }];
+    ? [{ x: 32, y: 9, z: 2 }, { x: 68, y: 9, z: 2 }]
+    : [{ x: 16, y: 8, z: 2 }, { x: 38, y: 11, z: 1 }, { x: 62, y: 11, z: 1 }, { x: 84, y: 8, z: 2 }];
 
   return `
     <div class="beta-loc-scene is-scene-${escapeHtmlAttr(loc)} ${hasInjuredInHibiki ? "is-scene-dm" : ""}" ${bg ? `style="background-image:url('${bg}')"` : ""}>

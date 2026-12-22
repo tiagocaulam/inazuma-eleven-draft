@@ -20308,8 +20308,8 @@ body.phase-menu .screen-card,
 }
 
 @keyframes ieChibiBob {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-4px); }
+  0%, 100% { transform: translateX(-50%) translateY(0px); }
+  50% { transform: translateX(-50%) translateY(-2.5px); }
 }
 
 @keyframes ieBallBounce {
@@ -20570,8 +20570,11 @@ body.phase-menu .screen-card,
 }
 
 /* --- Legendas / Tooltips [data-tip] (hover + focus) --- */
-[data-tip] {
+[data-tip]:not(.prep-map-pin):not(.beta-idle-chibi) {
   position: relative;
+}
+.prep-map-pin {
+  position: absolute !important;
 }
 
 [data-tip]:hover::after,
@@ -20974,7 +20977,7 @@ body.phase-menu .screen-card,
 .beta-loc-scene-shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(2, 6, 23, 0.28) 0%, rgba(2, 6, 23, 0.08) 45%, rgba(2, 6, 23, 0.65) 100%);
+  background: linear-gradient(180deg, rgba(2, 6, 23, 0.20) 0%, rgba(2, 6, 23, 0.42) 55%, rgba(6, 13, 28, 0.94) 100%);
   pointer-events: none;
 }
 
@@ -20996,9 +20999,9 @@ body.phase-menu .screen-card,
   left: 0;
   right: 0;
   bottom: 0;
-  height: 44px;
-  background: linear-gradient(180deg, transparent, rgba(2, 6, 23, 0.62));
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  height: 36px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.45), rgba(2, 6, 23, 0.95));
+  border-top: 1px solid rgba(56, 189, 248, 0.22);
   pointer-events: none;
   z-index: 1;
 }
@@ -21038,7 +21041,8 @@ body.phase-menu .screen-card,
 }
 
 .beta-idle-chibi {
-  position: absolute;
+  position: absolute !important;
+  bottom: 8px !important;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
