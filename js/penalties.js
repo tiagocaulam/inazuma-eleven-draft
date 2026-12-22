@@ -156,6 +156,9 @@ function finishPenaltyShootout(st) {
   } else if (typeof advanceTournamentBracketAfterStage === "function") {
     advanceTournamentBracketAfterStage(st);
   }
+  if (typeof restorePreMatchConfigSnapshot === "function") {
+    restorePreMatchConfigSnapshot(state.tournament);
+  }
   if (!st.isStoryLeague && !st.isStoryFriendly && !st.isStoryCwc && !st.isStoryCup && !st.isStoryPlayoff && isTournamentRunTerminal(state.tournament)) {
     maybeAutoSaveRunToRanking(state.tournament);
   }

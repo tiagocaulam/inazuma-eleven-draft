@@ -6382,6 +6382,9 @@ function runLiveMatchSimulation(stageIdx) {
   state.tournament.stageIndex = stageIdx;
   state.tournament.showRunSummary = false;
   state.tournament.preMatchTeamEnergy = getTeamEnergy();
+  if (typeof capturePreMatchConfigSnapshot === "function") {
+    capturePreMatchConfigSnapshot(state.tournament);
+  }
   saveActiveRunProgress();
 
   const st = state.tournament.stages[stageIdx];

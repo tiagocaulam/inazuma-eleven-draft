@@ -210,7 +210,12 @@ function syncTacticsLeadersDOM(rootEl) {
   const capTacRole = capObj?.player?.id && capObj.player.id === tac.acePlayerId ? "CAMISA_10" : "NONE";
   const capAura = capObj && typeof getCaptainAuraInfo === "function" ? getCaptainAuraInfo(capObj.player, capObj.role, capTacRole) : null;
   const aceEntry = starters.find((x) => x.player.id === tac.acePlayerId && x.slot.role !== "GK") || null;
-  if (tac.acePlayerId && !aceEntry) {
+  const aceInBench = Boolean(
+    tac.acePlayerId &&
+    Array.isArray(state.storyRun?.bench) &&
+    state.storyRun.bench.some((bp) => bp && bp.id === tac.acePlayerId)
+  );
+  if (tac.acePlayerId && !aceEntry && !aceInBench) {
     tac.acePlayerId = null;
   }
 

@@ -1735,6 +1735,9 @@ function initStreet5v5PitchState(miniSt, c5) {
 function openBetweenMatchPrep(nextStageIdx, opts = {}) {
   clearTournamentTimers(false);
   const t = state.tournament;
+  if (t?._preMatchConfigSnapshot && typeof restorePreMatchConfigSnapshot === "function") {
+    restorePreMatchConfigSnapshot(t);
+  }
   if (!t.prepBonuses) {
     t.prepBonuses = {
       xp: 0,

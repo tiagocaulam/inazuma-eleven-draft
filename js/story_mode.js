@@ -2799,14 +2799,9 @@ function performStoryInMatchSub(st, slotId, benchIdx, opts = {}) {
     endStam: Math.max(0, Math.min(100, Number(node.stamina ?? 75)))
   });
 
-  // Troca no squad e banco
+  // Troca no squad e banco (preserva capitão e artilheiro configurados fora da partida)
   state.squad[slotId] = benchP;
   sr.bench[benchIdx] = starter;
-  const tac = typeof getTactics === "function" ? getTactics() : null;
-  if (tac) {
-    if (tac.captainPlayerId === starter.id) tac.captainPlayerId = benchP.id;
-    if (tac.acePlayerId === starter.id) tac.acePlayerId = benchP.id;
-  }
 
   st.storySubsUsed = (st.storySubsUsed || 0) + 1;
   node.player = benchP;
@@ -12092,11 +12087,6 @@ function swapStarterWithBench(slotId, benchIdx) {
 
   state.squad[slotId] = benchP;
   sr.bench[benchIdx] = starter;
-  const tac = typeof getTactics === "function" ? getTactics() : null;
-  if (tac) {
-    if (tac.captainPlayerId === starter.id) tac.captainPlayerId = benchP.id;
-    if (tac.acePlayerId === starter.id) tac.acePlayerId = benchP.id;
-  }
   state.swapSlotId = null;
   state.swapBenchIdx = null;
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();

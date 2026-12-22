@@ -2708,6 +2708,7 @@ function getActiveTeamCaptain() {
   const slots = typeof getSlots === "function" ? getSlots() : [];
   let chosen = null;
   let chosenRole = "MF";
+  let captainInBench = false;
   if (tac.captainPlayerId) {
     for (const s of slots) {
       const p = state.squad?.[s.id];
@@ -2716,6 +2717,9 @@ function getActiveTeamCaptain() {
         chosenRole = s.role;
         break;
       }
+    }
+    if (!chosen && Array.isArray(state.storyRun?.bench)) {
+      captainInBench = state.storyRun.bench.some((bp) => bp && bp.id === tac.captainPlayerId);
     }
   }
   if (!chosen) {
@@ -2730,9 +2734,109 @@ function getActiveTeamCaptain() {
         chosenRole = s.role;
       }
     }
-    if (chosen) tac.captainPlayerId = chosen.id;
+    const isLive = Boolean(state.tournament?.stages?.[state.tournament?.stageIndex]?.running);
+    if (chosen && !captainInBench && !isLive) tac.captainPlayerId = chosen.id;
   }
   return chosen ? { player: chosen, role: chosenRole } : null;
+}
+
+function capturePreMatchConfigSnapshot(t = state.tournament) {
+  if (!t || t._preMatchConfigSnapshot) return;
+  const squadSlotIds = {};
+  Object.keys(state.squad || {}).forEach((slotId) => {
+    const p = state.squad[slotId];
+    squadSlotIds[slotId] = p ? String(p.id) : null;
+  });
+  const benchIds = Array.isArray(state.storyRun?.bench)
+    ? state.storyRun.bench.map((bp) => (bp ? String(bp.id) : null))
+    : null;
+  t._preMatchConfigSnapshot = {
+    formation: state.formation,
+    squadSlotIds,
+    benchIds,
+    tactics: JSON.parse(JSON.stringify(getTactics()))
+  };
+}
+
+function restorePreMatchConfigSnapshot(t = state.tournament) {
+  if (!t || !t._preMatchConfigSnapshot) return false;
+  const snap = t._preMatchConfigSnapshot;
+  const byId = new Map();
+  Object.values(state.squad || {}).forEach((p) => {
+    if (p && p.id != null) byId.set(String(p.id), p);
+  });
+  if (Array.isArray(state.storyRun?.bench)) {
+    state.storyRun.bench.forEach((bp) => {
+      if (bp && bp.id != null) byId.set(String(bp.id), bp);
+    });
+  }
+
+  // Restaura formação pré-jogo se ainda válida
+  if (snap.formation && typeof FORMATIONS !== "undefined" && FORMATIONS[snap.formation]) {
+    state.formation = snap.formation;
+  }
+
+  // Restaura titulares mantendo os objetos vivos (preserva XP, condição, fadiga, lesões, técnicas e Incorporação)
+  if (snap.squadSlotIds && typeof snap.squadSlotIds === "object") {
+    const restoredSquad = {};
+    let allResolved = true;
+    Object.entries(snap.squadSlotIds).forEach(([slotId, pid]) => {
+      if (!pid) {
+        restoredSquad[slotId] = null;
+        return;
+      }
+      const liveP = byId.get(String(pid));
+      if (!liveP) {
+        allResolved = false;
+        return;
+      }
+      restoredSquad[slotId] = liveP;
+    });
+    if (allResolved && Object.keys(restoredSquad).length > 0) {
+      state.squad = restoredSquad;
+    }
+  }
+
+  // Restaura banco mantendo os objetos vivos
+  if (Array.isArray(snap.benchIds) && Array.isArray(state.storyRun?.bench)) {
+    const restoredBench = [];
+    let allBenchOk = true;
+    snap.benchIds.forEach((pid) => {
+      if (!pid) return;
+      const liveP = byId.get(String(pid));
+      if (!liveP) {
+        allBenchOk = false;
+        return;
+      }
+      restoredBench.push(liveP);
+    });
+    if (allBenchOk) {
+      const seenIds = new Set(restoredBench.map((p) => String(p.id)));
+      Object.values(state.squad || {}).forEach((p) => {
+        if (p && p.id != null) seenIds.add(String(p.id));
+      });
+      state.storyRun.bench.forEach((bp) => {
+        if (bp && bp.id != null && !seenIds.has(String(bp.id))) {
+          restoredBench.push(bp);
+        }
+      });
+      state.storyRun.bench = restoredBench;
+    }
+  }
+
+  // Restaura táticas/ritmo/capitão/artilheiro pré-jogo
+  if (snap.tactics && typeof snap.tactics === "object") {
+    const curTac = getTactics();
+    const cloned = JSON.parse(JSON.stringify(snap.tactics));
+    Object.keys(curTac).forEach((k) => {
+      if (!(k in cloned)) delete curTac[k];
+    });
+    Object.assign(curTac, cloned);
+  }
+
+  t._preMatchConfigSnapshot = null;
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  return true;
 }
 
 function computePlayerArchetype(player, role = "MF", tacticalRole = "NONE") {
