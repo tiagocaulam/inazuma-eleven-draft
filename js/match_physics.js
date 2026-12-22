@@ -2264,7 +2264,9 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
       const clampedPeak = Math.min(1.22, Math.max(0.45, peakZ));
       launchVz = Math.sqrt(2 * GRAVITY_BETA * clampedPeak);
       const tAir = (2 * launchVz) / GRAVITY_BETA;
-      launchSpd = Math.min(52, Math.max(22, (distT / Math.max(0.38, tAir)) * 1.08));
+      launchSpd = passOptions.isCross
+        ? Math.min(56, Math.max(26, (distT / Math.max(0.38, tAir)) * 1.15))
+        : Math.min(52, Math.max(22, (distT / Math.max(0.38, tAir)) * 1.08));
     } else {
       launchVz = 0;
       launchSpd = Math.min(54, Math.max(26, distT * 0.85 + 16));
@@ -6445,46 +6447,48 @@ function stepContinuousPhysics(st, pitch, dt) {
       ls.vy += (ls.vx / spdNow) * swerve;
     }
 
-    const wallDamp = isFree ? 0.25 : 0.45;
-    if (pitch.ballX < 6.5) {
-      pitch.ballX = 6.5;
+    const wallDamp = isFree ? 0.35 : 0.45;
+    if (pitch.ballX < 4.8 && ls.vx < 0) {
+      pitch.ballX = 4.8;
       ls.vx = Math.abs(ls.vx) * wallDamp;
-    } else if (pitch.ballX > 93.5) {
-      pitch.ballX = 93.5;
+    } else if (pitch.ballX > 95.2 && ls.vx > 0) {
+      pitch.ballX = 95.2;
       ls.vx = -Math.abs(ls.vx) * wallDamp;
     }
-    if (pitch.ballY < 8.5) {
-      pitch.ballY = 8.5;
+    if (pitch.ballY < 6.2 && ls.vy < 0) {
+      pitch.ballY = 6.2;
       ls.vy = Math.abs(ls.vy) * wallDamp;
-    } else if (pitch.ballY > 91.5) {
-      pitch.ballY = 91.5;
+    } else if (pitch.ballY > 93.8 && ls.vy > 0) {
+      pitch.ballY = 93.8;
       ls.vy = -Math.abs(ls.vy) * wallDamp;
     }
 
-    // Disputa / Recepção aérea com pulo real dos chibis (Teste Beta)
+    // Disputa / Recepção aérea realista: só no ápice/descida e dentro da altura de pulo (bolas altas passam por cima!)
     const curZ = pitch.ballZ || 0;
-    if (isFree && curZ > 0.34 && curZ <= 1.18 && ls.age > 0.14) {
+    const curVz = pitch.ballVz || 0;
+    if (isFree && curZ > 0.34 && curZ <= 0.96 && curVz <= 0.65 && ls.age > 0.16) {
       let bestAttAir = null;
       let bestAttDist = 99;
       let bestDefAir = null;
       let bestDefDist = 99;
       attNodes.forEach((n) => {
         if (n.staggerTimer > 0 || n.sentOff || n.uid === ls.passerUid || (n.stamina ?? 80) < 22) return;
-        const maxZ = n.role === "GK" ? 1.18 : 0.98;
+        const maxZ = n.role === "GK" ? 0.96 : 0.72;
         if (curZ > maxZ) return;
         const d = visualPitchDist(n.x, n.y, pitch.ballX, pitch.ballY);
-        const reach = n.role === "GK" ? 3.15 : 2.75;
+        const reach = n.role === "GK" ? 3.15 : 2.65;
         if (d <= reach && d < bestAttDist) { bestAttDist = d; bestAttAir = n; }
       });
       defNodes.forEach((n) => {
         if (n.staggerTimer > 0 || n.sentOff || (n.stamina ?? 80) < 22) return;
-        const maxZ = n.role === "GK" ? 1.18 : 0.98;
+        const maxZ = n.role === "GK" ? 0.96 : 0.72;
         if (curZ > maxZ) return;
         const d = visualPitchDist(n.x, n.y, pitch.ballX, pitch.ballY);
-        const reach = n.role === "GK" ? 3.15 : 2.75;
+        const reach = n.role === "GK" ? 3.15 : 2.65;
         if (d <= reach && d < bestDefDist) { bestDefDist = d; bestDefAir = n; }
       });
 
+      const smoothAirDropZ = Math.min(0.45, curZ * 0.72);
       if (bestAttAir && bestDefAir) {
         const jPeak = Math.min(0.88, curZ + 0.14);
         if (typeof triggerNodeJump === "function") {
@@ -6493,11 +6497,11 @@ function stepContinuousPhysics(st, pitch, dt) {
         }
         const attAirScore = (bestAttAir.attrs?.fis || 80) * 0.55 + (bestAttAir.effOvr || 80) * 0.45 + ((bestAttAir.stamina || 80) - 70) * 0.12;
         const defAirScore = (bestDefAir.attrs?.fis || 80) * 0.55 + (bestDefAir.effOvr || 80) * 0.45 + ((bestDefAir.stamina || 80) - 70) * 0.12;
-        pitch.ballZ = 0;
-        pitch.ballVz = 0;
         if (Math.random() < logisticWinProb(attAirScore, defAirScore, 1.5, 0.25, 0.85)) {
           showNodeBadge(pitch, bestAttAir.uid, "Ganhou no Alto!", "badge-pass", 1100, "BALL");
           completeAttackingPassCatch(ls, bestAttAir);
+          pitch.ballZ = smoothAirDropZ;
+          pitch.ballVz = 0;
         } else {
           spendStamina(bestDefAir, 0.9);
           pitch.ballSide = bestDefAir.side;
@@ -6508,6 +6512,8 @@ function stepContinuousPhysics(st, pitch, dt) {
           pitch.looseState = null;
           pitch.lastAction = "STEAL";
           pitch.teamConsecutivePasses = 0;
+          pitch.ballZ = smoothAirDropZ;
+          pitch.ballVz = 0;
           bestDefAir.carryTime = 0;
           bestDefAir.decisionTimer = 0.25;
           showNodeBadge(pitch, bestDefAir.uid, "Interceptou no Ar!", "badge-steal", 1200, "DF");
@@ -6526,11 +6532,11 @@ function stepContinuousPhysics(st, pitch, dt) {
         if (typeof triggerNodeJump === "function") {
           triggerNodeJump(winner, Math.min(0.82, curZ + 0.12), 0.42);
         }
-        pitch.ballZ = 0;
-        pitch.ballVz = 0;
         if (isAtt) {
           showNodeBadge(pitch, winner.uid, "Dominou no Alto!", "badge-pass", 1000, "BALL");
           completeAttackingPassCatch(ls, winner);
+          pitch.ballZ = smoothAirDropZ;
+          pitch.ballVz = 0;
         } else {
           spendStamina(winner, 0.8);
           pitch.ballSide = winner.side;
@@ -6541,6 +6547,8 @@ function stepContinuousPhysics(st, pitch, dt) {
           pitch.looseState = null;
           pitch.lastAction = "STEAL";
           pitch.teamConsecutivePasses = 0;
+          pitch.ballZ = smoothAirDropZ;
+          pitch.ballVz = 0;
           winner.carryTime = 0;
           winner.decisionTimer = 0.25;
           showNodeBadge(pitch, winner.uid, "Cortou no Ar!", "badge-steal", 1100, "DF");
