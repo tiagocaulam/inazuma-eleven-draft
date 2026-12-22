@@ -11253,7 +11253,26 @@ function runStreet5v5Challenge() {
         ? resolveCityPlotsForLocation(t, prep.locId || "riverbank", "Desafio 5x5 Margem do Rio")
         : "";
       // Se venceu e havia um craque adversário, abre a oportunidade de RECRUTAMENTO!
-      if (won && c5.starRecruit) {
+      const isMarketTrial = typeof c5.betaMarketTrialTargetIdx === "number";
+      if (isMarketTrial) {
+        const bMgr = state.storyRun?.betaMgr;
+        const mTarget = bMgr?.marketTargets?.[c5.betaMarketTrialTargetIdx];
+        if (mTarget) {
+          mTarget.trialDone = true;
+          if (won) {
+            mTarget.discounted = true;
+            if (t.prepBonuses) t.prepBonuses.chem = (t.prepBonuses.chem || 0) + 2;
+            bMgr._marketNotice = `🏆 Vitória no Teste 5×5! ${mTarget.player.name} aprovou e caiu -40% no preço!`;
+          } else {
+            bMgr._marketNotice = `😤 ${mTarget.player.name} venceu o Teste 5×5 e manteve o preço integral.`;
+          }
+        }
+        prep.phase = "DONE";
+        prep.activeTab = "market";
+        prep.appliedMsg = won
+          ? `Vitória no Teste 5×5 (1 × 0${scorerName ? ` · ${scorerName}` : ""})! Desconto de 40% liberado em ${c5.betaMarketTrialName || "Alvo do Mercado"} na aba Mercado (+2% Química).`
+          : `${c5.betaMarketTrialName || "Alvo"} venceu o Teste 5×5 (0 × 1) e manteve o preço original na aba Mercado.`;
+      } else if (won && c5.starRecruit) {
         prep.phase = "RECRUIT_OFFER";
         prep.recruitCandidate = c5.starRecruit;
         prep.pendingStarterSwap = null;

@@ -775,6 +775,17 @@ function ensureMatchSupport(st, pitch) {
     pitch.matchSupportInitialized = true;
     return;
   }
+  const betaPlanKick = typeof getBetaWeeklyPlanPhysicsMods === "function" ? getBetaWeeklyPlanPhysicsMods(pitch) : null;
+  if (betaPlanKick && !st._betaPlanLogged && !st.isGoldenGoal5v5) {
+    st._betaPlanLogged = true;
+    if (Array.isArray(st.narration)) {
+      st.narration.unshift({
+        cls: "is-tactic",
+        iconCat: "FF",
+        text: `0' 🎯 Plano da Semana ativo: ${betaPlanKick.label}!`
+      });
+    }
+  }
   const stageIdx = state.tournament.stageIndex || 0;
   const userStats = calcSquadStats();
   const oppStats = calcOpponentStats(st.oppTeam, stageIdx);
@@ -1427,10 +1438,24 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
   const coopOf = ofPick.move ? evaluateCoopMoveSupport(ofPick.move, "OF", carrier, attTeamNodes, pitch, true) : { partners: [], bonusScore: 0, summaryTag: "" };
   const coopDf = dfPick.move ? evaluateCoopMoveSupport(dfPick.move, "DF", marker, defTeamNodes, pitch, true) : { partners: [], bonusScore: 0, summaryTag: "" };
 
+  const betaPlan = typeof getBetaWeeklyPlanPhysicsMods === "function" ? getBetaWeeklyPlanPhysicsMods(pitch) : null;
+  let betaOppStarPenalty = 0;
+  if (betaPlan?.oppStarPenalty && !attIsUser && Array.isArray(pitch?.oppNodes) && pitch.oppNodes.length > 0) {
+    if (!pitch._betaOppStarId) {
+      const topOpp = pitch.oppNodes.slice().sort((a, b) => (b.effOvr || b.player?.ovr || 0) - (a.effOvr || a.player?.ovr || 0))[0];
+      pitch._betaOppStarId = topOpp?.player?.id || topOpp?.uid || null;
+    }
+    if (pitch._betaOppStarId && (carrier.player?.id === pitch._betaOppStarId || carrier.uid === pitch._betaOppStarId)) {
+      betaOppStarPenalty = betaPlan.oppStarPenalty;
+    }
+  }
+  const betaDribAdd = attIsUser ? (betaPlan?.userDribBonus || 0) : -betaOppStarPenalty;
+  const betaDefAdd = !attIsUser ? (betaPlan?.userDefBonus || 0) : 0;
+
   const userTacDef = !attIsUser && !pitch.is5v5 ? getTactics() : null;
   const userMarkingDefBonus = userTacDef?.marking === "high" ? 1.15 : userTacDef?.marking === "low" ? -0.65 : 0;
-  const dribScore = calcNodeDuelScore(carrier, attSupport, marker?.player?.element, "OF") + ofPick.duelBonus + spdBonus + dribTacBonus + coopOf.bonusScore;
-  const defScore = calcNodeDuelScore(marker, defSupport, carrier?.player?.element, "DF") + dfPick.duelBonus + coopDf.bonusScore + userMarkingDefBonus;
+  const dribScore = calcNodeDuelScore(carrier, attSupport, marker?.player?.element, "OF") + ofPick.duelBonus + spdBonus + dribTacBonus + coopOf.bonusScore + betaDribAdd;
+  const defScore = calcNodeDuelScore(marker, defSupport, carrier?.player?.element, "DF") + dfPick.duelBonus + coopDf.bonusScore + userMarkingDefBonus + betaDefAdd;
   const wonDribble = Math.random() < logisticWinProb(dribScore, defScore, 4.4, 0.38, 0.86);
 
   const extraMarkCost = userTacDef?.marking === "high" ? (typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive() ? 1 : 2) : 0;
@@ -2719,7 +2744,15 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       gkPick.move || (gkPick.exhausted ? "Defesa sem técnica (sem energia)" : "Defesa Direta");
     spendStamina(curGkNode, gkPick.cost);
 
-    const gkStopScore = calcNodeDuelScore(curGkNode, curDefSupport, activeShooter?.player?.element, "GK") + gkPick.duelBonus;
+    const betaPlanShot = typeof getBetaWeeklyPlanPhysicsMods === "function" ? getBetaWeeklyPlanPhysicsMods(pitch) : null;
+    let betaShotMod = curAttIsUser ? (betaPlanShot?.userShotBonus || 0) : 0;
+    let betaGkMod = !curAttIsUser ? (betaPlanShot?.userGkBonus || 0) : 0;
+    if (betaPlanShot?.oppStarPenalty && !curAttIsUser && pitch?._betaOppStarId) {
+      if (activeShooter?.player?.id === pitch._betaOppStarId || activeShooter?.uid === pitch._betaOppStarId) {
+        betaShotMod -= betaPlanShot.oppStarPenalty;
+      }
+    }
+    const gkStopScore = calcNodeDuelScore(curGkNode, curDefSupport, activeShooter?.player?.element, "GK") + gkPick.duelBonus + betaGkMod;
     const goldenBias = st.isGoldenGoal5v5
       ? st.minute >= 30
         ? Math.min(14, 7.5 + (st.minute - 30) * 0.25)
@@ -2733,7 +2766,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
     const dominanceShift = Math.max(-1.2, Math.min(1.2, attRelDiff * 4.5));
     const goalProb = st.isGoldenGoal5v5
       ? logisticWinProb(effectiveShotScore + goldenBias + dominanceShift * 0.6, gkStopScore, -3.2, 0.12, 0.78)
-      : logisticWinProb(effectiveShotScore + dominanceShift, gkStopScore, -5.3, 0.08, 0.46);
+      : logisticWinProb(effectiveShotScore + dominanceShift + betaShotMod, gkStopScore, -5.3, 0.08, 0.46);
     const isGoal = Math.random() < goalProb;
 
     const gkHit = computeGkInterceptOnRay(fromX, fromY, curGoalX, curGoalY, curAttIsUser);
@@ -4515,10 +4548,14 @@ function stepContinuousPhysics(st, pitch, dt) {
             const markDrain = n.role === "GK"
               ? 0
               : sideMark === "high" ? 0.34 : sideMark === "low" ? -0.14 : 0.08;
+            const betaStamPlan = n.side === "user" && typeof getBetaWeeklyPlanPhysicsMods === "function"
+              ? getBetaWeeklyPlanPhysicsMods(pitch)
+              : null;
+            const betaExtraDrain = betaStamPlan?.userStaminaDrainExtra || 0;
             const regen =
               ((n.role === "GK"
                 ? sideInt === "low" ? 0.95 : sideInt === "high" ? 0.55 : 0.75
-                : sideInt === "low" ? 0.68 : sideInt === "high" ? 0.30 : 0.48) + capRegen - markDrain) * postKeshinPenalty;
+                : sideInt === "low" ? 0.68 : sideInt === "high" ? 0.30 : 0.48) + capRegen - markDrain - betaExtraDrain) * postKeshinPenalty;
             n.stamina = Math.max(8, Math.min(100, n.stamina + regen));
           }
         });
@@ -6021,6 +6058,10 @@ function stepContinuousPhysics(st, pitch, dt) {
           const psLvl = getStorySafePrepBonus("pressStealLvl", 0);
           if (psLvl > 0) {
             finalInterceptProb = Math.min(0.68, finalInterceptProb * ([1, 1.12, 1.24, 1.35][psLvl] || 1.35));
+          }
+          const betaIntPlan = typeof getBetaWeeklyPlanPhysicsMods === "function" ? getBetaWeeklyPlanPhysicsMods(pitch) : null;
+          if (betaIntPlan?.userInterceptBonus) {
+            finalInterceptProb = Math.min(0.75, finalInterceptProb + betaIntPlan.userInterceptBonus);
           }
           if ((pitch.hissatsuTacticTimer || 0) > 0 && (pitch.activeHissatsuTacticId === "catenaccio" || pitch.activeHissatsuTacticId === "lightning_press")) {
             finalInterceptProb = Math.min(0.75, finalInterceptProb * 1.28);

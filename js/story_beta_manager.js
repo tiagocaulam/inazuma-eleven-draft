@@ -380,25 +380,59 @@ function signStoryBetaMarketTarget(targetIdx, replaceBenchIdx = null) {
 
 function startStoryBetaMarketTrial(targetIdx) {
   const sr = state.storyRun;
+  const t = state.tournament;
   const b = ensureStoryBetaState(sr);
-  if (!b) return;
-  const target = b.marketTargets?.[Number(targetIdx)];
-  if (!target || target.signed || target.discounted) return;
+  if (!b || !t?.prep) return;
+  const idx = Number(targetIdx);
+  const target = b.marketTargets?.[idx];
+  if (!target || target.signed || target.discounted || target.trialDone) return;
   if (!canSpendStoryBetaAgenda(1)) {
     b._marketNotice = "Sem turnos de Agenda restantes neste ciclo para o Teste 5×5.";
     renderTournamentScreen();
     return;
   }
-  consumeStoryBetaAgenda(1);
-  // Desconto imediato simulando aprovação no teste rápido + bônus de entrosamento
-  target.discounted = true;
-  if (state.tournament?.prepBonuses) {
-    state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 1;
+  if (typeof buildStreet5v5Matchup !== "function" || typeof startStreet5v5LiveMatch !== "function") {
+    b._marketNotice = "Motor 5×5 indisponível no momento.";
+    renderTournamentScreen();
+    return;
   }
-  b._marketNotice = `🔥 ${target.player.name} aprovou no Teste 5×5! Preço caiu 40% (${formatBetaYen(Math.round(target.price * 0.6))}) e +1% Química.`;
-  if (typeof playSfx === "function") playSfx("prep_reward");
+  consumeStoryBetaAgenda(1);
+  const c5 = buildStreet5v5Matchup();
+  if (!c5 || !Array.isArray(c5.oppQuintet) || c5.oppQuintet.length === 0) {
+    b._marketNotice = "Não foi possível montar o desafio 5×5 agora.";
+    renderTournamentScreen();
+    return;
+  }
+  // Coloca o próprio jogador-alvo no time desafiante para enfrentá-lo em campo!
+  const tRole = ["GK", "DF", "MF", "FW"].includes(target.role) ? target.role : "MF";
+  let replaceIdx = c5.oppQuintet.findIndex((op) => op && op.role === tRole);
+  if (replaceIdx < 0) replaceIdx = tRole === "GK" ? 0 : Math.min(1, c5.oppQuintet.length - 1);
+  const pClone = JSON.parse(JSON.stringify(target.player));
+  c5.oppQuintet[replaceIdx] = {
+    ...(c5.oppQuintet[replaceIdx] || {}),
+    player: pClone,
+    role: tRole,
+    teamName: target.srcName || "Alvo do Mercado"
+  };
+  c5.starRecruit = null;
+  c5.betaMarketTrialTargetIdx = idx;
+  c5.betaMarketTrialName = target.player.name;
+
+  const sprite = typeof getPlayerFormSprite === "function"
+    ? getPlayerFormSprite(target.player, tRole)
+    : (target.player.spriteUrl || target.player.sprite || UI.ffLogo || "");
+  t.prep.locId = "riverbank";
+  t.prep.event = {
+    id: "beta_market_trial_5v5",
+    kind: "STREET_5V5",
+    title: `Teste 5×5 · ${target.player.name} (-40%)`,
+    icon: sprite
+  };
+  t.prep.clash5v5 = c5;
+  t.prep.appliedMsg = null;
+  t.prep.phase = "RESULT";
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
-  renderTournamentScreen();
+  startStreet5v5LiveMatch();
 }
 
 function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) {
@@ -493,7 +527,7 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
                   ${tg.signed
                     ? `<span class="beta-signed-pill">CONTRATADO ✓</span>`
                     : `
-                      ${!tg.discounted ? `<button type="button" class="beta-btn-trial" data-beta-market-trial="${idx}" ${agendaLeft < 1 ? "disabled" : ""} data-tip="Consome 1 turno de Agenda: testa o atleta e reduz o preço em 40%">Teste (-40%)</button>` : ""}
+                      ${!tg.discounted ? `<button type="button" class="beta-btn-trial" data-beta-market-trial="${idx}" ${agendaLeft < 1 || tg.trialDone ? "disabled" : ""} data-tip="${tg.trialDone ? "Teste 5×5 já realizado neste ciclo" : "Enfrente o jogador em uma partida 5×5 Gol de Ouro (1 turno): vencer libera -40% no preço"}">${tg.trialDone ? "Teste feito" : "Teste 5×5 (-40%)"}</button>` : ""}
                       <button type="button" class="ie-cmd-btn ${canAfford ? "ie-cmd-green" : "ie-cmd-slate"} beta-btn-sign" data-beta-market-sign="${idx}" ${canAfford ? "" : "disabled"}>
                         <span>Contratar</span>
                       </button>
@@ -583,7 +617,66 @@ function applyStoryBetaMatchFinances(st, sr = state.storyRun) {
 
   const summary = { label, prize, ticket, totalGain, fanDelta, trustDelta, isDerby };
   st.betaFinanceSummary = summary;
+  // Consome o Plano Tático da Semana após uma partida oficial
+  if (!isFriendly) {
+    b.weeklyPlan = null;
+    b.weeklyPlanCycleKey = null;
+  }
   return summary;
+}
+
+function getBetaWeeklyPlanPhysicsMods(pitch = null) {
+  if (typeof isStoryBetaMode !== "function" || !isStoryBetaMode()) return null;
+  if (pitch && pitch.is5v5) return null;
+  const plan = state.storyRun?.betaMgr?.weeklyPlan;
+  if (!plan || !plan.id) return null;
+  const map = {
+    high_press: {
+      id: "high_press",
+      label: "Pressão Alta",
+      userDribBonus: 0,
+      userDefBonus: 1.35,
+      userShotBonus: 0.25,
+      userGkBonus: 0,
+      userInterceptBonus: 0.045,
+      userStaminaDrainExtra: 0.14,
+      oppStarPenalty: 0
+    },
+    fast_counter: {
+      id: "fast_counter",
+      label: "Contra-Ataque Rápido",
+      userDribBonus: 1.25,
+      userDefBonus: -0.55,
+      userShotBonus: 0.85,
+      userGkBonus: 0,
+      userInterceptBonus: 0,
+      userStaminaDrainExtra: 0,
+      oppStarPenalty: 0
+    },
+    aerial_block: {
+      id: "aerial_block",
+      label: "Compactação & Aéreo",
+      userDribBonus: -0.50,
+      userDefBonus: 1.05,
+      userShotBonus: 0,
+      userGkBonus: 1.15,
+      userInterceptBonus: 0.02,
+      userStaminaDrainExtra: 0,
+      oppStarPenalty: 0
+    },
+    mark_star: {
+      id: "mark_star",
+      label: "Marcação no Craque",
+      userDribBonus: -0.35,
+      userDefBonus: 0.25,
+      userShotBonus: 0,
+      userGkBonus: 0,
+      userInterceptBonus: 0.02,
+      userStaminaDrainExtra: 0.04,
+      oppStarPenalty: 1.60
+    }
+  };
+  return map[plan.id] || null;
 }
 
 function analyzeNextOpponentForBeta(nextStage) {
@@ -876,6 +969,15 @@ function maybeGenerateStoryBetaDilemma(sr = state.storyRun, t = state.tournament
   const topStar = squadArr.slice().sort((a, bb) => (bb.ovr || 0) - (a.ovr || 0))[0] || null;
   const form = getStoryBetaUserForm(sr);
   const lostLast = form.length > 0 && String(form[form.length - 1]).toUpperCase().startsWith("L");
+  const wonLastTwo = form.length >= 2
+    && String(form[form.length - 1]).toUpperCase().startsWith("W")
+    && String(form[form.length - 2]).toUpperCase().startsWith("W");
+  const injuredPlayer = squadArr.find((p) => p.injury && Number(p.injury.gamesLeft) > 0) || null;
+  const hasSecretSlots = Array.isArray(sr.dailyRoutine?.secretSlots) && sr.dailyRoutine.secretSlots.length > 0;
+  const nextOppId = t?.stages?.[t?.prep?.nextStageIdx ?? t?.stageIndex ?? 0]?.oppTeam?.id || null;
+  const nextRiv = nextOppId && typeof getStoryRivalryInfo === "function" ? getStoryRivalryInfo(nextOppId, sr) : null;
+  const isHotUpcoming = Boolean(nextRiv && nextRiv.heat >= 20);
+  const agendaLeftNow = typeof t?.prep?.storyMgr?.betaAgendaLeft === "number" ? t.prep.storyMgr.betaAgendaLeft : 3;
 
   const candidates = [
     {
@@ -936,6 +1038,66 @@ function maybeGenerateStoryBetaDilemma(sr = state.storyRun, t = state.tournament
       choices: [
         { label: "Bancando o bandeirão", gain: "+55 Torcida · +2% Química", cost: "-¥ 450 Verba", fx: { budget: -450, fans: 55, chem: 2 } },
         { label: "Agradecer sem investir", gain: "Sem custo de caixa", cost: "-5 Torcida", fx: { fans: -5 } }
+      ]
+    },
+    {
+      id: "derby_interview",
+      ok: isHotUpcoming,
+      title: "Entrevista Provocativa Pré-Clássico",
+      text: `A imprensa perguntou se o time vai engolir o rival ${nextRiv?.clubName || "no clássico"}. Sua fala vai repercutir no vestiário.`,
+      choices: [
+        { label: "Assumir o favoritismo", gain: "+40 Torcida · +¥ 400 Bilheteria", cost: "-2% Química (pressão extra)", fx: { fans: 40, budget: 400, chem: -2 } },
+        { label: "Respeitar o rival e fechar o grupo", gain: "+4% Química coletiva", cost: "-8 Torcida", fx: { chem: 4, fans: -8 } }
+      ]
+    },
+    {
+      id: "secret_overload",
+      ok: hasSecretSlots,
+      title: "Carga Dobrada no Inabikari",
+      text: "Os atletas em treino secreto pedem uma sessão dupla para acelerar técnica/Incorporação antes do jogo.",
+      choices: [
+        { label: "Liberar sessão dupla", gain: "+25% progresso secreto", cost: "-14% Condição dos atletas", fx: { secretBoost: 25, condDelta: -14 } },
+        { label: "Manter ritmo seguro", gain: "+4% Confiança do DM/Diretoria", cost: "Sem aceleração extra", fx: { trust: 4 } }
+      ]
+    },
+    {
+      id: "injury_rush",
+      ok: Boolean(injuredPlayer),
+      title: `DM dividido sobre ${injuredPlayer?.name || "atleta lesionado"}`,
+      text: "A comissão técnica sugere antecipar a alta com infiltrações, mas os médicos preferem cautela.",
+      choices: [
+        { label: "Antecipar retorno (-1 jogo DM)", gain: "Volta antes ao campo", cost: "-¥ 350 · -15% Condição", fx: { healEarly: injuredPlayer?.name, budget: -350, condDeltaTarget: -15, targetName: injuredPlayer?.name } },
+        { label: "Respeitar prazo médico", gain: "+6% Confiança Diretoria · +1% Quím", cost: "Segue fora no próximo jogo", fx: { trust: 6, chem: 1 } }
+      ]
+    },
+    {
+      id: "win_streak_hype",
+      ok: wonLastTwo,
+      title: "Euforia nas Arquibancadas!",
+      text: "Duas vitórias seguidas deixaram a cidade em festa. Como você conduz o vestiário nesta semana?",
+      choices: [
+        { label: "Surfar a boa fase com a torcida", gain: "+45 Torcida · +¥ 350", cost: "-2% Química (excesso de confiança)", fx: { fans: 45, budget: 350, chem: -2 } },
+        { label: "Pés no chão e foco tático", gain: "+3% Química · +5% Confiança", cost: "Sem bônus imediato", fx: { chem: 3, trust: 5 } }
+      ]
+    },
+    {
+      id: "youth_gem_24h",
+      ok: true,
+      title: "Olheiro Achou Joia por 24h",
+      text: "Um olheiro de fora ofereceu o contato prioritário de um reforço de peso. Vale investir para atualizar a lista do Mercado?",
+      choices: [
+        { label: "Pagar prioridade (¥ 500)", gain: "4 novos alvos de alto nível", cost: "-¥ 500 Verba", fx: { budget: -500, unlockHotTarget: true } },
+        { label: "Manter caixa atual", gain: "Verba preservada", cost: "Oportunidade perdida", fx: {} }
+      ]
+    },
+    {
+      id: "captain_day_off",
+      ok: agendaLeftNow >= 1,
+      title: "Capitão pede folga coletiva",
+      text: "O capitão sentiu o elenco no limite e pediu para cancelar um treino e liberar descanso hoje.",
+      choices: [
+        { label: "Conceder folga", gain: "+14% Condição p/ titulares", cost: "-1 turno de Agenda", fx: { condDelta: 14, agendaCost: 1 } },
+        { label: "Manter cronograma firme", gain: "+4% Confiança Diretoria", cost: "-5% Condição titulares", fx: { trust: 4, condDelta: -5 } }
       ]
     }
   ];
@@ -1008,6 +1170,25 @@ function resolveStoryBetaDilemmaChoice(choiceIdx) {
   }
   if (fx.benchXp && typeof gainPlayerXp === "function") {
     (sr.bench || []).forEach((bp) => { if (bp) gainPlayerXp(bp, fx.benchXp, bp.pos || "MF"); });
+  }
+  if (fx.secretBoost && Array.isArray(sr.dailyRoutine?.secretSlots)) {
+    sr.dailyRoutine.secretSlots.forEach((sl) => {
+      if (sl) sl.progress = Math.min(100, (Number(sl.progress) || 0) + fx.secretBoost);
+    });
+  }
+  if (fx.healEarly) {
+    const p = Object.values(state.squad || {}).find((pl) => pl && pl.name === fx.healEarly);
+    if (p?.injury && Number(p.injury.gamesLeft) > 0) {
+      p.injury.gamesLeft = Math.max(0, Number(p.injury.gamesLeft) - 1);
+      if (p.injury.gamesLeft <= 0) p.injury = null;
+    }
+  }
+  if (fx.agendaCost && t?.prep?.storyMgr) {
+    consumeStoryBetaAgenda(fx.agendaCost, t.prep.storyMgr);
+  }
+  if (fx.unlockHotTarget && typeof ensureStoryBetaMarketTargets === "function") {
+    ensureStoryBetaMarketTargets(sr, true);
+    b._marketNotice = "🌟 Novo relatório prioritário chegou ao Mercado!";
   }
   b.activeDilemma = null;
   if (t?.prep?.storyMgr) {
