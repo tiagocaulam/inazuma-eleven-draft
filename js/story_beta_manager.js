@@ -1248,3 +1248,40 @@ function resolveStoryBetaDilemmaChoice(choiceIdx) {
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
   renderTournamentScreen();
 }
+
+function buildStoryBetaPostMatchFinanceHTML(st) {
+  if (typeof isStoryBetaMode !== "function" || !isStoryBetaMode() || !st?.finished || !st?.betaFinanceSummary) {
+    return "";
+  }
+  const f = st.betaFinanceSummary;
+  const fanSign = (Number(f.fanDelta) || 0) >= 0 ? "+" : "";
+  const trustSign = (Number(f.trustDelta) || 0) >= 0 ? "+" : "";
+  const fanCls = (Number(f.fanDelta) || 0) >= 0 ? "is-pos" : "is-neg";
+  const trustCls = (Number(f.trustDelta) || 0) >= 0 ? "is-pos" : "is-neg";
+  return `
+    <div class="beta-postmatch-finance">
+      <div class="beta-pmf-head">
+        <span class="beta-pmf-title">💰 BALANÇO DA PARTIDA · ${escapeHtml(f.label || "Resultado")}</span>
+        ${f.isDerby ? `<span class="beta-pmf-derby">🔥 CLÁSSICO +40% BILHETERIA</span>` : ""}
+      </div>
+      <div class="beta-pmf-grid">
+        <div class="beta-pmf-chip" tabindex="0" data-tip="Premiação oficial pelo resultado da partida">
+          <small>PRÊMIO</small>
+          <strong class="is-pos">+${formatBetaYen(f.prize || 0)}</strong>
+        </div>
+        <div class="beta-pmf-chip" tabindex="0" data-tip="Renda de estádio calculada pela sua Torcida/Reputação e calor da rivalidade">
+          <small>BILHETERIA</small>
+          <strong class="is-pos">${(f.ticket || 0) > 0 ? `+${formatBetaYen(f.ticket)}` : "Amistoso"}</strong>
+        </div>
+        <div class="beta-pmf-chip" tabindex="0" data-tip="Variação de Torcida/Reputação após o apito final">
+          <small>TORCIDA</small>
+          <strong class="${fanCls}">${fanSign}${f.fanDelta || 0}</strong>
+        </div>
+        <div class="beta-pmf-chip" tabindex="0" data-tip="Variação da Confiança da Diretoria">
+          <small>DIRETORIA</small>
+          <strong class="${trustCls}">${trustSign}${f.trustDelta || 0}%</strong>
+        </div>
+      </div>
+    </div>
+  `;
+}

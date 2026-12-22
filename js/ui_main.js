@@ -1004,6 +1004,7 @@ function renderTournamentScreen() {
           }
         });
       });
+      if (typeof initInazumaTouchTooltipsOnce === "function") initInazumaTouchTooltipsOnce();
       if (typeof applyChibiHeadNormalization === "function") {
         container.querySelectorAll(".beta-chibi-head[data-raw-sprite]").forEach((img) => {
           const raw = img.getAttribute("data-raw-sprite");
@@ -1870,6 +1871,7 @@ function renderTournamentScreen() {
       ${st.finished ? "" : buildTeamEnergyBarHTML(true, st.minute)}
 
       ${postMatchBarHTML}
+      ${st.finished && typeof buildStoryBetaPostMatchFinanceHTML === "function" ? buildStoryBetaPostMatchFinanceHTML(st) : ""}
 
       ${
         st.penaltiesText
@@ -1942,10 +1944,10 @@ function renderTournamentScreen() {
               Narração ao Vivo (<span id="live-narration-count">${st.narration.length}</span>)
             </span>
             <span style="font-size:0.68rem; color:#93c5fd; display:inline-flex; align-items:center; gap:6px;">
-              <span style="display:inline-flex; align-items:center; gap:2px;">${moveIconHTML("SH")} Chute</span>
-              <span style="display:inline-flex; align-items:center; gap:2px;">${moveIconHTML("OF")} Drible</span>
-              <span style="display:inline-flex; align-items:center; gap:2px;">${moveIconHTML("DF")} Roubo</span>
-              <span style="display:inline-flex; align-items:center; gap:2px;">${moveIconHTML("GK")} Defesa</span>
+              <span tabindex="0" data-tip="Técnica de Chute / Finalização" style="display:inline-flex; align-items:center; gap:2px; cursor:help;">${moveIconHTML("SH")} Chute</span>
+              <span tabindex="0" data-tip="Técnica de Drible / Ofensiva" style="display:inline-flex; align-items:center; gap:2px; cursor:help;">${moveIconHTML("OF")} Drible</span>
+              <span tabindex="0" data-tip="Técnica de Bloqueio / Roubo" style="display:inline-flex; align-items:center; gap:2px; cursor:help;">${moveIconHTML("DF")} Roubo</span>
+              <span tabindex="0" data-tip="Técnica de Defesa do Goleiro" style="display:inline-flex; align-items:center; gap:2px; cursor:help;">${moveIconHTML("GK")} Defesa</span>
             </span>
           </div>
           <div class="narration-feed" id="live-narration-feed">
@@ -2748,3 +2750,52 @@ function init() {
 }
 
 document.addEventListener("DOMContentLoaded", init);
+
+function initInazumaTouchTooltipsOnce() {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (window._ieTouchTipsBound) return;
+  window._ieTouchTipsBound = true;
+  let hideTimer = null;
+
+  const getBar = () => {
+    let el = document.getElementById("ie-touch-tip-bar");
+    if (!el && document.body) {
+      el = document.createElement("div");
+      el.id = "ie-touch-tip-bar";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      document.body.appendChild(el);
+    }
+    return el;
+  };
+
+  const hideBar = () => {
+    const el = document.getElementById("ie-touch-tip-bar");
+    if (el) el.classList.remove("is-visible");
+    if (hideTimer) {
+      clearTimeout(hideTimer);
+      hideTimer = null;
+    }
+  };
+
+  document.addEventListener("pointerdown", (ev) => {
+    if (!ev || ev.pointerType !== "touch") return;
+    const target = ev.target && typeof ev.target.closest === "function" ? ev.target.closest("[data-tip]") : null;
+    const text = target ? String(target.getAttribute("data-tip") || "").trim() : "";
+    if (!text) {
+      hideBar();
+      return;
+    }
+    const bar = getBar();
+    if (!bar) return;
+    bar.textContent = text;
+    bar.classList.add("is-visible");
+    if (hideTimer) clearTimeout(hideTimer);
+    hideTimer = setTimeout(hideBar, 3200);
+  }, { passive: true });
+
+  window.addEventListener("scroll", hideBar, { passive: true });
+  document.addEventListener("keydown", (ev) => {
+    if (ev && ev.key === "Escape") hideBar();
+  });
+}

@@ -20364,24 +20364,170 @@ body.phase-menu .screen-card,
   animation: iePanelEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* --- Personalidade da Tela de Partida --- */
-.match-card {
+/* --- Personalidade real da Tela de Partida, Pós-Jogo, Draft & Modais (Etapa 3) --- */
+.broadcast-card {
+  border-radius: 3px !important;
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  border-top: 3px solid #facc15;
   background:
-    repeating-linear-gradient(-45deg, rgba(255,255,255,0.014) 0 8px, transparent 8px 16px),
-    linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(9, 14, 26, 0.98));
-  border: 1px solid rgba(56, 189, 248, 0.35);
+    repeating-linear-gradient(-45deg, rgba(255,255,255,0.012) 0 10px, transparent 10px 20px),
+    linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(5, 10, 22, 0.98));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: iePanelEnter 0.22s ease-out;
 }
 
-.match-log-box {
-  border-left: 3px solid #38bdf8;
+.broadcast-header {
+  border-radius: 2px !important;
+  border-bottom: 2px solid rgba(250, 204, 21, 0.35);
+  background: linear-gradient(90deg, rgba(30, 58, 138, 0.55), rgba(15, 23, 42, 0.85));
+}
+
+.time-bar-bg,
+.time-bar-fill {
+  border-radius: 1px !important;
+}
+
+.match-finish-bar {
+  border-radius: 2px !important;
+  border-left: 4px solid #4ade80;
+  animation: iePanelEnter 0.25s ease-out;
+}
+.match-finish-bar.is-loss {
+  border-left-color: #f87171;
+}
+
+.goals-list,
+.narration-history-box {
+  border-radius: 2px !important;
+  border: 1px solid rgba(148, 163, 184, 0.25);
   background: rgba(2, 6, 23, 0.72);
 }
 
-.post-match-card {
-  border-top: 3px solid #38bdf8;
+.narration-history-box {
+  border-left: 3px solid #38bdf8;
+}
+
+.goal-item {
+  border-radius: 2px !important;
+  animation: iePanelEnter 0.2s ease-out;
+}
+
+.live-tac-team-box,
+.roster-player-card,
+.prep-inazuma-map-stage,
+.story-compact-daybar,
+.story-mgr-pick-head,
+.story-drawer-player,
+.story-slot-card,
+.form-pill,
+.ranking-filter-pill,
+.story-stats-tab {
+  border-radius: 2px !important;
+}
+
+.story-compact-daybar {
+  border-left: 3px solid #facc15;
+}
+
+.roster-player-card:hover:not(.disabled-card) {
+  border-color: #facc15;
+  transform: translateY(-1px);
+}
+
+.form-pill.selected,
+.ranking-filter-pill.is-active,
+.story-stats-tab.is-active {
+  border-color: #fef08a;
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.4);
+}
+
+/* --- Balanço Financeiro Pós-Jogo (Teste Beta) --- */
+.beta-postmatch-finance {
+  margin: 8px 0 10px;
+  padding: 9px 11px;
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.16), transparent 55%),
-    linear-gradient(180deg, #0f172a, #020617);
+    repeating-linear-gradient(-45deg, rgba(250,204,21,0.025) 0 8px, transparent 8px 16px),
+    linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(30, 58, 138, 0.55));
+  border: 1px solid rgba(250, 204, 21, 0.48);
+  border-left: 4px solid #facc15;
+  border-radius: 2px;
+  animation: iePanelEnter 0.24s ease-out;
+}
+
+.beta-pmf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+
+.beta-pmf-title {
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #fef08a;
+}
+
+.beta-pmf-derby {
+  padding: 2px 7px;
+  font-size: 0.6rem;
+  font-weight: 900;
+  color: #ffe4e6;
+  background: #be123c;
+  border: 1px solid #fb7185;
+  border-radius: 2px;
+}
+
+.beta-pmf-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.beta-pmf-chip {
+  display: flex;
+  flex-direction: column;
+  padding: 5px 8px;
+  background: rgba(2, 6, 23, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 2px;
+}
+.beta-pmf-chip small { font-size: 0.56rem; font-weight: 800; color: #94a3b8; letter-spacing: 0.06em; }
+.beta-pmf-chip strong { font-size: 0.84rem; font-weight: 900; color: #fff; }
+.beta-pmf-chip strong.is-pos { color: #4ade80; }
+.beta-pmf-chip strong.is-neg { color: #f87171; }
+
+/* --- Barra fixa de legenda para toque no celular --- */
+#ie-touch-tip-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translate(-50%, 16px);
+  width: min(92vw, 420px);
+  padding: 8px 12px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #f8fafc;
+  background: rgba(2, 6, 23, 0.96);
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  border-left: 4px solid #facc15;
+  border-radius: 2px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1200;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+#ie-touch-tip-bar.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (max-width: 640px) {
+  .beta-pmf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* --- Teste Beta: badges no menu inicial & topbar --- */
