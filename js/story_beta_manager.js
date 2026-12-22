@@ -866,36 +866,49 @@ function triggerStoryBetaSpotEvent() {
 // ----------------------------------------------------------------------------
 function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tournament, mgr = null) {
   if (typeof isStoryBetaMode !== "function" || !isStoryBetaMode()) return "";
+  const allEntries = typeof getAllStoryRosterEntries === "function" ? getAllStoryRosterEntries(sr) : [];
+  const injuredEntries = allEntries.filter((e) => e.player?.injury && Number(e.player.injury.gamesLeft) > 0);
+  const tiredEntries = allEntries.filter((e) => !(e.player?.injury && Number(e.player.injury.gamesLeft) > 0) && (typeof getPlayerCondition === "function" ? getPlayerCondition(e.player) : 100) < 65);
+
+  const hasInjuredInHibiki = loc === "hibiki" && injuredEntries.length > 0;
   const bgMap = {
-    ct: UI.locTraining || UI.stadiumBg || "",
-    inabikari: UI.stadiumBg || UI.locTraining || "",
-    hibiki: UI.locTown || UI.locTraining || "",
+    ct: UI.locCtField || UI.locTraining || UI.stadiumBg || "",
+    inabikari: UI.locInabikari || UI.locTraining || "",
+    hibiki: hasInjuredInHibiki
+      ? (UI.locHospital || UI.locHibiki || UI.locTown || "")
+      : (UI.locHibiki || UI.locTown || ""),
+    dorm: UI.locDorm || UI.locTown || "",
     riverbank: UI.locRiverbank || UI.stadiumBg || "",
-    shop: UI.locTown || UI.inazumaMap || "",
-    dorm: UI.inazumaMap || UI.locTown || "",
-    market: UI.locTown || UI.stadiumBg || ""
+    shop: UI.locTown || UI.locMarket || "",
+    market: UI.locMarket || UI.locTown || ""
   };
   const titleMap = {
-    ct: "CENTRO DE TREINAMENTO",
+    ct: "ESTÁDIO & CENTRO DE TREINO",
     inabikari: "CENTRO INABIKARI",
-    hibiki: "HIBIKI & DEPARTAMENTO MÉDICO",
+    hibiki: hasInjuredInHibiki ? "HOSPITAL / DEPARTAMENTO MÉDICO" : "RESTAURANTE DO HIBIKI",
     riverbank: "CAMPINHO DA BEIRA DO RIO",
-    shop: "LOJA DE EQUIPAMENTOS",
-    dorm: "DORMITÓRIO DO CLUBE",
-    market: "ESCRITÓRIO DO OLHEIRO"
+    shop: "SHOPPING DE INAZUMA",
+    dorm: "SEDE & DORMITÓRIO",
+    market: "ESTAÇÃO & ESCRITÓRIO DO OLHEIRO"
   };
-  const bg = bgMap[loc] || UI.stadiumBg || "";
-  const title = titleMap[loc] || "INAZUMA";
-  const allEntries = typeof getAllStoryRosterEntries === "function" ? getAllStoryRosterEntries(sr) : [];
 
+  let statusTxt = "Elenco pronto";
   let picked = [];
   let propType = "ball";
+
   if (loc === "hibiki") {
-    const injured = allEntries.filter((e) => e.player?.injury && Number(e.player.injury.gamesLeft) > 0);
-    const others = allEntries.filter((e) => !(e.player?.injury && Number(e.player.injury.gamesLeft) > 0));
-    picked = [...injured.slice(0, 3), ...others.slice(0, Math.max(0, 4 - injured.length))];
-    propType = "steam";
+    if (injuredEntries.length > 0) {
+      statusTxt = `🏥 ${injuredEntries.length} atleta(s) no DM`;
+      const healthy = allEntries.filter((e) => !(e.player?.injury && Number(e.player.injury.gamesLeft) > 0));
+      picked = [...injuredEntries.slice(0, 3), ...healthy.slice(0, Math.max(0, 4 - injuredEntries.length))];
+      propType = "dm";
+    } else {
+      statusTxt = "♨️ Recuperação no Lámen";
+      picked = allEntries.slice().sort((a, b) => (typeof getPlayerCondition === "function" ? getPlayerCondition(a.player) : 100) - (typeof getPlayerCondition === "function" ? getPlayerCondition(b.player) : 100)).slice(0, 4);
+      propType = "steam";
+    }
   } else if (loc === "dorm") {
+    statusTxt = tiredEntries.length > 0 ? `💤 ${tiredEntries.length} cansado(s)` : "🌙 Elenco descansando";
     picked = allEntries.slice().sort((a, b) => (a.player?.condition ?? 100) - (b.player?.condition ?? 100)).slice(0, 4);
     propType = "zzz";
   } else if (loc === "inabikari") {
@@ -905,41 +918,78 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
       ...(rt?.coopTraining?.playerRefs || [])
     ]);
     const inProg = allEntries.filter((e) => refs.has(e.refKey));
+    statusTxt = inProg.length > 0 ? `⚡ ${inProg.length} em treino secreto` : "⚡ Pronto p/ treinar técnicas";
     picked = inProg.length > 0 ? inProg.slice(0, 4) : allEntries.slice(0, 3);
     propType = "spark";
   } else if (loc === "market") {
-    const targets = (sr?.betaMgr?.marketTargets || []).filter((tg) => !tg.signed).slice(0, 4);
-    picked = targets.map((tg) => ({ player: tg.player, role: tg.role, isTarget: true }));
+    const targets = (sr?.betaMgr?.marketTargets || []).filter((tg) => !tg.signed).slice(0, 3);
+    const capEntry = allEntries[0] || null;
+    statusTxt = `🕵️ ${targets.length} alvo(s) no relatório`;
+    picked = [
+      ...(capEntry ? [{ ...capEntry, isCaptainHost: true }] : []),
+      ...targets.map((tg) => ({ player: tg.player, role: tg.role, isTarget: true }))
+    ];
     propType = "scout";
   } else if (loc === "shop") {
+    statusTxt = `🛍️ Verba: ${formatBetaYen(sr?.betaMgr?.budget || 0)}`;
     picked = allEntries.slice(0, 3);
     propType = "spark";
+  } else if (loc === "ct") {
+    const focusMap = { all: "Geral", attack: "Ataque", midfield: "Meio", defense: "Defesa", gk: "Goleiro" };
+    const fKey = sr?.dailyRoutine?.teamFocus || "all";
+    statusTxt = `⚽ Foco: ${focusMap[fKey] || "Geral"}`;
+    const roleFilter = { attack: "FW", midfield: "MF", defense: "DF", gk: "GK" }[fKey];
+    const matched = roleFilter ? allEntries.filter((e) => e.role === roleFilter) : [];
+    picked = matched.length >= 2 ? matched.slice(0, 4) : allEntries.slice(0, 4);
+    propType = "ball";
   } else {
+    statusTxt = "⚽ Aquecimento no Campinho";
     picked = allEntries.slice(0, 4);
     propType = "ball";
   }
 
+  const bg = bgMap[loc] || UI.stadiumBg || "";
+  const title = titleMap[loc] || "INAZUMA";
+  const floorSlots = picked.length === 3
+    ? [{ x: 22, y: 12, z: 2 }, { x: 50, y: 20, z: 1 }, { x: 78, y: 13, z: 2 }]
+    : picked.length === 2
+    ? [{ x: 32, y: 14, z: 2 }, { x: 68, y: 14, z: 2 }]
+    : [{ x: 16, y: 11, z: 2 }, { x: 38, y: 20, z: 1 }, { x: 62, y: 18, z: 1 }, { x: 84, y: 11, z: 2 }];
+
   return `
-    <div class="beta-loc-scene is-scene-${escapeHtmlAttr(loc)}" ${bg ? `style="background-image:url('${bg}')"` : ""}>
+    <div class="beta-loc-scene is-scene-${escapeHtmlAttr(loc)} ${hasInjuredInHibiki ? "is-scene-dm" : ""}" ${bg ? `style="background-image:url('${bg}')"` : ""}>
       <div class="beta-loc-scene-shade"></div>
+      <div class="beta-loc-scene-floor" aria-hidden="true"></div>
       <div class="beta-loc-scene-badge">${title}</div>
+      <div class="beta-loc-scene-status">${escapeHtml(statusTxt)}</div>
       <div class="beta-loc-scene-stage">
         ${picked.map((e, i) => {
           const p = e.player;
           if (!p) return "";
+          const slot = floorSlots[i] || { x: 50, y: 14, z: 1 };
           const role = e.role || p.pos || "MF";
-          const sprite = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, role) : (p.spriteUrl || p.sprite || "");
+          const rawSprite = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, role) : (p.spriteUrl || p.sprite || "");
+          const cachedCrop = typeof HEAD_NORM_CACHE !== "undefined" ? HEAD_NORM_CACHE.get(rawSprite) : null;
+          const imgSrc = cachedCrop || rawSprite;
           const isInj = Boolean(p.injury && Number(p.injury.gamesLeft) > 0);
           const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100;
           const isTired = !isInj && cond < 60 && !e.isTarget;
+          const facingLeft = slot.x > 52;
+          const tipTxt = e.isTarget
+            ? `${p.name} (Alvo ${role} · OVR ${p.ovr || 78})`
+            : isInj
+            ? `${p.name} (${role} · OVR ${p.ovr || 78}) — Lesionado (${p.injury.gamesLeft}J fora)`
+            : `${p.name} (${role} · OVR ${p.ovr || 78}) — Energia ${cond}%`;
           const bodySvg = typeof buildChibiBodySVG === "function" && typeof resolvePlayerChibiProfile === "function"
-            ? buildChibiBodySVG(resolvePlayerChibiProfile(p, role, "user", { name: state.draftTeamName || "Raimon" }))
+            ? buildChibiBodySVG(resolvePlayerChibiProfile(p, role, e.isTarget ? "opp" : "user", { name: state.draftTeamName || "Raimon" }))
             : "";
           return `
-            <div class="beta-idle-chibi ${isInj ? "is-injured" : isTired ? "is-tired" : ""} prop-${propType}" style="animation-delay:${(i * 0.28).toFixed(2)}s;">
-              ${isInj ? `<span class="beta-chibi-status is-dm">🏥 ${p.injury.gamesLeft}j</span>` : isTired ? `<span class="beta-chibi-status is-zzz">Zzz</span>` : propType === "steam" ? `<span class="beta-chibi-status is-steam">🍜</span>` : propType === "spark" ? `<span class="beta-chibi-status is-spark">⚡</span>` : ""}
+            <div class="beta-idle-chibi ${isInj ? "is-injured" : isTired ? "is-tired" : ""} ${facingLeft ? "is-facing-left" : ""} prop-${propType}" tabindex="0" data-tip="${escapeHtmlAttr(tipTxt)}" style="left:${slot.x}%; bottom:${slot.y}px; z-index:${slot.z}; animation-delay:${(i * 0.31).toFixed(2)}s;">
+              ${isInj ? `<span class="beta-chibi-status is-dm">🏥 ${p.injury.gamesLeft}J · 🩹</span>` : isTired ? `<span class="beta-chibi-status is-zzz">Zzz</span>` : propType === "steam" ? `<span class="beta-chibi-status is-steam">♨️</span>` : propType === "spark" ? `<span class="beta-chibi-status is-spark">⚡</span>` : e.isTarget ? `<span class="beta-chibi-status is-target">ALVO</span>` : ""}
+              ${propType === "spark" ? `<div class="beta-chibi-aura" aria-hidden="true"></div>` : ""}
+              <div class="beta-chibi-shadow" aria-hidden="true"></div>
               <div class="beta-chibi-rig">
-                <img class="beta-chibi-head" src="${sprite}" alt="${escapeHtmlAttr(p.name)}" />
+                <img class="beta-chibi-head" src="${imgSrc}" data-raw-sprite="${escapeHtmlAttr(rawSprite)}" alt="${escapeHtmlAttr(p.name)}" />
                 ${bodySvg ? `<div class="beta-chibi-body">${bodySvg}</div>` : ""}
               </div>
               <span class="beta-chibi-name">${escapeHtml(String(p.name || "").split(" ").slice(-1)[0])}</span>

@@ -1004,6 +1004,12 @@ function renderTournamentScreen() {
           }
         });
       });
+      if (typeof applyChibiHeadNormalization === "function") {
+        container.querySelectorAll(".beta-chibi-head[data-raw-sprite]").forEach((img) => {
+          const raw = img.getAttribute("data-raw-sprite");
+          if (raw) applyChibiHeadNormalization(img, raw);
+        });
+      }
       container.querySelectorAll("[data-story-cal-month]").forEach((mBtn) => {
         mBtn.addEventListener("click", () => {
           const dir = mBtn.getAttribute("data-story-cal-month");
