@@ -1739,7 +1739,11 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
     const ls = pitch.looseState;
     const isBetaBall = true;
     const rawDist = Math.hypot((pitch.ballX ?? 50) - node.x, (pitch.ballY ?? 50) - node.y);
-    const lookT = isBetaBall ? Math.min(0.40, 0.14 + rawDist * 0.014) : 0.16;
+    const lookT = ls.isBetaFreeBall
+      ? Math.min(0.55, 0.16 + rawDist * 0.018)
+      : isBetaBall
+      ? Math.min(0.40, 0.14 + rawDist * 0.014)
+      : 0.16;
     const predX = Math.max(6, Math.min(94, (pitch.ballX ?? 50) + (ls.vx || 0) * lookT));
     const predY = Math.max(9, Math.min(91, (pitch.ballY ?? 50) + (ls.vy || 0) * lookT));
     const gkSweepDepth = prof.archetype === "GOLEIRO_LIBERO" ? 21 : 17.5;
