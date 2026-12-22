@@ -255,7 +255,18 @@ const HEAD_NORM_CACHE = new Map();
 const HEAD_NORM_PENDING = new Map();
 
 function isHeadSkinPixel(r, g, b, a) {
-  return a > 140 && r > 125 && g > 72 && b > 42 && r > g && g >= b * 0.82 && (r - b) > 16 && (r - g) < 95;
+  return (
+    a > 140 &&
+    r > 125 &&
+    g > 72 &&
+    b > 42 &&
+    r > g &&
+    g >= b * 0.82 &&
+    (r - b) > 16 &&
+    (r - b) < 115 &&
+    (r - g) < 88 &&
+    (g - b) < 62
+  );
 }
 
 function cropHeadOnlyDataUrl(img) {
@@ -267,7 +278,12 @@ function cropHeadOnlyDataUrl(img) {
     const sCtx = srcCanvas.getContext("2d", { willReadFrequently: true });
     if (!sCtx) return null;
     sCtx.clearRect(0, 0, size, size);
-    sCtx.drawImage(img, 0, 0, size, size);
+    const natW = img.naturalWidth || img.width || size;
+    const natH = img.naturalHeight || img.height || size;
+    const fitScale = Math.min(size / natW, size / natH);
+    const fitW = natW * fitScale;
+    const fitH = natH * fitScale;
+    sCtx.drawImage(img, (size - fitW) / 2, (size - fitH) / 2, fitW, fitH);
     const imgData = sCtx.getImageData(0, 0, size, size);
     const data = imgData.data;
 
@@ -275,6 +291,7 @@ function cropHeadOnlyDataUrl(img) {
     let botY = -1;
     let midSum = 0;
     let midCnt = 0;
+    let opaqueW = 0;
     const rowMinX = new Int16Array(size).fill(size);
     const rowMaxX = new Int16Array(size).fill(-1);
 
@@ -294,25 +311,37 @@ function cropHeadOnlyDataUrl(img) {
     const upperEnd = Math.min(size - 1, Math.floor(topY + opaqueH * 0.65));
     for (let y = topY; y <= upperEnd; y++) {
       if (rowMaxX[y] >= rowMinX[y]) {
+        const w = rowMaxX[y] - rowMinX[y] + 1;
+        if (w > opaqueW) opaqueW = w;
         midSum += (rowMinX[y] + rowMaxX[y]) / 2;
         midCnt++;
       }
     }
     const centerX = midCnt > 0 ? midSum / midCnt : size / 2;
+    const skinHalf = Math.max(8, Math.round(opaqueW * 0.24));
+    const chinTipHalf = Math.max(8, Math.round(opaqueW * 0.22));
+    const collarHalf = Math.max(10, Math.round(opaqueW * 0.29));
 
-    // Detecta o limite exato do queixo pela pele (nunca corta rosto/cabelo no meio)
+    // Detecta o limite exato do queixo pela pele e para se houver faixa sem pele (gola amarela/clara abaixo)
     const skinStart = Math.floor(topY + opaqueH * 0.36);
     const skinEnd = Math.min(62, Math.floor(topY + opaqueH * 0.88));
     let lastSkinRow = -1;
+    let nonSkinGap = 0;
     for (let y = skinStart; y <= skinEnd; y++) {
       let skinCount = 0;
-      const x0 = Math.max(0, Math.floor(centerX - 11));
-      const x1 = Math.min(size - 1, Math.ceil(centerX + 11));
+      const x0 = Math.max(0, Math.floor(centerX - skinHalf));
+      const x1 = Math.min(size - 1, Math.ceil(centerX + skinHalf));
       for (let x = x0; x <= x1; x++) {
         const i = (y * size + x) * 4;
         if (isHeadSkinPixel(data[i], data[i + 1], data[i + 2], data[i + 3])) skinCount++;
       }
-      if (skinCount >= 2) lastSkinRow = y;
+      if (skinCount >= 2) {
+        lastSkinRow = y;
+        nonSkinGap = 0;
+      } else if (lastSkinRow >= 0) {
+        nonSkinGap++;
+        if (nonSkinGap >= 3) break;
+      }
     }
     const chinY =
       lastSkinRow >= 0
@@ -326,13 +355,13 @@ function cropHeadOnlyDataUrl(img) {
       } else if (y === chinY + 2) {
         for (let x = 0; x < size; x++) {
           const i = (y * size + x) * 4;
-          if (Math.abs(x - centerX) > 10) data[i + 3] = 0;
+          if (Math.abs(x - centerX) > chinTipHalf) data[i + 3] = 0;
           else data[i + 3] = Math.round(data[i + 3] * 0.35);
         }
       } else {
         // [chinY - 1 .. chinY + 1]: remove golas/ombros fora do maxilar sem tocar em pele
         for (let x = 0; x < size; x++) {
-          if (Math.abs(x - centerX) > 13) {
+          if (Math.abs(x - centerX) > collarHalf) {
             const i = (y * size + x) * 4;
             if (!isHeadSkinPixel(data[i], data[i + 1], data[i + 2], data[i + 3])) {
               data[i + 3] = 0;
@@ -380,7 +409,14 @@ function cropHeadOnlyDataUrl(img) {
 
 function applyChibiHeadNormalization(imgEl, spriteSrc) {
   if (!imgEl || !spriteSrc || typeof document === "undefined" || typeof Image === "undefined") return;
-  if (imgEl.dataset && imgEl.dataset.normSrc === spriteSrc) return;
+  if (imgEl.dataset && imgEl.dataset.normSrc === spriteSrc) {
+    if (HEAD_NORM_CACHE.has(spriteSrc)) {
+      const cached = HEAD_NORM_CACHE.get(spriteSrc);
+      if (cached && imgEl.src !== cached) imgEl.src = cached;
+      if (imgEl.style) imgEl.style.transform = "";
+    }
+    return;
+  }
   if (imgEl.dataset) imgEl.dataset.normSrc = spriteSrc;
 
   if (HEAD_NORM_CACHE.has(spriteSrc)) {
@@ -408,7 +444,11 @@ function applyChibiHeadNormalization(imgEl, spriteSrc) {
     });
   };
   probe.onerror = () => {
+    const list = HEAD_NORM_PENDING.get(spriteSrc) || [];
     HEAD_NORM_PENDING.delete(spriteSrc);
+    list.forEach((el) => {
+      if (el && el.dataset && el.dataset.normSrc === spriteSrc) delete el.dataset.normSrc;
+    });
   };
   probe.src = spriteSrc;
 }

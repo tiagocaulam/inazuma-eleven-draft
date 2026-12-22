@@ -3187,7 +3187,8 @@ function refreshPitchTokenChibiDOM(node, pitch, oppTeam = null) {
   const nmEl = tokEl.querySelector(".pitch-token-name");
   const shortName = (node.player?.name || node.label || "").split(" ").slice(-1)[0];
   if (avEl) {
-    avEl.src = dynSprite;
+    const cachedCrop = typeof HEAD_NORM_CACHE !== "undefined" ? HEAD_NORM_CACHE.get(dynSprite) : null;
+    avEl.src = cachedCrop || dynSprite;
     avEl.alt = shortName;
     if (typeof applyChibiHeadNormalization === "function") applyChibiHeadNormalization(avEl, dynSprite);
   }
@@ -3302,6 +3303,7 @@ function renderPitchDOMFrame(pitch, st, now) {
 
   if (pitch.pushTweens && pitch.pushTweens.length > 0) {
     pitch.pushTweens = pitch.pushTweens.filter((pt) => {
+      if (!pt || !pt.node) return false;
       const t = Math.min(1, Math.max(0, (now - pt.start) / pt.duration));
       const eased = 1 - Math.pow(1 - t, 2.5);
       pt.node.x = pt.fromX + (pt.toX - pt.fromX) * eased;
@@ -3481,17 +3483,23 @@ function renderPitchDOMFrame(pitch, st, now) {
         const nextSprite = resolveDynamicNodeSprite(node, pitch);
         if (nextSprite && node._renderedSprite !== nextSprite) {
           const imgEl = el.querySelector(".pitch-token-avatar");
-          if (imgEl) imgEl.src = nextSprite;
+          if (imgEl) {
+            const cachedCrop = typeof HEAD_NORM_CACHE !== "undefined" ? HEAD_NORM_CACHE.get(nextSprite) : null;
+            imgEl.src = cachedCrop || nextSprite;
+            if (typeof applyChibiHeadNormalization === "function") applyChibiHeadNormalization(imgEl, nextSprite);
+          }
           node._renderedSprite = nextSprite;
         }
       }
-      if ((isDribbleDash || isReceiveDash) && state.simSpeed === 1 && el.parentElement && typeof document.createElement === "function") {
+      if (isDribbleDash && state.simSpeed === 1 && el.parentElement && typeof document.createElement === "function") {
         const lastGhostAt = node._lastDashGhostAt || 0;
-        const ghostInterval = isDribbleDash ? 38 : 55;
+        const ghostInterval = 42;
         if (now - lastGhostAt >= ghostInterval) {
           node._lastDashGhostAt = now;
           const worldEl = el.parentElement;
-          const gSprite = node._renderedSprite || (typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(node.player, node.role) : node.player?.sprite);
+          const rawGhostSrc = node._renderedSprite || (typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(node.player, node.role) : node.player?.sprite);
+          const avatarElNow = el.querySelector(".pitch-token-avatar");
+          const gSprite = (typeof HEAD_NORM_CACHE !== "undefined" && HEAD_NORM_CACHE.get(rawGhostSrc)) || avatarElNow?.src || rawGhostSrc;
           if (gSprite && worldEl && typeof worldEl.appendChild === "function") {
             const styleCls = dashStyle === "SPIN" ? " is-spin" : dashStyle === "Z_DASH" ? " is-zdash" : dashStyle === "PHANTOM_SPLIT" ? " is-phantom" : "";
             const ghost = document.createElement("div");
@@ -4714,7 +4722,7 @@ function syncLivePitchDOM(st) {
 
       const avEl = el.querySelector(".pitch-token-avatar");
       if (avEl && typeof applyChibiHeadNormalization === "function") {
-        const sp = node._renderedSprite || node.player?.sprite || "";
+        const sp = node._renderedSprite || (typeof resolveDynamicNodeSprite === "function" ? resolveDynamicNodeSprite(node, pitch) : node.player?.sprite) || "";
         if (sp && avEl.dataset?.normSrc !== sp) applyChibiHeadNormalization(avEl, sp);
       }
       const stamBar = el.querySelector(".pitch-token-stamina-fill");

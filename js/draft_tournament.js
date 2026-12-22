@@ -1317,8 +1317,16 @@ function clearTournamentTimers(resolvePending = false) {
     state.tournament.shotFlightTimer = null;
   }
   const activeClearPitch = state.tournament?.stages?.[state.tournament.stageIndex]?.pitch;
-  if (activeClearPitch && Array.isArray(activeClearPitch.interceptTweens)) {
-    activeClearPitch.interceptTweens = [];
+  if (activeClearPitch) {
+    if (Array.isArray(activeClearPitch.interceptTweens)) activeClearPitch.interceptTweens = [];
+    if (Array.isArray(activeClearPitch.pushTweens)) activeClearPitch.pushTweens = [];
+    activeClearPitch.gkClashActive = null;
+  }
+  const miniPitch = state.tournament?.prep?.clash5v5?.miniSt?.pitch;
+  if (miniPitch) {
+    if (Array.isArray(miniPitch.interceptTweens)) miniPitch.interceptTweens = [];
+    if (Array.isArray(miniPitch.pushTweens)) miniPitch.pushTweens = [];
+    miniPitch.gkClashActive = null;
   }
   if (resolvePending && typeof state.tournament.pendingShotFlightFinish === "function") {
     const sfn = state.tournament.pendingShotFlightFinish;

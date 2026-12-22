@@ -27,6 +27,7 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
         node.stamina >= stamThLive.green ? "#4ade80" : node.stamina >= stamThLive.red ? "#facc15" : "#ef4444";
 
       const initSprite = resolveDynamicNodeSprite(node, pitch);
+      node._renderedSprite = initSprite;
       const keshinCls = node.keshinState === "ACTIVE" ? "is-keshin-active" : node.keshinState === "EXHAUSTED" ? "is-keshin-exhausted" : "";
       const sentOffCls = node.sentOff ? "is-sent-off" : "";
       const visX = typeof mapPitchX === "function" ? mapPitchX(pitch, node.x) : node.x;
@@ -907,7 +908,7 @@ function processStoppageSubstitutions(st, pitch, reasonLabel = "Parada") {
   }
 }
 
-function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDiff, gkMoveName = null) {
+function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDiff, gkMoveName = null, skipInstant = false) {
   if (!st || !pitch || pitch.is5v5) return false;
   const attNodes = attIsUser ? (pitch.userNodes || []) : (pitch.oppNodes || []);
   const defNodes = attIsUser ? (pitch.oppNodes || []) : (pitch.userNodes || []);
@@ -994,7 +995,7 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
     );
   }
 
-  if (state.simSpeed !== 1) {
+  if (state.simSpeed !== 1 || skipInstant) {
     executeFastCorner();
     return true;
   }
@@ -1049,6 +1050,19 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
       executeFastCorner();
     } else {
       pitch.pushTweens = [];
+      const boxX = attIsUser ? 84.5 : 15.5;
+      receiverCandidates.slice(0, 3).forEach((n, idx) => {
+        n.x = boxX - (attIsUser ? idx * 3.5 : -idx * 3.5);
+        n.y = 40 + idx * 9;
+        n.vx = 0;
+        n.vy = 0;
+      });
+      defBoxCandidates.slice(0, 3).forEach((n, idx) => {
+        n.x = boxX + (attIsUser ? 2.6 : -2.6);
+        n.y = 38 + idx * 11;
+        n.vx = 0;
+        n.vy = 0;
+      });
       taker.x = cornerX;
       taker.y = cornerY;
       taker.vx = 0;
@@ -1070,14 +1084,20 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
       }
       if (typeof syncLivePitchDOM === "function") syncLivePitchDOM(st);
     }
-    if (!handleMinuteEndBoundaries(st, ovrDiff) && st.running && !st.finished) {
+    if (!skipDelay && !handleMinuteEndBoundaries(st, ovrDiff) && st.running && !st.finished) {
       startMatchInterval();
     }
   };
 
   state.tournament.pendingNetFlightFinish = finishCornerKick;
   state.tournament.netFlightTimer = setTimeout(() => {
-    if (cornerResolved || st.finished) return;
+    if (cornerResolved || st.finished) {
+      clearCornerCallout();
+      if (state.tournament.pendingNetFlightFinish === finishCornerKick) {
+        state.tournament.pendingNetFlightFinish = null;
+      }
+      return;
+    }
     phase = 2;
     // Fase 2 (760ms): substituições de parada + corrida suave do cobrador e jogadores até a área (ZERO teleporte)
     processStoppageSubstitutions(st, pitch, "Escanteio");
@@ -1149,7 +1169,15 @@ function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, w
     if (Math.random() < 0.45) {
       marker.yellowCards = (marker.yellowCards || 0) + 1;
       pitch.stats.yellowCards = (pitch.stats.yellowCards || 0) + 1;
-      showNodeBadge(pitch, marker.uid, "🟨 Amarelo", "badge-lost", 1500);
+      if (marker.yellowCards >= 2) {
+        marker.sentOff = true;
+        marker.x = 50;
+        marker.y = -12;
+        pitch.stats.redCards = (pitch.stats.redCards || 0) + 1;
+        showNodeBadge(pitch, marker.uid, "🟥 EXPULSO!", "badge-lost", 2200);
+      } else {
+        showNodeBadge(pitch, marker.uid, "🟨 Amarelo", "badge-lost", 1500);
+      }
     }
     triggerInMatchPenalty(st, attIsUser ? "user" : "opp", carrier, marker);
     return true;
@@ -1269,6 +1297,7 @@ function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, w
   processStoppageSubstitutions(st, pitch, "Falta");
 
   const executeFreeKickRestart = () => {
+    if (st.finished) return;
     pitch.pushTweens = [];
     reorganizeMoves.forEach(({ node, toX, toY }) => {
       node.x = toX;
@@ -1301,7 +1330,7 @@ function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, w
     triggerNodeAnim(carrier, "knockdown", 820);
   }
   if (typeof spawnPitchVfx === "function") {
-    spawnPitchVfx(pitch, "tackle", marker.x, marker.y);
+    spawnPitchVfx(pitch, "tackle", foulX, foulY);
     spawnPitchVfx(pitch, "dust", foulX, foulY);
   }
   if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
@@ -3032,7 +3061,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       curGkNode.y = Math.max(9, Math.min(91, duelY));
       commitSaveOutcome();
       const canCorner = !pitch.is5v5 && (activeIsHissatsu || Math.random() < 0.16);
-      if (canCorner && Math.random() < 0.24 && triggerCornerKickRestart(st, pitch, curAttIsUser, shotGoalY, curGkNode, ovrDiff, gkPick.move ? gkMoveName : null)) {
+      if (canCorner && Math.random() < 0.24 && triggerCornerKickRestart(st, pitch, curAttIsUser, shotGoalY, curGkNode, ovrDiff, gkPick.move ? gkMoveName : null, Boolean(skipRestart || nowInstant))) {
         return true;
       }
       const dragDir = curAttIsUser ? 1 : -1;
@@ -3580,14 +3609,20 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       if (typeof triggerNodeAnim === "function") triggerNodeAnim(counterNode, "clash", clashMs);
       if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "clash-rumble", clashMs);
       if (typeof playSfx === "function") playSfx("clash_power", { elem: counterNode?.player?.element });
+      syncLivePitchDOM(st);
+      if (!state.tournament.pitchRafId) startPitchRafLoop(st);
 
+      let clashDone = false;
       const finishCounterClash = (instantFinish = false) => {
+        if (clashDone) return;
+        clashDone = true;
         if (state.tournament.shotFlightTimer) {
           clearTimeout(state.tournament.shotFlightTimer);
           state.tournament.shotFlightTimer = null;
         }
         state.tournament.pendingShotFlightFinish = null;
         pitch.gkClashActive = null;
+        if (st.finished) return;
         if (!instantFinish && state.simSpeed === 1) {
           if (counterSuccess) {
             if (typeof triggerGkSaveWinFx === "function") triggerGkSaveWinFx(pitch, counterNode, cPick.move);
@@ -3853,14 +3888,21 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         playSfx("block_stop");
       }
     }
+    syncLivePitchDOM(st);
+    if (!state.tournament.pitchRafId) startPitchRafLoop(st);
 
+    let clashDone = false;
     const finishBlockerClash = (instantFinish = false) => {
+      if (clashDone) return;
+      clashDone = true;
       if (state.tournament.shotFlightTimer) {
         clearTimeout(state.tournament.shotFlightTimer);
         state.tournament.shotFlightTimer = null;
       }
       state.tournament.pendingShotFlightFinish = null;
       pitch.gkClashActive = null;
+      if (st.finished) return;
+      let shouldDragBlocker = false;
       if (!instantFinish && state.simSpeed === 1) {
         if (passedBlocker) {
           if (typeof triggerGkBreakFx === "function") {
@@ -3877,18 +3919,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
           if (typeof playSfx === "function") {
             playSfx(blockPick.move ? "special_save" : "block_stop", { elem: blockerNode?.player?.element });
           }
-          const pushDirX = blockerNode._facingLeft ? -1 : 1;
-          const dragX = Math.max(4, Math.min(96, blockerNode.x + pushDirX * 2.2));
-          if (!pitch.pushTweens) pitch.pushTweens = [];
-          pitch.pushTweens.push({
-            uid: blockerNode.uid,
-            fromX: blockerNode.x,
-            fromY: blockerNode.y,
-            toX: dragX,
-            toY: blockerNode.y,
-            start: performance.now(),
-            duration: 320
-          });
+          shouldDragBlocker = true;
           if (typeof spawnPitchVfx === "function") {
             spawnPitchVfx(pitch, "dust", blockerNode.x, blockerNode.y, { color: "rgba(255,255,255,0.75)", big: false });
           }
@@ -3896,6 +3927,20 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       }
       applyBlockerImpact();
       const beatOwned = onBlockerModalClosed(instantFinish);
+      if (shouldDragBlocker) {
+        const pushDirX = origAttIsUser ? 1 : -1;
+        const dragX = Math.max(4, Math.min(96, blockerNode.x + pushDirX * 2.2));
+        if (!pitch.pushTweens) pitch.pushTweens = [];
+        pitch.pushTweens.push({
+          node: blockerNode,
+          fromX: blockerNode.x,
+          fromY: blockerNode.y,
+          toX: dragX,
+          toY: blockerNode.y,
+          start: performance.now(),
+          duration: 320
+        });
+      }
       syncLivePitchDOM(st);
       if (!beatOwned && !handleMinuteEndBoundaries(st, ovrDiff) && st.running && !st.finished) {
         startMatchInterval();
@@ -5528,17 +5573,17 @@ function stepContinuousPhysics(st, pitch, dt) {
   const triggerOffsideRestart = (catcher) => {
     const foulX = Math.max(14, Math.min(86, catcher.x));
     const foulY = Math.max(16, Math.min(84, catcher.y));
-    const nonGkDefs = defNodes.filter((d) => d.role !== "GK");
+    const nonGkDefs = defNodes.filter((d) => d && d.role !== "GK" && !d.sentOff);
     const restartDef =
       nonGkDefs.length > 0
         ? nonGkDefs.slice().sort((a, b) => Math.hypot(a.x - foulX, a.y - foulY) - Math.hypot(b.x - foulX, b.y - foulY))[0]
-        : defNodes[0];
+        : defNodes.find((d) => d && !d.sentOff) || defNodes[0];
 
     pitch.ballSide = attIsUser ? "opp" : "user";
-    pitch.ballMode = "CARRIED";
-    pitch.carrierUid = restartDef.uid;
+    pitch.ballMode = "HOLD";
+    pitch.carrierUid = null;
     pitch.challengerUid = null;
-    pitch.holdBallPos = null;
+    pitch.holdBallPos = { x: foulX, y: foulY };
     pitch.ballFlight = null;
     pitch.passTrail = null;
     pitch.passState = null;
@@ -5619,6 +5664,9 @@ function stepContinuousPhysics(st, pitch, dt) {
       });
       pitch.ballX = foulX + (defSideIsUser ? 1.6 : -1.6);
       pitch.ballY = foulY;
+      pitch.ballMode = "CARRIED";
+      pitch.carrierUid = restartDef.uid;
+      pitch.holdBallPos = null;
     };
 
     showNodeBadge(pitch, catcher.uid, "🚩 Impedimento!", "badge-lost", 1700);
