@@ -11217,12 +11217,23 @@ function runStreet5v5Challenge() {
         if (won && typeof applyStorySquadAttrGain === "function") {
           applyStorySquadAttrGain(1);
         }
+        // Consumo individual real de energia dos 5 jogadores que jogaram o 5×5!
+        const allUserNodes = finishedSt.pitch?.userNodes || [];
+        const allSquadObjs = [...Object.values(state.squad || {}), ...(state.storyRun?.bench || [])].filter(Boolean);
+        allUserNodes.forEach((node) => {
+          const orig = allSquadObjs.find((p) => p && (p.id && node.player?.id ? p.id === node.player.id : p.name === node.player?.name));
+          if (orig && typeof adjustPlayerCondition === "function") {
+            const spent = Math.max(4, Math.min(18, Math.round((100 - (node.stamina ?? 85)) * 0.35)));
+            adjustPlayerCondition(orig, -spent);
+          }
+        });
+        if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
       } else {
         t.prepBonuses.power += pwr;
       }
       t.prepBonuses.log.push(`5x5 Margem do Rio (${finishedSt.userScore}x${finishedSt.oppScore})`);
       let drinkMsg = "";
-      if (won) {
+      if (won && !isStory5v5Done) {
         const prevE = Math.round(getTeamEnergy());
         const nextE = applyChatEnergyDeltaSafe(15);
         drinkMsg = ` + <span class="b-chem">Bebida Energética (+15% Energia: ${prevE}% ➔ ${nextE}%)</span>`;
@@ -11259,19 +11270,20 @@ function runStreet5v5Challenge() {
         const mTarget = bMgr?.marketTargets?.[c5.betaMarketTrialTargetIdx];
         if (mTarget) {
           mTarget.trialDone = true;
+          mTarget.trialWon = Boolean(won);
           if (won) {
             mTarget.discounted = true;
             if (t.prepBonuses) t.prepBonuses.chem = (t.prepBonuses.chem || 0) + 2;
-            bMgr._marketNotice = `🏆 Vitória no Teste 5×5! ${mTarget.player.name} aprovou e caiu -40% no preço!`;
+            bMgr._marketNotice = `🏆 Vitória no 5×5! Escolha agora se deseja contratar ${mTarget.player.name} ou dispensar.`;
           } else {
-            bMgr._marketNotice = `😤 ${mTarget.player.name} venceu o Teste 5×5 e manteve o preço integral.`;
+            bMgr._marketNotice = `😤 ${mTarget.player.name} venceu o 5×5 e recusou o convite nesta rodada.`;
           }
         }
         prep.phase = "DONE";
         prep.activeTab = "market";
         prep.appliedMsg = won
-          ? `Vitória no Teste 5×5 (1 × 0${scorerName ? ` · ${scorerName}` : ""})! Desconto de 40% liberado em ${c5.betaMarketTrialName || "Alvo do Mercado"} na aba Mercado (+2% Química).`
-          : `${c5.betaMarketTrialName || "Alvo"} venceu o Teste 5×5 (0 × 1) e manteve o preço original na aba Mercado.`;
+          ? `Vitória no Desafio 5×5 (1 × 0${scorerName ? ` · ${scorerName}` : ""})! Volte à aba Mercado para contratar ${c5.betaMarketTrialName || "o jogador"} ou dispensar (+2% Química).`
+          : `${c5.betaMarketTrialName || "Alvo"} venceu o Desafio 5×5 (0 × 1) e não aceitou assinar nesta rodada.`;
       } else if (won && c5.starRecruit) {
         prep.phase = "RECRUIT_OFFER";
         prep.recruitCandidate = c5.starRecruit;
@@ -12513,6 +12525,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
           { key: "scout", label: "Adversário" }
         ];
     if (!isStoryBeta && isStory) {
+      prepTabs.push({ key: "market", label: "Mercado" });
       prepTabs.push({ key: "comp", label: isCwcStage ? "Mundial" : isCupStage ? "Copa & Tabela" : isPlayoffStage ? "Playoffs" : "Tabela" });
       prepTabs.push({ key: "calendar", label: "Calendário" });
       prepTabs.push({ key: "stats", label: "Estatísticas" });
@@ -12672,7 +12685,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
         const formIco = typeof formationIconHTML === "function" ? formationIconHTML("inline-ui-icon") : "";
         bodyHTML = `${betaClubStripHTML}${subTabsHTML}<div class="game-tab-panel is-team-panel" id="prep-inline-team-panel"><div class="game-tab-panel-head"><span class="btn-inline-flex">${formIco} Escalação &amp; Formação (<strong id="prep-inline-form-val">${state.formation}</strong>)</span><small>OVR Médio ${stats.ovr} • Entrosamento ${stats.chem}%</small></div>${buildFormationSelectorStripHTML()}<div id="prep-inline-pitch-wrap">${buildPitchHTML(true)}</div>${typeof buildStoryBenchSectionHTML === "function" ? buildStoryBenchSectionHTML() : ""}${buildActiveScalableBuffsHTML(t)}</div>`;
       }
-    } else if (activeTab === "market" && isStoryBeta && typeof buildStoryBetaMarketTabHTML === "function") {
+    } else if (activeTab === "market" && isStory && typeof buildStoryBetaMarketTabHTML === "function") {
       bodyHTML = `${betaClubStripHTML}${buildStoryBetaMarketTabHTML(t, sr)}`;
     } else if (activeTab === "comp_hub" && isStoryBeta) {
       const cSub = ["scout", "comp", "calendar", "stats"].includes(prep.betaSubTabComp) ? prep.betaSubTabComp : "scout";

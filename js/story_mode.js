@@ -8187,27 +8187,16 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
       badgeIcon: UI.locRiverbank || UI.ffLogo || "",
       subIcon: UI.iconBattleVR || "",
       tag: (() => {
-        const isB = typeof isStoryBetaMode === "function" && isStoryBetaMode();
-        const done = isB
-          ? (mgr.scrim5v5DoneToday && mgr.friendlyDoneThisCycle)
-          : (mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle && mgr.friendlyDoneThisCycle);
+        const done = mgr.scrim5v5DoneToday && mgr.friendlyDoneThisCycle;
         if (done) return "Feito ✓";
-        if (!mgr.friendlyDoneThisCycle) return isB ? "Amistoso · Coletivo" : "Amistoso · 5×5";
-        if (mgr.scrim5v5DoneToday) return isB ? "Feito ✓" : "Peneira";
+        if (!mgr.friendlyDoneThisCycle) return "Amistoso · Coletivo";
+        if (mgr.scrim5v5DoneToday) return "Feito ✓";
         return "Coletivo";
       })(),
-      tagCls: ((typeof isStoryBetaMode === "function" && isStoryBetaMode())
-        ? (mgr.scrim5v5DoneToday && mgr.friendlyDoneThisCycle)
-        : (mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle && mgr.friendlyDoneThisCycle)) ? "is-done" : "is-gain",
-      disabled: Boolean((typeof isStoryBetaMode === "function" && isStoryBetaMode())
-        ? (mgr.scrim5v5DoneToday && mgr.friendlyDoneThisCycle)
-        : (mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle && mgr.friendlyDoneThisCycle)),
-      extraCls: ((typeof isStoryBetaMode === "function" && isStoryBetaMode())
-        ? (mgr.scrim5v5DoneToday && mgr.friendlyDoneThisCycle)
-        : (mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle && mgr.friendlyDoneThisCycle)) ? "is-disabled" : "",
-      title: (typeof isStoryBetaMode === "function" && isStoryBetaMode())
-        ? "Coletivo 5×5 Interno e Amistoso 11×11 (1 Turno de Agenda cada)"
-        : "Coletivo 5×5 Interno, Peneira 5×5 (Scouts 80+) e Amistoso 11×11"
+      tagCls: (mgr.scrim5v5DoneToday && mgr.friendlyDoneThisCycle) ? "is-done" : "is-gain",
+      disabled: Boolean(mgr.scrim5v5DoneToday && mgr.friendlyDoneThisCycle),
+      extraCls: (mgr.scrim5v5DoneToday && mgr.friendlyDoneThisCycle) ? "is-disabled" : "",
+      title: "Coletivo 5×5 Interno e Amistoso 11×11 (1 Ação cada). Contratações ficam na aba Mercado."
     },
     {
       id: "shop",
@@ -9045,32 +9034,24 @@ function buildStoryManagerPickHTML(t = state.tournament) {
         </div>
       `;
     }
-    const noAgendaBeta = isBetaView && (typeof mgr.betaAgendaLeft === "number" ? mgr.betaAgendaLeft : 3) < 1;
+    const noDayAction = (typeof mgr.actionsLeft === "number" ? mgr.actionsLeft : 3) < 1;
+    const disCamp = noDayAction;
     return `
       <div class="story-mgr-pick-wrap">
-        ${backHead("CAMPINHO", isBetaView ? "Jogos no Campinho (1 Turno cada)" : "Jogos no Campinho", isBetaView ? "Contratações e Testes 5×5 agora ficam na aba Mercado." : "")}
+        ${backHead("CAMPINHO", "Jogos no Campinho (1 Ação cada)", "Contratações e Desafio 5×5 de Olheiro agora ficam na aba Mercado.")}
         <div class="story-loc-menu-grid">
-          <button type="button" class="story-mgr-pick-card has-ico ${mgr.scrim5v5DoneToday || noAgendaBeta ? "is-disabled" : ""}" ${mgr.scrim5v5DoneToday || noAgendaBeta ? "disabled" : ""} data-story-mgr-scrim="internal">
+          <button type="button" class="story-mgr-pick-card has-ico ${mgr.scrim5v5DoneToday || disCamp ? "is-disabled" : ""}" ${mgr.scrim5v5DoneToday || disCamp ? "disabled" : ""} data-story-mgr-scrim="internal">
             <img class="smp-card-ico" src="${UI.locRiverbank || UI.ffLogo || ""}" alt="" />
             <div class="smp-card-body">
-              <span class="smc-tag">${mgr.scrim5v5DoneToday ? "FEITO HOJE ✓" : isBetaView ? "1 TURNO · AZUL × DOURADO" : "TIME AZUL × TIME DOURADO"}</span>
+              <span class="smc-tag">${mgr.scrim5v5DoneToday ? "FEITO HOJE ✓" : "1 AÇÃO · AZUL × DOURADO"}</span>
               <strong>Coletivo 5×5 Interno</strong>
               <small>Divide 10 atletas em 2 times · Placar, MVP, XP e +2% Entrosamento</small>
             </div>
           </button>
-          ${!isBetaView ? `
-          <button type="button" class="story-mgr-pick-card has-ico ${mgr.freeAgent5v5DoneThisCycle ? "is-disabled" : ""}" ${mgr.freeAgent5v5DoneThisCycle ? "disabled" : ""} data-story-mgr-scrim="freeagent">
-            <img class="smp-card-ico" src="${UI.iconBattleVR || UI.ffLogo || ""}" alt="" />
-            <div class="smp-card-body">
-              <span class="smc-tag">${mgr.freeAgent5v5DoneThisCycle ? "JÁ DISPUTADA" : "GOL DE OURO 5×5 · 80+"}</span>
-              <strong>Peneira 5×5 (Scouts &amp; Agentes Livres)</strong>
-              <small>Enfrente scouts 80+ e agentes livres para contratar pro Banco</small>
-            </div>
-          </button>` : ""}
-          <button type="button" class="story-mgr-pick-card has-ico ${mgr.friendlyDoneThisCycle || noAgendaBeta ? "is-disabled" : ""}" ${mgr.friendlyDoneThisCycle || noAgendaBeta ? "disabled" : ""} data-story-subloc="friendly_pick">
+          <button type="button" class="story-mgr-pick-card has-ico ${mgr.friendlyDoneThisCycle || disCamp ? "is-disabled" : ""}" ${mgr.friendlyDoneThisCycle || disCamp ? "disabled" : ""} data-story-subloc="friendly_pick">
             <img class="smp-card-ico" src="${UI.stadiumBg || UI.ffLogo || ""}" alt="" />
             <div class="smp-card-body">
-              <span class="smc-tag">${mgr.friendlyDoneThisCycle ? "JOGADO NA RODADA ✓" : isBetaView ? "1 TURNO · 11×11" : "1 POR RODADA · 11×11"}</span>
+              <span class="smc-tag">${mgr.friendlyDoneThisCycle ? "JOGADO NA RODADA ✓" : "1 AÇÃO · 11×11"}</span>
               <strong>Amistoso 11×11 (Clubes Convidados)</strong>
               <small>Ganhe +1 Status em campo, +2% Química e XP (gasta energia de jogo)</small>
             </div>

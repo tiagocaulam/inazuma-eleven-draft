@@ -343,9 +343,16 @@ function signStoryBetaMarketTarget(targetIdx, replaceBenchIdx = null) {
   const b = ensureStoryBetaState(sr);
   if (!b) return;
   const target = b.marketTargets?.[Number(targetIdx)];
-  if (!target || target.signed) return;
-  const finalPrice = target.discounted ? Math.round(target.price * 0.6) : target.price;
-  if (b.budget < finalPrice) {
+  if (!target || target.signed || target.dismissed) return;
+  if (!target.trialWon) {
+    b._marketNotice = `Vença o Desafio 5×5 contra ${target.player.name} primeiro para liberar a contratação!`;
+    if (typeof playSfx === "function") playSfx("error");
+    renderTournamentScreen();
+    return;
+  }
+  const isBetaEconomies = typeof isStoryBetaMode === "function" && isStoryBetaMode();
+  const finalPrice = isBetaEconomies ? (target.discounted ? Math.round(target.price * 0.6) : target.price) : 0;
+  if (isBetaEconomies && b.budget < finalPrice) {
     b._marketNotice = `Verba insuficiente (${formatBetaYen(finalPrice)} necessários).`;
     if (typeof playSfx === "function") playSfx("error");
     renderTournamentScreen();
@@ -368,12 +375,27 @@ function signStoryBetaMarketTarget(targetIdx, replaceBenchIdx = null) {
   }
   target.signed = true;
   b.marketSignReplaceIdx = null;
-  b.budget -= finalPrice;
-  pushBetaBudgetLog(b, -finalPrice, `Contratação: ${newPlayer.name}`);
+  if (isBetaEconomies && finalPrice > 0) {
+    b.budget -= finalPrice;
+    pushBetaBudgetLog(b, -finalPrice, `Contratação: ${newPlayer.name}`);
+  }
   b._marketNotice = `✅ ${newPlayer.name} (${target.role} · OVR ${newPlayer.ovr}) assinou e foi para o Banco!`;
   if (!Array.isArray(sr.usedFullNames)) sr.usedFullNames = [];
   if (!sr.usedFullNames.includes(target.key)) sr.usedFullNames.push(target.key);
   if (typeof playSfx === "function") playSfx("prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderTournamentScreen();
+}
+
+function dismissStoryBetaMarketTarget(targetIdx) {
+  const sr = state.storyRun;
+  const b = ensureStoryBetaState(sr);
+  if (!b) return;
+  const target = b.marketTargets?.[Number(targetIdx)];
+  if (!target || target.signed) return;
+  target.dismissed = true;
+  b.marketSignReplaceIdx = null;
+  b._marketNotice = `Você optou por não contratar ${target.player.name} nesta rodada.`;
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
   renderTournamentScreen();
 }
@@ -383,27 +405,30 @@ function startStoryBetaMarketTrial(targetIdx) {
   const t = state.tournament;
   const b = ensureStoryBetaState(sr);
   if (!b || !t?.prep) return;
+  const mgr = typeof ensureStoryManagerDayState === "function" ? ensureStoryManagerDayState(t, sr) : t.prep.storyMgr;
   const idx = Number(targetIdx);
   const target = b.marketTargets?.[idx];
-  if (!target || target.signed || target.discounted || target.trialDone) return;
-  if (!canSpendStoryBetaAgenda(1)) {
-    b._marketNotice = "Sem turnos de Agenda restantes neste ciclo para o Teste 5×5.";
+  if (!target || target.signed || target.dismissed || target.trialDone) return;
+  if (typeof canSpendStoryDayAction === "function" && !canSpendStoryDayAction(mgr, 1)) {
+    b._marketNotice = "Sem ações restantes hoje (3/3 usadas) — durma no Dormitório para renovar.";
     renderTournamentScreen();
     return;
   }
-  if (typeof buildStreet5v5Matchup !== "function" || typeof startStreet5v5LiveMatch !== "function") {
+  if (typeof buildStreet5v5Matchup !== "function" || typeof runStreet5v5Challenge !== "function") {
     b._marketNotice = "Motor 5×5 indisponível no momento.";
     renderTournamentScreen();
     return;
   }
-  consumeStoryBetaAgenda(1);
+  if (typeof consumeStoryDayAction === "function") consumeStoryDayAction(mgr, 1);
+  if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof consumeStoryBetaAgenda === "function") {
+    consumeStoryBetaAgenda(1, mgr);
+  }
   const c5 = buildStreet5v5Matchup();
   if (!c5 || !Array.isArray(c5.oppQuintet) || c5.oppQuintet.length === 0) {
     b._marketNotice = "Não foi possível montar o desafio 5×5 agora.";
     renderTournamentScreen();
     return;
   }
-  // Coloca o próprio jogador-alvo no time desafiante para enfrentá-lo em campo!
   const tRole = ["GK", "DF", "MF", "FW"].includes(target.role) ? target.role : "MF";
   let replaceIdx = c5.oppQuintet.findIndex((op) => op && op.role === tRole);
   if (replaceIdx < 0) replaceIdx = tRole === "GK" ? 0 : Math.min(1, c5.oppQuintet.length - 1);
@@ -423,16 +448,16 @@ function startStoryBetaMarketTrial(targetIdx) {
     : (target.player.spriteUrl || target.player.sprite || UI.ffLogo || "");
   t.prep.locId = "riverbank";
   t.prep.event = {
-    id: "beta_market_trial_5v5",
+    id: "story_market_trial_5v5",
     kind: "STREET_5V5",
-    title: `Teste 5×5 · ${target.player.name} (-40%)`,
+    title: `Desafio 5×5 · ${target.player.name}`,
     icon: sprite
   };
   t.prep.clash5v5 = c5;
   t.prep.appliedMsg = null;
   t.prep.phase = "RESULT";
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
-  startStreet5v5LiveMatch();
+  runStreet5v5Challenge();
 }
 
 function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) {
@@ -453,16 +478,31 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
   ];
 
   const sceneHTML = buildStoryBetaLocationSceneHTML("market", sr, t, t?.prep?.storyMgr || null);
+  const isBetaEconomies = typeof isStoryBetaMode === "function" && isStoryBetaMode();
+  const actionsLeft = typeof t?.prep?.storyMgr?.actionsLeft === "number" ? t.prep.storyMgr.actionsLeft : 3;
+  const wonPending = targets.filter((tg) => tg && tg.trialWon && !tg.signed && !tg.dismissed);
 
   return `
     <div class="game-tab-panel is-market-panel">
       ${sceneHTML}
       <div class="game-tab-panel-head">
-        <span>🕵️ Escritório do Olheiro &amp; Mercado</span>
-        <small>Verba: <strong>${formatBetaYen(b.budget)}</strong> · Reputação: ${escapeHtml(rep.label)} (+${rep.marketOvrBonus} OVR)</small>
+        <span>🕵️ Mercado &amp; Olheiro (Renova toda rodada)</span>
+        <small>${isBetaEconomies ? `Verba: <strong>${formatBetaYen(b.budget)}</strong> · ` : ""}Vença o 5×5 para recrutar · Ações: <strong>${actionsLeft}/${t?.prep?.storyMgr?.maxActions || 3}</strong></small>
       </div>
 
       ${b._marketNotice ? `<div class="beta-inline-notice">${escapeHtml(b._marketNotice)}</div>` : ""}
+
+      ${wonPending.length > 0 ? wonPending.map((tg) => `
+        <div class="beta-replace-box">
+          <div class="beta-replace-head">
+            <strong>🏆 Vitória no 5×5!</strong> Deseja contratar <span>${escapeHtml(tg.player.name)}</span> (${tg.role} · OVR ${tg.player.ovr})?
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="ie-cmd-btn ie-cmd-green beta-btn-sign" data-beta-market-sign="${tg.idx}"><span>✅ Contratar p/ Banco</span></button>
+              <button type="button" class="beta-mini-cancel" data-beta-market-dismiss="${tg.idx}">Dispensar</button>
+            </div>
+          </div>
+        </div>
+      `).join("") : ""}
 
       <div class="beta-scout-toolbar">
         <div class="beta-role-filters">
@@ -520,18 +560,24 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
               </div>
               <div class="beta-mc-foot">
                 <div class="beta-mc-price">
-                  ${tg.discounted ? `<del>${formatBetaYen(tg.price)}</del>` : ""}
-                  <strong>${formatBetaYen(finalPrice)}</strong>
+                  ${isBetaEconomies ? `${tg.discounted ? `<del>${formatBetaYen(tg.price)}</del>` : ""}<strong>${formatBetaYen(finalPrice)}</strong>` : `<strong>${tg.trialWon ? "LIBERADO" : "DESAFIO 5×5"}</strong>`}
                 </div>
                 <div class="beta-mc-actions">
                   ${tg.signed
                     ? `<span class="beta-signed-pill">CONTRATADO ✓</span>`
-                    : `
-                      ${!tg.discounted ? `<button type="button" class="beta-btn-trial" data-beta-market-trial="${idx}" ${agendaLeft < 1 || tg.trialDone ? "disabled" : ""} data-tip="${tg.trialDone ? "Teste 5×5 já realizado neste ciclo" : "Enfrente o jogador em uma partida 5×5 Gol de Ouro (1 turno): vencer libera -40% no preço"}">${tg.trialDone ? "Teste feito" : "Teste 5×5 (-40%)"}</button>` : ""}
-                      <button type="button" class="ie-cmd-btn ${canAfford ? "ie-cmd-green" : "ie-cmd-slate"} beta-btn-sign" data-beta-market-sign="${idx}" ${canAfford ? "" : "disabled"}>
+                    : tg.dismissed
+                    ? `<span class="beta-form-empty">Dispensado</span>`
+                    : tg.trialWon
+                    ? `
+                      <button type="button" class="beta-mini-cancel" data-beta-market-dismiss="${idx}">Dispensar</button>
+                      <button type="button" class="ie-cmd-btn ${!isBetaEconomies || canAfford ? "ie-cmd-green" : "ie-cmd-slate"} beta-btn-sign" data-beta-market-sign="${idx}" ${isBetaEconomies && !canAfford ? "disabled" : ""}>
                         <span>Contratar</span>
-                      </button>
-                    `}
+                      </button>`
+                    : tg.trialDone
+                    ? `<span class="beta-form-empty">Recusou convite</span>`
+                    : `<button type="button" class="ie-cmd-btn ie-cmd-blue beta-btn-sign" data-beta-market-trial="${idx}" ${actionsLeft < 1 ? "disabled" : ""} data-tip="Consome 1 Ação e energia individual do quinteto: vença o 5×5 para poder contratar!">
+                        <span>⚔️ Desafiar 5×5</span>
+                      </button>`}
                 </div>
               </div>
             </div>

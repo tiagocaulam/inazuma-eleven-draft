@@ -964,6 +964,13 @@ function renderTournamentScreen() {
           }
         });
       });
+      container.querySelectorAll("[data-beta-market-dismiss]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof dismissStoryBetaMarketTarget === "function") {
+            dismissStoryBetaMarketTarget(Number(btn.getAttribute("data-beta-market-dismiss")));
+          }
+        });
+      });
       container.querySelectorAll("[data-beta-market-confirm-replace]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const [tIdx, bIdx] = String(btn.getAttribute("data-beta-market-confirm-replace") || "").split(":").map(Number);
