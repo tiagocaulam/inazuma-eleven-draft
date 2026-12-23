@@ -20970,14 +20970,14 @@ body.phase-menu .screen-card,
   border: 1px solid rgba(148, 163, 184, 0.34);
   border-top: 2px solid #facc15;
   border-radius: 2px;
-  box-shadow: inset 0 -24px 30px rgba(2, 6, 23, 0.68), 0 4px 14px rgba(0, 0, 0, 0.38);
+  box-shadow: inset 0 -14px 20px rgba(2, 6, 23, 0.32), 0 4px 14px rgba(0, 0, 0, 0.34);
   animation: iePanelEnter 0.25s ease-out;
 }
 
 .beta-loc-scene-shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(2, 6, 23, 0.20) 0%, rgba(2, 6, 23, 0.42) 55%, rgba(6, 13, 28, 0.94) 100%);
+  background: linear-gradient(180deg, rgba(2, 6, 23, 0.16) 0%, rgba(2, 6, 23, 0.04) 52%, rgba(2, 6, 23, 0.42) 100%);
   pointer-events: none;
 }
 
@@ -20995,15 +20995,7 @@ body.phase-menu .screen-card,
 }
 
 .beta-loc-scene-floor {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 30px;
-  background: linear-gradient(180deg, rgba(2, 6, 23, 0.14), rgba(2, 6, 23, 0.88));
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  pointer-events: none;
-  z-index: 1;
+  display: none;
 }
 
 .beta-loc-scene-badge {
@@ -21170,19 +21162,101 @@ body.phase-menu .screen-card,
   animation: ieFloatUp 1.3s ease-in-out infinite;
 }
 
-.beta-idle-ball {
+.beta-idle-chibi.is-drilling {
+  animation-duration: 1.25s;
+}
+
+.beta-keshin-aura {
   position: absolute;
   left: 50%;
-  bottom: 18px;
+  bottom: 16px;
+  width: 44px;
+  height: 62px;
+  margin-left: -22px;
+  border-radius: 50% 50% 38% 38%;
+  background: radial-gradient(ellipse at 50% 78%, rgba(233, 213, 255, 0.85) 0%, rgba(168, 85, 247, 0.68) 38%, rgba(124, 58, 237, 0.28) 68%, transparent 100%);
+  filter: blur(4px);
+  opacity: var(--keshin-op, 0.65);
+  transform-origin: 50% 90%;
+  transform: scale(var(--keshin-scale, 0.9));
+  pointer-events: none;
+  z-index: 1;
+  animation: ieKeshinRise 1.35s ease-in-out infinite;
+}
+
+@keyframes ieKeshinRise {
+  0%, 100% {
+    transform: translateY(2px) scale(var(--keshin-scale, 0.9));
+    opacity: var(--keshin-op, 0.65);
+  }
+  50% {
+    transform: translateY(-4px) scale(calc(var(--keshin-scale, 0.9) * 1.12));
+    opacity: 1;
+  }
+}
+
+.beta-ct-pass-arc {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  width: 100%;
+  height: 44px;
+  opacity: 0.35;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.beta-idle-ball {
+  position: absolute;
+  bottom: 15px;
+  width: 17px;
+  height: 17px;
+  margin-left: -8.5px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.beta-ball-svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+}
+
+.beta-ball-shadow {
+  display: block;
   width: 14px;
-  height: 14px;
-  margin-left: -7px;
+  height: 4px;
+  margin: -1px auto 0;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #fff, #cbd5e1 65%, #334155);
-  border: 1px solid #020617;
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.5);
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.beta-idle-ball.is-passing {
+  animation: ieBallPassX 2.2s ease-in-out infinite;
+}
+
+.beta-idle-ball.is-passing .beta-ball-svg {
+  animation: ieBallPassArc 1.1s ease-in-out infinite;
+}
+
+.beta-idle-ball.is-coop-ball .beta-ball-svg {
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.95));
+}
+
+.beta-idle-ball.is-bouncing .beta-ball-svg {
   animation: ieBallBounce 1.1s ease-in-out infinite;
-  z-index: 3;
+}
+
+@keyframes ieBallPassX {
+  0%, 100% { left: var(--ball-x1, 24%); }
+  50% { left: var(--ball-x2, 76%); }
+}
+
+@keyframes ieBallPassArc {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-14px) rotate(240deg); }
 }
 
 @media (max-width: 640px) {

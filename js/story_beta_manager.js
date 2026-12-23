@@ -908,6 +908,10 @@ function triggerStoryBetaSpotEvent() {
 // ----------------------------------------------------------------------------
 // BLOCO C — CENÁRIOS VIVOS COM CHIBIS IDLE
 // ----------------------------------------------------------------------------
+function buildSceneSoccerBallSVG() {
+  return `<svg class="beta-ball-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#f8fafc" stroke="#0f172a" stroke-width="1.6"/><polygon points="12,7.2 16,10.1 14.5,14.8 9.5,14.8 8,10.1" fill="#0f172a"/><path d="M12 7.2V2.2M16 10.1l4.7-1.6M14.5 14.8l3.1 4.1M9.5 14.8l-3.1 4.1M8 10.1L3.3 8.5" stroke="#0f172a" stroke-width="1.35" stroke-linecap="round"/></svg>`;
+}
+
 function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tournament, mgr = null) {
   if (typeof isStoryMode !== "function" || !isStoryMode()) return "";
   const isBeta = typeof isStoryBetaMode === "function" && isStoryBetaMode();
@@ -975,13 +979,30 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
     propType = "zzz";
   } else if (loc === "inabikari") {
     const rt = sr?.dailyRoutine;
-    const refs = new Set([
-      ...(rt?.secretSlots || []).map((s) => s.playerRef),
-      ...(rt?.coopTraining?.playerRefs || [])
-    ]);
-    const inProg = allEntries.filter((e) => refs.has(e.refKey));
-    statusTxt = inProg.length > 0 ? `${inProg.length} em treino secreto` : "Nenhuma vaga ocupada";
-    picked = inProg.slice(0, 4);
+    const byRef = new Map(allEntries.map((e) => [e.refKey, e]));
+    const seen = new Set();
+    const coopList = [];
+    const otherList = [];
+    (rt?.coopTraining?.playerRefs || []).forEach((ref) => {
+      const e = byRef.get(ref);
+      if (!e || seen.has(e.refKey)) return;
+      seen.add(e.refKey);
+      coopList.push({ ...e, inabRole: "coop" });
+    });
+    (rt?.secretSlots || []).forEach((sl) => {
+      const e = byRef.get(sl?.playerRef);
+      if (!e || seen.has(e.refKey)) return;
+      seen.add(e.refKey);
+      if (sl.kind === "keshin") {
+        const pid = String(e.player?.id || e.player?.name || "");
+        const keshinProg = Math.max(0, Math.min(100, Number(sr?.trainingProgress?.keshin?.[pid]) || 0));
+        otherList.push({ ...e, inabRole: "keshin", keshinProg });
+      } else {
+        otherList.push({ ...e, inabRole: "move" });
+      }
+    });
+    picked = [...coopList, ...otherList].slice(0, 4);
+    statusTxt = picked.length > 0 ? `${picked.length} em treino secreto` : "Nenhuma vaga ocupada";
     propType = "spark";
   } else if (loc === "market") {
     const targets = (sr?.betaMgr?.marketTargets || []).filter(
@@ -1020,13 +1041,36 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
     ? [{ x: 32, y: 9, z: 2 }, { x: 68, y: 9, z: 2 }]
     : [{ x: 16, y: 8, z: 2 }, { x: 38, y: 11, z: 1 }, { x: 62, y: 11, z: 1 }, { x: 84, y: 8, z: 2 }];
 
+  let ballPass = null;
+  if ((loc === "ct" || loc === "riverbank") && picked.length >= 2) {
+    ballPass = { x1: floorSlots[0].x + 4, x2: floorSlots[picked.length - 1].x - 4, isCoop: false, bounceOnly: false };
+  } else if ((loc === "ct" || loc === "riverbank") && picked.length === 1) {
+    ballPass = { x1: 50, x2: 50, isCoop: false, bounceOnly: true };
+  } else if (loc === "inabikari") {
+    const coopIdxs = [];
+    picked.forEach((e, idx) => {
+      if (e.inabRole === "coop") coopIdxs.push(idx);
+    });
+    if (coopIdxs.length >= 2) {
+      const sA = floorSlots[coopIdxs[0]];
+      const sB = floorSlots[coopIdxs[coopIdxs.length - 1]];
+      if (sA && sB) {
+        ballPass = { x1: sA.x + 4, x2: sB.x - 4, isCoop: true, bounceOnly: false };
+      }
+    }
+  }
+
   return `
     <div class="beta-loc-scene is-scene-${escapeHtmlAttr(loc)} ${hasInjuredInHibiki ? "is-scene-dm" : ""}" ${bg ? `style="background-image:url('${bg}')"` : ""}>
       <div class="beta-loc-scene-shade"></div>
-      <div class="beta-loc-scene-floor" aria-hidden="true"></div>
       <div class="beta-loc-scene-badge">${title}</div>
       <div class="beta-loc-scene-status">${escapeHtml(statusTxt)}</div>
       <div class="beta-loc-scene-stage">
+        ${ballPass && !ballPass.bounceOnly && loc === "ct" ? `
+          <svg class="beta-ct-pass-arc" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M ${ballPass.x1} 34 Q ${(ballPass.x1 + ballPass.x2) / 2} 10 ${ballPass.x2} 34" fill="none" stroke="rgba(250,204,21,0.55)" stroke-width="0.9" stroke-dasharray="2.5 2"/>
+          </svg>
+        ` : ""}
         ${picked.map((e, i) => {
           const p = e.player;
           if (!p) return "";
@@ -1039,18 +1083,24 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
           const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100;
           const isTired = !isInj && cond < 60 && !e.isTarget;
           const facingLeft = slot.x > 52;
+          const isDrilling = loc === "ct" || loc === "riverbank" || e.inabRole === "coop";
+          const kRatio = e.inabRole === "keshin" ? (Number(e.keshinProg) || 0) / 100 : 0;
+          const kScale = (0.65 + kRatio * 0.95).toFixed(2);
+          const kOp = (0.48 + kRatio * 0.52).toFixed(2);
           const tipTxt = e.isTarget
             ? `${p.name} (Alvo ${role} · OVR ${p.ovr || 78})`
             : isInj
             ? `${p.name} (${role} · OVR ${p.ovr || 78}) — Lesionado (${p.injury.gamesLeft}J fora)`
+            : e.inabRole === "keshin"
+            ? `${p.name} (${role} · OVR ${p.ovr || 78}) — Keshin ${e.keshinProg || 0}%`
             : `${p.name} (${role} · OVR ${p.ovr || 78}) — Energia ${cond}%`;
           const bodySvg = typeof buildChibiBodySVG === "function" && typeof resolvePlayerChibiProfile === "function"
             ? buildChibiBodySVG(resolvePlayerChibiProfile(p, role, e.isTarget ? "opp" : "user", { name: state.draftTeamName || "Raimon" }))
             : "";
           return `
-            <div class="beta-idle-chibi ${isInj ? "is-injured" : isTired ? "is-tired" : ""} ${facingLeft ? "is-facing-left" : ""} prop-${propType}" tabindex="0" data-tip="${escapeHtmlAttr(tipTxt)}" style="left:${slot.x}%; bottom:${slot.y}px; z-index:${slot.z}; animation-delay:${(i * 0.31).toFixed(2)}s;">
+            <div class="beta-idle-chibi ${isInj ? "is-injured" : isTired ? "is-tired" : ""} ${isDrilling ? "is-drilling" : ""} ${facingLeft ? "is-facing-left" : ""} prop-${propType}" tabindex="0" data-tip="${escapeHtmlAttr(tipTxt)}" style="left:${slot.x}%; bottom:${slot.y}px; z-index:${slot.z}; animation-delay:${(i * 0.31).toFixed(2)}s;">
               ${isInj ? `<span class="beta-chibi-status is-dm">DM ${p.injury.gamesLeft}J</span>` : isTired ? `<span class="beta-chibi-status is-zzz">Zzz</span>` : e.isTarget ? `<span class="beta-chibi-status is-target">ALVO</span>` : ""}
-              ${propType === "spark" ? `<div class="beta-chibi-aura" aria-hidden="true"></div>` : ""}
+              ${e.inabRole === "keshin" ? `<div class="beta-keshin-aura" aria-hidden="true" style="--keshin-scale:${kScale}; --keshin-op:${kOp};"></div>` : e.inabRole === "move" ? `<div class="beta-chibi-aura" aria-hidden="true"></div>` : ""}
               <div class="beta-chibi-shadow" aria-hidden="true"></div>
               <div class="beta-chibi-rig">
                 <img class="beta-chibi-head" src="${imgSrc}" data-raw-sprite="${escapeHtmlAttr(rawSprite)}" alt="${escapeHtmlAttr(p.name)}" />
@@ -1060,7 +1110,10 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
             </div>
           `;
         }).join("")}
-        ${propType === "ball" && picked.length > 0 ? `<div class="beta-idle-ball" aria-hidden="true"></div>` : ""}
+        ${ballPass ? (ballPass.bounceOnly
+          ? `<div class="beta-idle-ball is-bouncing" style="left:50%;" aria-hidden="true">${buildSceneSoccerBallSVG()}<span class="beta-ball-shadow"></span></div>`
+          : `<div class="beta-idle-ball is-passing ${ballPass.isCoop ? "is-coop-ball" : ""}" style="--ball-x1:${ballPass.x1}%; --ball-x2:${ballPass.x2}%;" aria-hidden="true">${buildSceneSoccerBallSVG()}<span class="beta-ball-shadow"></span></div>`)
+        : ""}
       </div>
     </div>
   `;
