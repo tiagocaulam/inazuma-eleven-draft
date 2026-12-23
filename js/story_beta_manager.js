@@ -626,9 +626,9 @@ function applyStoryBetaMatchFinances(st, sr = state.storyRun) {
 }
 
 function getBetaWeeklyPlanPhysicsMods(pitch = null) {
-  if (typeof isStoryBetaMode !== "function" || !isStoryBetaMode()) return null;
+  if (typeof isStoryMode !== "function" || !isStoryMode()) return null;
   if (pitch && pitch.is5v5) return null;
-  const plan = state.storyRun?.betaMgr?.weeklyPlan;
+  const plan = state.storyRun?.weeklyPlan || state.storyRun?.betaMgr?.weeklyPlan;
   if (!plan || !plan.id) return null;
   const map = {
     high_press: {
@@ -749,19 +749,17 @@ function getStoryBetaWeeklyPlans() {
 function pickStoryBetaWeeklyPlan(planId) {
   const sr = state.storyRun;
   const t = state.tournament;
-  const b = ensureStoryBetaState(sr);
-  if (!b || !t?.prep) return;
+  if (!sr || !t?.prep) return;
   const plan = getStoryBetaWeeklyPlans().find((p) => p.id === planId);
   if (!plan) return;
   const cycleKey = getStoryBetaCycleKey(sr, t);
-  const changingSameCycle = b.weeklyPlan && b.weeklyPlanCycleKey === cycleKey;
-  if (!changingSameCycle && !consumeStoryBetaAgenda(1)) {
-    t.prep.storyMgr.lastResultMsg = "Sem turnos de Agenda restantes para definir um novo Plano Tático.";
-    renderTournamentScreen();
-    return;
+  // Plano Tático custa 0 ações no Modo História e no Teste Beta!
+  sr.weeklyPlan = plan;
+  sr.weeklyPlanCycleKey = cycleKey;
+  if (sr.betaMgr && typeof sr.betaMgr === "object") {
+    sr.betaMgr.weeklyPlan = plan;
+    sr.betaMgr.weeklyPlanCycleKey = cycleKey;
   }
-  b.weeklyPlan = plan;
-  b.weeklyPlanCycleKey = cycleKey;
   if (t.prepBonuses && plan.bonus?.chem) {
     t.prepBonuses.chem = (t.prepBonuses.chem || 0) + plan.bonus.chem;
   }

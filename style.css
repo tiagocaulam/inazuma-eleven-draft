@@ -21258,3 +21258,115 @@ body.phase-menu .screen-card,
     animation: none !important;
   }
 }
+
+/* --- Passo 1: Grade Compacta 3x3 / 4x3 do Fim do Dia + Pill de Ações --- */
+.story-wip-pill.is-actions-pill {
+  background: linear-gradient(90deg, #0284c7, #0369a1);
+  color: #f8fafc;
+  border: 1px solid #7dd3fc;
+}
+
+.sdr-block.is-full-span {
+  grid-column: 1 / -1;
+}
+
+.sdr-players-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.sdr-pcard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  background: rgba(2, 6, 23, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-top: 2px solid #38bdf8;
+  border-radius: 2px;
+  animation: iePanelEnter 0.2s ease-out;
+}
+.sdr-pcard.is-focus { border-top-color: #4ade80; }
+.sdr-pcard.is-lvlup {
+  border-top-color: #facc15;
+  background: linear-gradient(180deg, rgba(161, 98, 7, 0.22), rgba(2, 6, 23, 0.85));
+}
+
+.sdr-pcard-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.sdr-pcard-top img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.sdr-pcard-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sdr-pcard-meta strong {
+  font-size: 0.68rem;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sdr-pcard-meta small {
+  font-size: 0.58rem;
+  color: #94a3b8;
+  font-weight: 800;
+}
+.sdr-lvl-up { color: #facc15; font-weight: 900; }
+
+.sdr-pcard-xpbar {
+  width: 100%;
+  height: 5px;
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 1px;
+  overflow: hidden;
+}
+.sdr-pcard-xpbar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #facc15);
+}
+
+.sdr-pcard-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.sdr-xp-txt {
+  font-size: 0.56rem;
+  font-weight: 900;
+  color: #7dd3fc;
+}
+.sdr-chips-row {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.sdr-stat-chip {
+  font-size: 0.54rem;
+  font-weight: 900;
+  color: #4ade80;
+  background: rgba(20, 83, 45, 0.45);
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  padding: 0 3px;
+  border-radius: 1px;
+}
+
+@media (max-width: 640px) {
+  .sdr-players-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

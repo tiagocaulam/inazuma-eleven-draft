@@ -2503,6 +2503,10 @@ function finalizeStoryLeagueRound(st) {
     tickStoryInjuriesAfterMatch(st);
   }
   updateStoryRivalryAfterMatch(st, sr);
+  if (sr) {
+    sr.weeklyPlan = null;
+    sr.weeklyPlanCycleKey = null;
+  }
   if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof applyStoryBetaMatchFinances === "function") {
     applyStoryBetaMatchFinances(st, sr);
   }
@@ -4379,6 +4383,10 @@ function finalizeStoryCupMatch(st) {
   st.storyPlayerRatings = ratings;
   tickStoryInjuriesAfterMatch(st);
   updateStoryRivalryAfterMatch(st, sr);
+  if (sr) {
+    sr.weeklyPlan = null;
+    sr.weeklyPlanCycleKey = null;
+  }
   if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof applyStoryBetaMatchFinances === "function") {
     applyStoryBetaMatchFinances(st, sr);
   }
@@ -4742,6 +4750,10 @@ function finalizeStoryPlayoffMatch(st) {
   })).sort((a, b) => b.rating - a.rating);
   tickStoryInjuriesAfterMatch(st);
   updateStoryRivalryAfterMatch(st, sr);
+  if (sr) {
+    sr.weeklyPlan = null;
+    sr.weeklyPlanCycleKey = null;
+  }
   if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof applyStoryBetaMatchFinances === "function") {
     applyStoryBetaMatchFinances(st, sr);
   }
@@ -5050,6 +5062,21 @@ function estimateStoryCoopSuccessChance(entries, t = state.tournament) {
   };
 }
 
+function canSpendStoryDayAction(mgr, cost = 1) {
+  if (!mgr) return true;
+  const left = typeof mgr.actionsLeft === "number" ? mgr.actionsLeft : (mgr.maxActions || 3);
+  return left >= cost;
+}
+
+function consumeStoryDayAction(mgr, cost = 1) {
+  if (!mgr) return true;
+  if (typeof mgr.maxActions !== "number" || mgr.maxActions < 3) mgr.maxActions = 3;
+  if (typeof mgr.actionsLeft !== "number") mgr.actionsLeft = mgr.maxActions;
+  if (mgr.actionsLeft < cost) return false;
+  mgr.actionsLeft = Math.max(0, mgr.actionsLeft - cost);
+  return true;
+}
+
 function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
   if (!t?.prep || !sr) return null;
   ensureStoryDailyRoutine(sr);
@@ -5058,8 +5085,8 @@ function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
     const targetAbs = getStoryStageTargetAbsDay(nextStage, sr);
     t.prep.storyMgr = {
       dayMatchTargetAbs: targetAbs,
-      actionsLeft: 2,
-      maxActions: 2,
+      actionsLeft: 3,
+      maxActions: 3,
       activeLoc: null,
       subLoc: null,
       activePickSlot: null,
@@ -5095,6 +5122,8 @@ function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
     if (typeof m.friendlyDoneThisCycle !== "boolean") m.friendlyDoneThisCycle = false;
     if (typeof m.betaAgendaLeft !== "number") m.betaAgendaLeft = 3;
     if (typeof m.betaAgendaMax !== "number") m.betaAgendaMax = 3;
+    if (typeof m.maxActions !== "number" || m.maxActions < 3) m.maxActions = 3;
+    if (typeof m.actionsLeft !== "number") m.actionsLeft = m.maxActions;
     if (!Array.isArray(m.hibikiPickedRefs)) m.hibikiPickedRefs = [];
     if (!Array.isArray(m.inabikariMoveCats) || m.inabikariMoveCats.length < 2) {
       const def0 = ["SH", "OF", "DF", "GK"].includes(m.inabikariMoveCat) ? m.inabikariMoveCat : "SH";
@@ -6770,29 +6799,48 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
   const fCfg = focusMap[rt.teamFocus] || focusMap.all;
   const focusSet = new Set(fCfg.roles);
   const levelUps = [];
+  const playerTrainCards = [];
 
   allEntries.forEach((e) => {
     if (e.player?.injury && Number(e.player.injury.gamesLeft) > 0) return;
     const isFocus = focusSet.has(e.role);
     const xpGain = Math.round((isFocus ? fCfg.xp : fCfg.xp * 0.45) * iCfg.xpMul);
+    const levelBefore = typeof getPlayerLevel === "function" ? getPlayerLevel(e.player) : (Number(e.player?.level) || 1);
+    const appliedDeltas = {};
     if (isFocus) {
-      const scaledDeltas = {};
       Object.entries(fCfg.deltas).forEach(([k, v]) => {
-        scaledDeltas[k] = v * iCfg.attrAmt;
+        appliedDeltas[k] = v * iCfg.attrAmt;
       });
-      applyStoryTargetedAttrGain(e.player, scaledDeltas);
+      applyStoryTargetedAttrGain(e.player, appliedDeltas);
     }
     if (typeof adjustPlayerCondition === "function") {
       adjustPlayerCondition(e.player, isFocus ? iCfg.condDelta : Math.round(iCfg.condDelta * 0.6));
       e.player.fatigueLoad = (Number(e.player.fatigueLoad) || 0) + (isFocus ? iCfg.loadDelta : Math.max(1, Math.round(iCfg.loadDelta * 0.5)));
     }
+    let xpRes = null;
     if (typeof gainPlayerXp === "function") {
-      const xr = gainPlayerXp(e.player, xpGain, e.role);
-      if ((xr?.levelsGained || 0) > 0) {
+      xpRes = gainPlayerXp(e.player, xpGain, e.role);
+      if ((xpRes?.levelsGained || 0) > 0) {
         levelUps.push({ name: e.player.name, toLvl: getPlayerLevel(e.player) });
       }
     }
+    const levelAfter = typeof getPlayerLevel === "function" ? getPlayerLevel(e.player) : (Number(e.player?.level) || levelBefore);
+    const curXp = Number(xpRes?.currentXp ?? e.player?.xp ?? 0);
+    const xpPct = Math.max(8, Math.min(100, Math.round(((curXp % 120) / 120) * 100)));
+    playerTrainCards.push({
+      name: e.player.name,
+      role: e.role,
+      sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(e.player, e.role) : (e.player.sprite || e.player.spriteUrl || ""),
+      levelBefore,
+      levelAfter,
+      leveledUp: levelAfter > levelBefore,
+      xpGained: xpRes?.xpGained || xpGain,
+      xpPct,
+      deltas: appliedDeltas,
+      isFocus
+    });
   });
+  playerTrainCards.sort((a, b) => (b.leveledUp ? 2 : b.isFocus ? 1 : 0) - (a.leveledUp ? 2 : a.isFocus ? 1 : 0));
 
   // 2) Centro Inabikari — Até 2 vagas individuais (Incorporação OU Técnica Especial OU Intensivo)
   const secretOutcomes = [];
@@ -6980,6 +7028,10 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
     }
   });
   const healedDm = typeof healStoryInjuriesBy === "function" ? healStoryInjuriesBy(1) : [];
+  rt.physioRefs = (rt.physioRefs || []).filter((ref) => {
+    const ent = resolveStoryRosterRef(ref, sr);
+    return Boolean(ent?.player?.injury && Number(ent.player.injury.gamesLeft) > 0);
+  });
   if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
 
   const targetAbs = mgr.dayMatchTargetAbs || 210;
@@ -6987,6 +7039,7 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
   const toMd = setStoryCalendarAbsDay(toAbs, sr);
   const energyAfter = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
   mgr.scrim5v5DoneToday = false;
+  mgr.actionsLeft = mgr.maxActions || 3;
   ensureStoryDailyRoutine(sr);
 
   const repObj = {
@@ -7001,6 +7054,7 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
     energyBefore,
     energyAfter,
     levelUps,
+    playerTrainCards,
     secretOutcomes,
     coopOutcome,
     physioNotes,
@@ -7448,6 +7502,11 @@ function executeStoryManagerAction(actionKey, subKey = null) {
         pushBetaBudgetLog(bs, -betaItemPrice, `Loja: ${itemDef.title}`);
       }
     }
+    if (!isBetaShop && !canSpendStoryDayAction(mgr, 1)) {
+      mgr.lastResultMsg = "Sem ações restantes hoje (3/3 usadas) — durma no Dormitório para renovar.";
+      renderTournamentScreen();
+      return;
+    }
     const applied = applyStoryEquipmentItem(target.player, itemDef);
     if (!applied) {
       if (isBetaShop && sr.betaMgr) sr.betaMgr.budget += betaItemPrice;
@@ -7456,6 +7515,7 @@ function executeStoryManagerAction(actionKey, subKey = null) {
       return;
     }
     if (!isBetaShop) {
+      consumeStoryDayAction(mgr, 1);
       mgr.shopOffer.claimed = true;
       mgr.shopOffer.claimedBy = target.player.name;
       mgr.shopOffer.claimedItemTitle = itemDef.title;
@@ -7701,6 +7761,11 @@ function executeStoryManagerAction(actionKey, subKey = null) {
       renderTournamentScreen();
       return;
     }
+    if (!canSpendStoryDayAction(mgr, 1)) {
+      mgr.lastResultMsg = "Sem ações restantes hoje (3/3 usadas) — durma no Dormitório para renovar.";
+      renderTournamentScreen();
+      return;
+    }
     if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof canSpendStoryBetaAgenda === "function") {
       if (!canSpendStoryBetaAgenda(1, mgr)) {
         mgr.lastResultMsg = "Sem turnos de Agenda restantes neste ciclo — durma ou avance para o Dia de Jogo.";
@@ -7709,6 +7774,7 @@ function executeStoryManagerAction(actionKey, subKey = null) {
       }
       consumeStoryBetaAgenda(1, mgr);
     }
+    consumeStoryDayAction(mgr, 1);
     const allRoster = allEntriesOrFresh(sr);
     const benchEntries = allRoster.filter((e) => e.isBench);
     const starterShuffled = shuffleStoryCopy(allRoster.filter((e) => !e.isBench));
@@ -7917,6 +7983,11 @@ function executeStoryManagerAction(actionKey, subKey = null) {
       renderTournamentScreen();
       return;
     }
+    if (!canSpendStoryDayAction(mgr, 1)) {
+      mgr.lastResultMsg = "Sem ações restantes hoje (3/3 usadas) — durma no Dormitório para renovar.";
+      renderTournamentScreen();
+      return;
+    }
     if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof canSpendStoryBetaAgenda === "function") {
       if (!canSpendStoryBetaAgenda(1, mgr)) {
         mgr.lastResultMsg = "Sem turnos de Agenda restantes neste ciclo para ir ao Hibiki.";
@@ -7925,6 +7996,7 @@ function executeStoryManagerAction(actionKey, subKey = null) {
       }
       consumeStoryBetaAgenda(1, mgr);
     }
+    consumeStoryDayAction(mgr, 1);
     let targetRefs = Array.isArray(mgr.hibikiPickedRefs) && mgr.hibikiPickedRefs.length > 0
       ? mgr.hibikiPickedRefs.slice(0, 3)
       : allEntriesOrFresh(sr)
@@ -8193,6 +8265,7 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
         <div class="scd-top">
           <div class="scd-when">
             <span class="story-wip-pill">MÊS ${md.month} · DIA ${md.day}</span>
+            <span class="story-wip-pill is-actions-pill" title="Ações disponíveis hoje (reiniciam ao dormir)">⚡ Ações: ${typeof mgr?.actionsLeft === "number" ? mgr.actionsLeft : 3}/${mgr?.maxActions || 3}</span>
             <span class="scd-next-opp">${nextStage?.oppTeam?.emblem ? `<img src="${nextStage.oppTeam.emblem}" alt="" />` : ""}${escapeHtml(nextStage?.oppTeam?.name || "Rival")} <strong>(${daysToGame}d)</strong></span>
           </div>
           <span class="scd-fitness-pill ${injCnt > 0 ? "is-danger" : tiredStartersCnt > 0 ? "is-warn" : "is-ok"}" title="Condição Individual dos Titulares">${injCnt > 0 ? `🏥 ${injCnt} DM` : tiredStartersCnt > 0 ? `⚠️ ${tiredStartersCnt} Cansado(s)` : "✓ Elenco em Forma"}</span>
@@ -8429,6 +8502,39 @@ function buildStoryManagerPickHTML(t = state.tournament) {
           <p class="sdr-energy-line">Fôlego Individual: <strong style="color:${tiredList.length > 0 ? "#facc15" : "#4ade80"};">${tiredList.length > 0 ? `${tiredList.length} titular(es) desgastado(s) (${tiredList.map((p) => `${escapeHtml(p.name)} ${Math.round(getPlayerCondition(p))}%`).slice(0, 3).join(", ")})` : "Descanso individual aplicado ao elenco ✓"}</strong></p>
 
           <div class="sdr-blocks-grid">
+            ${Array.isArray(rep.playerTrainCards) && rep.playerTrainCards.length > 0 ? `
+              <div class="sdr-block is-full-span">
+                <div class="sdr-bhead">
+                  ${UI.iconSpecialTrainVR ? `<img src="${UI.iconSpecialTrainVR}" alt="" />` : ""}
+                  <strong>Evolução do Elenco Hoje (${escapeHtml(rep.focusLabel)} · ${escapeHtml(rep.intensityLabel)})</strong>
+                </div>
+                <div class="sdr-players-grid">
+                  ${rep.playerTrainCards.map((pc) => {
+                    const chips = Object.entries(pc.deltas || {})
+                      .filter(([, v]) => v > 0)
+                      .map(([k, v]) => `<span class="sdr-stat-chip">+${v} ${k.toUpperCase()}</span>`)
+                      .join("");
+                    const shortNm = String(pc.name || "").split(" ").slice(-1)[0];
+                    return `
+                      <div class="sdr-pcard ${pc.leveledUp ? "is-lvlup" : pc.isFocus ? "is-focus" : ""}">
+                        <div class="sdr-pcard-top">
+                          <img src="${pc.sprite || ""}" alt="${escapeHtmlAttr(pc.name)}" />
+                          <div class="sdr-pcard-meta">
+                            <strong>${escapeHtml(shortNm)}</strong>
+                            <small>${escapeHtml(pc.role)} · Nv.${pc.levelAfter}${pc.leveledUp ? ` <b class="sdr-lvl-up">↑</b>` : ""}</small>
+                          </div>
+                        </div>
+                        <div class="sdr-pcard-xpbar"><span style="width:${pc.xpPct || 10}%;"></span></div>
+                        <div class="sdr-pcard-foot">
+                          <span class="sdr-xp-txt">+${pc.xpGained} XP</span>
+                          <div class="sdr-chips-row">${chips}</div>
+                        </div>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              </div>
+            ` : `
             <div class="sdr-block">
               <div class="sdr-bhead">
                 ${UI.iconSpecialTrainVR ? `<img src="${UI.iconSpecialTrainVR}" alt="" />` : ""}
@@ -8436,6 +8542,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
               </div>
               <p>${rep.levelUps.length > 0 ? `Subiram de nível: <strong>${rep.levelUps.map((u) => `${escapeHtml(u.name)} (Nv.${u.toLvl})`).join(", ")}</strong>` : "XP e atributos aplicados ao elenco."}</p>
             </div>
+            `}
 
             ${rep.secretOutcomes.length > 0 ? `
               <div class="sdr-block">
@@ -8573,18 +8680,18 @@ function buildStoryManagerPickHTML(t = state.tournament) {
         </div>
       `;
     }
-    let betaPlanHTML = "";
-    if (isBetaView && typeof analyzeNextOpponentForBeta === "function") {
+    let weeklyPlanHTML = "";
+    if (typeof analyzeNextOpponentForBeta === "function" && typeof getStoryBetaWeeklyPlans === "function") {
       const nextSt = t.stages?.[t.prep?.nextStageIdx ?? t.stageIndex ?? 0];
       const scoutTip = analyzeNextOpponentForBeta(nextSt);
       const plans = getStoryBetaWeeklyPlans();
-      const bSt = ensureStoryBetaState(sr);
-      const curCycle = getStoryBetaCycleKey(sr, t);
-      const activePlanId = bSt?.weeklyPlanCycleKey === curCycle ? bSt.weeklyPlan?.id : null;
-      betaPlanHTML = `
+      const curCycle = typeof getStoryBetaCycleKey === "function" ? getStoryBetaCycleKey(sr, t) : `S${sr?.seasonNumber || 1}_R${t.prep?.nextStageIdx ?? 0}`;
+      const activePlanObj = sr?.weeklyPlanCycleKey === curCycle ? sr.weeklyPlan : (sr?.betaMgr?.weeklyPlanCycleKey === curCycle ? sr.betaMgr.weeklyPlan : null);
+      const activePlanId = activePlanObj?.id || null;
+      weeklyPlanHTML = `
         <div class="beta-weekly-plan-box">
           <div class="beta-wp-head">
-            <strong>🎯 Plano Tático da Semana vs ${escapeHtml(nextSt?.oppTeam?.name || "Rival")}</strong>
+            <strong>🎯 Plano Tático da Semana vs ${escapeHtml(nextSt?.oppTeam?.name || "Rival")} <small>(0 Ações)</small></strong>
             <small>${escapeHtml(scoutTip.tip)}</small>
           </div>
           <div class="beta-wp-grid">
@@ -8601,24 +8708,15 @@ function buildStoryManagerPickHTML(t = state.tournament) {
     }
     return `
       <div class="story-mgr-pick-wrap">
-        ${backHead("CENTRO DE TREINO", "Escolha uma Área", "")}
-        ${betaPlanHTML}
+        ${backHead("CENTRO DE TREINO", "O que treinar hoje & Plano de Jogo", "Trocar o treino ou o plano não gasta ações.")}
+        ${weeklyPlanHTML}
         <div class="story-loc-menu-grid">
           <button type="button" class="story-mgr-pick-card has-ico" data-story-subloc="drill">
             <img class="smp-card-ico" src="${UI.iconSpecialTrainVR || UI.formation || ""}" alt="" />
             <div class="smp-card-body">
-              <span class="smc-tag">COLETIVO</span>
-              <strong>Treino do Elenco</strong>
+              <span class="smc-tag">TREINO DO DIA · 0 AÇÕES</span>
+              <strong>Definir Treino do Elenco</strong>
               <small>Ativo: ${escapeHtml(areas.find((a) => a.k === rt.teamFocus)?.t || "Geral")} (${intLabelMap[rt.teamIntensity] || "Padrão"})</small>
-            </div>
-            <span class="smp-card-chevron">›</span>
-          </button>
-          <button type="button" class="story-mgr-pick-card has-ico" data-story-subloc="tactics">
-            <img class="smp-card-ico" src="${UI.formation || UI.manualSkill || ""}" alt="" />
-            <div class="smp-card-body">
-              <span class="smc-tag">ANÁLISE</span>
-              <strong>Sala Tática (1 Jogo)</strong>
-              <small>${escapeHtml(t.storyNextMatchPrepBonus?.label || "Definir plano para o próximo rival")}</small>
             </div>
             <span class="smp-card-chevron">›</span>
           </button>
@@ -9106,35 +9204,26 @@ function buildStoryManagerPickHTML(t = state.tournament) {
         `;
       }).join("");
 
+      const injuredOnlyEntries = allEntries.filter((e) => e.player?.injury && Number(e.player.injury.gamesLeft) > 0);
       const drawerHTML = pickingIdx >= 0
-        ? buildStorySlotPickerDrawerHTML({
-            bucket: "physio",
-            slotIdx: pickingIdx,
-            title: "Fisioterapia",
-            entries: allEntries,
-            actionAttr: "data-story-physio-player",
-            sr,
-            sortFn: (a, b) => {
-              const injA = a.player?.injury?.gamesLeft ? 1 : 0;
-              const injB = b.player?.injury?.gamesLeft ? 1 : 0;
-              if (injA !== injB) return injB - injA;
-              const cA = typeof getPlayerCondition === "function" ? getPlayerCondition(a.player) : 100;
-              const cB = typeof getPlayerCondition === "function" ? getPlayerCondition(b.player) : 100;
-              return cA - cB;
-            },
-            getSubText: (e) => {
-              const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(e.player) : 100;
-              const inj = e.player.injury && Number(e.player.injury.gamesLeft) > 0 ? ` · DM (${e.player.injury.gamesLeft}J)` : "";
-              return rt.physioRefs.includes(e.refKey)
-                ? `✓ Já na Maca · Energia ${cond}%${inj}`
-                : `Energia ${cond}%${inj}`;
-            }
-          })
+        ? (injuredOnlyEntries.length > 0
+            ? buildStorySlotPickerDrawerHTML({
+                bucket: "physio",
+                slotIdx: pickingIdx,
+                title: "Departamento Médico (Somente Machucados)",
+                entries: injuredOnlyEntries,
+                actionAttr: "data-story-physio-player",
+                sr,
+                sortFn: (a, b) => (Number(b.player?.injury?.gamesLeft) || 0) - (Number(a.player?.injury?.gamesLeft) || 0),
+                getSubText: (e) => `🏥 Lesionado (${e.player.injury.gamesLeft}J fora)`
+              })
+            : `<div class="beta-inline-notice">✓ Nenhum atleta machucado no momento — a Fisioterapia é exclusiva para recuperação de lesões (0 Ações).</div>`)
         : "";
 
       return `
         <div class="story-mgr-pick-wrap">
-          ${backHead("FISIOTERAPIA & DM", `Recuperação Noturna (${rt.physioRefs.length}/2 Macas)`, "+18% Condição extra + -1J DM ao dormir.", true)}
+          ${backHead("FISIOTERAPIA & DM", `Somente Machucados (${rt.physioRefs.length}/2 Macas · 0 Ações)`, "Acelera -1J extra na recuperação da lesão ao dormir.", true)}
+          ${injuredOnlyEntries.length === 0 ? `<div class="beta-inline-notice">✓ Departamento Médico vazio! Todos os atletas estão saudáveis.</div>` : ""}
           <div class="story-slot-strip">${slotsHTML}</div>
           ${drawerHTML}
         </div>
@@ -9926,6 +10015,11 @@ function startStoryInSeasonFriendly(clubIdx) {
   if (!sr || !t || !t.prep) return;
   const mgr = ensureStoryManagerDayState(t, sr);
   if (!mgr || mgr.friendlyDoneThisCycle) return;
+  if (!canSpendStoryDayAction(mgr, 1)) {
+    mgr.lastResultMsg = "Sem ações restantes hoje (3/3 usadas) — durma no Dormitório para renovar.";
+    renderTournamentScreen();
+    return;
+  }
   if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof canSpendStoryBetaAgenda === "function") {
     if (!canSpendStoryBetaAgenda(1, mgr)) {
       mgr.lastResultMsg = "Sem turnos de Agenda restantes para jogar um Amistoso.";
@@ -9934,6 +10028,7 @@ function startStoryInSeasonFriendly(clubIdx) {
     }
     consumeStoryBetaAgenda(1, mgr);
   }
+  consumeStoryDayAction(mgr, 1);
   const clubs = typeof ensureStoryFriendlyClubs === "function" ? ensureStoryFriendlyClubs(sr) : [];
   const club = clubs[Number(clubIdx)];
   if (!club) return;
@@ -11795,6 +11890,10 @@ function finalizeStoryCwcMatch(st) {
 
   tickStoryInjuriesAfterMatch(st);
   updateStoryRivalryAfterMatch(st, sr);
+  if (sr) {
+    sr.weeklyPlan = null;
+    sr.weeklyPlanCycleKey = null;
+  }
   if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof applyStoryBetaMatchFinances === "function") {
     applyStoryBetaMatchFinances(st, sr);
   }
