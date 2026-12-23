@@ -8394,7 +8394,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
 
   const isBetaView = typeof isStoryBetaMode === "function" && isStoryBetaMode();
   const backHead = (eyebrow, title, sub, useSubBack = false) => `
-    ${isBetaView && !useSubBack && typeof buildStoryBetaLocationSceneHTML === "function"
+    ${!useSubBack && typeof buildStoryBetaLocationSceneHTML === "function"
       ? buildStoryBetaLocationSceneHTML(loc, sr, t, mgr)
       : ""}
     <div class="story-mgr-pick-head">
