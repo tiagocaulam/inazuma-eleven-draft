@@ -12518,9 +12518,15 @@ function buildBetweenMatchPrepHTML(t, stats) {
           { key: "comp_hub", label: isCwcStage ? "Mundial" : isCupStage ? "Copa & Liga" : isPlayoffStage ? "Playoffs" : "Competições" },
           { key: "news", label: "InaNews", badge: unreadNews > 0 ? unreadNews : null }
         ]
+      : isStory
+      ? [
+          { key: "city", label: isMatchDay ? "Dia de Jogo" : "Centro Técnico" },
+          { key: "squad_hub", label: `Time (${(sr?.bench || []).length}/5)` },
+          { key: "scout", label: "Adversário" }
+        ]
       : [
-          { key: "city", label: isMatchDay ? "Dia de Jogo" : isStory ? "Centro Técnico" : "Cidade" },
-          { key: "team", label: isStory ? `Time (${(sr?.bench || []).length}/5)` : "Time" },
+          { key: "city", label: isMatchDay ? "Dia de Jogo" : "Cidade" },
+          { key: "team", label: "Time" },
           { key: "tactics", label: "Táticas" },
           { key: "scout", label: "Adversário" }
         ];
@@ -12534,6 +12540,10 @@ function buildBetweenMatchPrepHTML(t, stats) {
       if (hasBracketOrGroup) {
         prepTabs.push({ key: "comp", label: t.worldUnlocked && t.worldGroup && prep.nextStageIdx <= 6 ? "Grupo & Chave" : "Chaveamento" });
       }
+    }
+    if (isStory && (prep.activeTab === "team" || prep.activeTab === "tactics")) {
+      prep.betaSubTabSquad = prep.activeTab === "tactics" ? "tactics" : "team";
+      prep.activeTab = "squad_hub";
     }
     const activeTab = prepTabs.some((tb) => tb.key === prep.activeTab) ? prep.activeTab : "city";
     prep.activeTab = activeTab;
@@ -12669,7 +12679,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
         ${topBannerHTML}
         ${mapStageHTML}
       `;
-    } else if (activeTab === "squad_hub" && isStoryBeta) {
+    } else if (activeTab === "squad_hub" && isStory) {
       const sqSub = prep.betaSubTabSquad === "tactics" ? "tactics" : "team";
       prep.betaSubTabSquad = sqSub;
       const subTabsHTML = `

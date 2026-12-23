@@ -18949,15 +18949,15 @@ body.phase-menu .screen-card,
 .pitch-chibi-head-anchor {
   position: relative;
   z-index: 4;
-  margin-bottom: -8px;
+  margin-bottom: -6px;
   transform-origin: 50% 85%;
   line-height: 0;
 }
 
 .pitch-player-token.has-chibi-body .pitch-token-avatar {
   image-rendering: auto;
-  width: 28px;
-  height: 28px;
+  width: 23px;
+  height: 23px;
   display: block;
   object-fit: contain;
   object-position: 50% 100%;
@@ -18973,8 +18973,8 @@ body.phase-menu .screen-card,
 
 .pitch-player-token.has-chibi-body.build-heavy .pitch-token-avatar,
 .pitch-player-token.has-chibi-body.build-tall .pitch-token-avatar {
-  width: 30px;
-  height: 30px;
+  width: 25px;
+  height: 25px;
 }
 
 /* Gota de suor discreta para jogador exausto */
@@ -21103,19 +21103,19 @@ body.phase-menu .screen-card,
 }
 
 .beta-chibi-head {
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
   border: none;
   background: transparent;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
   z-index: 2;
-  margin-bottom: -10px;
+  margin-bottom: -7px;
 }
 
 .beta-chibi-body {
-  width: 34px;
-  height: 30px;
+  width: 36px;
+  height: 33px;
   overflow: visible;
   z-index: 1;
 }
@@ -21336,7 +21336,172 @@ body.phase-menu .screen-card,
 .sdr-pcard-xpbar span {
   display: block;
   height: 100%;
+  width: var(--xp-to, 10%);
   background: linear-gradient(90deg, #38bdf8, #facc15);
+  animation: sdrXpGrow 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sdr-pcard.is-lvlup .sdr-pcard-xpbar span {
+  background: linear-gradient(90deg, #facc15, #fef08a, #38bdf8);
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.7);
+}
+@keyframes sdrXpGrow {
+  from { width: var(--xp-from, 0%); }
+  to { width: var(--xp-to, 10%); }
+}
+
+.ie-tod-svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  flex-shrink: 0;
+}
+
+.prep-inazuma-map-stage .prep-inazuma-map-img {
+  transition: filter 0.45s ease;
+}
+.prep-inazuma-map-stage.is-tod-sunset .prep-inazuma-map-img {
+  filter: brightness(0.84) saturate(1.22) sepia(0.32) hue-rotate(-14deg) contrast(1.06);
+}
+.prep-inazuma-map-stage.is-tod-sunset .prep-inazuma-map-shade {
+  background: linear-gradient(180deg, rgba(234, 88, 12, 0.28) 0%, rgba(194, 65, 12, 0.14) 50%, rgba(30, 14, 4, 0.56) 100%);
+}
+.prep-inazuma-map-stage.is-tod-night {
+  border-color: #60a5fa;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), inset 0 0 36px rgba(15, 23, 42, 0.85);
+}
+.prep-inazuma-map-stage.is-tod-night .prep-inazuma-map-img {
+  filter: brightness(0.46) saturate(0.75) hue-rotate(195deg) contrast(1.12);
+}
+.prep-inazuma-map-stage.is-tod-night .prep-inazuma-map-shade {
+  background: linear-gradient(180deg, rgba(4, 12, 36, 0.72) 0%, rgba(10, 24, 62, 0.45) 45%, rgba(4, 10, 30, 0.78) 100%);
+}
+
+.story-wip-pill.is-actions-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.story-wip-pill.is-actions-pill.is-tod-sunset {
+  background: linear-gradient(90deg, #c2410c, #ea580c);
+  border-color: #fdba74;
+}
+.story-wip-pill.is-actions-pill.is-tod-night {
+  background: linear-gradient(90deg, #1e3a8a, #0f172a);
+  border-color: #93c5fd;
+}
+
+.story-action-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 980;
+  animation: iePanelEnter 0.2s ease-out;
+  transition: opacity 0.24s ease;
+}
+.story-action-modal-backdrop.is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+.story-action-modal-card {
+  width: 100%;
+  max-width: 340px;
+  padding: 18px 16px 14px;
+  text-align: center;
+  background: linear-gradient(180deg, #0f172a, #020617);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-top: 3px solid #facc15;
+  border-radius: 3px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.75);
+}
+.story-action-modal-card.is-tod-sunset {
+  border-top-color: #fb923c;
+  background: linear-gradient(180deg, #2b1408, #09060d);
+}
+.story-action-modal-card.is-tod-night {
+  border-top-color: #60a5fa;
+  background: linear-gradient(180deg, #0c1936, #020617);
+}
+.sam-sky-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.sam-sky-ico .ie-tod-svg {
+  width: 34px;
+  height: 34px;
+}
+.sam-sky-ico.is-new .ie-tod-svg {
+  animation: iePanelEnter 0.35s ease-out;
+  filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.55));
+}
+.sam-sky-arrow {
+  color: #94a3b8;
+  font-size: 1.1rem;
+  font-weight: 900;
+}
+.sam-title {
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: #f8fafc;
+  margin-bottom: 6px;
+}
+.sam-counter {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.sam-cnt-from {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+.sam-cnt-arrow { color: #64748b; font-weight: 900; }
+.sam-cnt-to {
+  font-size: 1.55rem;
+  font-weight: 900;
+  color: #facc15;
+}
+.sam-cnt-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+.sam-pips-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.sam-pip {
+  width: 28px;
+  height: 6px;
+  border-radius: 1px;
+  background: rgba(148, 163, 184, 0.22);
+}
+.sam-pip.is-on {
+  background: #facc15;
+  box-shadow: 0 0 6px rgba(250, 204, 21, 0.65);
+}
+.sam-pip.is-spent {
+  background: #ef4444;
+  animation: samPipSpend 0.55s ease-out forwards;
+}
+@keyframes samPipSpend {
+  from { opacity: 1; transform: scaleX(1); background: #facc15; }
+  to { opacity: 0.25; transform: scaleX(0.6); background: #64748b; }
+}
+.sam-close-btn {
+  min-width: 140px;
 }
 
 .sdr-pcard-foot {

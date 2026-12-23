@@ -5068,12 +5068,31 @@ function canSpendStoryDayAction(mgr, cost = 1) {
   return left >= cost;
 }
 
+function getStoryTimeOfDayFromActions(actionsLeft) {
+  const n = typeof actionsLeft === "number" ? actionsLeft : 3;
+  if (n >= 3) return "morning";
+  if (n === 2) return "sunset";
+  return "night";
+}
+
+function buildStoryTimeOfDaySvg(period = "morning") {
+  if (period === "sunset") {
+    return `<svg class="ie-tod-svg is-sunset" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18" stroke="#fb923c" stroke-width="2" stroke-linecap="round"/><path d="M5 17a7 7 0 0 1 14 0z" fill="#fb923c"/><path d="M12 4v3M5.6 7.6l2.1 2.1M18.4 7.6l-2.1 2.1" stroke="#fdba74" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+  }
+  if (period === "night") {
+    return `<svg class="ie-tod-svg is-night" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a7 7 0 1 0 10 10z" fill="#93c5fd"/><circle cx="17" cy="6" r="1.2" fill="#e0f2fe"/><circle cx="14.2" cy="9.2" r="0.8" fill="#bae6fd"/></svg>`;
+  }
+  return `<svg class="ie-tod-svg is-morning" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.8" fill="#facc15"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8" stroke="#fde047" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+}
+
 function consumeStoryDayAction(mgr, cost = 1) {
   if (!mgr) return true;
   if (typeof mgr.maxActions !== "number" || mgr.maxActions < 3) mgr.maxActions = 3;
   if (typeof mgr.actionsLeft !== "number") mgr.actionsLeft = mgr.maxActions;
   if (mgr.actionsLeft < cost) return false;
-  mgr.actionsLeft = Math.max(0, mgr.actionsLeft - cost);
+  const before = mgr.actionsLeft;
+  mgr.actionsLeft = Math.max(0, before - cost);
+  mgr.pendingActionCutscene = { from: before, to: mgr.actionsLeft, max: mgr.maxActions || 3 };
   return true;
 }
 
@@ -6805,6 +6824,8 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
     if (e.player?.injury && Number(e.player.injury.gamesLeft) > 0) return;
     const isFocus = focusSet.has(e.role);
     const xpGain = Math.round((isFocus ? fCfg.xp : fCfg.xp * 0.45) * iCfg.xpMul);
+    const xpBefore = Number(e.player?.xp ?? 0);
+    const xpPctBefore = Math.max(4, Math.min(100, Math.round(((xpBefore % 120) / 120) * 100)));
     const levelBefore = typeof getPlayerLevel === "function" ? getPlayerLevel(e.player) : (Number(e.player?.level) || 1);
     const appliedDeltas = {};
     if (isFocus) {
@@ -6835,6 +6856,7 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
       levelAfter,
       leveledUp: levelAfter > levelBefore,
       xpGained: xpRes?.xpGained || xpGain,
+      xpPctBefore,
       xpPct,
       deltas: appliedDeltas,
       isFocus
@@ -8247,6 +8269,48 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
     : null;
 
   const mapImgSrc = UI.inazumaMap || UI.locTown || UI.stadiumBg;
+  const actLeft = typeof mgr?.actionsLeft === "number" ? mgr.actionsLeft : 3;
+  const actMax = mgr?.maxActions || 3;
+  const tod = getStoryTimeOfDayFromActions(actLeft);
+  const todSvg = buildStoryTimeOfDaySvg(tod);
+  const cut = mgr?.pendingActionCutscene || null;
+  let actionCutsceneHTML = "";
+  if (cut && typeof cut.from === "number" && typeof cut.to === "number") {
+    const fromTod = getStoryTimeOfDayFromActions(cut.from);
+    const toTod = getStoryTimeOfDayFromActions(cut.to);
+    const headline = cut.to === 2
+      ? "Fim de Tarde em Inazuma"
+      : cut.to === 1
+      ? "Noite em Inazuma"
+      : "Dia Encerrado — Hora de Dormir";
+    const pipsHTML = Array.from({ length: cut.max || actMax }, (_, idx) => {
+      const pipNum = idx + 1;
+      const cls = pipNum <= cut.to ? "is-on" : pipNum <= cut.from ? "is-spent" : "is-off";
+      return `<span class="sam-pip ${cls}"></span>`;
+    }).join("");
+    actionCutsceneHTML = `
+      <div class="story-action-modal-backdrop" id="story-action-transition-modal" data-story-action-modal-close="1" role="dialog" aria-modal="true" aria-label="${escapeHtmlAttr(headline)}">
+        <div class="story-action-modal-card is-tod-${toTod}">
+          <div class="sam-sky-row">
+            <span class="sam-sky-ico">${buildStoryTimeOfDaySvg(fromTod)}</span>
+            <span class="sam-sky-arrow">→</span>
+            <span class="sam-sky-ico is-new">${buildStoryTimeOfDaySvg(toTod)}</span>
+          </div>
+          <div class="sam-title">${escapeHtml(headline)}</div>
+          <div class="sam-counter">
+            <span class="sam-cnt-from">${cut.from}</span>
+            <span class="sam-cnt-arrow">→</span>
+            <span class="sam-cnt-to">${cut.to}</span>
+            <span class="sam-cnt-label">${cut.to === 1 ? "ação restante hoje" : "ações restantes hoje"}</span>
+          </div>
+          <div class="sam-pips-row">${pipsHTML}</div>
+          <button type="button" class="ie-cmd-btn ie-cmd-gold sam-close-btn" data-story-action-modal-close="1">
+            <span>Continuar</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }
 
   return `
     <div class="story-mgr-hub">
@@ -8254,7 +8318,7 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
         <div class="scd-top">
           <div class="scd-when">
             <span class="story-wip-pill">MÊS ${md.month} · DIA ${md.day}</span>
-            <span class="story-wip-pill is-actions-pill" title="Ações disponíveis hoje (reiniciam ao dormir)">⚡ Ações: ${typeof mgr?.actionsLeft === "number" ? mgr.actionsLeft : 3}/${mgr?.maxActions || 3}</span>
+            <span class="story-wip-pill is-actions-pill is-tod-${tod}" title="Ações disponíveis hoje (reiniciam ao dormir)">${todSvg} Ações: ${actLeft}/${actMax}</span>
             <span class="scd-next-opp">${nextStage?.oppTeam?.emblem ? `<img src="${nextStage.oppTeam.emblem}" alt="" />` : ""}${escapeHtml(nextStage?.oppTeam?.name || "Rival")} <strong>(${daysToGame}d)</strong></span>
           </div>
           <span class="scd-fitness-pill ${injCnt > 0 ? "is-danger" : tiredStartersCnt > 0 ? "is-warn" : "is-ok"}" title="Condição Individual dos Titulares">${injCnt > 0 ? `🏥 ${injCnt} DM` : tiredStartersCnt > 0 ? `⚠️ ${tiredStartersCnt} Cansado(s)` : "✓ Elenco em Forma"}</span>
@@ -8270,7 +8334,7 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
       </div>
 
       ${mapImgSrc ? `
-        <div class="prep-inazuma-map-stage has-beta-chat-fab is-story-clean-map">
+        <div class="prep-inazuma-map-stage has-beta-chat-fab is-story-clean-map is-tod-${tod}">
           <img class="prep-inazuma-map-img" src="${mapImgSrc}" alt="Mapa de Inazuma" />
           <div class="prep-inazuma-map-shade"></div>
           ${mapPins.map((pin) => `
@@ -8300,6 +8364,7 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
             : ""}
         </div>
       ` : ""}
+      ${actionCutsceneHTML}
     </div>
   `;
 }
@@ -8498,12 +8563,15 @@ function buildStoryManagerPickHTML(t = state.tournament) {
                   <strong>Evolução do Elenco Hoje (${escapeHtml(rep.focusLabel)} · ${escapeHtml(rep.intensityLabel)})</strong>
                 </div>
                 <div class="sdr-players-grid">
-                  ${rep.playerTrainCards.map((pc) => {
+                  ${rep.playerTrainCards.map((pc, idx) => {
                     const chips = Object.entries(pc.deltas || {})
                       .filter(([, v]) => v > 0)
                       .map(([k, v]) => `<span class="sdr-stat-chip">+${v} ${k.toUpperCase()}</span>`)
                       .join("");
                     const shortNm = String(pc.name || "").split(" ").slice(-1)[0];
+                    const xpFrom = pc.leveledUp ? 0 : (typeof pc.xpPctBefore === "number" ? pc.xpPctBefore : 0);
+                    const xpTo = pc.xpPct || 10;
+                    const xpDelay = (0.12 + idx * 0.05).toFixed(2);
                     return `
                       <div class="sdr-pcard ${pc.leveledUp ? "is-lvlup" : pc.isFocus ? "is-focus" : ""}">
                         <div class="sdr-pcard-top">
@@ -8513,7 +8581,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
                             <small>${escapeHtml(pc.role)} · Nv.${pc.levelAfter}${pc.leveledUp ? ` <b class="sdr-lvl-up">↑</b>` : ""}</small>
                           </div>
                         </div>
-                        <div class="sdr-pcard-xpbar"><span style="width:${pc.xpPct || 10}%;"></span></div>
+                        <div class="sdr-pcard-xpbar"><span style="--xp-from:${xpFrom}%; --xp-to:${xpTo}%; width:${xpTo}%; animation-delay:${xpDelay}s;"></span></div>
                         <div class="sdr-pcard-foot">
                           <span class="sdr-xp-txt">+${pc.xpGained} XP</span>
                           <div class="sdr-chips-row">${chips}</div>
@@ -8680,7 +8748,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
       weeklyPlanHTML = `
         <div class="beta-weekly-plan-box">
           <div class="beta-wp-head">
-            <strong>🎯 Plano Tático da Semana vs ${escapeHtml(nextSt?.oppTeam?.name || "Rival")} <small>(0 Ações)</small></strong>
+            <strong>🎯 Plano Tático da Semana vs ${escapeHtml(nextSt?.oppTeam?.name || "Rival")}</strong>
             <small>${escapeHtml(scoutTip.tip)}</small>
           </div>
           <div class="beta-wp-grid">
@@ -8697,13 +8765,13 @@ function buildStoryManagerPickHTML(t = state.tournament) {
     }
     return `
       <div class="story-mgr-pick-wrap">
-        ${backHead("CENTRO DE TREINO", "O que treinar hoje & Plano de Jogo", "Trocar o treino ou o plano não gasta ações.")}
+        ${backHead("CENTRO DE TREINO", "O que treinar hoje & Plano de Jogo", "Defina o foco de treino do dia e o plano contra o próximo rival.")}
         ${weeklyPlanHTML}
         <div class="story-loc-menu-grid">
           <button type="button" class="story-mgr-pick-card has-ico" data-story-subloc="drill">
             <img class="smp-card-ico" src="${UI.iconSpecialTrainVR || UI.formation || ""}" alt="" />
             <div class="smp-card-body">
-              <span class="smc-tag">TREINO DO DIA · 0 AÇÕES</span>
+              <span class="smc-tag">TREINO DO DIA</span>
               <strong>Definir Treino do Elenco</strong>
               <small>Ativo: ${escapeHtml(areas.find((a) => a.k === rt.teamFocus)?.t || "Geral")} (${intLabelMap[rt.teamIntensity] || "Padrão"})</small>
             </div>

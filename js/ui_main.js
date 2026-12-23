@@ -1012,6 +1012,26 @@ function renderTournamentScreen() {
         });
       });
       if (typeof initInazumaTouchTooltipsOnce === "function") initInazumaTouchTooltipsOnce();
+      const actionModal = container.querySelector("#story-action-transition-modal");
+      if (actionModal) {
+        let closed = false;
+        const closeActionModal = () => {
+          if (closed) return;
+          closed = true;
+          if (state.tournament?.prep?.storyMgr) {
+            state.tournament.prep.storyMgr.pendingActionCutscene = null;
+          }
+          actionModal.classList.add("is-closing");
+          setTimeout(() => actionModal.remove(), 240);
+          if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+        };
+        actionModal.addEventListener("click", (ev) => {
+          if (ev.target === actionModal || ev.target.closest("[data-story-action-modal-close]")) {
+            closeActionModal();
+          }
+        });
+        setTimeout(closeActionModal, 2600);
+      }
       if (typeof applyChibiHeadNormalization === "function") {
         container.querySelectorAll(".beta-chibi-head[data-raw-sprite]").forEach((img) => {
           const raw = img.getAttribute("data-raw-sprite");
