@@ -512,9 +512,9 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
             </button>
           `).join("")}
         </div>
-        <button type="button" class="ie-cmd-btn ie-cmd-slate beta-reroll-btn" data-beta-market-reroll="1" ${b.budget < 400 ? "disabled" : ""} data-tip="Gastar ¥ 400 para pedir 4 novos alvos ao olheiro">
+        ${isBetaEconomies ? `<button type="button" class="ie-cmd-btn ie-cmd-slate beta-reroll-btn" data-beta-market-reroll="1" ${b.budget < 400 ? "disabled" : ""} data-tip="Gastar ¥ 400 para pedir 4 novos alvos ao olheiro">
           <span>🔄 Novo Relatório (¥ 400)</span>
-        </button>
+        </button>` : ""}
       </div>
 
       ${replaceForIdx !== null && targets[replaceForIdx] ? `
@@ -913,7 +913,9 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
   const isBeta = typeof isStoryBetaMode === "function" && isStoryBetaMode();
   const allEntries = typeof getAllStoryRosterEntries === "function" ? getAllStoryRosterEntries(sr) : [];
   const injuredEntries = allEntries.filter((e) => e.player?.injury && Number(e.player.injury.gamesLeft) > 0);
+  const healthyEntries = allEntries.filter((e) => !(e.player?.injury && Number(e.player.injury.gamesLeft) > 0));
   const tiredEntries = allEntries.filter((e) => !(e.player?.injury && Number(e.player.injury.gamesLeft) > 0) && (typeof getPlayerCondition === "function" ? getPlayerCondition(e.player) : 100) < 65);
+  const ownedNames = new Set(allEntries.map((e) => String(e.player?.name || "").toLowerCase()));
 
   const hasInjuredInHibiki = loc === "hibiki" && injuredEntries.length > 0;
   const bgMap = {
@@ -942,19 +944,34 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
   let propType = "ball";
 
   if (loc === "hibiki") {
+    const physioRefs = new Set(Array.isArray(sr?.dailyRoutine?.physioRefs) ? sr.dailyRoutine.physioRefs : []);
+    const ramenRefs = new Set(Array.isArray(mgr?.hibikiPickedRefs) ? mgr.hibikiPickedRefs : []);
+    const seen = new Set();
+    const present = [];
+    for (const e of [
+      ...injuredEntries,
+      ...allEntries.filter((x) => physioRefs.has(x.refKey)),
+      ...allEntries.filter((x) => ramenRefs.has(x.refKey))
+    ]) {
+      if (!e || seen.has(e.refKey)) continue;
+      seen.add(e.refKey);
+      present.push(e);
+      if (present.length >= 4) break;
+    }
+    picked = present;
     if (injuredEntries.length > 0) {
       statusTxt = `DM · ${injuredEntries.length} atleta(s)`;
-      const healthy = allEntries.filter((e) => !(e.player?.injury && Number(e.player.injury.gamesLeft) > 0));
-      picked = [...injuredEntries.slice(0, 3), ...healthy.slice(0, Math.max(0, 4 - injuredEntries.length))];
       propType = "dm";
+    } else if (picked.length > 0) {
+      statusTxt = `${picked.length} no Restaurante`;
+      propType = "idle";
     } else {
-      statusTxt = "Recuperação · Lámen";
-      picked = allEntries.slice().sort((a, b) => (typeof getPlayerCondition === "function" ? getPlayerCondition(a.player) : 100) - (typeof getPlayerCondition === "function" ? getPlayerCondition(b.player) : 100)).slice(0, 4);
+      statusTxt = "Sem atletas no local";
       propType = "idle";
     }
   } else if (loc === "dorm") {
-    statusTxt = tiredEntries.length > 0 ? `${tiredEntries.length} descansando` : "Repouso do Elenco";
-    picked = allEntries.slice().sort((a, b) => (a.player?.condition ?? 100) - (b.player?.condition ?? 100)).slice(0, 4);
+    picked = tiredEntries.slice(0, 4);
+    statusTxt = tiredEntries.length > 0 ? `${tiredEntries.length} descansando` : "Elenco descansado";
     propType = "zzz";
   } else if (loc === "inabikari") {
     const rt = sr?.dailyRoutine;
@@ -963,39 +980,41 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
       ...(rt?.coopTraining?.playerRefs || [])
     ]);
     const inProg = allEntries.filter((e) => refs.has(e.refKey));
-    statusTxt = inProg.length > 0 ? `${inProg.length} em treino secreto` : "Treino de Técnicas";
-    picked = inProg.length > 0 ? inProg.slice(0, 4) : allEntries.slice(0, 3);
+    statusTxt = inProg.length > 0 ? `${inProg.length} em treino secreto` : "Nenhuma vaga ocupada";
+    picked = inProg.slice(0, 4);
     propType = "spark";
   } else if (loc === "market") {
-    const targets = (sr?.betaMgr?.marketTargets || []).filter((tg) => !tg.signed).slice(0, 3);
-    const capEntry = allEntries[0] || null;
-    statusTxt = `${targets.length} alvo(s) no olheiro`;
-    picked = [
-      ...(capEntry ? [{ ...capEntry, isCaptainHost: true }] : []),
-      ...targets.map((tg) => ({ player: tg.player, role: tg.role, isTarget: true }))
-    ];
+    const targets = (sr?.betaMgr?.marketTargets || []).filter(
+      (tg) => tg && !tg.signed && !tg.dismissed && !ownedNames.has(String(tg.player?.name || "").toLowerCase())
+    );
+    picked = targets.slice(0, 4).map((tg) => ({ player: tg.player, role: tg.role, isTarget: true }));
+    statusTxt = picked.length > 0 ? `${picked.length} alvo(s) disponíveis` : "Nenhum alvo restante";
     propType = "scout";
   } else if (loc === "shop") {
     statusTxt = isBeta ? `Verba: ${formatBetaYen(sr?.betaMgr?.budget || 0)}` : "Vitrine Promocional";
-    picked = allEntries.slice(0, 3);
+    const claimedName = mgr?.shopOffer?.claimed ? String(mgr?.shopOffer?.claimedBy || "").toLowerCase() : "";
+    const shopper = claimedName ? allEntries.find((e) => String(e.player?.name || "").toLowerCase() === claimedName) : null;
+    picked = shopper ? [shopper] : [];
     propType = "idle";
   } else if (loc === "ct") {
     const focusMap = { all: "Geral", attack: "Ataque", midfield: "Meio", defense: "Defesa", gk: "Goleiro" };
     const fKey = sr?.dailyRoutine?.teamFocus || "all";
     statusTxt = `Foco: ${focusMap[fKey] || "Geral"}`;
     const roleFilter = { attack: "FW", midfield: "MF", defense: "DF", gk: "GK" }[fKey];
-    const matched = roleFilter ? allEntries.filter((e) => e.role === roleFilter) : [];
-    picked = matched.length >= 2 ? matched.slice(0, 4) : allEntries.slice(0, 4);
+    const matched = roleFilter ? healthyEntries.filter((e) => e.role === roleFilter) : healthyEntries;
+    picked = matched.slice(0, 4);
     propType = "ball";
   } else {
     statusTxt = "Aquecimento";
-    picked = allEntries.slice(0, 4);
+    picked = healthyEntries.slice(0, 4);
     propType = "ball";
   }
 
   const bg = bgMap[loc] || UI.stadiumBg || "";
   const title = titleMap[loc] || "INAZUMA";
-  const floorSlots = picked.length === 3
+  const floorSlots = picked.length === 1
+    ? [{ x: 50, y: 9, z: 2 }]
+    : picked.length === 3
     ? [{ x: 22, y: 8, z: 2 }, { x: 50, y: 11, z: 1 }, { x: 78, y: 8, z: 2 }]
     : picked.length === 2
     ? [{ x: 32, y: 9, z: 2 }, { x: 68, y: 9, z: 2 }]
@@ -1041,7 +1060,7 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
             </div>
           `;
         }).join("")}
-        ${propType === "ball" ? `<div class="beta-idle-ball" aria-hidden="true"></div>` : ""}
+        ${propType === "ball" && picked.length > 0 ? `<div class="beta-idle-ball" aria-hidden="true"></div>` : ""}
       </div>
     </div>
   `;
