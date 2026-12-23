@@ -845,6 +845,7 @@ function renderTournamentScreen() {
       bindMgrAttr("data-story-secret-assign-keshin", "secret_assign_keshin");
       bindMgrAttr("data-story-secret-assign-move", "secret_assign_move");
       bindMgrAttr("data-story-action-result-close", "action_result_close");
+      bindMgrAttr("data-story-train-run", "train_run");
       bindMgrAttr("data-story-ct-focus", "ct_focus");
       bindMgrAttr("data-story-ct-int", "ct_int");
       bindMgrAttr("data-story-secret-open", "secret_open");
@@ -964,6 +965,34 @@ function renderTournamentScreen() {
           }
         });
       });
+      container.querySelectorAll("[data-beta-launch-campinho-trial]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof openStoryCampinhoRecruitPreview === "function") {
+            openStoryCampinhoRecruitPreview(Number(btn.getAttribute("data-beta-launch-campinho-trial")));
+          }
+        });
+      });
+      container.querySelectorAll("[data-beta-goto-city]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!state.tournament?.prep) return;
+          state.tournament.prep.activeTab = "city";
+          state.tournament.prep.phase = "CHOOSE_LOC";
+          if (state.tournament.prep.storyMgr) {
+            state.tournament.prep.storyMgr.activeLoc = null;
+            state.tournament.prep.storyMgr.subLoc = null;
+            state.tournament.prep.storyMgr.pickMode = null;
+          }
+          saveActiveRunProgress();
+          renderTournamentScreen();
+        });
+      });
+      container.querySelectorAll("[data-beta-market-cancel-campinho]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (typeof cancelStoryCampinhoMarketInvite === "function") {
+            cancelStoryCampinhoMarketInvite();
+          }
+        });
+      });
       container.querySelectorAll("[data-beta-market-dismiss]").forEach((btn) => {
         btn.addEventListener("click", () => {
           if (typeof dismissStoryBetaMarketTarget === "function") {
@@ -1033,7 +1062,7 @@ function renderTournamentScreen() {
         setTimeout(closeActionModal, 2600);
       }
       if (typeof applyChibiHeadNormalization === "function") {
-        container.querySelectorAll(".beta-chibi-head[data-raw-sprite]").forEach((img) => {
+        container.querySelectorAll(".beta-chibi-head[data-raw-sprite], .is-recruit-face[data-raw-sprite]").forEach((img) => {
           const raw = img.getAttribute("data-raw-sprite");
           if (raw) applyChibiHeadNormalization(img, raw);
         });
@@ -1159,8 +1188,41 @@ function renderTournamentScreen() {
     const skipRecruitBtn = document.getElementById("btn-skip-recruit");
     if (skipRecruitBtn) {
       skipRecruitBtn.addEventListener("click", () => {
-        t.prep.phase = "DONE";
-        t.prep.appliedMsg = "Recrutamento dispensado. Seu elenco original segue inalterado!";
+        const rec = t.prep.recruitCandidate;
+        const isBetaShort = Boolean(
+          rec &&
+          typeof rec.betaMarketTargetIdx === "number" &&
+          typeof isStoryBetaMode === "function" &&
+          isStoryBetaMode() &&
+          Number(rec.betaMarketPrice) > 0 &&
+          (state.storyRun?.betaMgr?.budget || 0) < Number(rec.betaMarketPrice)
+        );
+        if (!isBetaShort && typeof finalizeBetaMarketTargetAfterRecruitOffer === "function") {
+          finalizeBetaMarketTargetAfterRecruitOffer(rec, false);
+        }
+        t.prep.recruitCandidate = null;
+        t.prep.pendingStarterSwap = null;
+        t.prep.phase = isBetaShort ? "CHOOSE_LOC" : "DONE";
+        t.prep.appliedMsg = isBetaShort
+          ? "Alvo segue liberado na aba Mercado até você ter verba suficiente para contratar."
+          : "Recrutamento dispensado. Seu elenco original segue inalterado!";
+        saveActiveRunProgress();
+        renderTournamentScreen();
+      });
+    }
+
+    const cancel5v5PrevBtn = document.getElementById("btn-cancel-5v5-preview");
+    if (cancel5v5PrevBtn) {
+      cancel5v5PrevBtn.addEventListener("click", () => {
+        t.prep.phase = "CHOOSE_LOC";
+        t.prep.clash5v5 = null;
+        t.prep.event = null;
+        t.prep.appliedMsg = null;
+        if (t.prep.storyMgr) {
+          t.prep.storyMgr.activeLoc = null;
+          t.prep.storyMgr.subLoc = null;
+          t.prep.storyMgr.pickMode = null;
+        }
         saveActiveRunProgress();
         renderTournamentScreen();
       });

@@ -4871,7 +4871,7 @@ function ensureStoryDailyRoutine(sr = state.storyRun) {
     sr.dailyRoutine = {};
   }
   const rt = sr.dailyRoutine;
-  if (!["all", "attack", "midfield", "defense", "gk"].includes(rt.teamFocus)) rt.teamFocus = "all";
+  if (!["geral", "for", "tec", "def", "vel", "fis", "all", "attack", "midfield", "defense", "gk"].includes(rt.teamFocus)) rt.teamFocus = "geral";
   if (!["light", "normal", "heavy"].includes(rt.teamIntensity)) rt.teamIntensity = "normal";
   if (!Array.isArray(rt.secretSlots)) rt.secretSlots = [];
   if (!rt.coopTraining || typeof rt.coopTraining !== "object") rt.coopTraining = { playerRefs: [], moveCat: "SH", active: false };
@@ -5128,6 +5128,8 @@ function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
       lastDayReport: null,
       lastActionResult: null,
       lastResultMsg: null,
+      trainsDoneToday: 0,
+      lastTrainReport: null,
       betaAgendaLeft: 3,
       betaAgendaMax: 3,
       log: []
@@ -5143,6 +5145,8 @@ function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
     if (typeof m.betaAgendaMax !== "number") m.betaAgendaMax = 3;
     if (typeof m.maxActions !== "number" || m.maxActions < 3) m.maxActions = 3;
     if (typeof m.actionsLeft !== "number") m.actionsLeft = m.maxActions;
+    if (typeof m.trainsDoneToday !== "number") m.trainsDoneToday = 0;
+    if (m.lastTrainReport === undefined) m.lastTrainReport = null;
     if (!Array.isArray(m.hibikiPickedRefs)) m.hibikiPickedRefs = [];
     if (!Array.isArray(m.inabikariMoveCats) || m.inabikariMoveCats.length < 2) {
       const def0 = ["SH", "OF", "DF", "GK"].includes(m.inabikariMoveCat) ? m.inabikariMoveCat : "SH";
@@ -6793,6 +6797,354 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
   return spawned;
 }
 
+const STORY_ACTIVE_TRAINING_TYPES = [
+  {
+    key: "geral",
+    tag: "GERAL",
+    title: "Treino Geral",
+    shortLabel: "Geral",
+    desc: "Equilibrado p/ todos · Foco natural por posição",
+    baseXp: 44,
+    focusXp: 44,
+    focusRoles: ["GK", "DF", "MF", "FW"],
+    primary: null,
+    secondary: null,
+    byRole: {
+      FW: ["for", "vel"],
+      MF: ["tec", "vel"],
+      DF: ["def", "fis"],
+      GK: ["def", "fis"]
+    },
+    iconKey: "formation"
+  },
+  {
+    key: "for",
+    tag: "FOR",
+    title: "Finalização & Força",
+    shortLabel: "Força",
+    desc: "+FOR / +VEL · Destaque p/ Atacantes (FW)",
+    baseXp: 40,
+    focusXp: 50,
+    focusRoles: ["FW"],
+    primary: "for",
+    secondary: "vel",
+    iconKey: "iconShoesShoot"
+  },
+  {
+    key: "tec",
+    tag: "TEC",
+    title: "Técnica & Controle",
+    shortLabel: "Técnica",
+    desc: "+TEC / +VEL · Destaque p/ Meias (MF)",
+    baseXp: 40,
+    focusXp: 50,
+    focusRoles: ["MF"],
+    primary: "tec",
+    secondary: "vel",
+    iconKey: "manualSkill"
+  },
+  {
+    key: "def",
+    tag: "DEF",
+    title: "Defesa & Marcação",
+    shortLabel: "Defesa",
+    desc: "+DEF / +FIS · Destaque p/ Zaga e Goleiro (DF/GK)",
+    baseXp: 40,
+    focusXp: 50,
+    focusRoles: ["DF", "GK"],
+    primary: "def",
+    secondary: "fis",
+    iconKey: "itemSpikeBlock"
+  },
+  {
+    key: "vel",
+    tag: "VEL",
+    title: "Velocidade & Arranque",
+    shortLabel: "Velocidade",
+    desc: "+VEL / +TEC · Destaque p/ FW e MF",
+    baseXp: 42,
+    focusXp: 48,
+    focusRoles: ["FW", "MF"],
+    primary: "vel",
+    secondary: "tec",
+    iconKey: "itemShoesThunder"
+  },
+  {
+    key: "fis",
+    tag: "FIS",
+    title: "Físico & Resistência",
+    shortLabel: "Físico",
+    desc: "+FIS / +DEF · Destaque p/ DF, GK e MF",
+    baseXp: 42,
+    focusXp: 48,
+    focusRoles: ["DF", "GK", "MF"],
+    primary: "fis",
+    secondary: "def",
+    iconKey: "tpPendant"
+  }
+];
+
+const STORY_TRAINING_INTENSITIES = {
+  light: { key: "light", label: "Leve", xpMul: 0.75, condCost: 6, loadAdd: 3, statBonus: 0, desc: "0.75× XP · -6% ⚡" },
+  normal: { key: "normal", label: "Padrão", xpMul: 1.0, condCost: 10, loadAdd: 6, statBonus: 0, desc: "1.0× XP · -10% ⚡" },
+  heavy: { key: "heavy", label: "Pesada", xpMul: 1.35, condCost: 16, loadAdd: 10, statBonus: 1, desc: "1.35× XP · +1 status (Bem+) · -16% ⚡" }
+};
+
+const STORY_TRAINING_TIERS = [
+  { key: "poor", label: "Treinou Mal", short: "MAL", xpMul: 0.55, prim: 0, sec: 0, rank: 0 },
+  { key: "normal", label: "Regular", short: "REGULAR", xpMul: 1.0, prim: 1, sec: 0, rank: 1 },
+  { key: "good", label: "Treinou Bem", short: "BEM", xpMul: 1.35, prim: 1, sec: 1, rank: 2 },
+  { key: "great", label: "Excelente!", short: "EXCELENTE", xpMul: 1.75, prim: 2, sec: 1, rank: 3 },
+  { key: "perfect", label: "PERFEITO! ★", short: "PERFEITO ★", xpMul: 2.35, prim: 3, sec: 2, rank: 4 }
+];
+
+function computeStoryPlayerTrainingFactors(entry, t = state.tournament, sr = state.storyRun, squadChem = null) {
+  const p = entry?.player || entry;
+  const cond = p && typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100;
+  const pResp = p?.id && typeof getPlayerRespectStatus === "function"
+    ? getPlayerRespectStatus(p.id, t)
+    : { score: 0, mood: "NEUTRAL", label: "Neutro" };
+  const cResp = typeof getCoachRespectInfo === "function"
+    ? getCoachRespectInfo(t)
+    : { value: 66, tier: "MID" };
+  const userRow = (sr?.league?.teams || []).find((tm) => tm && tm.isUser);
+  const recentForm = Array.isArray(userRow?.form) ? userRow.form.slice(-3) : [];
+  let formDelta = 0;
+  recentForm.forEach((res) => {
+    const ch = String(res || "").toUpperCase();
+    if (ch === "W" || ch === "V") formDelta += 0.14;
+    else if (ch === "L" || ch === "D") formDelta -= 0.10;
+  });
+
+  const respNorm = Math.max(-0.55, Math.min(0.55, (Number(pResp.score) || 0) / 40));
+  const teamNorm = ((Number(cResp.value) || 66) - 60) / 85;
+  const condNorm = cond >= 78 ? 0.22 : cond < 48 ? -0.35 : cond < 62 ? -0.14 : 0.04;
+  const moodScore = Math.max(-1, Math.min(1, respNorm + teamNorm * 0.55 + formDelta + condNorm));
+
+  const effChem = typeof squadChem === "number"
+    ? squadChem
+    : (typeof calcSquadStats === "function" ? (calcSquadStats()?.chem || 50) : 50);
+  const roster = getAllStoryRosterEntries(sr).map((e) => e.player).filter(Boolean);
+  let linkPoints = 0;
+  let linkCount = 0;
+  if (p) {
+    roster.forEach((other) => {
+      if (!other || other === p || (other.id && p.id && other.id === p.id)) return;
+      if (typeof hasFriendshipLinkBetween === "function" && hasFriendshipLinkBetween(p, other)) {
+        linkPoints += 0.28;
+        linkCount++;
+      } else if (p.teamId && other.teamId && p.teamId === other.teamId) {
+        linkPoints += 0.14;
+        linkCount++;
+      }
+      if (typeof getPairAffinityEntry === "function") {
+        const aff = getPairAffinityEntry(p, other, t);
+        if ((aff?.points || 0) > 0) linkPoints += Math.min(0.20, (aff.points || 0) / 220);
+      }
+    });
+  }
+  const rosterSynergy = Math.min(1, linkPoints / 1.45);
+  const synergyScore = Math.max(0, Math.min(1, (effChem / 100) * 0.55 + rosterSynergy * 0.45));
+
+  const moodLabel = moodScore >= 0.4 ? "Ótimo Humor" : moodScore >= 0.1 ? "Animado" : moodScore <= -0.35 ? "Desanimado" : "Normal";
+  const synergyLabel = synergyScore >= 0.72 ? "Alta Sinergia" : synergyScore >= 0.46 ? "Boa Sinergia" : "Baixa Sinergia";
+  return { moodScore, synergyScore, cond, moodLabel, synergyLabel, linkCount };
+}
+
+function rollStoryTrainingOutcome(factors) {
+  const f = factors || { moodScore: 0, synergyScore: 0.45, cond: 100 };
+  const fatiguePen = (Number(f.cond) || 100) < 48 ? -0.35 : 0;
+  const pos = (Number(f.moodScore) || 0) * 0.55 + ((Number(f.synergyScore) || 0) - 0.35) * 0.70 + fatiguePen;
+
+  let pPerfect = Math.max(0.008, Math.min(0.07, 0.02 + Math.max(0, pos) * 0.042 + ((Number(f.cond) || 100) < 48 ? -0.01 : 0)));
+  let pGreat = Math.max(0.04, Math.min(0.25, 0.105 + pos * 0.10));
+  let pGood = Math.max(0.14, Math.min(0.44, 0.28 + pos * 0.13));
+  let pPoor = Math.max(0.03, Math.min(0.36, 0.15 - pos * 0.12 + ((Number(f.cond) || 100) < 48 ? 0.12 : 0)));
+  let pNormal = Math.max(0.12, 1 - (pPerfect + pGreat + pGood + pPoor));
+
+  const total = pPerfect + pGreat + pGood + pNormal + pPoor;
+  pPerfect /= total;
+  pGreat /= total;
+  pGood /= total;
+  pNormal /= total;
+  pPoor /= total;
+
+  const r = Math.random();
+  let acc = 0;
+  let pickedKey = "normal";
+  if (r < (acc += pPerfect)) pickedKey = "perfect";
+  else if (r < (acc += pGreat)) pickedKey = "great";
+  else if (r < (acc += pGood)) pickedKey = "good";
+  else if (r < (acc += pNormal)) pickedKey = "normal";
+  else pickedKey = "poor";
+
+  const tier = STORY_TRAINING_TIERS.find((x) => x.key === pickedKey) || STORY_TRAINING_TIERS[1];
+  return {
+    ...tier,
+    probs: { perfect: pPerfect, great: pGreat, good: pGood, normal: pNormal, poor: pPoor }
+  };
+}
+
+function executeStoryActiveTraining(typeKey = "geral") {
+  const t = state.tournament;
+  const sr = state.storyRun;
+  if (!t?.prep || !sr) return null;
+  const mgr = ensureStoryManagerDayState(t, sr);
+  const rt = ensureStoryDailyRoutine(sr);
+  if (!canSpendStoryDayAction(mgr, 1)) {
+    mgr.lastResultMsg = "Sem ações restantes hoje (3/3 usadas) — durma no Dormitório para renovar.";
+    renderTournamentScreen();
+    return null;
+  }
+  if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof canSpendStoryBetaAgenda === "function") {
+    if (!canSpendStoryBetaAgenda(1, mgr)) {
+      mgr.lastResultMsg = "Sem turnos de Agenda restantes neste ciclo — durma ou avance para o Dia de Jogo.";
+      renderTournamentScreen();
+      return null;
+    }
+    consumeStoryBetaAgenda(1, mgr);
+  }
+  consumeStoryDayAction(mgr, 1);
+
+  const tCfg = STORY_ACTIVE_TRAINING_TYPES.find((x) => x.key === typeKey) || STORY_ACTIVE_TRAINING_TYPES[0];
+  const intKey = STORY_TRAINING_INTENSITIES[rt.teamIntensity] ? rt.teamIntensity : "normal";
+  const intCfg = STORY_TRAINING_INTENSITIES[intKey];
+  rt.teamFocus = tCfg.key;
+  mgr.trainsDoneToday = (Number(mgr.trainsDoneToday) || 0) + 1;
+
+  const squadChem = Math.round(typeof calcSquadStats === "function" ? (calcSquadStats()?.chem || 50) : 50);
+  const allEntries = getAllStoryRosterEntries(sr);
+  const counts = { perfect: 0, great: 0, good: 0, normal: 0, poor: 0, dm: 0 };
+  const levelUps = [];
+  const cards = [];
+  let moodSum = 0;
+  let healthyCnt = 0;
+
+  allEntries.forEach((e) => {
+    const p = e.player;
+    if (!p) return;
+    const sprite = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, e.role) : (p.sprite || p.spriteUrl || "");
+    if (p.injury && Number(p.injury.gamesLeft) > 0) {
+      counts.dm++;
+      cards.push({
+        isInjured: true,
+        name: p.name,
+        role: e.role,
+        isBench: Boolean(e.isBench),
+        sprite,
+        gamesLeft: Number(p.injury.gamesLeft) || 1
+      });
+      return;
+    }
+
+    const factors = computeStoryPlayerTrainingFactors(e, t, sr, squadChem);
+    moodSum += factors.moodScore;
+    healthyCnt++;
+    const outcome = rollStoryTrainingOutcome(factors);
+    counts[outcome.key] = (counts[outcome.key] || 0) + 1;
+
+    const isFocus = tCfg.focusRoles.includes(e.role);
+    const baseXp = isFocus ? tCfg.focusXp : tCfg.baseXp;
+    const xpGain = Math.max(10, Math.round(baseXp * intCfg.xpMul * outcome.xpMul));
+
+    const levelBefore = typeof getPlayerLevel === "function" ? getPlayerLevel(p) : (Number(p.level) || 1);
+    const xpBefore = Number(p.xp) || 0;
+    const xpNeedBefore = typeof getXpForNextLevel === "function" ? Math.max(1, getXpForNextLevel(levelBefore)) : 185;
+    const xpPctBefore = levelBefore >= 30 ? 100 : Math.max(2, Math.min(99, Math.round((xpBefore / xpNeedBefore) * 100)));
+
+    const primKey = tCfg.primary || (tCfg.byRole?.[e.role]?.[0] || "tec");
+    const secKey = tCfg.secondary || (tCfg.byRole?.[e.role]?.[1] || "vel");
+    const appliedDeltas = {};
+    const heavyBonus = outcome.rank >= 2 ? (intCfg.statBonus || 0) : 0;
+    const primGain = outcome.prim + heavyBonus;
+    const secGain = outcome.sec;
+    if (primGain > 0) appliedDeltas[primKey] = (appliedDeltas[primKey] || 0) + primGain;
+    if (secGain > 0) appliedDeltas[secKey] = (appliedDeltas[secKey] || 0) + secGain;
+    if (Object.keys(appliedDeltas).length > 0) {
+      applyStoryTargetedAttrGain(p, appliedDeltas);
+    }
+
+    const condBefore = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100;
+    const drain = Math.max(3, intCfg.condCost + (isFocus && intKey === "heavy" ? 2 : 0) + (outcome.key === "perfect" ? -1 : 0));
+    if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(p, -drain);
+    p.fatigueLoad = (Number(p.fatigueLoad) || 0) + intCfg.loadAdd;
+    const condAfter = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : condBefore;
+
+    let xpRes = null;
+    if (typeof gainPlayerXp === "function") {
+      xpRes = gainPlayerXp(p, xpGain, e.role);
+      if ((xpRes?.levelsGained || 0) > 0) {
+        levelUps.push({ name: p.name, toLvl: getPlayerLevel(p) });
+      }
+    }
+    const levelAfter = typeof getPlayerLevel === "function" ? getPlayerLevel(p) : levelBefore;
+    const curXp = Number(xpRes?.currentXp ?? p.xp ?? 0);
+    const xpNeedAfter = typeof getXpForNextLevel === "function" ? Math.max(1, getXpForNextLevel(levelAfter)) : 185;
+    const xpPctAfter = levelAfter >= 30 ? 100 : Math.max(6, Math.min(100, Math.round((curXp / xpNeedAfter) * 100)));
+    const learnedMoves = Array.isArray(xpRes?.learnedMoves) ? [...xpRes.learnedMoves] : [];
+
+    cards.push({
+      isInjured: false,
+      name: p.name,
+      role: e.role,
+      isBench: Boolean(e.isBench),
+      sprite,
+      levelBefore,
+      levelAfter,
+      leveledUp: levelAfter > levelBefore,
+      xpGained: xpRes?.xpGained || xpGain,
+      xpPctBefore,
+      xpPctAfter,
+      deltas: appliedDeltas,
+      tier: { key: outcome.key, label: outcome.label, short: outcome.short, rank: outcome.rank },
+      condBefore,
+      condAfter,
+      moodLabel: factors.moodLabel,
+      synergyLabel: factors.synergyLabel,
+      learnedMoves,
+      isFocus
+    });
+  });
+
+  if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
+
+  cards.sort((a, b) => {
+    if (Boolean(a.isInjured) !== Boolean(b.isInjured)) return a.isInjured ? 1 : -1;
+    if (Boolean(b.leveledUp) !== Boolean(a.leveledUp)) return b.leveledUp ? 1 : -1;
+    const rDiff = (b.tier?.rank ?? -1) - (a.tier?.rank ?? -1);
+    if (rDiff !== 0) return rDiff;
+    return (b.xpGained || 0) - (a.xpGained || 0);
+  });
+
+  const avgMood = healthyCnt > 0 ? moodSum / healthyCnt : 0;
+  const teamMoodLabel = avgMood >= 0.35 ? "Ótimo Humor" : avgMood >= 0.08 ? "Clima Positivo" : avgMood <= -0.25 ? "Clima Tenso" : "Equilibrado";
+
+  mgr.lastTrainReport = {
+    typeKey: tCfg.key,
+    typeLabel: tCfg.title,
+    typeTag: tCfg.tag,
+    intensityKey: intCfg.key,
+    intensityLabel: intCfg.label,
+    squadChem,
+    teamMoodLabel,
+    counts,
+    levelUps,
+    cards
+  };
+  mgr.activeLoc = "train_result";
+  mgr.subLoc = null;
+  mgr.activePickSlot = null;
+  mgr.pickMode = "LOC";
+  t.prep.phase = "STORY_MGR_PICK";
+  mgr.lastResultMsg = `Treino ${tCfg.title} (${intCfg.label}) concluído! ${counts.perfect > 0 ? `★ ${counts.perfect} Perfeito! · ` : ""}${counts.great > 0 ? `${counts.great} Excelente · ` : ""}${levelUps.length > 0 ? `${levelUps.length} subida(s) de nível` : "Energia individual gasta."}`;
+  mgr.log.unshift(mgr.lastResultMsg);
+  if (mgr.log.length > 8) mgr.log = mgr.log.slice(0, 8);
+  if (typeof playSfx === "function") playSfx(levelUps.length > 0 || counts.perfect > 0 ? "level_up" : "prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderTournamentScreen();
+  return mgr.lastTrainReport;
+}
+
 function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
   const rt = ensureStoryDailyRoutine(sr);
   const fromAbs = getStoryCurrentCalendarDay(sr);
@@ -6800,69 +7152,10 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
   const energyBefore = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
   const allEntries = getAllStoryRosterEntries(sr);
   const inSecretOrCoop = new Set();
-
-  // 1) Coletivo do CT (Foco por Área × Intensidade)
-  const intMap = {
-    light: { label: "Leve", xpMul: 0.65, attrAmt: 1, condDelta: -4, loadDelta: 2 },
-    normal: { label: "Padrão", xpMul: 1.0, attrAmt: 1, condDelta: -9, loadDelta: 5 },
-    heavy: { label: "Pesado", xpMul: 1.35, attrAmt: 2, condDelta: -15, loadDelta: 9 }
-  };
-  const focusMap = {
-    attack: { label: "Ataque (FW)", roles: ["FW"], deltas: { for: 1, vel: 1 }, xp: 52 },
-    midfield: { label: "Meio-Campo (MF)", roles: ["MF"], deltas: { tec: 1, vel: 1 }, xp: 52 },
-    defense: { label: "Defesa (DF)", roles: ["DF"], deltas: { def: 1, fis: 1 }, xp: 52 },
-    gk: { label: "Goleiro (GK)", roles: ["GK"], deltas: { def: 1, fis: 1 }, xp: 54 },
-    all: { label: "Time Todo", roles: ["GK", "DF", "MF", "FW"], deltas: { fis: 1, vel: 1 }, xp: 40 }
-  };
-  const iCfg = intMap[rt.teamIntensity] || intMap.normal;
-  const fCfg = focusMap[rt.teamFocus] || focusMap.all;
-  const focusSet = new Set(fCfg.roles);
   const levelUps = [];
   const playerTrainCards = [];
-
-  allEntries.forEach((e) => {
-    if (e.player?.injury && Number(e.player.injury.gamesLeft) > 0) return;
-    const isFocus = focusSet.has(e.role);
-    const xpGain = Math.round((isFocus ? fCfg.xp : fCfg.xp * 0.45) * iCfg.xpMul);
-    const xpBefore = Number(e.player?.xp ?? 0);
-    const xpPctBefore = Math.max(4, Math.min(100, Math.round(((xpBefore % 120) / 120) * 100)));
-    const levelBefore = typeof getPlayerLevel === "function" ? getPlayerLevel(e.player) : (Number(e.player?.level) || 1);
-    const appliedDeltas = {};
-    if (isFocus) {
-      Object.entries(fCfg.deltas).forEach(([k, v]) => {
-        appliedDeltas[k] = v * iCfg.attrAmt;
-      });
-      applyStoryTargetedAttrGain(e.player, appliedDeltas);
-    }
-    if (typeof adjustPlayerCondition === "function") {
-      adjustPlayerCondition(e.player, isFocus ? iCfg.condDelta : Math.round(iCfg.condDelta * 0.6));
-      e.player.fatigueLoad = (Number(e.player.fatigueLoad) || 0) + (isFocus ? iCfg.loadDelta : Math.max(1, Math.round(iCfg.loadDelta * 0.5)));
-    }
-    let xpRes = null;
-    if (typeof gainPlayerXp === "function") {
-      xpRes = gainPlayerXp(e.player, xpGain, e.role);
-      if ((xpRes?.levelsGained || 0) > 0) {
-        levelUps.push({ name: e.player.name, toLvl: getPlayerLevel(e.player) });
-      }
-    }
-    const levelAfter = typeof getPlayerLevel === "function" ? getPlayerLevel(e.player) : (Number(e.player?.level) || levelBefore);
-    const curXp = Number(xpRes?.currentXp ?? e.player?.xp ?? 0);
-    const xpPct = Math.max(8, Math.min(100, Math.round(((curXp % 120) / 120) * 100)));
-    playerTrainCards.push({
-      name: e.player.name,
-      role: e.role,
-      sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(e.player, e.role) : (e.player.sprite || e.player.spriteUrl || ""),
-      levelBefore,
-      levelAfter,
-      leveledUp: levelAfter > levelBefore,
-      xpGained: xpRes?.xpGained || xpGain,
-      xpPctBefore,
-      xpPct,
-      deltas: appliedDeltas,
-      isFocus
-    });
-  });
-  playerTrainCards.sort((a, b) => (b.leveledUp ? 2 : b.isFocus ? 1 : 0) - (a.leveledUp ? 2 : a.isFocus ? 1 : 0));
+  const fCfg = { label: "Opcional no CT" };
+  const iCfg = { label: "Descanso Noturno" };
 
   // 2) Centro Inabikari — Até 2 vagas individuais (Incorporação OU Técnica Especial OU Intensivo)
   const secretOutcomes = [];
@@ -7061,6 +7354,7 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
   const toMd = setStoryCalendarAbsDay(toAbs, sr);
   const energyAfter = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
   mgr.scrim5v5DoneToday = false;
+  mgr.trainsDoneToday = 0;
   mgr.actionsLeft = mgr.maxActions || 3;
   ensureStoryDailyRoutine(sr);
 
@@ -7103,7 +7397,8 @@ function executeStoryManagerAction(actionKey, subKey = null) {
       renderTournamentScreen();
       return;
     }
-    if (loc === "riverbank" && mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle && mgr.friendlyDoneThisCycle) {
+    const hasPendingCampinho = typeof getPendingCampinhoRecruitTarget === "function" && Boolean(getPendingCampinhoRecruitTarget(sr));
+    if (loc === "riverbank" && !hasPendingCampinho && mgr.scrim5v5DoneToday && mgr.freeAgent5v5DoneThisCycle && mgr.friendlyDoneThisCycle) {
       mgr.lastResultMsg = "Campinho concluído por hoje!";
       renderTournamentScreen();
       return;
@@ -7278,10 +7573,16 @@ function executeStoryManagerAction(actionKey, subKey = null) {
     return;
   }
 
+  if (actionKey === "train_run") {
+    executeStoryActiveTraining(subKey || "geral");
+    return;
+  }
+
   if (actionKey === "ct_focus") {
-    if (["all", "attack", "midfield", "defense", "gk"].includes(subKey)) {
+    if (["geral", "for", "tec", "def", "vel", "fis", "all", "attack", "midfield", "defense", "gk"].includes(subKey)) {
       rt.teamFocus = subKey;
-      mgr.lastResultMsg = `Rotina do CT atualizada: Foco em ${subKey === "all" ? "Time Todo" : subKey === "attack" ? "Ataque" : subKey === "midfield" ? "Meio-Campo" : subKey === "defense" ? "Defesa" : "Goleiro"}.`;
+      const tObj = typeof STORY_ACTIVE_TRAINING_TYPES !== "undefined" ? STORY_ACTIVE_TRAINING_TYPES.find((x) => x.key === subKey) : null;
+      mgr.lastResultMsg = `Tipo de treino selecionado: ${tObj?.title || subKey}.`;
     }
     if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
     renderTournamentScreen();
@@ -8166,6 +8467,13 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
     return cond < 60;
   }).length;
 
+  const pendingCamp = typeof getPendingCampinhoRecruitTarget === "function"
+    ? getPendingCampinhoRecruitTarget(sr)
+    : null;
+  const actLeftEarly = typeof mgr?.actionsLeft === "number" ? mgr.actionsLeft : 3;
+  const campAllDone = !pendingCamp && Boolean(mgr.scrim5v5DoneToday && mgr.friendlyDoneThisCycle);
+  const trainsToday = Number(mgr?.trainsDoneToday) || 0;
+
   const mapPins = [
     {
       id: "dorm",
@@ -8209,16 +8517,18 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
       badgeIcon: UI.locRiverbank || UI.ffLogo || "",
       subIcon: UI.iconBattleVR || "",
       tag: (() => {
-        const done = mgr.scrim5v5DoneToday && mgr.friendlyDoneThisCycle;
-        if (done) return "Feito ✓";
+        if (pendingCamp) return "⭐ Recruta";
+        if (campAllDone) return "Feito ✓";
         if (!mgr.friendlyDoneThisCycle) return "Amistoso · Coletivo";
         if (mgr.scrim5v5DoneToday) return "Feito ✓";
         return "Coletivo";
       })(),
-      tagCls: (mgr.scrim5v5DoneToday && mgr.friendlyDoneThisCycle) ? "is-done" : "is-gain",
-      disabled: Boolean(mgr.scrim5v5DoneToday && mgr.friendlyDoneThisCycle),
-      extraCls: (mgr.scrim5v5DoneToday && mgr.friendlyDoneThisCycle) ? "is-disabled" : "",
-      title: "Coletivo 5×5 Interno e Amistoso 11×11 (1 Ação cada). Contratações ficam na aba Mercado."
+      tagCls: pendingCamp ? "is-cost" : campAllDone ? "is-done" : "is-gain",
+      disabled: campAllDone,
+      extraCls: campAllDone ? "is-disabled" : pendingCamp ? "has-city-plot" : "",
+      title: pendingCamp
+        ? `${pendingCamp.target.player.name} espera você no Campinho (${pendingCamp.meta.title})`
+        : "Coletivo 5×5 Interno, Amistoso 11×11 e Desafios de Recrutamento (1 Ação cada)."
     },
     {
       id: "shop",
@@ -8242,9 +8552,11 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
       mapY: 73,
       badgeIcon: UI.iconSpecialTrainVR || UI.formation || "",
       subIcon: UI.manualSkill || "",
-      tag: focusShort,
-      tagCls: "is-gain",
-      title: "Treino Coletivo por área e Sala Tática"
+      tag: actLeftEarly < 1 ? "0 Ações" : (trainsToday > 0 ? `${trainsToday}× Hoje` : "1 Ação"),
+      tagCls: actLeftEarly < 1 ? "is-done" : "is-gain",
+      disabled: actLeftEarly < 1,
+      extraCls: actLeftEarly < 1 ? "is-disabled" : "",
+      title: "Treino do Elenco (1 Ação · XP, Status e desgaste individual)"
     }
   ];
 
@@ -8347,6 +8659,21 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
               <span class="prep-map-pin-label">${escapeHtml(pin.label)}</span>
             </div>
           `).join("")}
+          ${pendingCamp && pendingCamp.target?.player ? (() => {
+            const pTarget = pendingCamp.target;
+            const rawSp = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(pTarget.player, pTarget.role || "MF") : (pTarget.player.spriteUrl || pTarget.player.sprite || "");
+            const normSp = typeof HEAD_NORM_CACHE !== "undefined" && HEAD_NORM_CACHE.get(rawSp) ? HEAD_NORM_CACHE.get(rawSp) : rawSp;
+            const shortNm = String(pTarget.player.name || "").split(" ").slice(-1)[0];
+            return `
+              <button type="button" class="prep-map-pin is-recruit-mini-pin" data-beta-launch-campinho-trial="${pendingCamp.idx}" style="left:29.5%; top:70%;" title="${escapeHtmlAttr(`${pTarget.player.name} (${pendingCamp.meta.title}) — Clique para iniciar o desafio!`)}" data-tip="${escapeHtmlAttr(`${pTarget.player.name} · ${pendingCamp.meta.ruleLine}`)}">
+                <div class="prep-map-pin-orb is-recruit-mini-orb">
+                  <img class="pin-main-icon is-recruit-face" src="${normSp}" data-raw-sprite="${escapeHtmlAttr(rawSp)}" alt="${escapeHtmlAttr(pTarget.player.name)}" />
+                  <span class="pin-energy-tag is-cost is-recruit-tag">${escapeHtml(pendingCamp.meta.mapBadge)}</span>
+                </div>
+                <span class="prep-map-pin-label is-recruit-mini-label">${escapeHtml(shortNm)}</span>
+              </button>
+            `;
+          })() : ""}
           ${betaSpot && !betaSpot.done ? `
             <button type="button" class="prep-map-pin beta-spot-pin" data-beta-spot-event="1" style="left:${betaSpot.mapX}%; top:${betaSpot.mapY}%;" title="${escapeHtmlAttr(betaSpot.desc)}" data-tip="${escapeHtmlAttr(betaSpot.desc)}">
               <div class="prep-map-pin-orb is-spot-orb">
@@ -8594,10 +8921,10 @@ function buildStoryManagerPickHTML(t = state.tournament) {
             ` : `
             <div class="sdr-block">
               <div class="sdr-bhead">
-                ${UI.iconSpecialTrainVR ? `<img src="${UI.iconSpecialTrainVR}" alt="" />` : ""}
-                <strong>Treino Coletivo (${escapeHtml(rep.focusLabel)} · ${escapeHtml(rep.intensityLabel)})</strong>
+                ${UI.tpPendant ? `<img src="${UI.tpPendant}" alt="" />` : ""}
+                <strong>Descanso Noturno</strong>
               </div>
-              <p>${rep.levelUps.length > 0 ? `Subiram de nível: <strong>${rep.levelUps.map((u) => `${escapeHtml(u.name)} (Nv.${u.toLvl})`).join(", ")}</strong>` : "XP e atributos aplicados ao elenco."}</p>
+              <p>O elenco descansou (+22% Fôlego individual fora do Inabikari). Para ganhar XP e status, use o <strong>Treino</strong> no mapa durante o dia!</p>
             </div>
             `}
 
@@ -8658,125 +8985,146 @@ function buildStoryManagerPickHTML(t = state.tournament) {
     `;
   }
 
-  if (loc === "ct") {
-    const areas = [
-      { k: "all", tag: "GERAL", t: "Time Todo · Base", d: "+FIS/+VEL e +40 XP", ico: UI.formation || UI.iconSpecialTrainVR || "" },
-      { k: "attack", tag: "ATAQUE", t: "Finalização (FW)", d: "+FOR/+VEL nos Atacantes", ico: UI.iconShoesShoot || UI.itemShoesLegend || UI.iconBattleVR || "" },
-      { k: "midfield", tag: "MEIO", t: "Armação (MF)", d: "+TEC/+VEL nos Meias", ico: UI.manualSkill || UI.formation || "" },
-      { k: "defense", tag: "DEFESA", t: "Marcação (DF)", d: "+DEF/+FIS nos Defensores", ico: UI.itemSpikeBlock || UI.steelTowerIcon || "" },
-      { k: "gk", tag: "GOLEIRO", t: "Reflexos (GK)", d: "+DEF/+FIS no Goleiro", ico: UI.itemGloveLegend || UI.itemGloveRaimon || "" }
-    ];
-    const intLabelMap = { light: "Leve", normal: "Padrão", heavy: "Pesada" };
-    if (subLoc === "drill") {
-      const ints = [
-        { k: "light", t: "Carga Leve", cost: "-4% ⚡", d: "0.65× XP · Recupera fácil" },
-        { k: "normal", t: "Carga Padrão", cost: "-9% ⚡", d: "1.0× XP · Equilibrado" },
-        { k: "heavy", t: "Carga Pesada", cost: "-15% ⚡", d: "1.35× XP + 2× Status" }
-      ];
-      return `
-        <div class="story-mgr-pick-wrap">
-          ${backHead("CENTRO DE TREINO", "Foco Coletivo & Intensidade", "", true)}
-          <div class="story-mgr-pick-grid">
-            ${areas.map((a) => `
-              <button type="button" class="story-mgr-pick-card has-ico ${rt.teamFocus === a.k ? "is-selected" : ""}" data-story-ct-focus="${a.k}">
-                ${a.ico ? `<img class="smp-card-ico" src="${a.ico}" alt="" />` : ""}
-                <div class="smp-card-body">
-                  <div class="scc-top">
-                    <span class="smc-tag">${a.tag}</span>
-                    ${rt.teamFocus === a.k ? `<span class="scc-active">✓ ATIVO</span>` : ""}
-                  </div>
-                  <strong>${a.t}</strong>
-                  <small>${a.d}</small>
-                </div>
-              </button>
-            `).join("")}
-          </div>
-          <div class="story-ct-int-row" style="margin-top:12px;">
-            ${ints.map((it) => `
-              <button type="button" class="story-ct-int-btn ${rt.teamIntensity === it.k ? "is-selected" : ""}" data-story-ct-int="${it.k}">
-                <div class="scc-top">
-                  <strong>${it.t}</strong>
-                  <span class="sci-cost-pill">${it.cost}${rt.teamIntensity === it.k ? " ✓" : ""}</span>
-                </div>
-                <small>${it.d}</small>
-              </button>
-            `).join("")}
-          </div>
-        </div>
-      `;
-    }
-    if (subLoc === "tactics") {
-      const tactics = [
-        { k: "atq", tag: "ATAQUE", t: "Pressão Ofensiva", d: "+3 ATQ próximo jogo", ico: UI.iconBattleVR || UI.itemShoesLegend || "", match: "Plano Ofensivo" },
-        { k: "mei", tag: "MEIO", t: "Controle de Posse", d: "+3 MEI próximo jogo", ico: UI.formation || UI.manualSkill || "", match: "Controle de Meio" },
-        { k: "def", tag: "DEFESA", t: "Ferrolho Compacto", d: "+3 DEF próximo jogo", ico: UI.steelTowerIcon || UI.itemSpikeBlock || "", match: "Ferrolho Defensivo" },
-        { k: "all", tag: "GERAL", t: "Equilíbrio Total", d: "+1 ATQ/MEI/DEF + Entrosamento", ico: UI.captain || UI.ffLogo || "", match: "Equilíbrio Total" }
-      ];
-      const activeTacLabel = t.storyNextMatchPrepBonus?.label || "";
-      return `
-        <div class="story-mgr-pick-wrap">
-          ${backHead("SALA TÁTICA", "Plano para o Próximo Jogo", activeTacLabel || "1 foco tático (+1% Entrosamento no próximo jogo).", true)}
-          <div class="story-mgr-pick-grid">
-            ${tactics.map((tc) => {
-              const isAct = activeTacLabel.includes(tc.match);
-              return `
-                <button type="button" class="story-mgr-pick-card has-ico ${isAct ? "is-selected" : ""}" data-story-mgr-tactic="${tc.k}">
-                  ${tc.ico ? `<img class="smp-card-ico" src="${tc.ico}" alt="" />` : ""}
-                  <div class="smp-card-body">
-                    <div class="scc-top">
-                      <span class="smc-tag">${tc.tag}</span>
-                      ${isAct ? `<span class="scc-active">✓ ATIVO</span>` : ""}
+  if (loc === "train_result" && mgr.lastTrainReport) {
+    const tr = mgr.lastTrainReport;
+    const cnt = tr.counts || {};
+    const actLeftRes = typeof mgr.actionsLeft === "number" ? mgr.actionsLeft : 3;
+    const actMaxRes = mgr.maxActions || 3;
+    const summaryPills = [
+      cnt.perfect > 0 ? `<span class="str-sum-pill is-perfect">★ ${cnt.perfect} Perfeito</span>` : "",
+      cnt.great > 0 ? `<span class="str-sum-pill is-great">🔥 ${cnt.great} Excelente</span>` : "",
+      cnt.good > 0 ? `<span class="str-sum-pill is-good">✓ ${cnt.good} Bem</span>` : "",
+      cnt.normal > 0 ? `<span class="str-sum-pill is-normal">• ${cnt.normal} Regular</span>` : "",
+      cnt.poor > 0 ? `<span class="str-sum-pill is-poor">↓ ${cnt.poor} Mal</span>` : "",
+      cnt.dm > 0 ? `<span class="str-sum-pill is-dm">🏥 ${cnt.dm} DM</span>` : ""
+    ].filter(Boolean).join("");
+    return `
+      <div class="story-mgr-pick-wrap">
+        ${backHead(`TREINO · ${tr.typeTag || "CT"}`, `${tr.typeLabel} (${tr.intensityLabel})`, `Clima: ${tr.teamMoodLabel} · Sinergia/Entrosamento: ${tr.squadChem}% · Ações: ${actLeftRes}/${actMaxRes}`)}
+        <div class="story-train-result-card">
+          <div class="str-summary-bar">${summaryPills}</div>
+          <div class="sdr-players-grid is-train-result-grid">
+            ${(tr.cards || []).map((pc, idx) => {
+              const shortNm = String(pc.name || "").split(" ").slice(-1)[0];
+              if (pc.isInjured) {
+                return `
+                  <div class="sdr-pcard is-tier-dm">
+                    <div class="sdr-pcard-top">
+                      <img src="${pc.sprite || ""}" alt="${escapeHtmlAttr(pc.name)}" />
+                      <div class="sdr-pcard-meta">
+                        <strong>${pc.isBench ? "[R] " : ""}${escapeHtml(shortNm)}</strong>
+                        <small>${escapeHtml(pc.role)} · DM (${pc.gamesLeft}J)</small>
+                      </div>
                     </div>
-                    <strong>${tc.t}</strong>
-                    <small>${tc.d}</small>
+                    <div class="str-dm-note">Em recuperação no Departamento Médico</div>
                   </div>
-                </button>
+                `;
+              }
+              const tierKey = pc.tier?.key || "normal";
+              const tierShort = pc.tier?.short || "REGULAR";
+              const chips = Object.entries(pc.deltas || {})
+                .filter(([, v]) => v > 0)
+                .map(([k, v]) => `<span class="sdr-stat-chip">+${v} ${k.toUpperCase()}</span>`)
+                .join("");
+              const moveChips = (pc.learnedMoves || [])
+                .map((mv) => `<span class="str-move-chip">⚡ ${escapeHtml(mv?.move || mv)}</span>`)
+                .join("");
+              const xpFrom = pc.leveledUp ? 0 : (typeof pc.xpPctBefore === "number" ? pc.xpPctBefore : 0);
+              const xpTo = typeof pc.xpPctAfter === "number" ? pc.xpPctAfter : 10;
+              const xpDelay = (0.08 + Math.min(idx, 15) * 0.045).toFixed(3);
+              const tip = `${pc.name} (${pc.moodLabel} · ${pc.synergyLabel}) — ${pc.tier?.label || "Regular"}`;
+              return `
+                <div class="sdr-pcard is-tier-${escapeHtmlAttr(tierKey)} ${pc.leveledUp ? "is-lvlup" : ""}" data-tip="${escapeHtmlAttr(tip)}">
+                  <div class="str-tier-row">
+                    <span class="str-tier-badge is-${escapeHtmlAttr(tierKey)}">${escapeHtml(tierShort)}</span>
+                    <span class="str-energy-pill ${pc.condAfter < 50 ? "is-low" : ""}">${pc.condBefore}%→${pc.condAfter}%</span>
+                  </div>
+                  <div class="sdr-pcard-top">
+                    <img src="${pc.sprite || ""}" alt="${escapeHtmlAttr(pc.name)}" />
+                    <div class="sdr-pcard-meta">
+                      <strong>${pc.isBench ? "[R] " : ""}${escapeHtml(shortNm)}</strong>
+                      <small>${escapeHtml(pc.role)} · Nv.${pc.levelAfter}${pc.leveledUp ? ` <b class="sdr-lvl-up">↑ Nv.+</b>` : ""}</small>
+                    </div>
+                  </div>
+                  <div class="sdr-pcard-xpbar"><span style="--xp-from:${xpFrom}%; --xp-to:${xpTo}%; width:${xpTo}%; animation-delay:${xpDelay}s;"></span></div>
+                  <div class="sdr-pcard-foot">
+                    <span class="sdr-xp-txt">+${pc.xpGained} XP</span>
+                    <div class="sdr-chips-row">${chips}</div>
+                  </div>
+                  ${moveChips ? `<div class="str-moves-row">${moveChips}</div>` : ""}
+                </div>
               `;
             }).join("")}
           </div>
-        </div>
-      `;
-    }
-    let weeklyPlanHTML = "";
-    if (typeof analyzeNextOpponentForBeta === "function" && typeof getStoryBetaWeeklyPlans === "function") {
-      const nextSt = t.stages?.[t.prep?.nextStageIdx ?? t.stageIndex ?? 0];
-      const scoutTip = analyzeNextOpponentForBeta(nextSt);
-      const plans = getStoryBetaWeeklyPlans();
-      const curCycle = typeof getStoryBetaCycleKey === "function" ? getStoryBetaCycleKey(sr, t) : `S${sr?.seasonNumber || 1}_R${t.prep?.nextStageIdx ?? 0}`;
-      const activePlanObj = sr?.weeklyPlanCycleKey === curCycle ? sr.weeklyPlan : (sr?.betaMgr?.weeklyPlanCycleKey === curCycle ? sr.betaMgr.weeklyPlan : null);
-      const activePlanId = activePlanObj?.id || null;
-      weeklyPlanHTML = `
-        <div class="beta-weekly-plan-box">
-          <div class="beta-wp-head">
-            <strong>🎯 Plano Tático da Semana vs ${escapeHtml(nextSt?.oppTeam?.name || "Rival")}</strong>
-            <small>${escapeHtml(scoutTip.tip)}</small>
-          </div>
-          <div class="beta-wp-grid">
-            ${plans.map((pl) => `
-              <button type="button" class="beta-wp-card ${activePlanId === pl.id ? "is-active" : ""}" data-beta-weekly-plan="${pl.id}">
-                <strong>${activePlanId === pl.id ? "✓ " : ""}${escapeHtml(pl.label)}</strong>
-                <span class="bdc-gain">+ ${escapeHtml(pl.gain)}</span>
-                <span class="bdc-cost">− ${escapeHtml(pl.cost)}</span>
+          <div class="sdr-footer-actions">
+            ${actLeftRes >= 1 ? `
+              <button type="button" class="ie-cmd-btn ie-cmd-blue" data-story-mgr-loc="ct">
+                <span>🏋️ Treinar Novamente (1 Ação)</span>
               </button>
-            `).join("")}
+            ` : ""}
+            <button type="button" class="ie-cmd-btn ie-cmd-green" data-story-action-result-close="1">
+              <span>Continuar no Mapa ▶</span>
+            </button>
           </div>
         </div>
-      `;
-    }
+      </div>
+    `;
+  }
+
+  if (loc === "ct") {
+    const actLeftCt = typeof mgr.actionsLeft === "number" ? mgr.actionsLeft : 3;
+    const actMaxCt = mgr.maxActions || 3;
+    const noActionCt = actLeftCt < 1;
+    const squadChemCt = Math.round(typeof calcSquadStats === "function" ? (calcSquadStats()?.chem || 50) : 50);
+    const healthyCt = allEntries.filter((e) => !(e.player?.injury && Number(e.player.injury.gamesLeft) > 0));
+    const avgMoodCt = healthyCt.length > 0
+      ? healthyCt.reduce((sum, e) => sum + computeStoryPlayerTrainingFactors(e, t, sr, squadChemCt).moodScore, 0) / healthyCt.length
+      : 0;
+    const moodTxtCt = avgMoodCt >= 0.35 ? "Ótimo Humor" : avgMoodCt >= 0.08 ? "Animado" : avgMoodCt <= -0.25 ? "Desanimado" : "Equilibrado";
+    const ints = [
+      STORY_TRAINING_INTENSITIES.light,
+      STORY_TRAINING_INTENSITIES.normal,
+      STORY_TRAINING_INTENSITIES.heavy
+    ];
+    const activeIntKey = STORY_TRAINING_INTENSITIES[rt.teamIntensity] ? rt.teamIntensity : "normal";
     return `
       <div class="story-mgr-pick-wrap">
-        ${backHead("CENTRO DE TREINO", "O que treinar hoje & Plano de Jogo", "Defina o foco de treino do dia e o plano contra o próximo rival.")}
-        ${weeklyPlanHTML}
-        <div class="story-loc-menu-grid">
-          <button type="button" class="story-mgr-pick-card has-ico" data-story-subloc="drill">
-            <img class="smp-card-ico" src="${UI.iconSpecialTrainVR || UI.formation || ""}" alt="" />
-            <div class="smp-card-body">
-              <span class="smc-tag">TREINO DO DIA</span>
-              <strong>Definir Treino do Elenco</strong>
-              <small>Ativo: ${escapeHtml(areas.find((a) => a.k === rt.teamFocus)?.t || "Geral")} (${intLabelMap[rt.teamIntensity] || "Padrão"})</small>
-            </div>
-            <span class="smp-card-chevron">›</span>
-          </button>
+        ${backHead("CENTRO DE TREINO · OPCIONAL", "Escolha o Treino Agora (1 Ação)", "Cada sessão desgasta energia individual e rola o rendimento de cada atleta.")}
+        <div class="story-train-mood-strip">
+          <div class="stms-pill"><span>😄 Humor do Elenco:</span> <strong>${escapeHtml(moodTxtCt)}</strong></div>
+          <div class="stms-pill"><span>🤝 Sinergia / Entros.:</span> <strong>${squadChemCt}%</strong></div>
+          <div class="stms-pill is-note">Bom humor e sinergia aumentam chances de Bem/Excelente. <strong>Perfeito ★</strong> é raro!</div>
+        </div>
+        ${noActionCt ? `<div class="beta-inline-notice">⚠️ Sem ações restantes hoje (${actLeftCt}/${actMaxCt}) — durma no Dormitório para renovar.</div>` : ""}
+        <div class="story-ct-int-row" style="margin-bottom:12px;">
+          ${ints.map((it) => `
+            <button type="button" class="story-ct-int-btn ${activeIntKey === it.key ? "is-selected" : ""}" data-story-ct-int="${it.key}">
+              <div class="scc-top">
+                <strong>Carga ${escapeHtml(it.label)}</strong>
+                <span class="sci-cost-pill">-${it.condCost}% ⚡${activeIntKey === it.key ? " ✓" : ""}</span>
+              </div>
+              <small>${escapeHtml(it.desc)}</small>
+            </button>
+          `).join("")}
+        </div>
+        <div class="story-train-types-grid">
+          ${STORY_ACTIVE_TRAINING_TYPES.map((tp) => {
+            const ico = (tp.iconKey && UI[tp.iconKey]) || UI.iconSpecialTrainVR || UI.formation || "";
+            const isRecent = rt.teamFocus === tp.key;
+            return `
+              <button type="button" class="story-mgr-pick-card has-ico is-train-type-card ${isRecent ? "is-selected" : ""} ${noActionCt ? "is-disabled" : ""}" ${noActionCt ? "disabled" : ""} data-story-train-run="${tp.key}">
+                ${ico ? `<img class="smp-card-ico" src="${ico}" alt="" />` : ""}
+                <div class="smp-card-body">
+                  <div class="scc-top">
+                    <span class="smc-tag">${escapeHtml(tp.tag)}</span>
+                    <span class="sci-cost-pill is-action-cost">1 Ação</span>
+                  </div>
+                  <strong>${escapeHtml(tp.title)}</strong>
+                  <small>${escapeHtml(tp.desc)}</small>
+                </div>
+              </button>
+            `;
+          }).join("")}
         </div>
       </div>
     `;
@@ -9104,10 +9452,27 @@ function buildStoryManagerPickHTML(t = state.tournament) {
     }
     const noDayAction = (typeof mgr.actionsLeft === "number" ? mgr.actionsLeft : 3) < 1;
     const disCamp = noDayAction;
+    const pendingCampLoc = typeof getPendingCampinhoRecruitTarget === "function"
+      ? getPendingCampinhoRecruitTarget(sr)
+      : null;
+    const pendingCampCardHTML = pendingCampLoc && pendingCampLoc.target?.player
+      ? `
+          <button type="button" class="story-mgr-pick-card has-ico is-campinho-recruit-card ${disCamp ? "is-disabled" : ""}" ${disCamp ? "disabled" : ""} data-beta-launch-campinho-trial="${pendingCampLoc.idx}">
+            <img class="smp-card-ico" src="${typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(pendingCampLoc.target.player, pendingCampLoc.target.role) : ""}" alt="${escapeHtmlAttr(pendingCampLoc.target.player.name)}" />
+            <div class="smp-card-body">
+              <span class="smc-tag is-recruit-tag">⭐ RECRUTAMENTO · 1 AÇÃO · ${escapeHtml(pendingCampLoc.meta.shortBadge)}</span>
+              <strong>Desafio vs ${escapeHtml(pendingCampLoc.target.player.name)} (${escapeHtml(pendingCampLoc.target.role)} · OVR ${pendingCampLoc.target.player.ovr})</strong>
+              <small>${escapeHtml(pendingCampLoc.meta.ruleLine)}</small>
+            </div>
+            <span class="smp-card-chevron">›</span>
+          </button>
+      `
+      : "";
     return `
       <div class="story-mgr-pick-wrap">
-        ${backHead("CAMPINHO", "Jogos no Campinho (1 Ação cada)", "Contratações e Desafio 5×5 de Olheiro agora ficam na aba Mercado.")}
+        ${backHead("CAMPINHO", "Jogos & Recrutamento no Campinho (1 Ação cada)", pendingCampLoc ? `${pendingCampLoc.target.player.name} está esperando aqui para o desafio!` : "Chame jogadores na aba Mercado para desafiá-los aqui no Campinho.")}
         <div class="story-loc-menu-grid">
+          ${pendingCampCardHTML}
           <button type="button" class="story-mgr-pick-card has-ico ${mgr.scrim5v5DoneToday || disCamp ? "is-disabled" : ""}" ${mgr.scrim5v5DoneToday || disCamp ? "disabled" : ""} data-story-mgr-scrim="internal">
             <img class="smp-card-ico" src="${UI.locRiverbank || UI.ffLogo || ""}" alt="" />
             <div class="smp-card-body">
@@ -9351,9 +9716,9 @@ function buildStoryManagerPickHTML(t = state.tournament) {
         ${backHead("DORMITÓRIO DO CLUBE", `Encerrar Dia ${md.day}`, "")}
         <div class="story-dorm-grid">
           <div class="sdg-tile">
-            <span class="sdg-lbl">Treino Coletivo (CT)</span>
-            <strong>${escapeHtml(focusPt)}</strong>
-            <small>${escapeHtml(intPt)}</small>
+            <span class="sdg-lbl">Treinos Hoje (CT)</span>
+            <strong>${Number(mgr.trainsDoneToday) || 0} sessão(ões) realizada(s)</strong>
+            <small>Opcional durante o dia · Dormir recupera +22% ⚡</small>
           </div>
           <div class="sdg-tile">
             <span class="sdg-lbl">Centro Inabikari (K${keshinCntDorm}/1 · T${moveCntDorm}/2)</span>
@@ -12376,6 +12741,19 @@ function recruitFreeAgentToBench(starRecruit, replaceBenchIdx = null) {
   if (!sr || !prep || !starRecruit) return;
   if (!Array.isArray(sr.bench)) sr.bench = [];
 
+  if (
+    typeof starRecruit.betaMarketTargetIdx === "number" &&
+    typeof isStoryBetaMode === "function" &&
+    isStoryBetaMode() &&
+    Number(starRecruit.betaMarketPrice) > 0 &&
+    (sr.betaMgr?.budget || 0) < Number(starRecruit.betaMarketPrice)
+  ) {
+    prep.appliedMsg = `Verba insuficiente para contratar ${starRecruit.player?.name || "o reforço"} (${typeof formatBetaYen === "function" ? formatBetaYen(starRecruit.betaMarketPrice) : `¥ ${starRecruit.betaMarketPrice}`}).`;
+    if (typeof playSfx === "function") playSfx("error");
+    renderAll();
+    return;
+  }
+
   const candKey = normalizeStoryPlayerKey(starRecruit.player);
   const alreadyOwned = candKey && [
     ...Object.values(state.squad || {}),
@@ -12432,6 +12810,9 @@ function recruitFreeAgentToBench(starRecruit, replaceBenchIdx = null) {
 
   const newPwr = calcIndividualPlayerPower(newP, targetRole, recruitLvl);
   const newAttrAvg = getPlayerAttrAvg(newP, targetRole);
+  if (typeof finalizeBetaMarketTargetAfterRecruitOffer === "function") {
+    finalizeBetaMarketTargetAfterRecruitOffer(starRecruit, true);
+  }
   prep.phase = "DONE";
   prep.recruitCandidate = null;
   prep.appliedMsg = replacedName
@@ -13437,6 +13818,7 @@ function buildStoryFullScoutBodyHTML(t) {
         <div class="story-scout-head-stats">ATQ ${oppStats.atk} · MEI ${oppStats.mid} · DEF ${oppStats.def} · Status ${oppStats.avgAttr || oppStats.ovr}</div>
       </div>
     </div>
+    ${typeof buildStoryWeeklyPlanBoxHTML === "function" ? buildStoryWeeklyPlanBoxHTML(t, state.storyRun) : ""}
     <div class="soccer-pitch is-scout-pitch">
       <div class="pitch-inner-frame"></div>
       <div class="pitch-penalty-top"></div>
@@ -13619,6 +14001,24 @@ function bindStoryModalEvents(t) {
   if (benchOpenBtn && squadOpenBtn) {
     benchOpenBtn.addEventListener("click", () => squadOpenBtn.click());
   }
+
+  const scoutModal = document.getElementById("story-scout-modal");
+  const bindScoutPlanBtns = () => {
+    if (!scoutModal) return;
+    scoutModal.querySelectorAll("[data-beta-weekly-plan]").forEach((planBtn) => {
+      planBtn.addEventListener("click", () => {
+        if (typeof pickStoryBetaWeeklyPlan === "function") {
+          pickStoryBetaWeeklyPlan(planBtn.getAttribute("data-beta-weekly-plan"));
+        }
+        const bodyEl = document.getElementById("story-scout-modal-body");
+        if (bodyEl && typeof buildStoryFullScoutBodyHTML === "function") {
+          bodyEl.innerHTML = buildStoryFullScoutBodyHTML(state.tournament || t);
+          bindScoutPlanBtns();
+        }
+      });
+    });
+  };
+  bindScoutPlanBtns();
 }
 
 // ============================================================================
@@ -14121,6 +14521,8 @@ function serializeStoryRunForSave(sr) {
     rivalries: sr.rivalries && typeof sr.rivalries === "object" ? JSON.parse(JSON.stringify(sr.rivalries)) : {},
     dailyRoutine: sr.dailyRoutine && typeof sr.dailyRoutine === "object" ? JSON.parse(JSON.stringify(sr.dailyRoutine)) : null,
     trainingProgress: sr.trainingProgress && typeof sr.trainingProgress === "object" ? JSON.parse(JSON.stringify(sr.trainingProgress)) : null,
+    weeklyPlan: sr.weeklyPlan && typeof sr.weeklyPlan === "object" ? JSON.parse(JSON.stringify(sr.weeklyPlan)) : null,
+    weeklyPlanCycleKey: sr.weeklyPlanCycleKey || null,
     lastAnnouncedDayKey: sr.lastAnnouncedDayKey || null,
     _lastCwcAnnouncedStageIdx: Number.isFinite(sr._lastCwcAnnouncedStageIdx) ? sr._lastCwcAnnouncedStageIdx : -1,
     _usedStoryLineKeys: Array.isArray(sr._usedStoryLineKeys) ? sr._usedStoryLineKeys.slice(-60) : [],
@@ -14535,13 +14937,15 @@ function deserializeStoryRunFromSave(raw) {
     careerHistory: Array.isArray(raw.careerHistory) ? JSON.parse(JSON.stringify(raw.careerHistory)) : [],
     rivalries: raw.rivalries && typeof raw.rivalries === "object" ? JSON.parse(JSON.stringify(raw.rivalries)) : {},
     dailyRoutine: raw.dailyRoutine && typeof raw.dailyRoutine === "object" ? JSON.parse(JSON.stringify(raw.dailyRoutine)) : {
-      teamFocus: "all",
+      teamFocus: "geral",
       teamIntensity: "normal",
       secretSlots: [],
       coopTraining: { playerRefs: [], moveCat: "SH" },
       physioRefs: []
     },
     trainingProgress: raw.trainingProgress && typeof raw.trainingProgress === "object" ? JSON.parse(JSON.stringify(raw.trainingProgress)) : { keshin: {}, move: {}, coop: {} },
+    weeklyPlan: raw.weeklyPlan && typeof raw.weeklyPlan === "object" ? JSON.parse(JSON.stringify(raw.weeklyPlan)) : null,
+    weeklyPlanCycleKey: raw.weeklyPlanCycleKey || null,
     lastAnnouncedDayKey: raw.lastAnnouncedDayKey || null,
     _lastCwcAnnouncedStageIdx: Number.isFinite(Number(raw._lastCwcAnnouncedStageIdx)) ? Number(raw._lastCwcAnnouncedStageIdx) : -1,
     _usedStoryLineKeys: Array.isArray(raw._usedStoryLineKeys) ? raw._usedStoryLineKeys.slice(-60) : [],

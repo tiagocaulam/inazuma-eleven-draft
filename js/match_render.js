@@ -577,21 +577,26 @@ function applyIntervalStaminaRecharge(st, fieldGain, gkGain) {
 
 function handleMinuteEndBoundaries(st, ovrDiff) {
   if (st.isGoldenGoal5v5) {
-    if (st.userScore > 0 || st.oppScore > 0) {
+    if (st.userScore > 0 || st.oppScore > 0 || st.challengeOutcome) {
       if (st._goldenHandled) return true;
       st._goldenHandled = true;
       clearTournamentTimers(false);
       st.running = false;
       st.finished = true;
-      st.won = st.userScore > st.oppScore;
+      const won = st.challengeOutcome ? Boolean(st.challengeOutcome.won) : (st.userScore > st.oppScore);
+      st.won = won;
       if (typeof st.onGoldenGoalDone === "function") {
-        const scorerName = st.userScore > 0 ? st.goalsUser[0]?.name : st.goalsOpp[0]?.name;
+        const heroName = st.userScore > 0
+          ? st.goalsUser[0]?.name
+          : st.oppScore > 0
+          ? st.goalsOpp[0]?.name
+          : (st.challengeOutcome?.heroName || "");
         if (state.simSpeed === 1) {
-          st.onGoldenGoalDone(st, scorerName);
+          st.onGoldenGoalDone(st, heroName, won);
         } else {
           state.tournament.prepMatchTimerId = setTimeout(() => {
             state.tournament.prepMatchTimerId = null;
-            st.onGoldenGoalDone(st, scorerName);
+            st.onGoldenGoalDone(st, heroName, won);
           }, 220);
         }
       }
@@ -1795,6 +1800,26 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
       ty: Math.max(11, Math.min(89, runTy)),
       sprint: 1.44
     };
+  }
+
+  // 1D) Desafios curtos de recrutamento (1x2 / 2x1): portador ataca direto ao gol e companheiro faz ultrapassagem!
+  if (
+    pitch.challengeMeta &&
+    pitch.ballMode === "CARRIED" &&
+    pitch.ballSide === pitch.challengeMeta.attackSide &&
+    node.side === pitch.challengeMeta.attackSide &&
+    tr !== "GK"
+  ) {
+    if (carrier && carrier.uid === node.uid) {
+      const targetX = oppGoalX - dir * 13;
+      const targetY = Math.max(24, Math.min(76, 50 + Math.sin(t * 2.4 + node.wanderPhase) * 9));
+      return { tx: targetX, ty: targetY, sprint: 1.25 };
+    }
+    if (carrier) {
+      const supX = Math.max(18, Math.min(84, carrier.x + dir * 10));
+      const supY = carrier.y < 50 ? 64 : 36;
+      return { tx: supX, ty: supY, sprint: 1.25 };
+    }
   }
 
   // 2) Portador da bola: conduz livremente com base em instinto, personalidade, espaço, diagonal para a área e leitura do goleiro!

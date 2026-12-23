@@ -3103,9 +3103,10 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
           }
 
           if (st.isGoldenGoal5v5) {
+            const ggTag = pitch.challengeMeta ? "Desafio Encerrado" : "5x5 Encerrado";
             pauseForPitchBeat(
               st,
-              `<span class="callout-tag">GOL DE OURO!</span><strong>${activeShooter.player.name}</strong><span>5x5 Encerrado · ${activeShotLabel}</span>`,
+              `<span class="callout-tag">GOL DE OURO!</span><strong>${activeShooter.player.name}</strong><span>${ggTag} · ${activeShotLabel}</span>`,
               "callout-goal",
               1200,
               ovrDiff,
@@ -3524,7 +3525,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
   const userCounterLvl = !origAttIsUser ? getStorySafePrepBonus("counterShotLvl", 0) : 0;
   const counterTriggerProb = counterBaseProb + ([0, 0.12, 0.24, 0.35][userCounterLvl] || 0);
 
-  if (counterCandEntry && Math.random() < Math.min(0.85, counterTriggerProb)) {
+  if (!pitch.challengeMeta && counterCandEntry && Math.random() < Math.min(0.85, counterTriggerProb)) {
     const counterNode = counterCandEntry.entry.node;
     const cPick = counterCandEntry.cPick;
     spendStamina(counterNode, cPick.cost);
@@ -4764,6 +4765,12 @@ function stepContinuousPhysics(st, pitch, dt) {
     pitch._stuckBallTime = (pitch._stuckBallTime || 0) + dt;
     if (pitch._stuckBallTime > 0.85 || isStuckLoose) {
       pitch._stuckBallTime = 0;
+      if (pitch.challengeMeta && !st._goldenHandled) {
+        st.challengeOutcome = { won: pitch.challengeMeta.attackSide === "opp", reason: "STOP", heroName: "" };
+        pitch.ticker = `${st.minute}' Defesa travou a jogada! Desafio encerrado.`;
+        handleMinuteEndBoundaries(st, ovrDiff);
+        return;
+      }
       const recoveryGk = defNodes.find((n) => n.role === "GK") || defNodes[0];
       if (recoveryGk) {
         pitch.ballSide = recoveryGk.side;
@@ -4788,6 +4795,27 @@ function stepContinuousPhysics(st, pitch, dt) {
   if (pitch.ballMode === "CARRIED") {
     const carrier = findPitchNode(pitch, pitch.carrierUid) || attNodes[0];
     if (!carrier) return;
+
+    if (pitch.challengeMeta && !st._goldenHandled) {
+      if (pitch.ballSide !== pitch.challengeMeta.attackSide) {
+        const wonStop = pitch.challengeMeta.attackSide === "opp";
+        st.challengeOutcome = { won: wonStop, reason: "STOP", heroName: carrier?.player?.name || "" };
+        pitch.ticker = wonStop
+          ? `${st.minute}' ${carrier?.player?.name || "Defesa"} neutralizou a jogada! Vitória!`
+          : `${st.minute}' ${carrier?.player?.name || "Alvo"} segurou o ataque! Desafio encerrado.`;
+        handleMinuteEndBoundaries(st, ovrDiff);
+        return;
+      }
+      if (st.minute >= (pitch.challengeMeta.maxMinute || 35) || pitch.simTime >= 18) {
+        const wonTime = pitch.challengeMeta.attackSide === "opp";
+        st.challengeOutcome = { won: wonTime, reason: "TIMEOUT", heroName: "" };
+        pitch.ticker = wonTime
+          ? `${st.minute}' Tempo esgotado! Defesa segurou o craque!`
+          : `${st.minute}' Tempo esgotado! Não saiu o gol no desafio.`;
+        handleMinuteEndBoundaries(st, ovrDiff);
+        return;
+      }
+    }
 
     carrier.carryTime += dt;
     carrier.decisionTimer -= dt;
@@ -5320,6 +5348,11 @@ function stepContinuousPhysics(st, pitch, dt) {
         }
       }
 
+      const hasActiveAheadDefForChallenge = Boolean(
+        pitch.challengeMeta?.mustBeatDefender &&
+        oppOutfieldDefs.some((d) => (d.staggerTimer || 0) <= 0 && (attIsUser ? d.x >= carrier.x - 1.5 : d.x <= carrier.x + 1.5))
+      );
+
       // LONG SHOT: técnica de Chute Longo (mais frequente para especialistas, Camisa 10 e estilo Vertical)
       const inLongZone = attIsUser ? (carrier.x >= 32 && carrier.x < 68) : (carrier.x <= 68 && carrier.x > 32);
       const isTrailing2H = st.minute >= 46 && (attIsUser ? (st.userScore || 0) < (st.oppScore || 0) : (st.oppScore || 0) < (st.userScore || 0));
@@ -5331,6 +5364,7 @@ function stepContinuousPhysics(st, pitch, dt) {
         (isTrailing2H ? 0.08 : 0);
       const stamThLong = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds() : { chainMin: 48 };
       if (
+        !hasActiveAheadDefForChallenge &&
         longMove &&
         inLongZone &&
         carrier.stamina >= stamThLong.chainMin &&
@@ -5391,6 +5425,7 @@ function stepContinuousPhysics(st, pitch, dt) {
                 postureShotMod
             ));
       const contestedOpportunityShot =
+        !hasActiveAheadDefForChallenge &&
         hasShAbility &&
         effGoalDist <= 23.5 &&
         laneBlockers <= 1 &&

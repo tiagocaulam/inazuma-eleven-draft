@@ -1597,26 +1597,154 @@ function buildStreet5v5Matchup() {
   return { userQuintet, oppQuintet, starRecruit, status: "READY", miniSt: null, xpSummary: [] };
 }
 
+function pickStreetHelperGk(sr = state.storyRun) {
+  const occupied = typeof getAllOccupiedStoryPlayerKeys === "function"
+    ? getAllOccupiedStoryPlayerKeys(sr, { ignoreFriendlyClubs: true })
+    : new Set();
+  const userAvgOvr = typeof calcSquadStats === "function" ? (calcSquadStats()?.ovr || 80) : 80;
+  const userAvgLvl = typeof getStorySquadAvgLevel === "function" ? (getStorySquadAvgLevel() || 1) : 1;
+  const targetOvr = Math.max(70, userAvgOvr - 2);
+  const cands = [];
+  (DB.teams || []).forEach((tm) => {
+    (tm?.players || []).forEach((pl) => {
+      if (!pl || pl.pos !== "GK") return;
+      const key = typeof normalizeStoryPlayerKey === "function" ? normalizeStoryPlayerKey(pl) : String(pl.name || "").toLowerCase();
+      if (key && occupied.has(key)) return;
+      cands.push({ player: pl, teamName: "Goleiro de Rua", role: "GK" });
+    });
+  });
+  if (cands.length === 0) {
+    (DB.teams || []).forEach((tm) => {
+      (tm?.players || []).forEach((pl) => {
+        if (pl && pl.pos === "GK") cands.push({ player: pl, teamName: "Goleiro de Rua", role: "GK" });
+      });
+    });
+  }
+  cands.sort((a, b) => Math.abs((Number(a.player.ovr) || 75) - targetOvr) - Math.abs((Number(b.player.ovr) || 75) - targetOvr));
+  const pool = cands.slice(0, Math.min(cands.length, 10));
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  if (!picked) return null;
+  const clone = JSON.parse(JSON.stringify(picked.player));
+  clone.level = Math.max(1, Math.min(30, userAvgLvl));
+  if (typeof checkAndLearnLevelMoves === "function") checkAndLearnLevelMoves(clone, "GK");
+  return { player: clone, role: "GK", teamName: "Goleiro de Rua" };
+}
+
+function buildRecruitmentChallengeMatchup(target, targetIdx) {
+  const sr = state.storyRun;
+  const mode = target?.challengeType || "5V5";
+  const tRole = ["GK", "DF", "MF", "FW"].includes(target?.role) ? target.role : "MF";
+  const meta = typeof getMarketChallengeMeta === "function"
+    ? getMarketChallengeMeta(mode, target)
+    : { kind: mode, shortBadge: "5×5", mapBadge: "5×5", title: "Desafio 5×5", desc: "Gol de Ouro", ruleLine: "" };
+
+  const slots = typeof getSlots === "function" ? getSlots() : [];
+  const healthyEntries = slots
+    .map((sl) => ({ slot: sl, player: state.squad?.[sl.id], role: sl.role }))
+    .filter((e) => e.player && !(e.player.injury && Number(e.player.injury.gamesLeft) > 0));
+  const fallbackEntries = healthyEntries.length > 0
+    ? healthyEntries
+    : slots.map((sl) => ({ slot: sl, player: state.squad?.[sl.id], role: sl.role })).filter((e) => e.player);
+
+  const scoreEntry = (e) => {
+    const ovr = typeof getEffectiveOvr === "function" ? getEffectiveOvr(e.player, e.role) : (e.player?.ovr || 78);
+    const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(e.player) : 100;
+    return ovr + cond * 0.08;
+  };
+  const pickBest = (preferRoles = [], excludeSet = new Set()) => {
+    const avail = fallbackEntries.filter((e) => !excludeSet.has(e.slot?.id || e.player?.id));
+    if (avail.length === 0) return null;
+    let pool = [];
+    for (const r of preferRoles) {
+      pool = avail.filter((e) => e.role === r);
+      if (pool.length > 0) break;
+    }
+    if (pool.length === 0) pool = avail;
+    pool.sort((a, b) => scoreEntry(b) - scoreEntry(a));
+    const chosen = pool[0];
+    if (chosen) excludeSet.add(chosen.slot?.id || chosen.player?.id);
+    return chosen;
+  };
+
+  if (mode === "5V5") {
+    const c5 = buildStreet5v5Matchup();
+    if (!c5 || !Array.isArray(c5.oppQuintet) || c5.oppQuintet.length === 0) return null;
+    let replaceIdx = c5.oppQuintet.findIndex((op) => op && op.role === tRole);
+    if (replaceIdx < 0) replaceIdx = tRole === "GK" ? 0 : Math.min(1, c5.oppQuintet.length - 1);
+    const pClone = JSON.parse(JSON.stringify(target.player));
+    c5.oppQuintet[replaceIdx] = {
+      ...(c5.oppQuintet[replaceIdx] || {}),
+      player: pClone,
+      role: tRole,
+      teamName: target.srcName || "Alvo do Mercado"
+    };
+    c5.starRecruit = null;
+    c5.challengeMode = "5V5";
+    c5.challengeMeta = meta;
+    c5.betaMarketTrialTargetIdx = Number(targetIdx);
+    c5.betaMarketTrialName = target.player.name;
+    c5.status = "READY";
+    return c5;
+  }
+
+  const pClone = JSON.parse(JSON.stringify(target.player));
+  const used = new Set();
+  let userQuintet = [];
+  let oppQuintet = [];
+
+  if (mode === "DEFEND_2V1") {
+    const uGk = pickBest(["GK"], used);
+    const uDf = pickBest(["DF", "MF", "FW"], used);
+    userQuintet = [uGk, uDf].filter(Boolean);
+    oppQuintet = [{ player: pClone, role: tRole === "GK" ? "FW" : tRole, teamName: target.srcName || "Alvo do Mercado" }];
+  } else if (mode === "ATTACK_1V2") {
+    const uAtt = pickBest(["FW", "MF", "DF"], used);
+    const streetGk = pickStreetHelperGk(sr);
+    userQuintet = [uAtt].filter(Boolean);
+    oppQuintet = [
+      { player: pClone, role: tRole === "GK" ? "DF" : tRole, teamName: target.srcName || "Alvo do Mercado" },
+      ...(streetGk ? [streetGk] : [])
+    ];
+  } else if (mode === "ATTACK_2V1_DF") {
+    const uMf = pickBest(["MF", "FW", "DF"], used);
+    const uFw = pickBest(["FW", "MF", "DF"], used);
+    const streetGk = pickStreetHelperGk(sr);
+    userQuintet = [uMf, uFw].filter(Boolean);
+    oppQuintet = [
+      { player: pClone, role: tRole === "GK" ? "DF" : tRole, teamName: target.srcName || "Alvo do Mercado" },
+      ...(streetGk ? [streetGk] : [])
+    ];
+  } else if (mode === "ATTACK_2V1_GK") {
+    const uMf = pickBest(["MF", "FW", "DF"], used);
+    const uFw = pickBest(["FW", "MF", "DF"], used);
+    userQuintet = [uMf, uFw].filter(Boolean);
+    oppQuintet = [{ player: pClone, role: "GK", teamName: target.srcName || "Alvo do Mercado" }];
+  }
+
+  return {
+    userQuintet,
+    oppQuintet,
+    starRecruit: null,
+    challengeMode: mode,
+    challengeMeta: meta,
+    betaMarketTrialTargetIdx: Number(targetIdx),
+    betaMarketTrialName: target.player.name,
+    status: "READY",
+    miniSt: null,
+    xpSummary: []
+  };
+}
+
 function initStreet5v5PitchState(miniSt, c5) {
-  const userCoords = [
-    { key: "GK", role: "GK", tacticalRole: "GK", label: "GOL", x: 9, y: 50 },
-    { key: "DF", role: "DF", tacticalRole: "CB", label: "ZAG", x: 24, y: 50 },
-    { key: "MF1", role: "MF", tacticalRole: "CM", label: "MEI", x: 37, y: 27 },
-    { key: "MF2", role: "MF", tacticalRole: "CM", label: "MEI", x: 37, y: 73 },
-    { key: "FW", role: "FW", tacticalRole: "ST", label: "ATA", x: 47, y: 50 }
-  ];
-  const oppCoords = [
-    { key: "GK", role: "GK", tacticalRole: "GK", label: "GOL", x: 91, y: 50 },
-    { key: "DF", role: "DF", tacticalRole: "CB", label: "ZAG", x: 76, y: 50 },
-    { key: "MF1", role: "MF", tacticalRole: "CM", label: "MEI", x: 63, y: 27 },
-    { key: "MF2", role: "MF", tacticalRole: "CM", label: "MEI", x: 63, y: 73 },
-    { key: "FW", role: "FW", tacticalRole: "ST", label: "ATA", x: 53, y: 50 }
-  ];
+  const mode = c5?.challengeMode || "5V5";
+  const isMiniChallenge = mode !== "5V5";
 
   const makeNode = (entry, coords, side, idx) => {
     const rawP = entry.player;
     const nextIdx = state.tournament?.prep?.nextStageIdx ?? state.tournament?.stageIndex ?? 0;
-    const oppLvl = STAGE_OPPONENT_LEVELS[Math.min(nextIdx, STAGE_OPPONENT_LEVELS.length - 1)] || 1;
+    const oppLvl = isMiniChallenge
+      ? (Number(rawP.level) || (typeof getStorySquadAvgLevel === "function" ? getStorySquadAvgLevel() : 1))
+      : (STAGE_OPPONENT_LEVELS[Math.min(nextIdx, STAGE_OPPONENT_LEVELS.length - 1)] || 1);
     const p = side === "opp" ? { ...rawP, level: oppLvl } : rawP;
     const pLvl = side === "opp" ? oppLvl : getPlayerLevel(p);
     const effOvr = side === "user" && entry.slot ? getEffectiveOvr(p, entry.slot.role) : p.ovr;
@@ -1650,43 +1778,151 @@ function initStreet5v5PitchState(miniSt, c5) {
       staggerTimer: 0,
       receiveDashUntil: 0,
       carryTime: 0,
-      decisionTimer: 0.2 + (idx % 3) * 0.08,
+      decisionTimer: isMiniChallenge ? 0.12 : (0.2 + (idx % 3) * 0.08),
       wanderPhase: idx * 1.27
     };
   };
 
-  const userNodes = c5.userQuintet.map((entry, idx) => makeNode(entry, userCoords[idx] || userCoords[2], "user", idx));
-  const oppNodes = c5.oppQuintet.map((entry, idx) => makeNode(entry, oppCoords[idx] || oppCoords[2], "opp", idx));
+  let userCoords;
+  let oppCoords;
+  let startSide;
+  let startNode;
+  let ballX = 50;
+  let ballY = 50;
+  let justKickedOff = true;
+  let challengeMeta = null;
 
-  const startSide = Math.random() < 0.55 ? "user" : "opp";
-  const startPool = startSide === "user" ? userNodes : oppNodes;
-  const startNode = startPool[4] || startPool[2] || startPool[0];
-  if (startNode) {
-    startNode.x = 50;
-    startNode.y = 50;
-    startNode.targetX = 50;
-    startNode.targetY = 50;
+  if (mode === "DEFEND_2V1") {
+    userCoords = [
+      { key: "GK", role: "GK", tacticalRole: "GK", label: "GOL", x: 9, y: 50 },
+      { key: "DF", role: "DF", tacticalRole: "CB", label: "ZAG", x: 35, y: 50 }
+    ];
+    oppCoords = [
+      { key: "FW", role: "FW", tacticalRole: "ST", label: "ATA", x: 60, y: 50 }
+    ];
+    startSide = "opp";
+    ballX = 60;
+    ballY = 50;
+    justKickedOff = false;
+    challengeMeta = {
+      kind: "DEFEND_2V1",
+      attackSide: "opp",
+      mustBeatDefender: true,
+      targetName: c5.betaMarketTrialName || "Craque",
+      maxMinute: 35
+    };
+  } else if (mode === "ATTACK_1V2") {
+    userCoords = [
+      { key: "FW", role: "FW", tacticalRole: "ST", label: "ATA", x: 40, y: 50 }
+    ];
+    oppCoords = [
+      { key: "DF", role: "DF", tacticalRole: "CB", label: "ZAG", x: 65, y: 50 },
+      { key: "GK", role: "GK", tacticalRole: "GK", label: "GOL", x: 91, y: 50 }
+    ];
+    startSide = "user";
+    ballX = 40;
+    ballY = 50;
+    justKickedOff = false;
+    challengeMeta = {
+      kind: "ATTACK_1V2",
+      attackSide: "user",
+      mustBeatDefender: true,
+      targetName: c5.betaMarketTrialName || "Defensor",
+      maxMinute: 35
+    };
+  } else if (mode === "ATTACK_2V1_DF") {
+    userCoords = [
+      { key: "MF", role: "MF", tacticalRole: "CM", label: "MEI", x: 38, y: 42 },
+      { key: "FW", role: "FW", tacticalRole: "ST", label: "ATA", x: 45, y: 62 }
+    ];
+    oppCoords = [
+      { key: "DF", role: "DF", tacticalRole: "CB", label: "ZAG", x: 65, y: 50 },
+      { key: "GK", role: "GK", tacticalRole: "GK", label: "GOL", x: 91, y: 50 }
+    ];
+    startSide = "user";
+    ballX = 38;
+    ballY = 42;
+    justKickedOff = false;
+    challengeMeta = {
+      kind: "ATTACK_2V1_DF",
+      attackSide: "user",
+      mustBeatDefender: false,
+      targetName: c5.betaMarketTrialName || "Defensor",
+      maxMinute: 35
+    };
+  } else if (mode === "ATTACK_2V1_GK") {
+    userCoords = [
+      { key: "MF", role: "MF", tacticalRole: "CM", label: "MEI", x: 44, y: 42 },
+      { key: "FW", role: "FW", tacticalRole: "ST", label: "ATA", x: 52, y: 62 }
+    ];
+    oppCoords = [
+      { key: "GK", role: "GK", tacticalRole: "GK", label: "GOL", x: 91, y: 50 }
+    ];
+    startSide = "user";
+    ballX = 44;
+    ballY = 42;
+    justKickedOff = false;
+    challengeMeta = {
+      kind: "ATTACK_2V1_GK",
+      attackSide: "user",
+      mustBeatDefender: false,
+      targetName: c5.betaMarketTrialName || "Goleiro",
+      maxMinute: 35
+    };
+  } else {
+    userCoords = [
+      { key: "GK", role: "GK", tacticalRole: "GK", label: "GOL", x: 9, y: 50 },
+      { key: "DF", role: "DF", tacticalRole: "CB", label: "ZAG", x: 24, y: 50 },
+      { key: "MF1", role: "MF", tacticalRole: "CM", label: "MEI", x: 37, y: 27 },
+      { key: "MF2", role: "MF", tacticalRole: "CM", label: "MEI", x: 37, y: 73 },
+      { key: "FW", role: "FW", tacticalRole: "ST", label: "ATA", x: 47, y: 50 }
+    ];
+    oppCoords = [
+      { key: "GK", role: "GK", tacticalRole: "GK", label: "GOL", x: 91, y: 50 },
+      { key: "DF", role: "DF", tacticalRole: "CB", label: "ZAG", x: 76, y: 50 },
+      { key: "MF1", role: "MF", tacticalRole: "CM", label: "MEI", x: 63, y: 27 },
+      { key: "MF2", role: "MF", tacticalRole: "CM", label: "MEI", x: 63, y: 73 },
+      { key: "FW", role: "FW", tacticalRole: "ST", label: "ATA", x: 53, y: 50 }
+    ];
+    startSide = Math.random() < 0.55 ? "user" : "opp";
+  }
+
+  const userNodes = c5.userQuintet.map((entry, idx) => makeNode(entry, userCoords[idx] || userCoords[userCoords.length - 1], "user", idx));
+  const oppNodes = c5.oppQuintet.map((entry, idx) => makeNode(entry, oppCoords[idx] || oppCoords[oppCoords.length - 1], "opp", idx));
+
+  if (isMiniChallenge) {
+    startNode = startSide === "user" ? userNodes[0] : oppNodes[0];
+  } else {
+    const startPool = startSide === "user" ? userNodes : oppNodes;
+    startNode = startPool[4] || startPool[2] || startPool[0];
+    if (startNode) {
+      startNode.x = 50;
+      startNode.y = 50;
+      startNode.targetX = 50;
+      startNode.targetY = 50;
+    }
   }
 
   const pitch = {
     is5v5: true,
+    challengeMeta,
     userNodes,
     oppNodes,
     oppTeamName: miniSt.oppTeam.name,
     initialSide: startSide,
     ballSide: startSide,
     ballMode: "CARRIED",
-    carrierUid: startNode ? startNode.uid : "u5_FW",
+    carrierUid: startNode ? startNode.uid : (userNodes[0]?.uid || "u5_FW"),
     challengerUid: null,
     chaserUid: null,
-    ballX: 50,
-    ballY: 50,
+    ballX,
+    ballY,
     ballZ: 0,
     ballVx: 0,
     ballVy: 0,
     ballVz: 0,
     synergyLinkFx: null,
-    camX: 50,
+    camX: isMiniChallenge ? Math.round((ballX + 65) * 0.5) : 50,
     camY: 50,
     camSnap: true,
     camLastNow: 0,
@@ -1699,7 +1935,7 @@ function initStreet5v5PitchState(miniSt, c5) {
     lastAction: null,
     sameActionStreak: 0,
     teamConsecutivePasses: 0,
-    justKickedOff: true,
+    justKickedOff,
     passTrail: null,
     interceptTweens: [],
     floatBadge: null,
@@ -1709,7 +1945,9 @@ function initStreet5v5PitchState(miniSt, c5) {
     simTime: 0,
     minuteFloat: 0,
     matchSupport: { userTeamSupport: 2.2, oppTeamSupport: 2.0, ovrDiff: 0 },
-    ticker: `0' Bola rolando no 5x5! Quem fizer o 1º gol vence!`,
+    ticker: isMiniChallenge
+      ? `0' ${c5.challengeMeta?.title || "Desafio no Campinho"}! ${c5.challengeMeta?.ruleLine || "Valendo recrutamento!"}`
+      : `0' Bola rolando no 5x5! Quem fizer o 1º gol vence!`,
     lastClashMinute: -10,
     stats: {
       userTicks: 1,
@@ -2507,6 +2745,18 @@ function handleRecruitStarPlayer(starRecruit, replaceSlotId) {
   if (isStory) {
     const sr = state.storyRun;
     if (!Array.isArray(sr.bench)) sr.bench = [];
+    if (
+      typeof starRecruit.betaMarketTargetIdx === "number" &&
+      typeof isStoryBetaMode === "function" &&
+      isStoryBetaMode() &&
+      Number(starRecruit.betaMarketPrice) > 0 &&
+      (sr.betaMgr?.budget || 0) < Number(starRecruit.betaMarketPrice)
+    ) {
+      prep.appliedMsg = `Verba insuficiente para contratar ${starRecruit.player?.name || "o reforço"} (${typeof formatBetaYen === "function" ? formatBetaYen(starRecruit.betaMarketPrice) : `¥ ${starRecruit.betaMarketPrice}`}).`;
+      if (typeof playSfx === "function") playSfx("error");
+      renderAll();
+      return;
+    }
     const candKey = typeof normalizeStoryPlayerKey === "function"
       ? normalizeStoryPlayerKey(starRecruit.player)
       : String(starRecruit.player?.fullName || starRecruit.player?.name || "").trim().toLowerCase();
@@ -2571,6 +2821,9 @@ function handleRecruitStarPlayer(starRecruit, replaceSlotId) {
       );
     }
     const newStatus = typeof getPlayerAttrAvg === "function" ? getPlayerAttrAvg(newP, targetRole) : getEffectiveOvr(newP, targetRole);
+    if (typeof finalizeBetaMarketTargetAfterRecruitOffer === "function") {
+      finalizeBetaMarketTargetAfterRecruitOffer(starRecruit, true);
+    }
     prep.pendingStarterSwap = null;
     prep.recruitCandidate = null;
     prep.phase = "DONE";
@@ -2676,6 +2929,18 @@ function completeStoryStarterRecruitWithBenchCut(cutBenchIdx) {
   const replaceSlotId = prep?.pendingStarterSwap?.slotId;
   if (!prep || !sr || !starRecruit || !replaceSlotId) return;
   if (!Array.isArray(sr.bench)) sr.bench = [];
+  if (
+    typeof starRecruit.betaMarketTargetIdx === "number" &&
+    typeof isStoryBetaMode === "function" &&
+    isStoryBetaMode() &&
+    Number(starRecruit.betaMarketPrice) > 0 &&
+    (sr.betaMgr?.budget || 0) < Number(starRecruit.betaMarketPrice)
+  ) {
+    prep.appliedMsg = `Verba insuficiente para contratar ${starRecruit.player?.name || "o reforço"} (${typeof formatBetaYen === "function" ? formatBetaYen(starRecruit.betaMarketPrice) : `¥ ${starRecruit.betaMarketPrice}`}).`;
+    if (typeof playSfx === "function") playSfx("error");
+    renderAll();
+    return;
+  }
 
   const oldPlayer = state.squad[replaceSlotId];
   const targetSlot = getSlots().find((s) => s.id === replaceSlotId);
@@ -2738,6 +3003,9 @@ function completeStoryStarterRecruitWithBenchCut(cutBenchIdx) {
   }
 
   const newStatus = typeof getPlayerAttrAvg === "function" ? getPlayerAttrAvg(newP, targetRole) : getEffectiveOvr(newP, targetRole);
+  if (typeof finalizeBetaMarketTargetAfterRecruitOffer === "function") {
+    finalizeBetaMarketTargetAfterRecruitOffer(starRecruit, true);
+  }
   prep.pendingStarterSwap = null;
   prep.recruitCandidate = null;
   prep.phase = "DONE";
@@ -11145,19 +11413,46 @@ function runStreet5v5Challenge() {
   const c5 = prep?.clash5v5;
   if (!prep || !c5 || c5.status !== "READY") return;
 
+  const isMarketTrialLaunch = typeof c5.betaMarketTrialTargetIdx === "number";
+  if (isMarketTrialLaunch) {
+    const sr = state.storyRun;
+    const mgr = typeof ensureStoryManagerDayState === "function" ? ensureStoryManagerDayState(t, sr) : t.prep.storyMgr;
+    const bMgr = sr?.betaMgr;
+    if (typeof canSpendStoryDayAction === "function" && !canSpendStoryDayAction(mgr, 1)) {
+      if (bMgr) bMgr._marketNotice = "Sem ações restantes hoje (3/3 usadas) — durma no Dormitório para renovar.";
+      if (mgr) mgr.lastResultMsg = "Sem ações restantes hoje (3/3 usadas) — durma no Dormitório para renovar.";
+      renderTournamentScreen();
+      return;
+    }
+    if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof canSpendStoryBetaAgenda === "function") {
+      if (!canSpendStoryBetaAgenda(1, mgr)) {
+        if (bMgr) bMgr._marketNotice = "Sem turnos de Agenda restantes neste ciclo — durma ou avance para o Dia de Jogo.";
+        if (mgr) mgr.lastResultMsg = "Sem turnos de Agenda restantes neste ciclo.";
+        renderTournamentScreen();
+        return;
+      }
+      consumeStoryBetaAgenda(1, mgr);
+    }
+    if (typeof consumeStoryDayAction === "function") consumeStoryDayAction(mgr, 1);
+  }
+
+  const cMode = c5.challengeMode || "5V5";
+  const cMeta = c5.challengeMeta || null;
+  const isMiniChallenge = cMode !== "5V5" && Boolean(cMeta);
+
   clearTournamentTimers(false);
   c5.status = "RUNNING";
   c5.xpSummary = [];
 
   const miniSt = {
-    stageName: "Margem do Rio (5x5)",
+    stageName: isMiniChallenge ? `Campinho (${cMeta.shortBadge})` : "Margem do Rio (5x5)",
     oppTeam: {
-      id: "street_5v5",
-      name: "Desafiantes 5x5",
+      id: isMiniChallenge ? `street_${cMode.toLowerCase()}` : "street_5v5",
+      name: isMiniChallenge ? (c5.betaMarketTrialName || "Desafiante") : "Desafiantes 5x5",
       emblem: UI.ffLogo || UI.raimonEmblem
     },
     minute: 0,
-    maxMinute: 99,
+    maxMinute: isMiniChallenge ? 35 : 99,
     userScore: 0,
     oppScore: 0,
     goalsUser: [],
@@ -11166,7 +11461,9 @@ function runStreet5v5Challenge() {
       {
         cls: "",
         iconCat: "FF",
-        text: "0' Começa o 5x5 na Margem do Rio (1 GK + 4 linha) — quem fizer o 1º gol vence!"
+        text: isMiniChallenge
+          ? `0' ${cMeta.title}! ${cMeta.ruleLine}`
+          : "0' Começa o 5x5 na Margem do Rio (1 GK + 4 linha) — quem fizer o 1º gol vence!"
       }
     ],
     running: true,
@@ -11176,11 +11473,12 @@ function runStreet5v5Challenge() {
     penaltiesText: null,
     isGoldenGoal5v5: true,
     _goldenHandled: false,
+    challengeOutcome: null,
     pitch: null,
-    onGoldenGoalDone: (finishedSt, scorerName) => {
+    onGoldenGoalDone: (finishedSt, scorerName, forcedWon = null) => {
       if (!state.tournament.prep || state.tournament.prep.clash5v5 !== c5) return;
       c5.status = "DONE";
-      const won = finishedSt.userScore > finishedSt.oppScore;
+      const won = typeof forcedWon === "boolean" ? forcedWon : (finishedSt.userScore > finishedSt.oppScore);
       const pwr = won ? 22 : -20;
       let totalXpGiven = 0;
 
@@ -11217,7 +11515,7 @@ function runStreet5v5Challenge() {
         if (won && typeof applyStorySquadAttrGain === "function") {
           applyStorySquadAttrGain(1);
         }
-        // Consumo individual real de energia dos 5 jogadores que jogaram o 5×5!
+        // Consumo individual real de energia dos atletas que disputaram o desafio!
         const allUserNodes = finishedSt.pitch?.userNodes || [];
         const allSquadObjs = [...Object.values(state.squad || {}), ...(state.storyRun?.bench || [])].filter(Boolean);
         allUserNodes.forEach((node) => {
@@ -11231,7 +11529,7 @@ function runStreet5v5Challenge() {
       } else {
         t.prepBonuses.power += pwr;
       }
-      t.prepBonuses.log.push(`5x5 Margem do Rio (${finishedSt.userScore}x${finishedSt.oppScore})`);
+      t.prepBonuses.log.push(`${isMiniChallenge ? cMeta.shortBadge : "5x5"} Campinho (${finishedSt.userScore}x${finishedSt.oppScore})`);
       let drinkMsg = "";
       if (won && !isStory5v5Done) {
         const prevE = Math.round(getTeamEnergy());
@@ -11259,31 +11557,57 @@ function runStreet5v5Challenge() {
           });
         }
       }
-      
+
       const plotNote5v5 = typeof resolveCityPlotsForLocation === "function"
         ? resolveCityPlotsForLocation(t, prep.locId || "riverbank", "Desafio 5x5 Margem do Rio")
         : "";
-      // Se venceu e havia um craque adversário, abre a oportunidade de RECRUTAMENTO!
       const isMarketTrial = typeof c5.betaMarketTrialTargetIdx === "number";
       if (isMarketTrial) {
         const bMgr = state.storyRun?.betaMgr;
         const mTarget = bMgr?.marketTargets?.[c5.betaMarketTrialTargetIdx];
+        if (bMgr && bMgr.pendingCampinhoTargetIdx === c5.betaMarketTrialTargetIdx) {
+          bMgr.pendingCampinhoTargetIdx = null;
+        }
         if (mTarget) {
           mTarget.trialDone = true;
           mTarget.trialWon = Boolean(won);
           if (won) {
             mTarget.discounted = true;
             if (t.prepBonuses) t.prepBonuses.chem = (t.prepBonuses.chem || 0) + 2;
-            bMgr._marketNotice = `🏆 Vitória no 5×5! Escolha agora se deseja contratar ${mTarget.player.name} ou dispensar.`;
+            bMgr._marketNotice = `🏆 Vitória no desafio (${cMeta?.shortBadge || "5×5"})! ${mTarget.player.name} aceitou negociar.`;
           } else {
-            bMgr._marketNotice = `😤 ${mTarget.player.name} venceu o 5×5 e recusou o convite nesta rodada.`;
+            bMgr._marketNotice = `😤 ${mTarget.player.name} venceu o desafio (${cMeta?.shortBadge || "5×5"}) e recusou o convite nesta rodada.`;
           }
         }
-        prep.phase = "DONE";
-        prep.activeTab = "market";
-        prep.appliedMsg = won
-          ? `Vitória no Desafio 5×5 (1 × 0${scorerName ? ` · ${scorerName}` : ""})! Volte à aba Mercado para contratar ${c5.betaMarketTrialName || "o jogador"} ou dispensar (+2% Química).`
-          : `${c5.betaMarketTrialName || "Alvo"} venceu o Desafio 5×5 (0 × 1) e não aceitou assinar nesta rodada.`;
+        if (won && mTarget?.player) {
+          const isBetaEconomies = typeof isStoryBetaMode === "function" && isStoryBetaMode();
+          const finalPrice = isBetaEconomies ? Math.round((Number(mTarget.price) || 0) * 0.6) : 0;
+          prep.phase = "RECRUIT_OFFER";
+          prep.activeTab = "city";
+          prep.pendingStarterSwap = null;
+          prep.recruitCandidate = {
+            player: mTarget.player,
+            role: mTarget.role || mTarget.player.pos || "MF",
+            teamName: mTarget.srcName || "Olheiro do Mercado",
+            emblem: mTarget.srcEmblem || UI.ffLogo || "",
+            previewKeshin: mTarget.player.keshin || null,
+            betaMarketTargetIdx: c5.betaMarketTrialTargetIdx,
+            betaMarketPrice: finalPrice,
+            challengeTitle: cMeta?.title || "Desafio 5×5"
+          };
+          prep.appliedMsg = `🏆 Vitória no ${cMeta?.title || "Desafio 5×5"}${scorerName ? ` (${scorerName})` : ""}! +2% Química e ${mTarget.player.name} topou jogar pelo seu time!`;
+        } else {
+          prep.phase = "DONE";
+          prep.activeTab = "city";
+          prep.recruitCandidate = null;
+          prep.pendingStarterSwap = null;
+          const failWhy = isMiniChallenge
+            ? (cMode === "DEFEND_2V1"
+              ? `${c5.betaMarketTrialName || "O alvo"} conseguiu driblar e marcar!`
+              : `${c5.betaMarketTrialName || "O alvo"} segurou o ataque no desafio ${cMeta.shortBadge}!`)
+            : `${c5.betaMarketTrialName || "O alvo"} venceu o Desafio 5×5 (0 × 1).`;
+          prep.appliedMsg = `${failWhy} Ele não aceitou assinar nesta rodada. (+${totalXpGiven} XP de aprendizado)`;
+        }
       } else if (won && c5.starRecruit) {
         prep.phase = "RECRUIT_OFFER";
         prep.recruitCandidate = c5.starRecruit;
@@ -12962,6 +13286,31 @@ function buildBetweenMatchPrepHTML(t, stats) {
     const pendingSwapOldPlayer = pendingSwapSlotId ? state.squad?.[pendingSwapSlotId] : null;
     const pendingSwapSlot = pendingSwapSlotId ? getSlots().find((s) => s.id === pendingSwapSlotId) : null;
     const isCityScoutOffer = isStoryFreeAgent && prep.event?.kind === "STORY_CITY_SCOUT";
+    const isMarketChallengeOffer = typeof rec.betaMarketTargetIdx === "number";
+    const isBetaEconOffer = isMarketChallengeOffer && typeof isStoryBetaMode === "function" && isStoryBetaMode() && Number(rec.betaMarketPrice) > 0;
+    const offerPrice = isBetaEconOffer ? Number(rec.betaMarketPrice) : 0;
+    const offerBudget = isBetaEconOffer ? (state.storyRun?.betaMgr?.budget || 0) : 0;
+    const canAffordOffer = !isBetaEconOffer || offerBudget >= offerPrice;
+    const offerPriceLabel = isBetaEconOffer
+      ? (typeof formatBetaYen === "function" ? formatBetaYen(offerPrice) : `¥ ${offerPrice}`)
+      : "";
+    const offerXpStripHTML = isMarketChallengeOffer && Array.isArray(prep.clash5v5?.xpSummary) && prep.clash5v5.xpSummary.length > 0
+      ? `
+        <div class="beta-offer-xp-strip">
+          ${prep.clash5v5.xpSummary.map((xp) => `
+            <span class="beta-offer-xp-chip">
+              <strong>${escapeHtml(String(xp.name || "").split(" ").slice(-1)[0])}</strong> +${xp.xpGained} XP${xp.levelsGained > 0 ? ` <b>↑Nv.${xp.newLevel}</b>` : ""}
+            </span>
+          `).join("")}
+        </div>
+      `
+      : "";
+    const offerPriceBannerHTML = isBetaEconOffer
+      ? `<div class="beta-offer-price-pill ${canAffordOffer ? "is-ok" : "is-short"}">
+          Contrato com 40% OFF: <strong>${offerPriceLabel}</strong> · Sua verba: <strong>${typeof formatBetaYen === "function" ? formatBetaYen(offerBudget) : `¥ ${offerBudget}`}</strong>
+          ${!canAffordOffer ? ` <small>(Verba insuficiente — dispensar não perde, ou aguarde entrar caixa na aba Mercado)</small>` : ""}
+        </div>`
+      : "";
 
     if (pendingSwapSlotId && pendingSwapOldPlayer) {
       const oldStatus = typeof getPlayerAttrAvg === "function"
@@ -12978,6 +13327,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
             <div style="font-size:0.78rem; color:#cbd5e1; max-width:620px; margin:4px auto 0;">
               ${escapeHtml(pendingSwapOldPlayer.name)} (Nv.${oldLvl} • Status ${oldStatus}) sairá dos 11 titulares e o Banco já está com 5/5 reservas. Escolha qual reserva dispensar para abrir vaga no Banco, ou dispense ${escapeHtml(pendingSwapOldPlayer.name)} diretamente:
             </div>
+            ${offerPriceBannerHTML}
           </div>
 
           <div class="prep-recruit-card-preview">
@@ -12999,7 +13349,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
                   const bpLvl = getPlayerLevel(bp);
                   const bpStatus = typeof getPlayerAttrAvg === "function" ? getPlayerAttrAvg(bp, bp.pos || "MF") : bp.ovr;
                   return `
-                <button type="button" class="story-bench-card is-swap-target" data-recruit-cut-bench="${bIdx}">
+                <button type="button" class="story-bench-card is-swap-target ${!canAffordOffer ? "is-disabled" : ""}" ${!canAffordOffer ? "disabled" : ""} data-recruit-cut-bench="${bIdx}">
                   <img class="story-bench-avatar" src="${getPlayerFormSprite(bp, bp.pos || "MF")}" alt="${escapeHtml(bp.name)}" />
                   <div class="story-bench-info">
                     <div class="story-bench-name">${posIconHTML(bp.pos || "MF", true)} <span>${escapeHtml(bp.name)}</span></div>
@@ -13013,7 +13363,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
           </div>
 
           <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:16px;">
-            <button type="button" class="ie-cmd-btn ie-cmd-red" id="btn-recruit-release-starter">
+            <button type="button" class="ie-cmd-btn ie-cmd-red" id="btn-recruit-release-starter" ${!canAffordOffer ? "disabled" : ""}>
               <span>Dispensar ${escapeHtml(pendingSwapOldPlayer.name)} e manter os 5 reservas</span>
             </button>
             <button type="button" class="ie-cmd-btn" id="btn-cancel-starter-swap" style="background:#334155;">
@@ -13029,9 +13379,9 @@ function buildBetweenMatchPrepHTML(t, stats) {
             <div class="story-recruit-bench-box">
               <div>
                 <strong>Vaga Aberta no Banco de Reservas (${curBench.length}/5)</strong>
-                <span>Contrate o agente livre ${escapeHtml(recPlayer.name)} direto para o banco sem precisar tirar ninguém dos 11 titulares!</span>
+                <span>Contrate ${isMarketChallengeOffer ? escapeHtml(recPlayer.name) : `o agente livre ${escapeHtml(recPlayer.name)}`} direto para o banco sem precisar tirar ninguém dos 11 titulares!${isBetaEconOffer ? ` (${offerPriceLabel})` : ""}</span>
               </div>
-              <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-recruit-to-bench">
+              <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-recruit-to-bench" ${!canAffordOffer ? "disabled" : ""}>
                 <span>Contratar para o Banco (${curBench.length + 1}/5) ▶</span>
               </button>
             </div>
@@ -13046,7 +13396,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
                   .map((bp, bIdx) => {
                     const bpStatus = typeof getPlayerAttrAvg === "function" ? getPlayerAttrAvg(bp, bp.pos || "MF") : bp.ovr;
                     return `
-                  <button type="button" class="story-bench-card is-swap-target" data-recruit-replace-bench="${bIdx}">
+                  <button type="button" class="story-bench-card is-swap-target ${!canAffordOffer ? "is-disabled" : ""}" ${!canAffordOffer ? "disabled" : ""} data-recruit-replace-bench="${bIdx}">
                     <img class="story-bench-avatar" src="${getPlayerFormSprite(bp, bp.pos || "MF")}" alt="${escapeHtml(bp.name)}" />
                     <div class="story-bench-info">
                       <div class="story-bench-name">${posIconHTML(bp.pos || "MF", true)} <span>${escapeHtml(bp.name)}</span></div>
@@ -13063,19 +13413,23 @@ function buildBetweenMatchPrepHTML(t, stats) {
       bodyHTML = `
         <div class="prep-recruit-container">
           <div class="prep-recruit-hero">
-            <div class="prep-recruit-badge">⭐ ${isCityScoutOffer ? "OLHEIRO NA CIDADE • AGENTE LIVRE + TREINO" : isStoryFreeAgent ? "PENEIRA 5x5 • AGENTE LIVRE DISPONÍVEL" : "OPORTUNIDADE DE RECRUTAMENTO DE CRAQUE"} ⭐</div>
+            <div class="prep-recruit-badge">⭐ ${isMarketChallengeOffer ? "DESAFIO VENCIDO · CONTRATAÇÃO IMEDIATA" : isCityScoutOffer ? "OLHEIRO NA CIDADE • AGENTE LIVRE + TREINO" : isStoryFreeAgent ? "PENEIRA 5x5 • AGENTE LIVRE DISPONÍVEL" : "OPORTUNIDADE DE RECRUTAMENTO DE CRAQUE"} ⭐</div>
             <div style="font-size:1.15rem; font-weight:900; color:#fff; margin-top:6px;">
               ${recPlayer.name} (OVR ${recPlayer.ovr} · ${recPlayer.pos}) quer jogar no seu time!
             </div>
             <div style="font-size:0.78rem; color:#cbd5e1; max-width:620px; margin:4px auto 0;">
               ${
-                isCityScoutOffer
+                isMarketChallengeOffer
+                  ? `${prep.appliedMsg || `Você venceu o ${rec.challengeTitle || "desafio"}!`} Contrate para o banco (${curBench.length}/5) ou escale direto como titular.`
+                  : isCityScoutOffer
                   ? `${prep.appliedMsg || "3 titulares evoluíram na cidade!"} Escolha uma vaga no banco (${curBench.length}/5) ou entre os titulares.`
                   : isStoryFreeAgent
                   ? `Contrate para o banco (${curBench.length}/5) ou escale direto como titular.`
                   : `Selecione o titular que sairá para dar lugar a ${escapeHtml(recPlayer.name)}:`
               }
             </div>
+            ${offerPriceBannerHTML}
+            ${offerXpStripHTML}
           </div>
 
           <div class="prep-recruit-card-preview">
@@ -13116,7 +13470,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
                 ? `Status ${getPlayerAttrAvg({ ...recPlayer, level: recLvl }, slot.role)}`
                 : `Poder ${recPwr}`;
               return `
-                <div class="prep-pick-card is-recruit-target" data-recruit-replace-slot="${slot.id}">
+                <div class="prep-pick-card is-recruit-target ${!canAffordOffer ? "is-disabled" : ""}" ${canAffordOffer ? `data-recruit-replace-slot="${slot.id}"` : `aria-disabled="true"`}>
                   <img class="prep-pick-sprite" src="${getPlayerFormSprite(p, slot.role)}" alt="${p.name}" />
                   <div style="min-width:0; flex:1;">
                     <div style="font-size:0.78rem; font-weight:900; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
@@ -13136,7 +13490,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
 
           <div style="text-align:center; margin-top:14px;">
             <button class="ie-cmd-btn" id="btn-skip-recruit" style="background:#334155;">
-              <span>Não quero recrutar (Manter meu time original)</span>
+              <span>${!canAffordOffer ? "Voltar ao Mapa (Decidir depois no Mercado)" : "Não quero recrutar (Manter meu time original)"}</span>
             </button>
           </div>
         </div>
@@ -13156,6 +13510,14 @@ function buildBetweenMatchPrepHTML(t, stats) {
       const ev = prep.event;
       if (ev.kind === "STREET_5V5" && prep.clash5v5) {
         const c5 = prep.clash5v5;
+        const cMode = c5.challengeMode || "5V5";
+        const cMeta = c5.challengeMeta || null;
+        const isMiniCh = cMode !== "5V5" && Boolean(cMeta);
+        const isMarketPreview = typeof c5.betaMarketTrialTargetIdx === "number";
+        const actsLeftPrev = typeof state.tournament?.prep?.storyMgr?.actionsLeft === "number"
+          ? state.tournament.prep.storyMgr.actionsLeft
+          : 3;
+        const noActsForPreview = isMarketPreview && actsLeftPrev < 1;
         if (c5.status === "RUNNING" && c5.miniSt) {
           const mSt = c5.miniSt;
           const livePitchHTML = buildLivePitchBoxHTML(mSt, mSt.oppTeam, stats, {
@@ -13167,15 +13529,15 @@ function buildBetweenMatchPrepHTML(t, stats) {
             <div class="prep-reward-box">
               <div class="prep-5v5-live-head">
                 <div>
-                  <div style="font-size:0.68rem; font-weight:900; color:#facc15; text-transform:uppercase;">MARGEM DO RIO • 5x5 AO VIVO (GOL DE OURO)</div>
-                  <div style="font-size:0.82rem; font-weight:800; color:#cbd5e1;">Quem fizer o 1º gol vence!</div>
+                  <div style="font-size:0.68rem; font-weight:900; color:#facc15; text-transform:uppercase;">${isMiniCh ? `CAMPINHO • ${escapeHtml(cMeta.shortBadge.toUpperCase())} AO VIVO` : "MARGEM DO RIO • 5x5 AO VIVO (GOL DE OURO)"}</div>
+                  <div style="font-size:0.82rem; font-weight:800; color:#cbd5e1;">${isMiniCh ? escapeHtml(cMeta.ruleLine) : "Quem fizer o 1º gol vence!"}</div>
                 </div>
                 <div class="prep-5v5-score-pill">
                   <span>${escapeHtml(typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team")}</span>
                   <span id="live-score-user">${mSt.userScore}</span>
                   <span style="color:#93c5fd;">×</span>
                   <span id="live-score-opp">${mSt.oppScore}</span>
-                  <span>Desafiantes</span>
+                  <span>${isMiniCh ? escapeHtml(String(c5.betaMarketTrialName || "Alvo").split(" ").slice(-1)[0]) : "Desafiantes"}</span>
                 </div>
                 <div style="display:flex; align-items:center; gap:8px;">
                   <button class="ie-cmd-btn" id="btn-prep5-speed" style="padding:5px 10px; font-size:0.72rem;">
@@ -13198,9 +13560,9 @@ function buildBetweenMatchPrepHTML(t, stats) {
               .map(
                 (x) => `
               <div class="prep-4v4-mini ${sideCls}">
-                <img src="${x.slot ? getPlayerFormSprite(x.player, x.slot.role) : x.player.sprite}" alt="${x.player.name}" />
+                <img src="${x.slot ? getPlayerFormSprite(x.player, x.slot.role) : (typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(x.player, x.role || "MF") : x.player.sprite)}" alt="${escapeHtmlAttr(x.player.name)}" />
                 <div style="min-width:0;">
-                  <div style="font-size:0.7rem; font-weight:800; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${x.player.name}</div>
+                  <div style="font-size:0.7rem; font-weight:800; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(x.player.name)}</div>
                   <div style="font-size:0.62rem; color:#93c5fd; font-weight:700;">${x.slot?.role || x.role} · OVR ${x.slot ? getEffectiveOvr(x.player, x.slot.role) : x.player.ovr}</div>
                 </div>
               </div>
@@ -13215,13 +13577,17 @@ function buildBetweenMatchPrepHTML(t, stats) {
                   ${ev.icon ? `<img src="${ev.icon}" alt="" />` : ""}
                 </div>
                 <div style="flex:1; min-width:200px;">
-                  <div style="font-size:0.7rem; font-weight:900; color:#facc15; text-transform:uppercase;">${activeLoc?.resultEyebrow || "Margem do Rio"}</div>
-                  <div style="font-size:1.05rem; font-weight:900; color:#fff;">${ev.title}</div>
-                  <div style="font-size:0.76rem; color:#cbd5e1;">${ev.summary}</div>
+                  <div style="font-size:0.7rem; font-weight:900; color:#facc15; text-transform:uppercase;">${isMiniCh ? `CAMPINHO • ${escapeHtml(cMeta.shortBadge.toUpperCase())}` : (activeLoc?.resultEyebrow || "Margem do Rio")}</div>
+                  <div style="font-size:1.05rem; font-weight:900; color:#fff;">${escapeHtml(ev.title)}</div>
+                  <div style="font-size:0.76rem; color:#cbd5e1;">${escapeHtml(ev.summary || cMeta?.ruleLine || "")}</div>
+                  ${noActsForPreview ? `<div style="font-size:0.72rem; color:#fca5a5; font-weight:800; margin-top:4px;">Sem ações restantes hoje — durma no Dormitório para renovar.</div>` : ""}
                 </div>
-                <button class="ie-cmd-btn ie-cmd-gold" id="btn-run-5v5">
-                  <span>Assistir 5x5 (Gol de Ouro)!</span>
-                </button>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  ${isMarketPreview ? `<button type="button" class="ie-cmd-btn ie-cmd-slate" id="btn-cancel-5v5-preview"><span>← Voltar ao Mapa</span></button>` : ""}
+                  <button class="ie-cmd-btn ie-cmd-gold" id="btn-run-5v5" ${noActsForPreview ? "disabled" : ""}>
+                    <span>${isMarketPreview ? `⚔️ Iniciar Desafio (1 Ação)!` : "Assistir 5x5 (Gol de Ouro)!"}</span>
+                  </button>
+                </div>
               </div>
               <div class="prep-4v4-matchup">
                 <div class="prep-4v4-side">${renderMini(c5.userQuintet, "is-user")}</div>

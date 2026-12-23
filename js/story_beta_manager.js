@@ -14,6 +14,7 @@ function ensureStoryBetaState(sr = state.storyRun) {
       marketTargets: [],
       marketCycleKey: null,
       marketSignReplaceIdx: null,
+      pendingCampinhoTargetIdx: null,
       weeklyPlan: null,
       weeklyPlanCycleKey: null,
       activeDilemma: null,
@@ -34,6 +35,12 @@ function ensureStoryBetaState(sr = state.storyRun) {
   b.budget = Math.max(0, Math.round(b.budget));
   if (!["ALL", "GK", "DF", "MF", "FW"].includes(b.scoutFocusRole)) b.scoutFocusRole = "ALL";
   if (!Array.isArray(b.marketTargets)) b.marketTargets = [];
+  if (b.pendingCampinhoTargetIdx !== null && b.pendingCampinhoTargetIdx !== undefined) {
+    const pIdx = Number(b.pendingCampinhoTargetIdx);
+    b.pendingCampinhoTargetIdx = Number.isInteger(pIdx) && pIdx >= 0 ? pIdx : null;
+  } else {
+    b.pendingCampinhoTargetIdx = null;
+  }
   if (!b.dilemmaCooldowns || typeof b.dilemmaCooldowns !== "object") b.dilemmaCooldowns = {};
   if (!Array.isArray(b.budgetLog)) b.budgetLog = [];
   return b;
@@ -242,11 +249,132 @@ function calcBetaPlayerPrice(player, repBonus = 0) {
   return Math.max(950, Math.round(raw / 50) * 50);
 }
 
+const MARKET_CHALLENGE_TYPES = ["5V5", "DEFEND_2V1", "ATTACK_1V2", "ATTACK_2V1_DF", "ATTACK_2V1_GK"];
+
+function assignMarketTargetChallengeType(role = "MF", existingCounts = {}, slotIdx = 0) {
+  const r = ["GK", "DF", "MF", "FW"].includes(role) ? role : "MF";
+  const duelCount = (existingCounts.DEFEND_2V1 || 0) + (existingCounts.ATTACK_1V2 || 0) + (existingCounts.ATTACK_2V1_DF || 0) + (existingCounts.ATTACK_2V1_GK || 0);
+  const cnt5v5 = existingCounts["5V5"] || 0;
+
+  let pool;
+  if (r === "FW") {
+    pool = ["DEFEND_2V1", "DEFEND_2V1", "5V5"];
+  } else if (r === "DF") {
+    pool = ["ATTACK_1V2", "ATTACK_2V1_DF", "5V5"];
+  } else if (r === "GK") {
+    pool = ["ATTACK_2V1_GK", "ATTACK_2V1_GK", "5V5"];
+  } else {
+    pool = ["DEFEND_2V1", "ATTACK_1V2", "ATTACK_2V1_DF", "5V5"];
+  }
+
+  // Garante variedade entre os 4 alvos: ao menos 1 desafio 5x5 e ao menos 2 duelos/2x1 quando possível
+  if (slotIdx === 3 && cnt5v5 === 0) {
+    existingCounts["5V5"] = cnt5v5 + 1;
+    return "5V5";
+  }
+  if (slotIdx >= 2 && duelCount < 2) {
+    const duelOnly = pool.filter((k) => k !== "5V5");
+    if (duelOnly.length > 0) pool = duelOnly;
+  }
+  if (cnt5v5 >= 2) {
+    const duelOnly = pool.filter((k) => k !== "5V5");
+    if (duelOnly.length > 0) pool = duelOnly;
+  }
+
+  // Prefere tipos ainda não sorteados neste ciclo
+  const fresh = pool.filter((k) => !(existingCounts[k] > 0));
+  const pickPool = fresh.length > 0 ? fresh : pool;
+  const chosen = pickPool[Math.floor(Math.random() * pickPool.length)] || "5V5";
+  existingCounts[chosen] = (existingCounts[chosen] || 0) + 1;
+  return chosen;
+}
+
+function getMarketChallengeMeta(challengeType = "5V5", target = null) {
+  const name = target?.player?.name || "o alvo";
+  const kind = MARKET_CHALLENGE_TYPES.includes(challengeType) ? challengeType : "5V5";
+  if (kind === "DEFEND_2V1") {
+    return {
+      kind,
+      shortBadge: "2×1 Defesa",
+      mapBadge: "2×1",
+      title: "2×1: Segure o Craque",
+      desc: "Você defende com 1 Zagueiro + Goleiro",
+      ruleLine: `${name} tenta driblar nosso defensor e marcar no goleiro! Roube a bola ou defenda o chute para vencer.`
+    };
+  }
+  if (kind === "ATTACK_1V2") {
+    return {
+      kind,
+      shortBadge: "1×2 Drible",
+      mapBadge: "1×2",
+      title: "1×2: Drible e Marque",
+      desc: "Seu atacante encara o alvo + goleiro",
+      ruleLine: `Seu atacante enfrenta ${name} no 1×1 e precisa driblá-lo e fazer o gol no goleiro de rua para recrutar!`
+    };
+  }
+  if (kind === "ATTACK_2V1_DF") {
+    return {
+      kind,
+      shortBadge: "2×1 Ataque",
+      mapBadge: "2×1",
+      title: "2×1: Supere o Defensor",
+      desc: "Sua dupla enfrenta o alvo + goleiro",
+      ruleLine: `Seu meia e atacante combinam no 2×1 para driblar/superar ${name} e marcar no gol!`
+    };
+  }
+  if (kind === "ATTACK_2V1_GK") {
+    return {
+      kind,
+      shortBadge: "2×1 vs GK",
+      mapBadge: "2×1",
+      title: "2×1: Fure o Goleiro",
+      desc: "Sua dupla encara o goleiro alvo",
+      ruleLine: `Seu meia e atacante partem no 2×1 contra o goleiro ${name}! Faça 1 gol para vencer e recrutar!`
+    };
+  }
+  return {
+    kind: "5V5",
+    shortBadge: "5×5",
+    mapBadge: "5×5",
+    title: "Desafio 5×5",
+    desc: "Gol de Ouro no Campinho",
+    ruleLine: `Partida 5×5 com Gol de Ouro contra a equipe de ${name}! Quem marcar primeiro vence.`
+  };
+}
+
+function getPendingCampinhoRecruitTarget(sr = state.storyRun) {
+  const b = sr?.betaMgr;
+  if (!b || b.pendingCampinhoTargetIdx === null || b.pendingCampinhoTargetIdx === undefined) return null;
+  const idx = Number(b.pendingCampinhoTargetIdx);
+  if (!Number.isInteger(idx) || idx < 0) return null;
+  const target = b.marketTargets?.[idx];
+  if (!target || target.signed || target.dismissed || target.trialDone) return null;
+  if (!target.challengeType) {
+    target.challengeType = assignMarketTargetChallengeType(target.role, {}, idx);
+  }
+  return {
+    idx,
+    target,
+    meta: getMarketChallengeMeta(target.challengeType, target)
+  };
+}
+
 function ensureStoryBetaMarketTargets(sr = state.storyRun, forceRefresh = false) {
   const b = ensureStoryBetaState(sr);
   if (!b) return [];
   const cycleKey = getStoryBetaCycleKey(sr);
   if (!forceRefresh && Array.isArray(b.marketTargets) && b.marketTargets.length > 0 && b.marketCycleKey === cycleKey) {
+    const counts = {};
+    b.marketTargets.forEach((tg) => {
+      if (tg && MARKET_CHALLENGE_TYPES.includes(tg.challengeType)) {
+        counts[tg.challengeType] = (counts[tg.challengeType] || 0) + 1;
+      }
+    });
+    b.marketTargets.forEach((tg, i) => {
+      if (tg && !MARKET_CHALLENGE_TYPES.includes(tg.challengeType)) {
+        tg.challengeType = assignMarketTargetChallengeType(tg.role, counts, i);
+      }
+    });
     return b.marketTargets;
   }
 
@@ -288,6 +416,7 @@ function ensureStoryBetaMarketTargets(sr = state.storyRun, forceRefresh = false)
   const slicePool = pool.slice(0, Math.min(pool.length, 28));
   const picked = (typeof shuffleStoryCopy === "function" ? shuffleStoryCopy(slicePool) : slicePool).slice(0, 4);
 
+  const challengeCounts = {};
   const targets = picked.map((entry, idx) => {
     const pCopy = JSON.parse(JSON.stringify(entry.player));
     pCopy.level = Math.max(1, Math.min(30, userAvgLvl));
@@ -295,6 +424,7 @@ function ensureStoryBetaMarketTargets(sr = state.storyRun, forceRefresh = false)
     const price = calcBetaPlayerPrice(pCopy, rep.level - 1);
     const diff = (Number(pCopy.ovr) || 78) - userAvgOvr;
     const fitLabel = diff >= 3 ? "Reforço de Peso" : diff >= 0 ? "Briga p/ Titular" : "Promessa p/ Banco";
+    const challengeType = assignMarketTargetChallengeType(entry.role, challengeCounts, idx);
     return {
       idx,
       key: entry.key,
@@ -305,6 +435,7 @@ function ensureStoryBetaMarketTargets(sr = state.storyRun, forceRefresh = false)
       discounted: false,
       signed: false,
       fitLabel,
+      challengeType,
       player: pCopy
     };
   });
@@ -312,6 +443,7 @@ function ensureStoryBetaMarketTargets(sr = state.storyRun, forceRefresh = false)
   b.marketTargets = targets;
   b.marketCycleKey = cycleKey;
   b.marketSignReplaceIdx = null;
+  b.pendingCampinhoTargetIdx = null;
   return targets;
 }
 
@@ -402,62 +534,101 @@ function dismissStoryBetaMarketTarget(targetIdx) {
 
 function startStoryBetaMarketTrial(targetIdx) {
   const sr = state.storyRun;
-  const t = state.tournament;
   const b = ensureStoryBetaState(sr);
-  if (!b || !t?.prep) return;
-  const mgr = typeof ensureStoryManagerDayState === "function" ? ensureStoryManagerDayState(t, sr) : t.prep.storyMgr;
+  if (!b) return;
   const idx = Number(targetIdx);
   const target = b.marketTargets?.[idx];
   if (!target || target.signed || target.dismissed || target.trialDone) return;
-  if (typeof canSpendStoryDayAction === "function" && !canSpendStoryDayAction(mgr, 1)) {
-    b._marketNotice = "Sem ações restantes hoje (3/3 usadas) — durma no Dormitório para renovar.";
-    renderTournamentScreen();
-    return;
+  if (!target.challengeType) {
+    target.challengeType = assignMarketTargetChallengeType(target.role, {}, idx);
   }
-  if (typeof buildStreet5v5Matchup !== "function" || typeof runStreet5v5Challenge !== "function") {
-    b._marketNotice = "Motor 5×5 indisponível no momento.";
-    renderTournamentScreen();
-    return;
-  }
-  if (typeof consumeStoryDayAction === "function") consumeStoryDayAction(mgr, 1);
-  if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof consumeStoryBetaAgenda === "function") {
-    consumeStoryBetaAgenda(1, mgr);
-  }
-  const c5 = buildStreet5v5Matchup();
-  if (!c5 || !Array.isArray(c5.oppQuintet) || c5.oppQuintet.length === 0) {
-    b._marketNotice = "Não foi possível montar o desafio 5×5 agora.";
-    renderTournamentScreen();
-    return;
-  }
-  const tRole = ["GK", "DF", "MF", "FW"].includes(target.role) ? target.role : "MF";
-  let replaceIdx = c5.oppQuintet.findIndex((op) => op && op.role === tRole);
-  if (replaceIdx < 0) replaceIdx = tRole === "GK" ? 0 : Math.min(1, c5.oppQuintet.length - 1);
-  const pClone = JSON.parse(JSON.stringify(target.player));
-  c5.oppQuintet[replaceIdx] = {
-    ...(c5.oppQuintet[replaceIdx] || {}),
-    player: pClone,
-    role: tRole,
-    teamName: target.srcName || "Alvo do Mercado"
-  };
-  c5.starRecruit = null;
-  c5.betaMarketTrialTargetIdx = idx;
-  c5.betaMarketTrialName = target.player.name;
+  const meta = getMarketChallengeMeta(target.challengeType, target);
+  b.pendingCampinhoTargetIdx = idx;
+  b._marketNotice = `📍 ${target.player.name} está te esperando no Campinho na Cidade! Vá até o mapa da Cidade e clique no rosto dele ao lado do Campinho (ou entre no Campinho) para disputar o desafio (${meta.title}) e recrutá-lo.`;
+  if (typeof playSfx === "function") playSfx("prep_reward");
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderTournamentScreen();
+}
 
+function cancelStoryCampinhoMarketInvite() {
+  const sr = state.storyRun;
+  const b = ensureStoryBetaState(sr);
+  if (!b) return;
+  b.pendingCampinhoTargetIdx = null;
+  b._marketNotice = "Convite no Campinho cancelado. Escolha outro alvo quando quiser.";
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderTournamentScreen();
+}
+
+function openStoryCampinhoRecruitPreview(targetIdx) {
+  const sr = state.storyRun;
+  const t = state.tournament;
+  const b = ensureStoryBetaState(sr);
+  if (!b || !t?.prep) return;
+  const idx = Number(targetIdx);
+  const target = b.marketTargets?.[idx];
+  if (!target || target.signed || target.dismissed || target.trialDone) return;
+  if (typeof buildRecruitmentChallengeMatchup !== "function") {
+    b._marketNotice = "Motor de desafios indisponível no momento.";
+    renderTournamentScreen();
+    return;
+  }
+  if (!target.challengeType) {
+    target.challengeType = assignMarketTargetChallengeType(target.role, {}, idx);
+  }
+  const meta = getMarketChallengeMeta(target.challengeType, target);
+  const c5 = buildRecruitmentChallengeMatchup(target, idx);
+  if (!c5 || !Array.isArray(c5.userQuintet) || c5.userQuintet.length === 0 || !Array.isArray(c5.oppQuintet) || c5.oppQuintet.length === 0) {
+    b._marketNotice = "Não foi possível montar o desafio agora.";
+    renderTournamentScreen();
+    return;
+  }
+  b.pendingCampinhoTargetIdx = idx;
+  const tRole = ["GK", "DF", "MF", "FW"].includes(target.role) ? target.role : "MF";
   const sprite = typeof getPlayerFormSprite === "function"
     ? getPlayerFormSprite(target.player, tRole)
     : (target.player.spriteUrl || target.player.sprite || UI.ffLogo || "");
   t.prep.locId = "riverbank";
   t.prep.event = {
-    id: "story_market_trial_5v5",
+    id: "story_market_trial",
     kind: "STREET_5V5",
-    title: `Desafio 5×5 · ${target.player.name}`,
+    title: `${meta.title} · ${target.player.name}`,
+    summary: meta.ruleLine,
     icon: sprite
   };
   t.prep.clash5v5 = c5;
   t.prep.appliedMsg = null;
   t.prep.phase = "RESULT";
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
-  runStreet5v5Challenge();
+  renderTournamentScreen();
+}
+
+function finalizeBetaMarketTargetAfterRecruitOffer(starRecruit, signed = true) {
+  if (typeof starRecruit?.betaMarketTargetIdx !== "number") return;
+  const sr = state.storyRun;
+  const b = ensureStoryBetaState(sr);
+  if (!b) return;
+  const idx = starRecruit.betaMarketTargetIdx;
+  const mTarget = b.marketTargets?.[idx];
+  if (!mTarget) return;
+  if (signed) {
+    const isBetaEconomies = typeof isStoryBetaMode === "function" && isStoryBetaMode();
+    const price = Math.max(0, Number(starRecruit.betaMarketPrice) || 0);
+    if (isBetaEconomies && price > 0) {
+      b.budget = Math.max(0, b.budget - price);
+      pushBetaBudgetLog(b, -price, `Contratação: ${mTarget.player?.name || "Reforço"}`);
+    }
+    mTarget.signed = true;
+    mTarget.dismissed = false;
+    if (!Array.isArray(sr.usedFullNames)) sr.usedFullNames = [];
+    if (mTarget.key && !sr.usedFullNames.includes(mTarget.key)) sr.usedFullNames.push(mTarget.key);
+    b._marketNotice = `✅ ${mTarget.player?.name || "Reforço"} assinou contrato com o clube!`;
+  } else {
+    mTarget.dismissed = true;
+    b._marketNotice = `Você optou por não contratar ${mTarget.player?.name || "o jogador"} nesta rodada.`;
+  }
+  b.marketSignReplaceIdx = null;
+  if (b.pendingCampinhoTargetIdx === idx) b.pendingCampinhoTargetIdx = null;
 }
 
 function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) {
@@ -467,7 +638,7 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
   const rep = getStoryBetaReputationTier(b.fans);
   const bench = Array.isArray(sr?.bench) ? sr.bench : [];
   const replaceForIdx = b.marketSignReplaceIdx;
-  const agendaLeft = typeof t?.prep?.storyMgr?.betaAgendaLeft === "number" ? t.prep.storyMgr.betaAgendaLeft : 3;
+  const pendingCamp = getPendingCampinhoRecruitTarget(sr);
 
   const roles = [
     ["ALL", "Todos"],
@@ -487,15 +658,29 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
       ${sceneHTML}
       <div class="game-tab-panel-head">
         <span>🕵️ Mercado &amp; Olheiro (Renova toda rodada)</span>
-        <small>${isBetaEconomies ? `Verba: <strong>${formatBetaYen(b.budget)}</strong> · ` : ""}Vença o 5×5 para recrutar · Ações: <strong>${actionsLeft}/${t?.prep?.storyMgr?.maxActions || 3}</strong></small>
+        <small>${isBetaEconomies ? `Verba: <strong>${formatBetaYen(b.budget)}</strong> · ` : ""}Chame p/ Campinho e vença o desafio · Ações: <strong>${actionsLeft}/${t?.prep?.storyMgr?.maxActions || 3}</strong></small>
       </div>
 
       ${b._marketNotice ? `<div class="beta-inline-notice">${escapeHtml(b._marketNotice)}</div>` : ""}
 
+      ${pendingCamp ? `
+        <div class="beta-campinho-banner">
+          <img class="bcb-avatar" src="${typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(pendingCamp.target.player, pendingCamp.target.role) : ""}" alt="${escapeHtmlAttr(pendingCamp.target.player.name)}" />
+          <div class="bcb-info">
+            <strong>📍 ${escapeHtml(pendingCamp.target.player.name)} está esperando no Campinho na Cidade!</strong>
+            <small>${escapeHtml(pendingCamp.meta.title)} · ${escapeHtml(pendingCamp.meta.desc)}</small>
+          </div>
+          <div class="bcb-actions">
+            <button type="button" class="ie-cmd-btn ie-cmd-gold" data-beta-goto-city="1"><span>🗺️ Ir para a Cidade →</span></button>
+            <button type="button" class="beta-mini-cancel" data-beta-market-cancel-campinho="1" title="Cancelar convite">✕</button>
+          </div>
+        </div>
+      ` : ""}
+
       ${wonPending.length > 0 ? wonPending.map((tg) => `
         <div class="beta-replace-box">
           <div class="beta-replace-head">
-            <strong>🏆 Vitória no 5×5!</strong> Deseja contratar <span>${escapeHtml(tg.player.name)}</span> (${tg.role} · OVR ${tg.player.ovr})?
+            <strong>🏆 Vitória no desafio!</strong> Deseja contratar <span>${escapeHtml(tg.player.name)}</span> (${tg.role} · OVR ${tg.player.ovr})?
             <div style="display:flex; gap:6px;">
               <button type="button" class="ie-cmd-btn ie-cmd-green beta-btn-sign" data-beta-market-sign="${tg.idx}"><span>✅ Contratar p/ Banco</span></button>
               <button type="button" class="beta-mini-cancel" data-beta-market-dismiss="${tg.idx}">Dispensar</button>
@@ -543,11 +728,14 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
           const finalPrice = tg.discounted ? Math.round(tg.price * 0.6) : tg.price;
           const canAfford = b.budget >= finalPrice;
           const sprite = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(pl, tg.role) : (pl.spriteUrl || pl.sprite || "");
+          const meta = getMarketChallengeMeta(tg.challengeType, tg);
+          const isInvitedHere = pendingCamp && pendingCamp.idx === idx;
           return `
-            <div class="beta-market-card ${tg.signed ? "is-signed" : ""} ${tg.discounted ? "is-discounted" : ""}">
+            <div class="beta-market-card ${tg.signed ? "is-signed" : ""} ${tg.discounted ? "is-discounted" : ""} ${isInvitedHere ? "is-campinho-waiting" : ""}">
               <div class="beta-mc-top">
                 <span class="beta-mc-role">${tg.role}</span>
                 <span class="beta-mc-fit">${escapeHtml(tg.fitLabel)}</span>
+                <span class="beta-mc-challenge" data-tip="${escapeHtmlAttr(meta.ruleLine)}">${escapeHtml(meta.shortBadge)}</span>
                 <span class="beta-mc-ovr">OVR ${pl.ovr || 78}</span>
               </div>
               <div class="beta-mc-body">
@@ -560,7 +748,7 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
               </div>
               <div class="beta-mc-foot">
                 <div class="beta-mc-price">
-                  ${isBetaEconomies ? `${tg.discounted ? `<del>${formatBetaYen(tg.price)}</del>` : ""}<strong>${formatBetaYen(finalPrice)}</strong>` : `<strong>${tg.trialWon ? "LIBERADO" : "DESAFIO 5×5"}</strong>`}
+                  ${isBetaEconomies ? `${tg.discounted ? `<del>${formatBetaYen(tg.price)}</del>` : ""}<strong>${formatBetaYen(finalPrice)}</strong>` : `<strong>${tg.trialWon ? "LIBERADO" : escapeHtml(meta.shortBadge)}</strong>`}
                 </div>
                 <div class="beta-mc-actions">
                   ${tg.signed
@@ -575,8 +763,14 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
                       </button>`
                     : tg.trialDone
                     ? `<span class="beta-form-empty">Recusou convite</span>`
-                    : `<button type="button" class="ie-cmd-btn ie-cmd-blue beta-btn-sign" data-beta-market-trial="${idx}" ${actionsLeft < 1 ? "disabled" : ""} data-tip="Consome 1 Ação e energia individual do quinteto: vença o 5×5 para poder contratar!">
-                        <span>⚔️ Desafiar 5×5</span>
+                    : isInvitedHere
+                    ? `
+                      <button type="button" class="ie-cmd-btn ie-cmd-gold beta-btn-sign" data-beta-goto-city="1" data-tip="Vá até o Campinho no mapa da Cidade para enfrentar ${escapeHtmlAttr(pl.name)}!">
+                        <span>📍 Ir p/ Campinho →</span>
+                      </button>
+                      <button type="button" class="beta-mini-cancel" data-beta-market-cancel-campinho="1" title="Cancelar convite">✕</button>`
+                    : `<button type="button" class="ie-cmd-btn ie-cmd-blue beta-btn-sign" data-beta-market-trial="${idx}" data-tip="${escapeHtmlAttr(meta.ruleLine)} (Chamar é grátis; 1 Ação ao jogar no Campinho)">
+                        <span>⚔️ Desafiar (${escapeHtml(meta.shortBadge)})</span>
                       </button>`}
                 </div>
               </div>
@@ -818,6 +1012,39 @@ function pickStoryBetaWeeklyPlan(planId) {
   renderTournamentScreen();
 }
 
+function buildStoryWeeklyPlanBoxHTML(t = state.tournament, sr = state.storyRun) {
+  if (!t || !sr) return "";
+  const nextSt = t.stages?.[t.prep?.nextStageIdx ?? t.stageIndex ?? 0];
+  if (!nextSt?.oppTeam) return "";
+  const scoutTip = analyzeNextOpponentForBeta(nextSt);
+  const plans = getStoryBetaWeeklyPlans();
+  const curCycle = getStoryBetaCycleKey(sr, t);
+  const activePlanObj = sr?.weeklyPlanCycleKey === curCycle
+    ? sr.weeklyPlan
+    : (sr?.betaMgr?.weeklyPlanCycleKey === curCycle ? sr.betaMgr.weeklyPlan : null);
+  const activePlanId = activePlanObj?.id || null;
+  return `
+    <div class="beta-weekly-plan-box">
+      <div class="beta-wp-head">
+        <div class="beta-wp-title-row">
+          <strong>🎯 Plano Tático vs ${escapeHtml(nextSt?.oppTeam?.name || "Rival")}</strong>
+          <span class="beta-wp-free-pill">0 Ações · Vale p/ próximo jogo</span>
+        </div>
+        <small>${escapeHtml(scoutTip.tip)}</small>
+      </div>
+      <div class="beta-wp-grid">
+        ${plans.map((pl) => `
+          <button type="button" class="beta-wp-card ${activePlanId === pl.id ? "is-active" : ""}" data-beta-weekly-plan="${pl.id}">
+            <strong>${activePlanId === pl.id ? "✓ " : ""}${escapeHtml(pl.label)}</strong>
+            <span class="bdc-gain">+ ${escapeHtml(pl.gain)}</span>
+            <span class="bdc-cost">− ${escapeHtml(pl.cost)}</span>
+          </button>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+
 function useStoryBetaExpressDm(refKey) {
   const sr = state.storyRun;
   const t = state.tournament;
@@ -924,6 +1151,7 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
   const hasInjuredInHibiki = loc === "hibiki" && injuredEntries.length > 0;
   const bgMap = {
     ct: UI.locCtField || UI.locTraining || UI.stadiumBg || "",
+    train_result: UI.locCtField || UI.locTraining || UI.stadiumBg || "",
     inabikari: UI.locInabikari || UI.locTraining || "",
     hibiki: hasInjuredInHibiki
       ? (UI.locHospital || UI.locHibiki || UI.locTown || "")
@@ -935,6 +1163,7 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
   };
   const titleMap = {
     ct: "ESTÁDIO & CENTRO DE TREINO",
+    train_result: "RESULTADO DO TREINO · CT",
     inabikari: "CENTRO INABIKARI",
     hibiki: hasInjuredInHibiki ? "HOSPITAL / DEPARTAMENTO MÉDICO" : "RESTAURANTE DO HIBIKI",
     riverbank: "CAMPINHO DA BEIRA DO RIO",
@@ -1017,17 +1246,42 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
     const shopper = claimedName ? allEntries.find((e) => String(e.player?.name || "").toLowerCase() === claimedName) : null;
     picked = shopper ? [shopper] : [];
     propType = "idle";
-  } else if (loc === "ct") {
-    const focusMap = { all: "Geral", attack: "Ataque", midfield: "Meio", defense: "Defesa", gk: "Goleiro" };
-    const fKey = sr?.dailyRoutine?.teamFocus || "all";
-    statusTxt = `Foco: ${focusMap[fKey] || "Geral"}`;
-    const roleFilter = { attack: "FW", midfield: "MF", defense: "DF", gk: "GK" }[fKey];
+  } else if (loc === "ct" || loc === "train_result") {
+    const focusMap = {
+      all: "Geral",
+      geral: "Geral",
+      for: "Força / Chute",
+      tec: "Técnica",
+      def: "Defesa",
+      vel: "Velocidade",
+      fis: "Físico",
+      attack: "Ataque",
+      midfield: "Meio",
+      defense: "Defesa",
+      gk: "Goleiro"
+    };
+    const fKey = sr?.dailyRoutine?.teamFocus || "geral";
+    const actLeft = typeof mgr?.actionsLeft === "number" ? mgr.actionsLeft : (typeof t?.prep?.storyMgr?.actionsLeft === "number" ? t.prep.storyMgr.actionsLeft : 3);
+    const actMax = mgr?.maxActions || t?.prep?.storyMgr?.maxActions || 3;
+    statusTxt = loc === "train_result"
+      ? `Concluído: ${focusMap[fKey] || "Geral"}`
+      : `Treino: ${focusMap[fKey] || "Geral"} · Ações ${actLeft}/${actMax}`;
+    const roleFilter = { for: "FW", attack: "FW", tec: "MF", midfield: "MF", def: "DF", defense: "DF", gk: "GK" }[fKey];
     const matched = roleFilter ? healthyEntries.filter((e) => e.role === roleFilter) : healthyEntries;
-    picked = matched.slice(0, 4);
+    picked = (matched.length > 0 ? matched : healthyEntries).slice(0, 4);
     propType = "ball";
   } else {
-    statusTxt = "Aquecimento";
-    picked = healthyEntries.slice(0, 4);
+    const pendingCamp = loc === "riverbank" ? getPendingCampinhoRecruitTarget(sr) : null;
+    if (pendingCamp && pendingCamp.target?.player) {
+      statusTxt = `⭐ Desafio: ${pendingCamp.target.player.name}`;
+      picked = [
+        ...healthyEntries.slice(0, 3),
+        { player: pendingCamp.target.player, role: pendingCamp.target.role || pendingCamp.target.player.pos || "MF", isTarget: true }
+      ];
+    } else {
+      statusTxt = "Aquecimento";
+      picked = healthyEntries.slice(0, 4);
+    }
     propType = "ball";
   }
 
@@ -1042,9 +1296,9 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
     : [{ x: 16, y: 8, z: 2 }, { x: 38, y: 11, z: 1 }, { x: 62, y: 11, z: 1 }, { x: 84, y: 8, z: 2 }];
 
   let ballPass = null;
-  if ((loc === "ct" || loc === "riverbank") && picked.length >= 2) {
+  if ((loc === "ct" || loc === "train_result" || loc === "riverbank") && picked.length >= 2) {
     ballPass = { x1: floorSlots[0].x + 4, x2: floorSlots[picked.length - 1].x - 4, isCoop: false, bounceOnly: false };
-  } else if ((loc === "ct" || loc === "riverbank") && picked.length === 1) {
+  } else if ((loc === "ct" || loc === "train_result" || loc === "riverbank") && picked.length === 1) {
     ballPass = { x1: 50, x2: 50, isCoop: false, bounceOnly: true };
   } else if (loc === "inabikari") {
     const coopIdxs = [];
@@ -1066,7 +1320,7 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
       <div class="beta-loc-scene-badge">${title}</div>
       <div class="beta-loc-scene-status">${escapeHtml(statusTxt)}</div>
       <div class="beta-loc-scene-stage">
-        ${ballPass && !ballPass.bounceOnly && loc === "ct" ? `
+        ${ballPass && !ballPass.bounceOnly && (loc === "ct" || loc === "train_result") ? `
           <svg class="beta-ct-pass-arc" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
             <path d="M ${ballPass.x1} 34 Q ${(ballPass.x1 + ballPass.x2) / 2} 10 ${ballPass.x2} 34" fill="none" stroke="rgba(250,204,21,0.55)" stroke-width="0.9" stroke-dasharray="2.5 2"/>
           </svg>
@@ -1083,7 +1337,7 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
           const cond = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100;
           const isTired = !isInj && cond < 60 && !e.isTarget;
           const facingLeft = slot.x > 52;
-          const isDrilling = loc === "ct" || loc === "riverbank" || e.inabRole === "coop";
+          const isDrilling = loc === "ct" || loc === "train_result" || loc === "riverbank" || e.inabRole === "coop";
           const kRatio = e.inabRole === "keshin" ? (Number(e.keshinProg) || 0) / 100 : 0;
           const kScale = (0.65 + kRatio * 0.95).toFixed(2);
           const kOp = (0.48 + kRatio * 0.52).toFixed(2);

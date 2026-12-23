@@ -21610,3 +21610,366 @@ body.phase-menu .screen-card,
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* ============================================================================
+ * TREINO ATIVO DIURNO, RESULTADOS POR FAIXA & PINO MENOR NO CAMPINHO
+ * ============================================================================ */
+
+.beta-wp-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.beta-wp-free-pill {
+  font-size: 0.62rem;
+  font-weight: 900;
+  color: #86efac;
+  background: rgba(20, 83, 45, 0.55);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  padding: 2px 7px;
+  border-radius: 2px;
+  letter-spacing: 0.2px;
+}
+
+.story-train-mood-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.stms-pill {
+  font-size: 0.72rem;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  padding: 5px 10px;
+  border-radius: 2px;
+}
+.stms-pill strong {
+  color: #facc15;
+}
+.stms-pill.is-note {
+  flex: 1 1 220px;
+  color: #cbd5e1;
+  border-left: 2px solid #38bdf8;
+}
+
+.story-train-types-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.is-train-type-card {
+  transition: transform 160ms ease-out, border-color 160ms ease-out, background 160ms ease-out;
+}
+.is-train-type-card:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.sci-cost-pill.is-action-cost {
+  background: rgba(30, 64, 175, 0.45);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #bfdbfe;
+}
+
+.story-train-result-card {
+  background: rgba(2, 6, 23, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-top: 2px solid #facc15;
+  border-radius: 2px;
+  padding: 12px;
+  animation: strPanelIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes strPanelIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.str-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.str-sum-pill {
+  font-size: 0.68rem;
+  font-weight: 900;
+  padding: 3px 8px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+}
+.str-sum-pill.is-perfect { background: rgba(161, 98, 7, 0.35); border-color: #facc15; color: #fef08a; }
+.str-sum-pill.is-great   { background: rgba(88, 28, 135, 0.42); border-color: #c084fc; color: #e9d5ff; }
+.str-sum-pill.is-good    { background: rgba(20, 83, 45, 0.42); border-color: #4ade80; color: #bbf7d0; }
+.str-sum-pill.is-normal  { background: rgba(30, 58, 138, 0.38); border-color: #60a5fa; color: #dbeafe; }
+.str-sum-pill.is-poor    { background: rgba(127, 29, 29, 0.38); border-color: #f87171; color: #fecaca; }
+.str-sum-pill.is-dm      { background: rgba(51, 65, 85, 0.55); border-color: #94a3b8; color: #cbd5e1; }
+
+.is-train-result-grid {
+  gap: 8px;
+}
+.sdr-pcard.is-tier-perfect {
+  border-top-color: #facc15;
+  border-color: rgba(250, 204, 21, 0.68);
+  background: linear-gradient(160deg, rgba(161, 98, 7, 0.34), rgba(2, 6, 23, 0.92));
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.25);
+}
+.sdr-pcard.is-tier-great {
+  border-top-color: #c084fc;
+  border-color: rgba(192, 132, 252, 0.5);
+  background: linear-gradient(160deg, rgba(88, 28, 135, 0.26), rgba(2, 6, 23, 0.88));
+}
+.sdr-pcard.is-tier-good {
+  border-top-color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.38);
+}
+.sdr-pcard.is-tier-normal {
+  border-top-color: #38bdf8;
+}
+.sdr-pcard.is-tier-poor {
+  border-top-color: #f87171;
+  opacity: 0.9;
+}
+.sdr-pcard.is-tier-dm {
+  border-top-color: #64748b;
+  opacity: 0.68;
+}
+
+.str-tier-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.str-tier-badge {
+  font-size: 0.54rem;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 1px;
+  letter-spacing: 0.3px;
+}
+.str-tier-badge.is-perfect { background: linear-gradient(90deg, #facc15, #fef08a); color: #0f172a; }
+.str-tier-badge.is-great   { background: #9333ea; color: #f3e8ff; }
+.str-tier-badge.is-good    { background: #15803d; color: #dcfce7; }
+.str-tier-badge.is-normal  { background: #1d4ed8; color: #dbeafe; }
+.str-tier-badge.is-poor    { background: #991b1b; color: #fee2e2; }
+
+.str-energy-pill {
+  font-size: 0.52rem;
+  font-weight: 800;
+  color: #bae6fd;
+  background: rgba(15, 23, 42, 0.72);
+  padding: 1px 4px;
+  border-radius: 1px;
+}
+.str-energy-pill.is-low {
+  color: #fca5a5;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+}
+
+.str-moves-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 2px;
+}
+.str-move-chip {
+  font-size: 0.52rem;
+  font-weight: 900;
+  color: #fef08a;
+  background: rgba(113, 63, 18, 0.55);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  padding: 1px 4px;
+  border-radius: 1px;
+}
+.str-dm-note {
+  font-size: 0.56rem;
+  color: #94a3b8;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+/* Pino menor do alvo ao lado do Campinho */
+.prep-map-pin.is-recruit-mini-pin {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  z-index: 14;
+  transition: transform 160ms ease-out;
+}
+.prep-map-pin.is-recruit-mini-pin:active {
+  transform: translate(-50%, -50%) scale(0.95);
+}
+.prep-map-pin-orb.is-recruit-mini-orb {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-width: 2px;
+  border-color: #facc15;
+  background: radial-gradient(circle at 35% 30%, rgba(250, 204, 21, 0.35), rgba(15, 23, 42, 0.94));
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.55), 0 4px 12px rgba(0, 0, 0, 0.72);
+  animation: recruitMiniPulse 1.8s ease-in-out infinite;
+}
+@keyframes recruitMiniPulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45), 0 0 10px rgba(250, 204, 21, 0.4); }
+  50% { box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.65), 0 0 16px rgba(56, 189, 248, 0.65); }
+}
+.prep-map-pin-orb.is-recruit-mini-orb img.is-recruit-face {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 50%;
+}
+.pin-energy-tag.is-recruit-tag {
+  top: auto;
+  left: auto;
+  bottom: -6px;
+  right: -7px;
+  height: auto;
+  width: auto;
+  font-size: 0.5rem;
+  line-height: 1.1;
+  padding: 1px 4px;
+  background: linear-gradient(90deg, #facc15, #f59e0b);
+  color: #0f172a;
+  border: 1px solid #fef08a;
+}
+.prep-map-pin-label.is-recruit-mini-label {
+  font-size: 0.56rem;
+  padding: 1px 5px;
+  margin-top: 4px;
+  background: rgba(15, 23, 42, 0.92);
+  border-color: rgba(250, 204, 21, 0.65);
+  color: #fef08a;
+}
+
+/* Mercado: banner esperando no Campinho e selo do desafio */
+.beta-campinho-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  background: linear-gradient(90deg, rgba(161, 98, 7, 0.34), rgba(15, 23, 42, 0.9));
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  border-radius: 2px;
+  flex-wrap: wrap;
+}
+.beta-campinho-banner .bcb-avatar {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.beta-campinho-banner .bcb-info {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.beta-campinho-banner .bcb-info strong {
+  font-size: 0.78rem;
+  color: #fef08a;
+}
+.beta-campinho-banner .bcb-info small {
+  font-size: 0.68rem;
+  color: #e2e8f0;
+}
+.beta-campinho-banner .bcb-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.beta-mc-challenge {
+  font-size: 0.58rem;
+  font-weight: 900;
+  color: #0f172a;
+  background: linear-gradient(90deg, #38bdf8, #7dd3fc);
+  padding: 1px 5px;
+  border-radius: 2px;
+  letter-spacing: 0.2px;
+}
+.beta-market-card.is-campinho-waiting {
+  border-color: rgba(250, 204, 21, 0.78);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.18);
+}
+
+.story-mgr-pick-card.is-campinho-recruit-card {
+  border-color: rgba(250, 204, 21, 0.72);
+  background: linear-gradient(90deg, rgba(161, 98, 7, 0.28), rgba(15, 23, 42, 0.92));
+}
+.smc-tag.is-recruit-tag {
+  background: linear-gradient(90deg, #facc15, #f59e0b);
+  color: #0f172a;
+}
+
+.beta-offer-xp-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.beta-offer-xp-chip {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #bae6fd;
+  background: rgba(15, 23, 42, 0.76);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  padding: 2px 8px;
+  border-radius: 2px;
+}
+.beta-offer-xp-chip b {
+  color: #facc15;
+}
+.beta-offer-price-pill {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 2px;
+}
+.beta-offer-price-pill.is-ok {
+  background: rgba(20, 83, 45, 0.45);
+  border: 1px solid rgba(74, 222, 128, 0.5);
+  color: #bbf7d0;
+}
+.beta-offer-price-pill.is-short {
+  background: rgba(127, 29, 29, 0.45);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+}
+.prep-pick-card.is-disabled,
+.story-bench-card.is-disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .story-train-types-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .story-train-types-grid {
+    grid-template-columns: 1fr;
+  }
+  .prep-map-pin.is-recruit-mini-pin {
+    left: 34.5% !important;
+    top: 72% !important;
+  }
+  .prep-map-pin-orb.is-recruit-mini-orb {
+    width: 32px;
+    height: 32px;
+  }
+  .prep-map-pin-label.is-recruit-mini-label {
+    font-size: 0.5rem;
+  }
+}
