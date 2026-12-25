@@ -2093,186 +2093,97 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
   const isGkOutlet = carrier.role === "GK";
   const isKickoffPass = Boolean(passOptions.isKickoffPass);
   const isCutback = Boolean(passOptions.isCutback);
-  const isSafeProtectedPass = Boolean(safeRestart || isGkOutlet || isOneTwoPass || passOptions.isReturnOneTwo || isKickoffPass);
-  const receiver = passOptions.targetReceiver || pickPassReceiver(attNodes, defNodes, carrier, strictForward, pitch);
+  const isSafeProtectedPass = Boolean(safeRestart || isGkOutlet || isKickoffPass);
+  const profPasser = typeof getNodePersonality === "function"
+    ? getNodePersonality(carrier)
+    : { archetype: "EQUILIBRADO", passPrecision: 0.55, composure: 0.55 };
+
+  let plan = passOptions.passPlan || null;
+  if (!plan) {
+    const planOpts = {
+      ...passOptions,
+      strictForward,
+      safeRestart,
+      isGkOutlet,
+      isOneTwoPass,
+      isKickoffPass,
+      isCutback,
+      allowSafeFallback: true
+    };
+    if (passOptions.targetReceiver && typeof evaluatePassPlan === "function") {
+      plan = evaluatePassPlan(carrier, passOptions.targetReceiver, defNodes, pitch, planOpts);
+    } else if (typeof findBestPassPlan === "function") {
+      plan = findBestPassPlan(carrier, attNodes, defNodes, pitch, planOpts);
+    }
+  }
+  const receiver = plan?.receiver || passOptions.targetReceiver || pickPassReceiver(attNodes, defNodes, carrier, strictForward, pitch);
   if (!receiver) return false;
 
   const fwdDir = attIsUser ? 1 : -1;
   const oppGk = (defNodes || []).find((d) => d.role === "GK" && !d.sentOff);
-
-  // Linha de impedimento (penúltimo adversário, ou seja, o último jogador de linha)
-  // No 5x5 NÃO há regra de impedimento
-  const oppOutfieldDefs = (defNodes || []).filter((d) => d.role !== "GK" && !d.sentOff);
-  const oppDefLineX = oppOutfieldDefs.length > 0
-    ? (attIsUser ? Math.max(...oppOutfieldDefs.map((d) => d.x)) : Math.min(...oppOutfieldDefs.map((d) => d.x)))
-    : (attIsUser ? 84 : 16);
-
-  const wasOffsideAtPassTime = !pitch.is5v5 && !isKickoffPass && isNodeOffside(receiver, carrier, attIsUser, defNodes);
-  const isReceiverOnside = !wasOffsideAtPassTime;
-
   const effRole = getEffectiveCarrierRole(carrier);
-  const forwardSpace = attIsUser ? (oppDefLineX - receiver.x) : (receiver.x - oppDefLineX);
-  const fwdDistToCarrier = attIsUser ? (receiver.x - carrier.x) : (carrier.x - receiver.x);
-
-  // Decisão tática de colocar a bola à frente no espaço vazio (Passe em Profundidade / Enfiada de Bola):
-  const userStyle = attIsUser && !pitch.is5v5 ? getTactics().style : "free";
-  const capAura = getSideCaptainAuraType(pitch, attIsUser ? "user" : "opp");
-  let spaceRollProb = userStyle === "vertical" ? 0.58 : userStyle === "possession" ? 0.30 : 0.42;
-  if (capAura === "STRATEGIST") spaceRollProb += 0.14;
-  const wantsSpacePass = Boolean(
-    !isKickoffPass &&
-    !isCutback &&
-    (passOptions.forceSpacePass ||
-      isOneTwoPass ||
-      passOptions.isReturnOneTwo ||
-      (!isGkOutlet &&
-        !safeRestart &&
-        isReceiverOnside &&
-        (effRole === "MF" || effRole === "FW") &&
-        fwdDistToCarrier >= 2 &&
-        (forwardSpace >= 5 || fwdDistToCarrier >= 4) &&
-        Math.random() < Math.min(0.85, spaceRollProb)))
-  );
-
-  const isThroughBall = Boolean(wantsSpacePass && !wasOffsideAtPassTime && !passOptions.isCross && !isCutback && !isKickoffPass);
-
-  let leadX;
-  let leadY;
-
-  if (isKickoffPass) {
-    leadX = Number.isFinite(receiver.x) ? receiver.x : 50;
-    leadY = Number.isFinite(receiver.y) ? receiver.y : 44.2;
-  } else if (isCutback) {
-    const cutMinX = attIsUser ? 70 : 16.5;
-    const cutMaxX = attIsUser ? 83.5 : 30;
-    const predRx = (receiver.x ?? 50) + (receiver.vx || 0) * 0.22;
-    const predRy = (receiver.y ?? 50) + (receiver.vy || 0) * 0.22;
-    leadX = Number.isFinite(predRx) ? Math.max(cutMinX, Math.min(cutMaxX, predRx)) : (attIsUser ? 78 : 22);
-    leadY = Number.isFinite(predRy) ? Math.max(24, Math.min(76, predRy)) : 50;
-  } else if (passOptions.isCross) {
-    const crossMinX = attIsUser ? 74 : (oppGk ? Math.max(16.5, oppGk.x + 6.8) : 16.5);
-    const crossMaxX = attIsUser ? (oppGk ? Math.min(83.5, oppGk.x - 6.8) : 83.5) : 26;
-    const rawCrossX = attIsUser ? receiver.x + 1.0 : receiver.x - 1.0;
-    leadX = Number.isFinite(rawCrossX)
-      ? Math.max(Math.min(crossMinX, crossMaxX), Math.min(Math.max(crossMinX, crossMaxX), rawCrossX))
-      : (attIsUser ? 80 : 20);
-    const gkAvoidOffset = oppGk && Math.abs(receiver.y - oppGk.y) < 7 ? (receiver.y >= oppGk.y ? 2.8 : -2.8) : 0;
-    leadY = Math.max(22, Math.min(78, receiver.y + gkAvoidOffset));
-  } else if (isThroughBall) {
-    // Projeta a bola à frente no espaço vazio para o recebedor avançar com dash e buscar (respeitando alcance do GK!)
-    const passerSkill = Math.max(50, Math.min(99, carrier.effOvr || 75));
-    const spaceLeadDist = 6.5 + (passerSkill / 100) * 5.0;
-
-    let projX = receiver.x + fwdDir * spaceLeadDist;
-    if (attIsUser) {
-      const gkSafeX = oppGk ? Math.min(85, oppGk.x - 6.2) : 85;
-      projX = Math.max(12, Math.min(gkSafeX, projX));
-    } else {
-      const gkSafeX = oppGk ? Math.max(15, oppGk.x + 6.2) : 15;
-      projX = Math.max(gkSafeX, Math.min(88, projX));
-    }
-
-    const rx = Number.isFinite(receiver.x) ? receiver.x : (attIsUser ? 45 : 55);
-    const ry = Number.isFinite(receiver.y) ? receiver.y : 50;
-    const uidHash = typeof receiver.uid === "string"
-      ? (receiver.uid.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0) % 5)
-      : ((Number(receiver.uid) || 1) % 5);
-    const corridorDrift = (50 - ry) * 0.18 + (uidHash - 2) * 1.5;
-    let projY = ry + corridorDrift;
-    projY = Math.max(13, Math.min(87, projY));
-
-    leadX = Number.isFinite(projX) ? projX : (attIsUser ? 75 : 25);
-    leadY = Number.isFinite(projY) ? projY : 50;
-  } else {
-    const rx = Number.isFinite(receiver.x) ? receiver.x : (attIsUser ? 45 : 55);
-    const ry = Number.isFinite(receiver.y) ? receiver.y : 50;
-    const rawDist = Math.hypot(rx - carrier.x, ry - carrier.y);
-    const estFlight = Math.max(0.22, Math.min(0.65, rawDist / 45));
-    const rawVx = receiver.vx || 0;
-    const rawVy = receiver.vy || 0;
-    const leadStepX = Math.max(-5.5, Math.min(5.5, rawVx * estFlight * 0.55));
-    const leadStepY = Math.max(-4.5, Math.min(4.5, rawVy * estFlight * 0.55));
-    const stridePushX = (!isGkOutlet && !safeRestart && Math.abs(leadStepX) < 1.5) ? fwdDir * 1.6 : 0;
-    const minPassX = attIsUser ? 8 : (oppGk ? Math.max(15, oppGk.x + 5.5) : 15);
-    const maxPassX = attIsUser ? (oppGk ? Math.min(85, oppGk.x - 5.5) : 85) : 92;
-    leadX = Math.max(minPassX, Math.min(maxPassX, rx + leadStepX + stridePushX));
-    leadY = Math.max(10, Math.min(90, ry + leadStepY));
-  }
-
   const fromX = pitch.ballX;
   const fromY = pitch.ballY;
+
+  const wasOffsideAtPassTime = plan
+    ? Boolean(plan.wasOffsideAtPassTime)
+    : (!pitch.is5v5 && !isKickoffPass && isNodeOffside(receiver, carrier, attIsUser, defNodes));
+
+  let leadX = plan && Number.isFinite(plan.leadX) ? plan.leadX : (Number.isFinite(receiver.x) ? receiver.x : 50);
+  let leadY = plan && Number.isFinite(plan.leadY) ? plan.leadY : (Number.isFinite(receiver.y) ? receiver.y : 50);
+  let ctrlX = plan && Number.isFinite(plan.ctrlX) ? plan.ctrlX : (fromX + leadX) * 0.5;
+  let ctrlY = plan && Number.isFinite(plan.ctrlY) ? plan.ctrlY : (fromY + leadY) * 0.5;
+  let isCurvedPass = Boolean(plan?.isCurvedPass);
+  let curveSpinSign = Number(plan?.curveSpinSign) || 0;
+  let isThroughBall = Boolean(
+    !isOneTwoPass && !isKickoffPass && !isCutback && !passOptions.isCross && !wasOffsideAtPassTime &&
+      (plan ? plan.isThroughBall : passOptions.forceSpacePass)
+  );
+  let passType = plan?.passType || (passOptions.forceClearance ? "GK_CLEAR" : passOptions.isCross ? "CROSS" : "GROUND");
+  let peakZ = Number.isFinite(plan?.peakZ) ? plan.peakZ : (passOptions.forceClearance ? 1.25 : passOptions.isCross ? 0.92 : 0);
+  let isWingSwitch = Boolean(
+    plan ? plan.isWingSwitch : (!isGkOutlet && !isOneTwoPass && !passOptions.isReturnOneTwo && !passOptions.isCross && !isCutback && !safeRestart && Math.abs(leadY - fromY) >= 28 && Math.hypot(leadX - fromX, leadY - fromY) >= 24)
+  );
+
+  // Pressão imediata no passador e variância natural de execução baseada em status/personalidade
+  let carrierPressDist = 99;
+  for (let i = 0; i < (defNodes || []).length; i++) {
+    const d = defNodes[i];
+    if (!d || d.role === "GK" || d.sentOff || (d.staggerTimer || 0) > 0) continue;
+    const dd = visualPitchDist(d.x, d.y, carrier.x, carrier.y);
+    if (dd < carrierPressDist) carrierPressDist = dd;
+  }
+  const underPressure = carrierPressDist < 4.8;
+  const rawPassDist = Math.hypot(leadX - fromX, leadY - fromY) || 0.1;
+
+  if (!isKickoffPass) {
+    const pPrec = Number.isFinite(profPasser.passPrecision) ? profPasser.passPrecision : 0.55;
+    const pComp = Number.isFinite(profPasser.composure) ? profPasser.composure : 0.55;
+    let errorRadius =
+      (1 - pPrec) * 1.35 +
+      (underPressure ? (1 - pComp) * 1.15 : 0) +
+      ((carrier.stamina ?? 100) < 40 ? 0.55 : 0) +
+      (rawPassDist > 30 ? 0.35 : 0);
+    errorRadius = Math.max(0.15, Math.min(2.75, errorRadius));
+    if (isSafeProtectedPass || isOneTwoPass) errorRadius *= 0.35;
+
+    const jitX = (Math.random() - Math.random()) * errorRadius;
+    const jitY = (Math.random() - Math.random()) * errorRadius;
+    const origLeadX = leadX;
+    const origLeadY = leadY;
+    const minPassX = receiver.role === "GK" ? 5 : (attIsUser ? 8 : (oppGk ? Math.max(15, oppGk.x + 6.0) : 15));
+    const maxPassX = receiver.role === "GK" ? 95 : (attIsUser ? (oppGk ? Math.min(85, oppGk.x - 6.0) : 85) : 92);
+    leadX = Math.max(minPassX, Math.min(maxPassX, leadX + jitX));
+    leadY = Math.max(10, Math.min(90, leadY + jitY));
+    ctrlX = Math.max(5, Math.min(95, ctrlX + (leadX - origLeadX) * 0.5));
+    ctrlY = Math.max(7, Math.min(93, ctrlY + (leadY - origLeadY) * 0.5));
+  }
+
   const dx = leadX - fromX;
   const dy = leadY - fromY;
   const dist = Math.hypot(dx, dy) || 0.1;
-
-  // Classificação real de altura da bola (GROUND / CHIP / LOB / CROSS / GK_CLEAR)
   const betaAerial = true;
-  let passType = "GROUND";
-  let peakZ = 0;
-  if (betaAerial) {
-    let hasBlockerInCorridor = false;
-    if (dist >= 9.5 && defNodes && defNodes.length > 0) {
-      const uxB = dx / dist;
-      const uyB = dy / dist;
-      const nxB = -uyB;
-      const nyB = uxB;
-      hasBlockerInCorridor = defNodes.some((d) => {
-        if (d.role === "GK" || d.staggerTimer > 0 || d.sentOff) return false;
-        const rxD = d.x - fromX;
-        const ryD = d.y - fromY;
-        const along = rxD * uxB + ryD * uyB;
-        if (along <= dist * 0.16 || along >= dist * 0.84) return false;
-        return Math.abs(rxD * nxB + ryD * nyB) < 4.6;
-      });
-    }
 
-    const profPasser = typeof getNodePersonality === "function" ? getNodePersonality(carrier) : { archetype: "EQUILIBRADO" };
-    if (passOptions.forceClearance) {
-      passType = "GK_CLEAR";
-      peakZ = 1.25;
-    } else if (isCutback) {
-      passType = "GROUND";
-      peakZ = 0;
-    } else if (passOptions.isCross && dist >= 16) {
-      passType = "CROSS";
-      const recFis = receiver?.attrs?.fis || 75;
-      const recVel = receiver?.attrs?.vel || 75;
-      peakZ = recFis >= recVel + 4 ? 1.12 : 0.78;
-    } else if (isGkOutlet && dist >= 24) {
-      passType = "GK_CLEAR";
-      peakZ = 1.25;
-    } else if (
-      !isOneTwoPass &&
-      !passOptions.isReturnOneTwo &&
-      !safeRestart &&
-      (dist >= 28 || (isThroughBall && hasBlockerInCorridor && dist >= 18) || (Math.abs(dy) >= 26 && dist >= 22))
-    ) {
-      passType = "LOB";
-      peakZ = Number(Math.min(1.22, 0.80 + Math.max(0, dist - 18) * 0.015).toFixed(2));
-    } else if (
-      !isOneTwoPass &&
-      !passOptions.isReturnOneTwo &&
-      !safeRestart &&
-      hasBlockerInCorridor &&
-      dist >= 13.5 &&
-      dist < 28 &&
-      ((carrier.attrs?.tec || 75) >= 79 || profPasser.archetype === "ESTRATEGISTA")
-    ) {
-      passType = "CHIP";
-      peakZ = 0.72;
-    }
-  }
-
-  const isWingSwitch = Boolean(
-    !isGkOutlet &&
-    !isOneTwoPass &&
-    !passOptions.isReturnOneTwo &&
-    !passOptions.isCross &&
-    !isCutback &&
-    !safeRestart &&
-    Math.abs(leadY - fromY) >= 28 &&
-    dist >= 24
-  );
   const forwardGainPass = attIsUser ? dx : -dx;
   const isOneTouch = Boolean(
     !isGkOutlet &&
@@ -2287,82 +2198,27 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
     forwardGainPass >= 4
   );
 
+  const tecSpdBonus = Math.max(0, Math.min(3.5, ((carrier.attrs?.tec || 75) - 70) * 0.11));
+  const tiredPressPen = ((carrier.stamina ?? 100) < 40 || underPressure) ? Math.min(2.5, ((carrier.stamina ?? 100) < 40 ? 1.4 : 0) + (underPressure ? 1.1 : 0)) : 0;
   const crossWhipBonus = (betaAerial && passOptions.isCross && peakZ < 0.9 ? 2 : 0) + (isOneTouch ? 4 : 0);
-  const passSpeed = isCutback
-    ? 40
-    : (peakZ >= 0.9 ? 37 : peakZ > 0 ? 38 : dist > 30 ? 35 : isThroughBall ? 33 : 31) + crossWhipBonus;
+  const passSpeed = Math.max(
+    24,
+    (plan?.passSpeed || (isCutback ? 40 : (peakZ >= 0.9 ? 37 : peakZ > 0 ? 38 : dist > 30 ? 35 : isThroughBall ? 34 : 32))) +
+      crossWhipBonus +
+      tecSpdBonus * 0.5 -
+      tiredPressPen * 0.5
+  );
   const duration = isKickoffPass
     ? Math.max(0.28, Math.min(0.45, dist / 26))
     : isCutback
     ? Math.max(0.25, Math.min(0.62, dist / passSpeed))
-    : betaAerial
-    ? (peakZ >= 0.9
-        ? Math.max(0.46, Math.min(0.94, dist / passSpeed))
-        : peakZ > 0
-        ? Math.max(0.44, Math.min(0.84, dist / passSpeed))
-        : Math.max(0.34, Math.min(1.22, dist / passSpeed)))
-    : Math.max(0.28, Math.min(1.28, dist / passSpeed));
+    : peakZ >= 0.9
+    ? Math.max(0.46, Math.min(0.94, dist / passSpeed))
+    : peakZ > 0
+    ? Math.max(0.44, Math.min(0.84, dist / passSpeed))
+    : Math.max(0.32, Math.min(1.18, dist / passSpeed));
   pitch.ballZ = 0;
   pitch.ballVz = 0;
-
-  // Trajetória orgânica fixa: mistura passes retos/diretos com passes com efeito (curva)
-  let ctrlX = (fromX + leadX) * 0.5;
-  let ctrlY = (fromY + leadY) * 0.5;
-  let isCurvedPass = false;
-  let curveSpinSign = 0;
-  if (dist >= 11.5 && !isCutback) {
-    const ux = dx / dist;
-    const uy = dy / dist;
-    const nx = -uy;
-    const ny = ux;
-    let laneBias = 0;
-    (defNodes || []).forEach((d) => {
-      if (d.role === "GK" || d.sentOff) return;
-      const rx = d.x - fromX;
-      const ry = d.y - fromY;
-      const along = rx * ux + ry * uy;
-      if (along > dist * 0.15 && along < dist * 0.85) {
-        const perp = rx * nx + ry * ny;
-        if (Math.abs(perp) < 8.0) {
-          const weight = (8.0 - Math.abs(perp)) / 8.0;
-          laneBias += (perp >= 0 ? -1 : 1) * weight;
-        }
-      }
-    });
-
-    const hasBlockerInLane = Math.abs(laneBias) > 0.22;
-    const isLongSwitch = dist >= 28;
-    const isDiagonalSpace = isThroughBall && dist >= 16 && Math.abs(dy) >= 6;
-    const shouldCurve =
-      betaAerial && peakZ > 0
-        ? (passOptions.isCross
-            ? Math.random() < 0.56
-            : ((carrier.attrs?.tec || 75) >= 82 && Math.random() < 0.36) || Math.random() < 0.20)
-        : (passOptions.isCross ||
-            hasBlockerInLane ||
-            (isLongSwitch && Math.random() < 0.72) ||
-            (isDiagonalSpace && Math.random() < 0.55) ||
-            (!isOneTwoPass && dist >= 16 && Math.random() < 0.26));
-
-    if (shouldCurve) {
-      isCurvedPass = true;
-      let curveSign;
-      if (passOptions.isCross) {
-        curveSign = (fromY < 50 ? fwdDir : -fwdDir);
-      } else if (hasBlockerInLane) {
-        curveSign = laneBias >= 0 ? 1 : -1;
-      } else {
-        const centerSide = (50 - ctrlY) * ny + fwdDir * nx * 0.4;
-        curveSign = Math.abs(centerSide) > 0.1 ? (centerSide >= 0 ? 1 : -1) : (fromY < 50 ? 1 : -1);
-      }
-      curveSpinSign = curveSign;
-      const maxArc = passOptions.isCross ? 6.4 : hasBlockerInLane ? 5.6 : isThroughBall ? 4.8 : 4.2;
-      const minArc = passOptions.isCross ? 2.4 : hasBlockerInLane ? 1.5 : 1.0;
-      const arcMag = Math.min(maxArc, Math.max(minArc, dist * (passOptions.isCross ? 0.16 : hasBlockerInLane ? 0.145 : 0.105)));
-      ctrlX = Math.max(5, Math.min(95, ctrlX + nx * arcMag * curveSign));
-      ctrlY = Math.max(7, Math.min(93, ctrlY + ny * arcMag * curveSign * 1.15));
-    }
-  }
 
   // Recebedor reage imediatamente ao passe: avança em ritmo compatível (sem esperar parado em passe alto!)
   const chaseDist = Math.hypot(leadX - receiver.x, leadY - receiver.y);
@@ -2478,9 +2334,10 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
 
   const hasAnimeSpin = false;
   const passSpinVel = 0;
+  const endpointMargin = plan ? Number(plan.endpointMargin) || 0 : 0.1;
   const releaseToLooseAt =
-    betaAerial && isThroughBall && !isOneTwoPass && !passOptions.isReturnOneTwo && !passOptions.isCross && !isCutback && dist >= 14
-      ? Math.min(0.90, Math.max(0.76, 0.78 + ((carrier.effOvr || 75) - 70) * 0.0035))
+    betaAerial && isThroughBall && !isOneTwoPass && !passOptions.isReturnOneTwo && !passOptions.isCross && !isCutback && dist >= 16 && endpointMargin >= 0.05
+      ? Math.min(0.92, Math.max(0.84, 0.85 + ((carrier.attrs?.tec || 75) - 70) * 0.0025))
       : null;
   pitch.ballSpinVel = 0;
 
@@ -2500,11 +2357,17 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
     isGkOutlet,
     isSafeProtectedPass,
     isOneTwoPass,
+    isReturnOneTwo: Boolean(passOptions.isReturnOneTwo),
     isWingSwitch,
     isOneTouch,
     isThroughBall,
     isCross: Boolean(passOptions.isCross),
     isCutback,
+    isCurvedPass,
+    curveSpinSign,
+    underPressure,
+    passPrecision: Number.isFinite(profPasser.passPrecision) ? profPasser.passPrecision : 0.55,
+    planSafety: plan ? Number(plan.safetyScore) : 0.65,
     passType,
     peakZ,
     hasAnimeSpin,
@@ -5155,13 +5018,19 @@ function stepContinuousPhysics(st, pitch, dt) {
           const runnerFwd = attIsUser ? runner.x >= carrier.x - 9 : runner.x <= carrier.x + 9;
           const runnerOnside = pitch.is5v5 || !isNodeOffside(runner, carrier, attIsUser, defNodes);
           if (runnerFwd && runnerOnside && Math.hypot(runner.x - carrier.x, runner.y - carrier.y) <= 34) {
-            carrier.duelCooldown = 0.65;
-            launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, false, false, {
-              targetReceiver: runner,
-              forceSpacePass: true,
-              isReturnOneTwo: true
-            });
-            return;
+            const retPlan = typeof evaluatePassPlan === "function"
+              ? evaluatePassPlan(carrier, runner, defNodes, pitch, { forceSpacePass: true, isReturnOneTwo: true })
+              : null;
+            if (!retPlan || retPlan.safetyScore >= 0.36) {
+              carrier.duelCooldown = 0.65;
+              launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, false, false, {
+                targetReceiver: runner,
+                forceSpacePass: true,
+                isReturnOneTwo: true,
+                passPlan: retPlan || undefined
+              });
+              return;
+            }
           }
         }
       }
@@ -5406,9 +5275,17 @@ function stepContinuousPhysics(st, pitch, dt) {
 
           if (!(distGoalCheck <= 22 && defIsBehind) || isStPivotWall) {
             const allowBackwardLayoff = isStPivotWall || cTr === "CB" || cTr === "DM";
-            const passReceiver = pickPassReceiver(attNodes, defNodes, carrier, !allowBackwardLayoff, pitch);
             const maxWallDist = isStPivotWall ? 22 : 32;
-            const hasTeammateNear = passReceiver && Math.hypot(passReceiver.x - carrier.x, passReceiver.y - carrier.y) <= maxWallDist;
+            const doOneTwo = !(cTr === "CB" || (cTr === "DM" && !carrierHasOf));
+            const wallPlan = typeof findBestPassPlan === "function"
+              ? findBestPassPlan(carrier, attNodes, defNodes, pitch, {
+                  strictForward: !allowBackwardLayoff,
+                  maxDist: maxWallDist,
+                  isOneTwoPass: doOneTwo,
+                  allowSafeFallback: true,
+                  minSafety: 0.46
+                })
+              : null;
             const baseTabela = carrier.effOvr >= 80 ? 0.34 : 0.22;
             const persMod =
               cProf.archetype === "COLETIVISTA"
@@ -5438,11 +5315,13 @@ function stepContinuousPhysics(st, pitch, dt) {
                 ? 0.20
                 : 0;
             const tabelaChance = Math.max(0.06, Math.min(0.84, baseTabela + persMod + skillMod + roleTabelaMod + styleTabelaMod + capAuraTabela + harmonyTabela));
-            if (hasTeammateNear && Math.random() < tabelaChance) {
+            if (wallPlan && Math.random() < tabelaChance) {
               carrier.duelCooldown = 0.9;
               closestDef.duelCooldown = 0.9;
-              const doOneTwo = !(cTr === "CB" || (cTr === "DM" && !carrierHasOf));
-              launchContinuousPass(st, pitch, carrier, attNodes, defNodes, !allowBackwardLayoff, false, doOneTwo);
+              launchContinuousPass(st, pitch, carrier, attNodes, defNodes, !allowBackwardLayoff, false, doOneTwo, {
+                targetReceiver: wallPlan.receiver,
+                passPlan: wallPlan
+              });
               return;
             }
           }
@@ -5495,7 +5374,18 @@ function stepContinuousPhysics(st, pitch, dt) {
       if (carrier.role === "GK") {
         const gkReleaseSec = cProf.quickOutletBias || (cProf.archetype === "GOLEIRO_LIBERO" ? 0.44 : 0.72);
         if (carrier.carryTime >= gkReleaseSec) {
-          launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, true);
+          const gkPlan = typeof findBestPassPlan === "function"
+            ? findBestPassPlan(carrier, attNodes, defNodes, pitch, {
+                strictForward: true,
+                isGkOutlet: true,
+                safeRestart: true,
+                allowSafeFallback: true
+              })
+            : null;
+          launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, true, false, gkPlan ? {
+            targetReceiver: gkPlan.receiver,
+            passPlan: gkPlan
+          } : {});
         }
         return;
       }
@@ -5573,22 +5463,38 @@ function stepContinuousPhysics(st, pitch, dt) {
         ? [...attNodes].sort((a, b) => (b.player?.id === aceId ? 1 : 0) - (a.player?.id === aceId ? 1 : 0))
         : attNodes;
 
-      const betterShotTeammate = prioritizedAttNodes.find((n) => {
-        if (n.uid === carrier.uid || n.role === "GK" || n.sentOff || !isLegalPassTarget(n)) return false;
-        const nGoalDist = calcGoalPitchDist(n.x, n.y, attIsUser);
-        const nOpen = !oppOutfieldDefs.some((d) => visualPitchDist(d.x, d.y, n.x, n.y) < 6.2);
-        const betterAngle = nGoalDist + 2.5 < effGoalDist && Math.abs(n.y - 50) <= 22;
-        const sameOrAhead = attIsUser ? n.x >= carrier.x - 3 : n.x <= carrier.x + 3;
-        return nOpen && betterAngle && sameOrAhead && isPassLaneClearTo(n, 3.1, 5.4);
-      });
+      const betterShotEntry = prioritizedAttNodes
+        .filter((n) => {
+          if (n.uid === carrier.uid || n.role === "GK" || n.sentOff || !isLegalPassTarget(n)) return false;
+          const nGoalDist = calcGoalPitchDist(n.x, n.y, attIsUser);
+          const nOpen = !oppOutfieldDefs.some((d) => visualPitchDist(d.x, d.y, n.x, n.y) < 6.0);
+          const betterAngle = nGoalDist + 2.5 < effGoalDist && Math.abs(n.y - 50) <= 22;
+          const sameOrAhead = attIsUser ? n.x >= carrier.x - 3 : n.x <= carrier.x + 3;
+          return nOpen && betterAngle && sameOrAhead;
+        })
+        .map((n) => ({
+          node: n,
+          plan: typeof evaluatePassPlan === "function" ? evaluatePassPlan(carrier, n, defNodes, pitch, { strictForward: true }) : null
+        }))
+        .find((e) => !e.plan || (e.plan.safetyScore >= 0.46 && e.plan.endpointMargin >= 0.04)) || null;
+      const betterShotTeammate = betterShotEntry?.node || null;
+      const betterShotPlan = betterShotEntry?.plan || null;
 
-      const betterElemTeammate = prioritizedAttNodes.find((n) => {
-        if (n.uid === carrier.uid || n.role === "GK" || n.sentOff || !isLegalPassTarget(n)) return false;
-        const fwd = attIsUser ? n.x >= Math.max(58, carrier.x - 4) : n.x <= Math.min(42, carrier.x + 4);
-        const el = n.player?.element;
-        const open = !oppOutfieldDefs.some((d) => visualPitchDist(d.x, d.y, n.x, n.y) < 5.6);
-        return fwd && open && el && oppGkElem && ELEMENT_ADVANTAGE[oppGkElem] !== el && isPassLaneClearTo(n, 3.1, 5.4);
-      });
+      const betterElemEntry = prioritizedAttNodes
+        .filter((n) => {
+          if (n.uid === carrier.uid || n.role === "GK" || n.sentOff || !isLegalPassTarget(n)) return false;
+          const fwd = attIsUser ? n.x >= Math.max(58, carrier.x - 4) : n.x <= Math.min(42, carrier.x + 4);
+          const el = n.player?.element;
+          const open = !oppOutfieldDefs.some((d) => visualPitchDist(d.x, d.y, n.x, n.y) < 5.5);
+          return fwd && open && el && oppGkElem && ELEMENT_ADVANTAGE[oppGkElem] !== el;
+        })
+        .map((n) => ({
+          node: n,
+          plan: typeof evaluatePassPlan === "function" ? evaluatePassPlan(carrier, n, defNodes, pitch, { strictForward: true }) : null
+        }))
+        .find((e) => !e.plan || (e.plan.safetyScore >= 0.46 && e.plan.endpointMargin >= 0.04)) || null;
+      const betterElemTeammate = betterElemEntry?.node || null;
+      const betterElemPlan = betterElemEntry?.plan || null;
 
       const roll = Math.random();
       const effShotInstinct = Math.min(0.98, cProf.shotInstinct + (isCarrierAce ? 0.08 : 0));
@@ -5740,7 +5646,8 @@ function stepContinuousPhysics(st, pitch, dt) {
           Math.random() < (0.45 + cProf.vision * 0.35)
         ) {
           launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, false, false, {
-            targetReceiver: betterShotTeammate
+            targetReceiver: betterShotTeammate,
+            passPlan: betterShotPlan || undefined
           });
           return;
         }
@@ -5815,19 +5722,22 @@ function stepContinuousPhysics(st, pitch, dt) {
           Math.random() < (cProf.vision * 0.52 - cProf.ego * 0.22)
         ) {
           launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, false, false, {
-            targetReceiver: betterShotTeammate
+            targetReceiver: betterShotTeammate,
+            passPlan: betterShotPlan || undefined
           });
           return;
         }
         if (isCarrierDisadvVsGk && betterElemTeammate && effGoalDist > 14 && cProf.ego < 0.72 && roll < 0.42) {
           launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, false, false, {
-            targetReceiver: betterElemTeammate
+            targetReceiver: betterElemTeammate,
+            passPlan: betterElemPlan || undefined
           });
           return;
         }
         if (effGoalDist > 16.5 && laneBlockers >= 1 && blockingDefs >= 2 && betterShotTeammate && Math.random() < (0.30 + cProf.vision * 0.35)) {
           launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, false, false, {
-            targetReceiver: betterShotTeammate
+            targetReceiver: betterShotTeammate,
+            passPlan: betterShotPlan || undefined
           });
           return;
         }
@@ -5847,50 +5757,66 @@ function stepContinuousPhysics(st, pitch, dt) {
       const isFreeWideToCutIn = isWideFinalThird && interiorBlockers === 0 && !deepWide && nearestAheadDefDist >= 5.5 && cTr !== "FB" && cTr !== "WB";
       if (isWideFinalThird && carrier.carryTime >= 0.22 && (deepWide || interiorBlockers >= 1 || cTr === "FB" || cTr === "WB" || nearestAheadDefDist < 5.5)) {
         // A) Cutback rasteiro para quem chega na marca do pênalti / entrada da área
-        const cutbackTargets = prioritizedAttNodes
+        const cutbackPlans = prioritizedAttNodes
           .filter((n) => {
             if (n.uid === carrier.uid || n.role === "GK" || n.sentOff || !isLegalPassTarget(n)) return false;
             const inCutZone = (attIsUser ? (n.x >= 70 && n.x <= 83) : (n.x <= 30 && n.x >= 17)) && Math.abs(n.y - 50) <= 22;
             if (!inCutZone) return false;
             const recDefDist = oppOutfieldDefs.reduce((mn, d) => Math.min(mn, visualPitchDist(d.x, d.y, n.x, n.y)), 99);
             const gkDistToRec = oppGk ? visualPitchDist(oppGk.x, oppGk.y, n.x, n.y) : 99;
-            return recDefDist >= 4.6 && gkDistToRec >= 7.0 && isPassLaneClearTo(n, 3.6, 5.8);
+            return recDefDist >= 4.4 && gkDistToRec >= 6.8;
           })
-          .sort((a, b) => {
-            const cutScore = (n) =>
+          .map((n) => {
+            const pl = typeof evaluatePassPlan === "function"
+              ? evaluatePassPlan(carrier, n, defNodes, pitch, { isCutback: true })
+              : null;
+            const score =
               (n.role === "FW" ? 3 : n.tacticalRole === "AM" ? 2.5 : n.role === "MF" ? 1.5 : 0) +
               (n.player?.id === aceId ? 2 : 0) -
-              Math.abs(n.y - 50) * 0.05;
-            return cutScore(b) - cutScore(a);
-          });
-        const cutbackTarget = cutbackTargets[0] || null;
-        if (cutbackTarget && (deepWide || interiorBlockers >= 1 || nearestAheadDefDist < 6.0 || roll < 0.72)) {
+              Math.abs(n.y - 50) * 0.05 +
+              (pl ? pl.safetyScore * 2.5 : 0);
+            return { node: n, plan: pl, score };
+          })
+          .filter((e) => !e.plan || e.plan.safetyScore >= 0.42)
+          .sort((a, b) => b.score - a.score);
+        const cutbackPick = cutbackPlans[0] || null;
+        if (cutbackPick && (deepWide || interiorBlockers >= 1 || nearestAheadDefDist < 6.0 || roll < 0.72)) {
           launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, false, false, {
-            targetReceiver: cutbackTarget,
-            isCutback: true
+            targetReceiver: cutbackPick.node,
+            isCutback: true,
+            passPlan: cutbackPick.plan || undefined
           });
           return;
         }
 
         // B) Cruzamento aéreo seletivo somente quando o alvo está em condição real (longe do GK e livre ou pivô forte)
-        const crossTargets = prioritizedAttNodes.filter((n) => {
-          if (n.uid === carrier.uid || n.role === "GK" || n.sentOff || !isLegalPassTarget(n)) return false;
-          const inBox = (attIsUser ? n.x >= 72 : n.x <= 28) && Math.abs(n.y - 50) <= 20;
-          if (!inBox) return false;
-          const gkDistToRec = oppGk ? visualPitchDist(oppGk.x, oppGk.y, n.x, n.y) : 99;
-          if (gkDistToRec < 7.0) return false;
-          const recDefDist = oppOutfieldDefs.reduce((mn, d) => Math.min(mn, visualPitchDist(d.x, d.y, n.x, n.y)), 99);
-          const tightMarkers = oppOutfieldDefs.filter((d) => visualPitchDist(d.x, d.y, n.x, n.y) < 4.8).length;
-          return recDefDist >= 4.8 || ((n.attrs?.fis || 75) >= 86 && tightMarkers <= 1 && recDefDist >= 3.4);
-        });
-        crossTargets.sort((a, b) => {
-          const boxScore = (n) => {
+        const crossPlans = prioritizedAttNodes
+          .filter((n) => {
+            if (n.uid === carrier.uid || n.role === "GK" || n.sentOff || !isLegalPassTarget(n)) return false;
+            const inBox = (attIsUser ? n.x >= 72 : n.x <= 28) && Math.abs(n.y - 50) <= 20;
+            if (!inBox) return false;
+            const gkDistToRec = oppGk ? visualPitchDist(oppGk.x, oppGk.y, n.x, n.y) : 99;
+            if (gkDistToRec < 7.0) return false;
+            const recDefDist = oppOutfieldDefs.reduce((mn, d) => Math.min(mn, visualPitchDist(d.x, d.y, n.x, n.y)), 99);
+            const tightMarkers = oppOutfieldDefs.filter((d) => visualPitchDist(d.x, d.y, n.x, n.y) < 4.8).length;
+            return recDefDist >= 4.8 || ((n.attrs?.fis || 75) >= 86 && tightMarkers <= 1 && recDefDist >= 3.4);
+          })
+          .map((n) => {
+            const pl = typeof evaluatePassPlan === "function"
+              ? evaluatePassPlan(carrier, n, defNodes, pitch, { isCross: true })
+              : null;
             const recD = oppOutfieldDefs.reduce((mn, d) => Math.min(mn, visualPitchDist(d.x, d.y, n.x, n.y)), 99);
-            return (recD >= 5.2 ? 4.0 : 0) + (n.role === "FW" ? 3 : n.role === "MF" ? 1 : 0) + ((n.attrs?.fis || 75) >= 84 ? 1.5 : 0) + (n.player?.id === aceId ? 2 : 0);
-          };
-          return boxScore(b) - boxScore(a);
-        });
-        const boxTarget = crossTargets[0] || null;
+            const score =
+              (recD >= 5.2 ? 4.0 : 0) +
+              (n.role === "FW" ? 3 : n.role === "MF" ? 1 : 0) +
+              ((n.attrs?.fis || 75) >= 84 ? 1.5 : 0) +
+              (n.player?.id === aceId ? 2 : 0) +
+              (pl ? pl.safetyScore * 2.5 : 0);
+            return { node: n, plan: pl, score };
+          })
+          .filter((e) => !e.plan || e.plan.safetyScore >= 0.38)
+          .sort((a, b) => b.score - a.score);
+        const boxPick = crossPlans[0] || null;
         let crossProb =
           (cTr === "FB" || cTr === "WB" || cTr === "WM")
             ? Math.min(0.90, 0.74 + cProf.vision * 0.14)
@@ -5900,10 +5826,11 @@ function stepContinuousPhysics(st, pitch, dt) {
         if (interiorBlockers === 0 && !deepWide) {
           crossProb *= 0.42;
         }
-        if (boxTarget && Math.random() < crossProb) {
+        if (boxPick && Math.random() < crossProb) {
           launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, false, false, {
-            targetReceiver: boxTarget,
-            isCross: true
+            targetReceiver: boxPick.node,
+            isCross: true,
+            passPlan: boxPick.plan || undefined
           });
           return;
         }
@@ -5911,27 +5838,36 @@ function stepContinuousPhysics(st, pitch, dt) {
 
       // Procura enfiada de bola / passe em profundidade nas costas da zaga (AM/CM/LIB/Estrategistas!)
       const spaceBehindDef = attIsUser ? (oppGoalX - oppDefLineX) : (oppDefLineX - oppGoalX);
-      const throughTargets = prioritizedAttNodes.filter((n) => {
-        if (n.uid === carrier.uid || n.role === "GK" || n.sentOff || !isLegalPassTarget(n)) return false;
-        const fwdGain = attIsUser ? (n.x - carrier.x) : (carrier.x - n.x);
-        if (fwdGain < 4) return false;
-        const tightMarkers = oppOutfieldDefs.filter((d) => visualPitchDist(d.x, d.y, n.x, n.y) < 5.4).length;
-        if (tightMarkers > 1) return false;
-        const openGrass = attIsUser ? (oppDefLineX - n.x) : (n.x - oppDefLineX);
-        const nearDefLine = attIsUser
-          ? (oppDefLineX - n.x >= -0.4 && oppDefLineX - n.x <= 9.0)
-          : (n.x - oppDefLineX >= -0.4 && n.x - oppDefLineX <= 9.0);
-        const attackerRole = n.role === "FW" || n.tacticalRole === "WING" || n.tacticalRole === "AM" || n.tacticalRole === "WM" || n.tacticalRole === "WB";
-        return ((nearDefLine && spaceBehindDef >= 11 && attackerRole) || (openGrass >= 5 && tightMarkers === 0)) && isPassLaneClearTo(n, 2.8, 5.8);
-      });
-      throughTargets.sort((a, b) => {
-        const scoreT = (x) => {
+      const throughPlans = prioritizedAttNodes
+        .filter((n) => {
+          if (n.uid === carrier.uid || n.role === "GK" || n.sentOff || !isLegalPassTarget(n)) return false;
+          const fwdGain = attIsUser ? (n.x - carrier.x) : (carrier.x - n.x);
+          if (fwdGain < 4) return false;
+          const tightMarkers = oppOutfieldDefs.filter((d) => visualPitchDist(d.x, d.y, n.x, n.y) < 5.4).length;
+          if (tightMarkers > 1) return false;
+          const openGrass = attIsUser ? (oppDefLineX - n.x) : (n.x - oppDefLineX);
+          const nearDefLine = attIsUser
+            ? (oppDefLineX - n.x >= -0.4 && oppDefLineX - n.x <= 9.0)
+            : (n.x - oppDefLineX >= -0.4 && n.x - oppDefLineX <= 9.0);
+          const attackerRole = n.role === "FW" || n.tacticalRole === "WING" || n.tacticalRole === "AM" || n.tacticalRole === "WM" || n.tacticalRole === "WB";
+          return ((nearDefLine && spaceBehindDef >= 11 && attackerRole) || (openGrass >= 5 && tightMarkers === 0));
+        })
+        .map((x) => {
+          const pl = typeof evaluatePassPlan === "function"
+            ? evaluatePassPlan(carrier, x, defNodes, pitch, { forceSpacePass: true })
+            : null;
           const xp = typeof getNodePersonality === "function" ? getNodePersonality(x) : {};
-          return (x.player?.id === aceId ? 3 : 0) + (xp.archetype === "VELOZ" ? 2.5 : 0) + (x.role === "FW" ? 1.5 : 0) + ((x.attrs?.vel || 75) - 75) * 0.08;
-        };
-        return scoreT(b) - scoreT(a);
-      });
-      const throughCandidate = throughTargets[0] || null;
+          const score =
+            (x.player?.id === aceId ? 3 : 0) +
+            (xp.archetype === "VELOZ" ? 2.5 : 0) +
+            (x.role === "FW" ? 1.5 : 0) +
+            ((x.attrs?.vel || 75) - 75) * 0.08 +
+            (pl ? pl.safetyScore * 3.0 + (pl.endpointMargin || 0) * 2.0 : 0);
+          return { node: x, plan: pl, score };
+        })
+        .filter((e) => !e.plan || (e.plan.isThroughBall && e.plan.safetyScore >= 0.44 && e.plan.endpointMargin >= 0.06))
+        .sort((a, b) => b.score - a.score);
+      const throughPick = throughPlans[0] || null;
 
       const roleThroughBias =
         cTr === "AM" ? 0.24 :
@@ -5952,10 +5888,11 @@ function stepContinuousPhysics(st, pitch, dt) {
         )
       );
       const isPlaymakerForThrough = cTr === "AM" || cTr === "CM" || cTr === "LIB" || cProf.archetype === "ESTRATEGISTA";
-      if (throughCandidate && !isFreeWideToCutIn && carrier.carryTime >= 0.30 && nearestDefDist >= 3.8 && (!isClearOnGoal || (isPlaymakerForThrough && effGoalDist > 18.5)) && roll < throughProb) {
+      if (throughPick && !isFreeWideToCutIn && carrier.carryTime >= 0.30 && nearestDefDist >= 3.8 && (!isClearOnGoal || (isPlaymakerForThrough && effGoalDist > 18.5)) && roll < throughProb) {
         launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, false, false, {
-          targetReceiver: throughCandidate,
-          forceSpacePass: true
+          targetReceiver: throughPick.node,
+          forceSpacePass: true,
+          passPlan: throughPick.plan || undefined
         });
         return;
       }
@@ -5970,17 +5907,26 @@ function stepContinuousPhysics(st, pitch, dt) {
 
       // INVERSÃO DE JOGO: quando está cercado em um lado e há colega livre avançado ou na mesma linha do flanco oposto!
       if (blockingDefs >= 2 && carrier.carryTime >= 0.45 && cProf.ego < 0.72) {
-        const oppositeFlankTarget = prioritizedAttNodes.find((n) => {
-          if (n.uid === carrier.uid || n.role === "GK" || n.sentOff || !isLegalPassTarget(n)) return false;
-          const fwdGainSwitch = attIsUser ? (n.x - carrier.x) : (carrier.x - n.x);
-          if (fwdGainSwitch < (inFinalThird ? -3 : -9)) return false;
-          const isOppSide = carrier.y < 50 ? n.y > 54 : n.y < 46;
-          const nOpen = !oppOutfieldDefs.some((d) => visualPitchDist(d.x, d.y, n.x, n.y) < 7.5);
-          return isOppSide && nOpen;
-        });
-        if (oppositeFlankTarget && roll < 0.48 + cProf.vision * 0.24) {
+        const oppFlankPlans = prioritizedAttNodes
+          .filter((n) => {
+            if (n.uid === carrier.uid || n.role === "GK" || n.sentOff || !isLegalPassTarget(n)) return false;
+            const fwdGainSwitch = attIsUser ? (n.x - carrier.x) : (carrier.x - n.x);
+            if (fwdGainSwitch < (inFinalThird ? -3 : -9)) return false;
+            const isOppSide = carrier.y < 50 ? n.y > 54 : n.y < 46;
+            const nOpen = !oppOutfieldDefs.some((d) => visualPitchDist(d.x, d.y, n.x, n.y) < 7.5);
+            return isOppSide && nOpen;
+          })
+          .map((n) => ({
+            node: n,
+            plan: typeof evaluatePassPlan === "function" ? evaluatePassPlan(carrier, n, defNodes, pitch, {}) : null
+          }))
+          .filter((e) => !e.plan || e.plan.safetyScore >= 0.46)
+          .sort((a, b) => (b.plan?.totalScore || 0) - (a.plan?.totalScore || 0));
+        const oppositeFlankPick = oppFlankPlans[0] || null;
+        if (oppositeFlankPick && roll < 0.48 + cProf.vision * 0.24) {
           launchContinuousPass(st, pitch, carrier, attNodes, defNodes, false, false, false, {
-            targetReceiver: oppositeFlankTarget
+            targetReceiver: oppositeFlankPick.node,
+            passPlan: oppositeFlankPick.plan || undefined
           });
           return;
         }
@@ -6019,8 +5965,17 @@ function stepContinuousPhysics(st, pitch, dt) {
         (attIsUser ? carrier.x < 35 : carrier.x > 65) &&
         roll < 0.72
       ) {
-        launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, false, false, { forceClearance: true });
-        return;
+        const clearPlan = typeof findBestPassPlan === "function"
+          ? findBestPassPlan(carrier, attNodes, defNodes, pitch, { strictForward: true, forceClearance: true, allowSafeFallback: true })
+          : null;
+        if (clearPlan) {
+          launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, false, false, {
+            targetReceiver: clearPlan.receiver,
+            forceClearance: true,
+            passPlan: clearPlan
+          });
+          return;
+        }
       }
 
       if (tiredPass || pressPass || crowdedRecycle || flowPass || forceRecycle) {
@@ -6033,7 +5988,37 @@ function stepContinuousPhysics(st, pitch, dt) {
           cProf.archetype !== "INDIVIDUALISTA" &&
           (cTr === "AM" || cTr === "CM" || cTr === "WM" || cTr === "WB" || cProf.archetype === "COLETIVISTA") &&
           Math.random() < (cTr === "AM" ? 0.52 : 0.28);
-        launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictFwd, false, canPressOneTwo);
+        const flowMinSafety = (forceRecycle || tiredPass || pressPass) ? 0.32 : 0.42;
+        const flowPlan = typeof findBestPassPlan === "function"
+          ? findBestPassPlan(carrier, attNodes, defNodes, pitch, {
+              strictForward: strictFwd,
+              isOneTwoPass: canPressOneTwo,
+              allowSafeFallback: true,
+              minSafety: flowMinSafety
+            })
+          : null;
+        if (flowPlan) {
+          launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictFwd, false, canPressOneTwo && !flowPlan.isThroughBall, {
+            targetReceiver: flowPlan.receiver,
+            passPlan: flowPlan
+          });
+          return;
+        }
+        // Sem passe seguro: zagueiro sob pressão dá chutão alto; demais protegem/conduzem até alguém abrir linha!
+        if (carrier.role === "DF" && inOwnThirdCarrier && nearestDefDist < 5.5) {
+          const panicClear = typeof findBestPassPlan === "function"
+            ? findBestPassPlan(carrier, attNodes, defNodes, pitch, { strictForward: true, forceClearance: true, allowSafeFallback: true })
+            : null;
+          if (panicClear) {
+            launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, false, false, {
+              targetReceiver: panicClear.receiver,
+              forceClearance: true,
+              passPlan: panicClear
+            });
+            return;
+          }
+        }
+        carrier.decisionTimer = 0.18;
         return;
       }
     }
@@ -6317,20 +6302,26 @@ function stepContinuousPhysics(st, pitch, dt) {
       const runnerOnside =
         pitch.is5v5 || !isNodeOffside(runner, catcher, attIsUser, defNodes);
       if (runnerFwd && runnerOnside && Math.hypot(runner.x - catcher.x, runner.y - catcher.y) <= 34) {
-        const readyNow = typeof isBallAtCarrierFoot === "function" ? isBallAtCarrierFoot(pitch, catcher, 1.55) : true;
-        if (readyNow) {
-          catcher.duelCooldown = 0.65;
-          launchContinuousPass(st, pitch, catcher, attNodes, defNodes, true, false, false, {
-            targetReceiver: runner,
-            forceSpacePass: true,
-            isReturnOneTwo: true
-          });
-          return;
+        const retPlan = typeof evaluatePassPlan === "function"
+          ? evaluatePassPlan(catcher, runner, defNodes, pitch, { forceSpacePass: true, isReturnOneTwo: true })
+          : null;
+        if (!retPlan || retPlan.safetyScore >= 0.36) {
+          const readyNow = typeof isBallAtCarrierFoot === "function" ? isBallAtCarrierFoot(pitch, catcher, 1.55) : true;
+          if (readyNow) {
+            catcher.duelCooldown = 0.65;
+            launchContinuousPass(st, pitch, catcher, attNodes, defNodes, true, false, false, {
+              targetReceiver: runner,
+              forceSpacePass: true,
+              isReturnOneTwo: true,
+              passPlan: retPlan || undefined
+            });
+            return;
+          }
+          catcher.pendingOneTwoReturn = {
+            runnerUid: runner.uid,
+            expiresAt: (pitch.simTime || 0) + 0.55
+          };
         }
-        catcher.pendingOneTwoReturn = {
-          runnerUid: runner.uid,
-          expiresAt: (pitch.simTime || 0) + 0.55
-        };
       }
     }
     syncLivePitchDOM(st);
@@ -6410,24 +6401,46 @@ function stepContinuousPhysics(st, pitch, dt) {
 
     // 2) Interceptação física no chão: passes por cima (ballZ > 0.42) voam sobre os marcadores do meio do caminho!
     if (!ps.isSafeProtectedPass && ps.progress >= 0.16 && ps.progress <= 0.90 && pitch.ballZ <= 0.42) {
-      const interceptor = defNodes.find(
-        (d) =>
-          d.role !== "GK" &&
-          !d.sentOff &&
-          d.staggerTimer <= 0 &&
-          d.duelCooldown <= 0 &&
-          visualPitchDist(d.x, d.y, pitch.ballX, pitch.ballY) <= 2.05
-      );
+      let interceptor = null;
+      let intDist = 99;
+      let intProf = null;
+      for (let i = 0; i < defNodes.length; i++) {
+        const d = defNodes[i];
+        if (!d || d.role === "GK" || d.sentOff || d.staggerTimer > 0 || d.duelCooldown > 0) continue;
+        const dProf = typeof getNodePersonality === "function" ? getNodePersonality(d) : { anticipation: 0.52 };
+        const dAnt = Number.isFinite(dProf.anticipation) ? dProf.anticipation : 0.52;
+        const reach = Math.max(
+          2.00,
+          Math.min(
+            2.85,
+            2.38 + (dAnt - 0.5) * 0.70 + ((d.attrs?.vel || 75) - 75) * 0.008 - (ps.isOneTouch ? 0.18 : 0)
+          )
+        );
+        const dd = visualPitchDist(d.x, d.y, pitch.ballX, pitch.ballY);
+        if (dd <= reach && dd < intDist) {
+          intDist = dd;
+          interceptor = d;
+          intProf = dProf;
+        }
+      }
       if (interceptor) {
         interceptor.duelCooldown = 1.25;
         const passScore = calcNodeDuelScore(ps.passerNode, attSupport, interceptor?.player?.element, "OF");
         const defScore = calcNodeDuelScore(interceptor, defSupport, ps.passerNode?.player?.element, "DF");
+        const passerProf = typeof getNodePersonality === "function" ? getNodePersonality(ps.passerNode) : { passPrecision: 0.55 };
+        const dAnt = Number.isFinite(intProf?.anticipation) ? intProf.anticipation : 0.52;
+        const pPrec = Number.isFinite(ps.passPrecision) ? ps.passPrecision : (Number.isFinite(passerProf.passPrecision) ? passerProf.passPrecision : 0.55);
 
         const passerOvr = ps.passerNode?.effOvr || 75;
         const defOvr = interceptor.effOvr || 75;
         const ovrAdvantage = passerOvr - defOvr;
-        const powerWhiffChance = ovrAdvantage >= 6 ? Math.min(0.45, 0.22 + (ovrAdvantage - 6) * 0.03) : 0.06;
-        const rawSuccessProb = Math.max(0.10, Math.min(0.48, 0.32 + (defScore - passScore) * 0.022));
+        const powerWhiffChance = ovrAdvantage >= 8 ? Math.min(0.20, 0.06 + (ovrAdvantage - 8) * 0.02) : 0.03;
+        const distAdj = intDist < 1.35 ? 0.08 : intDist > 1.85 ? -0.06 : 0;
+        const diffAdj = (ps.underPressure ? 0.09 : 0) + (ps.isOneTouch ? -0.06 : 0) + (ps.isCurvedPass ? -0.05 : 0);
+        const rawSuccessProb = Math.max(
+          0.18,
+          Math.min(0.72, 0.44 + (defScore - passScore) * 0.022 + (dAnt - pPrec) * 0.24 + distAdj + diffAdj)
+        );
         let finalInterceptProb = Math.random() < powerWhiffChance ? 0 : rawSuccessProb;
         if (attIsUser && finalInterceptProb > 0) {
           const pbLvl = getStorySafePrepBonus("passBypassLvl", 0);
@@ -6497,7 +6510,9 @@ function stepContinuousPhysics(st, pitch, dt) {
           }
         }
 
-        if (Math.random() < finalInterceptProb) {
+        finalInterceptProb = Math.min(0.78, finalInterceptProb);
+        const intRoll = Math.random();
+        if (intRoll < finalInterceptProb) {
           if (!attIsUser) {
             triggerCatenaccioCounterIfActive(pitch);
           } else {
@@ -6580,40 +6595,98 @@ function stepContinuousPhysics(st, pitch, dt) {
           if (typeof playSfx === "function") playSfx(isSlideInt ? "slide_tackle" : "steal");
           pauseForPitchBeat(st, "", "", 950, ovrDiff);
           return;
+        } else if (
+          intRoll < finalInterceptProb + 0.18 &&
+          !ps.isSafeProtectedPass &&
+          peakZ < 0.45 &&
+          ps.progress < 0.80 &&
+          Math.random() < 0.32
+        ) {
+          const deriv = evalQuadraticBezierDeriv(ps.fromX, ps.fromY, cpx, cpy, ps.toX, ps.toY, Math.min(1, u));
+          const baseAng = Math.atan2(deriv.dy || 0, deriv.dx || (attIsUser ? 1 : -1));
+          const deflectDeg = (25 + Math.random() * 30) * (Math.random() < 0.5 ? 1 : -1);
+          const deflectAng = baseAng + (deflectDeg * Math.PI) / 180;
+          const deflectSpd = 9 + Math.random() * 5;
+          pitch.ballMode = "LOOSE_BALL";
+          pitch.carrierUid = null;
+          pitch.ballZ = 0.10;
+          pitch.ballVz = 0.9;
+          pitch.looseState = {
+            vx: Math.cos(deflectAng) * deflectSpd,
+            vy: Math.sin(deflectAng) * deflectSpd,
+            passerUid: ps.passerUid,
+            passerNode: ps.passerNode,
+            receiverUid: null,
+            isGkOutlet: false,
+            isOneTwoPass: false,
+            isThroughBall: false,
+            wasOffsideAtPassTime: false,
+            age: 0
+          };
+          pitch.passState = null;
+          if (pitch.passTrail && !pitch.passTrail.isDash) {
+            pitch.passTrail.curX = pitch.ballX;
+            pitch.passTrail.curY = pitch.ballY;
+            pitch.passTrail.fadeUntil = performance.now() + 260;
+          }
+          if (typeof triggerNodeAnim === "function") triggerNodeAnim(interceptor, "steal_stand", 280);
+          if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "steal_poke", pitch.ballX, pitch.ballY);
+          showNodeBadge(pitch, interceptor.uid, "Desviou!", "badge-steal", 1000);
+          if (typeof playSfx === "function") playSfx("pass");
+          syncLivePitchDOM(st);
+          return;
         } else {
           showNodeBadge(pitch, interceptor.uid, "Passe Forte!", "badge-lost", 1000);
         }
       }
     }
 
-    // 3) Disputa aérea no ar (somente quando o lançamento ainda está alto, antes de cair no chão)
-    if (!ps.aerialContestResolved && !ps.isSafeProtectedPass && peakZ >= 0.78 && ps.progress >= 0.74 && pitch.ballZ >= 0.28 && pitch.ballZ <= 0.62) {
+    // 3) Disputa aérea no ar (cobre chips, lançamentos e cruzamentos na descida real)
+    if (!ps.aerialContestResolved && !ps.isSafeProtectedPass && peakZ >= 0.62 && ps.progress >= 0.64 && pitch.ballZ >= 0.20 && pitch.ballZ <= 0.74) {
       const recDist = receiver ? visualPitchDist(receiver.x, receiver.y, pitch.ballX, pitch.ballY) : 99;
-      const airDef = defNodes.find(
-        (d) =>
-          d.role !== "GK" &&
-          !d.sentOff &&
-          d.staggerTimer <= 0 &&
-          d.duelCooldown <= 0 &&
-          visualPitchDist(d.x, d.y, pitch.ballX, pitch.ballY) <= 2.2
-      );
-      if (receiver && airDef && recDist <= 2.6) {
+      let airDef = null;
+      let airDefDist = 99;
+      let airDefReach = 2.72;
+      let airDefAnt = 0.52;
+      for (let i = 0; i < defNodes.length; i++) {
+        const d = defNodes[i];
+        if (!d || d.role === "GK" || d.sentOff || d.staggerTimer > 0 || d.duelCooldown > 0) continue;
+        const dProf = typeof getNodePersonality === "function" ? getNodePersonality(d) : { anticipation: 0.52 };
+        const dAnt = Number.isFinite(dProf.anticipation) ? dProf.anticipation : 0.52;
+        const airReach = Math.max(2.35, Math.min(3.15, 2.72 + (dAnt - 0.5) * 0.80));
+        const dd = visualPitchDist(d.x, d.y, pitch.ballX, pitch.ballY);
+        if (dd <= airReach && dd < airDefDist) {
+          airDefDist = dd;
+          airDef = d;
+          airDefReach = airReach;
+          airDefAnt = dAnt;
+        }
+      }
+      const uncontestedCut = Boolean(airDef && recDist > 3.4 && airDefDist <= Math.min(2.4, airDefReach - 0.35));
+      if (airDef && (uncontestedCut || (receiver && recDist <= 3.4))) {
         ps.aerialContestResolved = true;
         airDef.duelCooldown = 1.25;
-        const routeAirBoost =
-          attIsUser && !pitch.is5v5 && (pitch.hissatsuTacticTimer || 0) > 0 && pitch.activeHissatsuTacticId === "route_of_sky"
-            ? 6.0
-            : 0;
-        const attAirScore =
-          (receiver.attrs?.fis || 80) * 0.55 +
-          (receiver.effOvr || 80) * 0.45 +
-          ((receiver.stamina || 80) - 70) * 0.12 +
-          routeAirBoost;
-        const defAirScore =
-          (airDef.attrs?.fis || 80) * 0.55 +
-          (airDef.effOvr || 80) * 0.45 +
-          ((airDef.stamina || 80) - 70) * 0.12;
-        if (Math.random() < logisticWinProb(attAirScore, defAirScore, 1.8, 0.25, 0.85)) {
+        let attWinsAir = false;
+        if (!uncontestedCut) {
+          const routeAirBoost =
+            attIsUser && !pitch.is5v5 && (pitch.hissatsuTacticTimer || 0) > 0 && pitch.activeHissatsuTacticId === "route_of_sky"
+              ? 6.0
+              : 0;
+          const attAirScore =
+            (receiver.attrs?.fis || 80) * 0.50 +
+            (receiver.effOvr || 80) * 0.42 +
+            (receiver.attrs?.tec || 75) * 0.08 +
+            ((receiver.stamina || 80) - 70) * 0.12 +
+            routeAirBoost;
+          const defAirScore =
+            (airDef.attrs?.fis || 80) * 0.42 +
+            (airDef.attrs?.def || 75) * 0.24 +
+            (airDef.effOvr || 80) * 0.34 +
+            (airDefAnt - 0.5) * 14 +
+            ((airDef.stamina || 80) - 70) * 0.12;
+          attWinsAir = Math.random() < logisticWinProb(attAirScore, defAirScore, 1.8, 0.25, 0.85);
+        }
+        if (attWinsAir) {
           triggerNodeJump(receiver, 0.55, 0.36);
           triggerNodeJump(airDef, 0.45, 0.32);
           showNodeBadge(pitch, receiver.uid, "Ganhou no Alto!", "badge-pass", 1100, "BALL");
@@ -6621,7 +6694,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           return;
         } else {
           triggerNodeJump(airDef, 0.55, 0.36);
-          triggerNodeJump(receiver, 0.45, 0.32);
+          if (receiver) triggerNodeJump(receiver, 0.45, 0.32);
           spendStamina(airDef, typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive() ? 1.0 : 2.2);
           pitch.ballSide = attIsUser ? "opp" : "user";
           pitch.ballMode = "CARRIED";
@@ -6651,6 +6724,14 @@ function stepContinuousPhysics(st, pitch, dt) {
             recordUserPlayerStat(pitch, airDef, "steals", 1);
           }
           pitch.ticker = `${st.minute}' ${airDef.player.name} interceptou o lançamento pelo alto!`;
+          prependNarrationLine(
+            st,
+            "nar-steal",
+            `${st.minute}' [Interceptação Aérea] ${airDef.player.name} cortou o lançamento de ${ps.passerNode?.player?.name || ""} pelo alto!`,
+            { name: airDef.player.name, sprite: airDef.player.sprite, side: airDef.side },
+            ps.passerNode ? { name: ps.passerNode.player.name, sprite: ps.passerNode.player.sprite, side: ps.passerNode.side } : null,
+            "DF"
+          );
           syncLivePitchDOM(st);
           if (typeof playSfx === "function") playSfx("steal");
           pauseForPitchBeat(st, "", "", 780, ovrDiff);

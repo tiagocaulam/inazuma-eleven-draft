@@ -19465,12 +19465,23 @@ body.phase-menu .screen-card,
   transform-box: view-box;
 }
 
+/* Garante que todos os <g> irmãos compartilhem o mesmo stacking context
+   para que pernas/braços animados nunca sobreponham o calção (.cb-torso) */
+.pitch-chibi-svg > g {
+  transform: translate(0px, 0px);
+}
+
+.pitch-chibi-head-anchor {
+  transition: transform 0.12s ease-out;
+}
+
 .pitch-chibi-svg .cb-cape { transform-origin: 16px 4.5px; }
-.pitch-chibi-svg .cb-arm-back { transform-origin: 11px 6.5px; }
-.pitch-chibi-svg .cb-arm-front { transform-origin: 21px 6.5px; }
-.pitch-chibi-svg .cb-leg-back { transform-origin: 13.5px 15.5px; }
-.pitch-chibi-svg .cb-leg-front { transform-origin: 18.5px 15.5px; }
+.pitch-chibi-svg .cb-arm-back { transform-origin: 11px 6.5px; transition: transform 0.12s ease-out; }
+.pitch-chibi-svg .cb-arm-front { transform-origin: 21px 6.5px; transition: transform 0.12s ease-out; }
+.pitch-chibi-svg .cb-leg-back { transform-origin: 13.5px 15.2px; transition: transform 0.12s ease-out; }
+.pitch-chibi-svg .cb-leg-front { transform-origin: 18.5px 15.2px; transition: transform 0.12s ease-out; }
 .pitch-chibi-svg .cb-torso { transform-origin: 16px 12px; }
+.pitch-chibi-svg .cb-foot-shadow { transform-origin: 16px 26.4px; }
 
 .pitch-chibi-svg .cb-armband {
   display: none;
@@ -19486,6 +19497,9 @@ body.phase-menu .screen-card,
 /* 1. IDLE: respiração suave (e gingado pronto para goleiro) */
 .pitch-player-token.chibi-pose-idle .pitch-chibi-body-group {
   animation: cbIdleBob 1.35s ease-in-out infinite;
+}
+.pitch-player-token.chibi-pose-idle .cb-torso {
+  animation: cbTorsoIdle 1.6s ease-in-out infinite;
 }
 .pitch-player-token.chibi-pose-idle.is-gk .pitch-chibi-body-group {
   animation: cbGkReady 0.95s ease-in-out infinite;
@@ -19505,7 +19519,10 @@ body.phase-menu .screen-card,
   animation: cbJogBounce 0.44s ease-in-out infinite;
 }
 .pitch-player-token.chibi-pose-jog .pitch-chibi-head-anchor {
-  transform: rotate(4deg);
+  animation: cbHeadJog 0.44s ease-in-out infinite;
+}
+.pitch-player-token.chibi-pose-jog .cb-torso {
+  animation: cbTorsoJog 0.44s ease-in-out infinite;
 }
 .pitch-player-token.chibi-pose-jog .cb-leg-front {
   animation: cbLegJogF 0.44s ease-in-out infinite;
@@ -19519,6 +19536,9 @@ body.phase-menu .screen-card,
 .pitch-player-token.chibi-pose-jog .cb-arm-back {
   animation: cbArmJogB 0.44s ease-in-out infinite;
 }
+.pitch-player-token.chibi-pose-jog .cb-foot-shadow {
+  animation: cbShadowJog 0.44s ease-in-out infinite;
+}
 .pitch-player-token.chibi-pose-jog .cb-cape {
   animation: cbCapeRun 0.34s ease-in-out infinite alternate;
 }
@@ -19528,7 +19548,10 @@ body.phase-menu .screen-card,
   animation: cbRunBounce 0.28s ease-in-out infinite;
 }
 .pitch-player-token.chibi-pose-run .pitch-chibi-head-anchor {
-  transform: rotate(-5deg) translateY(0.5px);
+  animation: cbHeadRun 0.28s ease-in-out infinite;
+}
+.pitch-player-token.chibi-pose-run .cb-torso {
+  animation: cbTorsoRun 0.28s ease-in-out infinite;
 }
 .pitch-player-token.chibi-pose-run .cb-leg-front {
   animation: cbLegRunF 0.28s ease-in-out infinite;
@@ -19542,6 +19565,9 @@ body.phase-menu .screen-card,
 .pitch-player-token.chibi-pose-run .cb-arm-back {
   animation: cbArmRunB 0.28s ease-in-out infinite;
 }
+.pitch-player-token.chibi-pose-run .cb-foot-shadow {
+  animation: cbShadowRun 0.28s ease-in-out infinite;
+}
 .pitch-player-token.chibi-pose-run .cb-cape {
   animation: cbCapeSprint 0.22s ease-in-out infinite alternate;
 }
@@ -19551,7 +19577,10 @@ body.phase-menu .screen-card,
   animation: cbDribbleBounce 0.21s ease-in-out infinite;
 }
 .pitch-player-token.chibi-pose-dribble .pitch-chibi-head-anchor {
-  transform: rotate(-9deg) translateY(1px);
+  animation: cbHeadRun 0.21s ease-in-out infinite;
+}
+.pitch-player-token.chibi-pose-dribble .cb-torso {
+  animation: cbTorsoDribble 0.21s ease-in-out infinite;
 }
 .pitch-player-token.chibi-pose-dribble .cb-leg-front {
   animation: cbLegRunF 0.21s ease-in-out infinite;
@@ -19560,30 +19589,36 @@ body.phase-menu .screen-card,
   animation: cbLegRunB 0.21s ease-in-out infinite;
 }
 .pitch-player-token.chibi-pose-dribble .cb-arm-front {
-  transform: rotate(-38deg);
+  animation: cbArmDribbleF 0.21s ease-in-out infinite;
 }
 .pitch-player-token.chibi-pose-dribble .cb-arm-back {
-  transform: rotate(34deg);
+  animation: cbArmDribbleB 0.21s ease-in-out infinite;
+}
+.pitch-player-token.chibi-pose-dribble .cb-foot-shadow {
+  animation: cbShadowRun 0.21s ease-in-out infinite;
 }
 .pitch-player-token.chibi-pose-dribble .cb-cape {
   transform: rotate(32deg) scaleX(1.15);
 }
 
-/* 5. KICK: chute / passe com chicote de perna */
+/* 5. KICK: chute / passe com chicote de perna e follow-through completo */
 .pitch-player-token.chibi-pose-kick .pitch-chibi-body-group {
   animation: cbKickBody 0.30s ease-out;
+}
+.pitch-player-token.chibi-pose-kick .cb-torso {
+  animation: cbTorsoKick 0.30s ease-out;
 }
 .pitch-player-token.chibi-pose-kick .cb-leg-front {
   animation: cbKickLegF 0.30s cubic-bezier(0.22, 0.85, 0.32, 1);
 }
 .pitch-player-token.chibi-pose-kick .cb-leg-back {
-  transform: rotate(12deg);
+  animation: cbKickLegB 0.30s ease-out;
 }
 .pitch-player-token.chibi-pose-kick .cb-arm-front {
-  transform: rotate(-42deg);
+  animation: cbKickArmF 0.30s ease-out;
 }
 .pitch-player-token.chibi-pose-kick .cb-arm-back {
-  transform: rotate(40deg);
+  animation: cbKickArmB 0.30s ease-out;
 }
 
 /* 6. FLIP: acrobacia aérea / voleio para Hissatsu */
@@ -19608,7 +19643,7 @@ body.phase-menu .screen-card,
   animation: cbTackleBody 0.42s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 .pitch-player-token.chibi-pose-tackle .cb-leg-front {
-  transform: rotate(-74deg);
+  animation: cbTackleLegF 0.42s cubic-bezier(0.2, 0.82, 0.3, 1);
 }
 .pitch-player-token.chibi-pose-tackle .cb-leg-back {
   transform: rotate(42deg);
@@ -19625,10 +19660,10 @@ body.phase-menu .screen-card,
   animation: cbSlideBody 0.42s cubic-bezier(0.18, 0.84, 0.28, 1) forwards;
 }
 .pitch-player-token.chibi-pose-slide .cb-leg-front {
-  transform: rotate(-84deg);
+  animation: cbSlideLegF 0.42s cubic-bezier(0.18, 0.84, 0.28, 1) forwards;
 }
 .pitch-player-token.chibi-pose-slide .cb-leg-back {
-  transform: rotate(56deg);
+  transform: rotate(52deg);
 }
 .pitch-player-token.chibi-pose-slide .cb-arm-front {
   transform: rotate(-34deg);
@@ -19642,7 +19677,7 @@ body.phase-menu .screen-card,
   animation: cbStealStandBody 0.34s cubic-bezier(0.2, 0.86, 0.3, 1);
 }
 .pitch-player-token.chibi-pose-steal-stand .cb-leg-front {
-  transform: rotate(-52deg);
+  animation: cbStealLegF 0.34s cubic-bezier(0.2, 0.86, 0.3, 1);
 }
 .pitch-player-token.chibi-pose-steal-stand .cb-leg-back {
   transform: rotate(18deg);
@@ -19715,6 +19750,11 @@ body.phase-menu .screen-card,
   50% { transform: translateY(-1px); }
 }
 
+@keyframes cbTorsoIdle {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-0.35px) rotate(0.6deg); }
+}
+
 @keyframes cbGkReady {
   0%, 100% { transform: translate(-1px, 0); }
   50% { transform: translate(1px, -1px); }
@@ -19740,9 +19780,29 @@ body.phase-menu .screen-card,
   50% { transform: translateY(-2px) rotate(6.5deg); }
 }
 
+@keyframes cbHeadJog {
+  0%, 100% { transform: rotate(3.2deg) translateY(0px); }
+  50% { transform: rotate(4.8deg) translateY(-0.35px); }
+}
+
+@keyframes cbTorsoJog {
+  0%, 100% { transform: rotate(-1.0deg) translateY(0px); }
+  50% { transform: rotate(1.4deg) translateY(-0.3px); }
+}
+
 @keyframes cbRunBounce {
   0%, 100% { transform: translateY(0) rotate(11deg); }
   50% { transform: translateY(-3px) rotate(13deg); }
+}
+
+@keyframes cbHeadRun {
+  0%, 100% { transform: rotate(-4.5deg) translateY(0.3px); }
+  50% { transform: rotate(-6.2deg) translateY(0.7px); }
+}
+
+@keyframes cbTorsoRun {
+  0%, 100% { transform: rotate(-2.0deg) translateY(0px); }
+  50% { transform: rotate(2.4deg) translateY(-0.35px); }
 }
 
 @keyframes cbDribbleBounce {
@@ -19750,44 +19810,81 @@ body.phase-menu .screen-card,
   50% { transform: translateY(-2.5px) rotate(19deg); }
 }
 
+@keyframes cbTorsoDribble {
+  0%, 100% { transform: rotate(-2.2deg) translateY(0px); }
+  50% { transform: rotate(2.5deg) translateY(0.35px); }
+}
+
+@keyframes cbShadowJog {
+  0%, 100% { transform: scaleX(1.0); opacity: 0.46; }
+  50% { transform: scaleX(0.84); opacity: 0.34; }
+}
+
+@keyframes cbShadowRun {
+  0%, 100% { transform: scaleX(1.04); opacity: 0.48; }
+  50% { transform: scaleX(0.76); opacity: 0.28; }
+}
+
 @keyframes cbLegJogF {
-  0%, 100% { transform: rotate(-26deg); }
-  50% { transform: rotate(26deg); }
+  0% { transform: translateY(-0.1px) rotate(-28deg); }
+  25% { transform: translateY(-0.7px) rotate(-2deg); }
+  50% { transform: translateY(0.25px) rotate(24deg); }
+  75% { transform: translateY(0px) rotate(0deg); }
+  100% { transform: translateY(-0.1px) rotate(-28deg); }
 }
 
 @keyframes cbLegJogB {
+  0% { transform: translateY(0.25px) rotate(24deg); }
+  25% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-0.1px) rotate(-28deg); }
+  75% { transform: translateY(-0.7px) rotate(-2deg); }
+  100% { transform: translateY(0.25px) rotate(24deg); }
+}
+
+@keyframes cbArmJogF {
   0%, 100% { transform: rotate(26deg); }
   50% { transform: rotate(-26deg); }
 }
 
-@keyframes cbArmJogF {
-  0%, 100% { transform: rotate(24deg); }
-  50% { transform: rotate(-24deg); }
-}
-
 @keyframes cbArmJogB {
-  0%, 100% { transform: rotate(-24deg); }
-  50% { transform: rotate(24deg); }
+  0%, 100% { transform: rotate(-26deg); }
+  50% { transform: rotate(26deg); }
 }
 
 @keyframes cbLegRunF {
-  0%, 100% { transform: rotate(-44deg); }
-  50% { transform: rotate(42deg); }
+  0% { transform: translateY(-0.2px) rotate(-42deg); }
+  25% { transform: translateY(-1.0px) rotate(-4deg); }
+  50% { transform: translateY(0.35px) rotate(38deg); }
+  75% { transform: translateY(0px) rotate(2deg); }
+  100% { transform: translateY(-0.2px) rotate(-42deg); }
 }
 
 @keyframes cbLegRunB {
+  0% { transform: translateY(0.35px) rotate(38deg); }
+  25% { transform: translateY(0px) rotate(2deg); }
+  50% { transform: translateY(-0.2px) rotate(-42deg); }
+  75% { transform: translateY(-1.0px) rotate(-4deg); }
+  100% { transform: translateY(0.35px) rotate(38deg); }
+}
+
+@keyframes cbArmRunF {
   0%, 100% { transform: rotate(42deg); }
   50% { transform: rotate(-44deg); }
 }
 
-@keyframes cbArmRunF {
-  0%, 100% { transform: rotate(40deg); }
-  50% { transform: rotate(-42deg); }
+@keyframes cbArmRunB {
+  0%, 100% { transform: rotate(-44deg); }
+  50% { transform: rotate(42deg); }
 }
 
-@keyframes cbArmRunB {
-  0%, 100% { transform: rotate(-42deg); }
-  50% { transform: rotate(40deg); }
+@keyframes cbArmDribbleF {
+  0%, 100% { transform: rotate(-28deg); }
+  50% { transform: rotate(-48deg); }
+}
+
+@keyframes cbArmDribbleB {
+  0%, 100% { transform: rotate(26deg); }
+  50% { transform: rotate(44deg); }
 }
 
 @keyframes cbKickBody {
@@ -19796,10 +19893,56 @@ body.phase-menu .screen-card,
   100% { transform: translateX(0) rotate(0deg); }
 }
 
+@keyframes cbTorsoKick {
+  0% { transform: rotate(-2.5deg); }
+  45% { transform: rotate(2.5deg) translateY(-0.4px); }
+  100% { transform: rotate(0deg); }
+}
+
 @keyframes cbKickLegF {
-  0% { transform: rotate(38deg); }
-  45% { transform: rotate(-58deg); }
-  100% { transform: rotate(-10deg); }
+  0% { transform: translateY(0px) rotate(38deg); }
+  42% { transform: translateY(-0.6px) rotate(-58deg); }
+  75% { transform: translateY(-0.3px) rotate(-32deg); }
+  100% { transform: translateY(0px) rotate(-8deg); }
+}
+
+@keyframes cbKickLegB {
+  0% { transform: rotate(-6deg); }
+  45% { transform: rotate(16deg); }
+  100% { transform: rotate(4deg); }
+}
+
+@keyframes cbKickArmF {
+  0% { transform: rotate(14deg); }
+  45% { transform: rotate(-52deg); }
+  100% { transform: rotate(-18deg); }
+}
+
+@keyframes cbKickArmB {
+  0% { transform: rotate(-10deg); }
+  45% { transform: rotate(48deg); }
+  100% { transform: rotate(16deg); }
+}
+
+@keyframes cbStealLegF {
+  0% { transform: rotate(10deg); }
+  38% { transform: translateY(-0.5px) rotate(-56deg); }
+  78% { transform: rotate(-34deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes cbTackleLegF {
+  0% { transform: rotate(-10deg); }
+  28% { transform: rotate(-66deg); }
+  76% { transform: rotate(-74deg); }
+  100% { transform: rotate(-16deg); }
+}
+
+@keyframes cbSlideLegF {
+  0% { transform: rotate(-14deg); }
+  22% { transform: rotate(-76deg); }
+  78% { transform: rotate(-80deg); }
+  100% { transform: rotate(-28deg); }
 }
 
 @keyframes cbFlipBody {

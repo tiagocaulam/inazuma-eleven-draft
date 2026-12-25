@@ -1012,11 +1012,21 @@ function buildChibiBodySVG(profile) {
       ${armBackHand}
     </g>
     <g class="cb-leg-back">
-      <path d="M11.8 15.6 L15.2 15.6 L14.8 20.6 L11.4 20.4 Z" fill="${skinShade}" stroke="${o}" stroke-width="1.0" stroke-linejoin="round"/>
+      <path d="M11.6 15.6 Q13.5 14.3 15.3 15.6 L14.8 20.6 L11.4 20.4 Z" fill="${skinShade}" stroke="${o}" stroke-width="1.0" stroke-linejoin="round"/>
       <path d="M11.4 19.2 L14.8 19.4 L14.6 23.6 L11.2 23.4 Z" fill="${so}" stroke="${o}" stroke-width="1.0" stroke-linejoin="round"/>
-      <rect x="11.5" y="19.9" width="3.1" height="1.2" fill="${sos}"/>
+      <path d="M11.4 19.2 L14.8 19.4 L14.6 23.6 L11.2 23.4 Z" fill="rgba(2,6,23,0.18)"/>
+      <rect x="11.5" y="19.9" width="3.1" height="1.2" fill="${sos}" opacity="0.86"/>
       <path d="M10.8 23.0 L14.8 23.2 L17.0 25.0 Q17.3 26.2 16.0 26.5 L10.8 26.3 Q10.0 25.5 10.8 23.0 Z" fill="${b}" stroke="${o}" stroke-width="1.05" stroke-linejoin="round"/>
-      <path d="M13.6 23.8 L15.6 24.9" stroke="${ba}" stroke-width="1.0" stroke-linecap="round"/>
+      <path d="M10.8 23.0 L14.8 23.2 L17.0 25.0 Q17.3 26.2 16.0 26.5 L10.8 26.3 Q10.0 25.5 10.8 23.0 Z" fill="rgba(2,6,23,0.20)"/>
+      <path d="M13.6 23.8 L15.6 24.9" stroke="${ba}" stroke-width="1.0" stroke-linecap="round" opacity="0.85"/>
+    </g>
+    <g class="cb-leg-front">
+      <path d="M16.7 15.6 Q18.6 14.3 20.5 15.6 L20.2 20.6 L16.8 20.6 Z" fill="${skin}" stroke="${o}" stroke-width="1.0" stroke-linejoin="round"/>
+      <path d="M16.7 19.2 L20.3 19.2 L20.1 23.6 L16.6 23.6 Z" fill="${so}" stroke="${o}" stroke-width="1.0" stroke-linejoin="round"/>
+      <rect x="16.9" y="19.9" width="3.2" height="1.2" fill="${sos}"/>
+      <path d="M16.3 23.0 L20.4 23.1 L23.0 25.0 Q23.3 26.3 21.9 26.6 L16.2 26.4 Q15.5 25.6 16.3 23.0 Z" fill="${b}" stroke="${o}" stroke-width="1.05" stroke-linejoin="round"/>
+      <path d="M16.4 26.1 L22.0 26.2" stroke="${o}" stroke-width="0.9" stroke-linecap="round"/>
+      <path d="M19.2 23.8 L21.5 24.9" stroke="${ba}" stroke-width="1.05" stroke-linecap="round"/>
     </g>
     <g class="cb-torso">
       <path d="M13.2 0.2 L18.8 0.2 L18.8 5.4 Q16 6.6 13.2 5.4 Z" fill="${skin}" stroke="${o}" stroke-width="1.05"/>
@@ -1027,17 +1037,10 @@ function buildChibiBodySVG(profile) {
       <path d="M12.2 6.0 Q16 5.0 19.8 6.0" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="0.85" stroke-linecap="round"/>
       <path d="M19.8 5.3 Q21.1 5.6 21.6 7.0" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="1.0" stroke-linecap="round"/>
       ${collarHTML}
-      <path d="M9.6 13.9 L22.4 13.9 L22.8 18.2 L17.3 18.4 L16 16.6 L14.7 18.4 L9.2 18.2 Z" fill="${sh}" stroke="${o}" stroke-width="1.15" stroke-linejoin="round"/>
-      <path d="M9.6 14.1 L12.2 14.1 L11.8 18.1 L9.3 18.1 Z" fill="${shs}" opacity="0.38"/>
-      <path d="M21.0 14.3 L21.7 17.9" stroke="${a}" stroke-width="0.95" stroke-linecap="round" opacity="0.8"/>
-    </g>
-    <g class="cb-leg-front">
-      <path d="M16.8 15.6 L20.4 15.6 L20.2 20.6 L16.8 20.6 Z" fill="${skin}" stroke="${o}" stroke-width="1.0" stroke-linejoin="round"/>
-      <path d="M16.7 19.2 L20.3 19.2 L20.1 23.6 L16.6 23.6 Z" fill="${so}" stroke="${o}" stroke-width="1.0" stroke-linejoin="round"/>
-      <rect x="16.9" y="19.9" width="3.2" height="1.2" fill="${sos}"/>
-      <path d="M16.3 23.0 L20.4 23.1 L23.0 25.0 Q23.3 26.3 21.9 26.6 L16.2 26.4 Q15.5 25.6 16.3 23.0 Z" fill="${b}" stroke="${o}" stroke-width="1.05" stroke-linejoin="round"/>
-      <path d="M16.4 26.1 L22.0 26.2" stroke="${o}" stroke-width="0.9" stroke-linecap="round"/>
-      <path d="M19.2 23.8 L21.5 24.9" stroke="${ba}" stroke-width="1.05" stroke-linecap="round"/>
+      <path d="M9.5 13.8 L22.5 13.8 L23.0 18.6 L17.3 18.7 L16 16.9 L14.7 18.7 L9.0 18.6 Z" fill="${sh}" stroke="${o}" stroke-width="1.15" stroke-linejoin="round"/>
+      <path d="M9.5 14.0 L12.3 14.0 L11.9 18.4 L9.2 18.4 Z" fill="${shs}" opacity="0.40"/>
+      <path d="M9.2 17.5 L14.7 17.6 M17.3 17.6 L22.8 17.5" stroke="${shs}" stroke-width="0.75" stroke-linecap="round" opacity="0.58"/>
+      <path d="M21.0 14.2 L21.8 18.2" stroke="${a}" stroke-width="0.95" stroke-linecap="round" opacity="0.8"/>
     </g>
     <g class="cb-arm-front">
       <path d="M20.4 5.6 L23.5 7.4 L24.5 12.6 L21.4 12.8 L20.2 8.2 Z" fill="${longSleeve ? m : skin}" stroke="${o}" stroke-width="1.05" stroke-linejoin="round"/>
