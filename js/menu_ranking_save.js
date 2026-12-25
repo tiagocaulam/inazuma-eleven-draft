@@ -1595,7 +1595,14 @@ function serializePrepForSave(prep) {
                 move: prep.recruitCandidate.previewKeshin.move || null,
                 moveCat: prep.recruitCandidate.previewKeshin.moveCat || null
               }
-            : null
+            : null,
+          betaMarketTargetIdx: typeof prep.recruitCandidate.betaMarketTargetIdx === "number"
+            ? prep.recruitCandidate.betaMarketTargetIdx
+            : null,
+          betaMarketPrice: typeof prep.recruitCandidate.betaMarketPrice === "number"
+            ? prep.recruitCandidate.betaMarketPrice
+            : null,
+          challengeTitle: prep.recruitCandidate.challengeTitle || null
         }
       : null
   };
@@ -1659,7 +1666,10 @@ function deserializePrepFromSave(rawPrep, t) {
     prep.locId = null;
   } else if (prep.phase === "RECRUIT_OFFER") {
     const rc = rawPrep.recruitCandidate;
-    const baseP = rc?.playerId ? buildPlayerLookupIndex().byId.get(String(rc.playerId)) : null;
+    const baseP = rc?.playerId
+      ? (buildPlayerLookupIndex().byId.get(String(rc.playerId))
+        || (typeof STORY_GAME_SCOUTS !== "undefined" ? STORY_GAME_SCOUTS.find((x) => String(x.id) === String(rc.playerId)) : null))
+      : null;
     const isFreeAgent = rc?.teamId === "free_agent";
     const team = isFreeAgent
       ? { id: "free_agent", name: "Agente Livre (Sem Clube)", emblem: UI.campinhoBg || UI.ffLogo || "" }
@@ -1681,7 +1691,10 @@ function deserializePrepFromSave(rawPrep, t) {
         teamName: isFreeAgent ? "Agente Livre (Sem Clube)" : (team?.name || rc?.teamName || baseP.teamName || "Time Rival"),
         emblem: team?.emblem || "",
         role: rc?.role || baseP.pos || "MF",
-        previewKeshin: pk
+        previewKeshin: pk,
+        ...(typeof rc?.betaMarketTargetIdx === "number" ? { betaMarketTargetIdx: rc.betaMarketTargetIdx } : {}),
+        ...(typeof rc?.betaMarketPrice === "number" ? { betaMarketPrice: rc.betaMarketPrice } : {}),
+        ...(rc?.challengeTitle ? { challengeTitle: rc.challengeTitle } : {})
       };
     } else {
       prep.phase = "DONE";

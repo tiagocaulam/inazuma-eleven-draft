@@ -830,7 +830,8 @@ function triggerStealShockwave(pitch, centerX, centerY, stealerUid, tackledUid =
   const dur = state.simSpeed === 4 ? 95 : state.simSpeed === 2 ? 220 : 420;
   pitch.shockFx = { x: centerX, y: centerY, start: now, duration: dur + 120, variant };
   pitch.pushTweens = [];
-  pitch.interceptTweens = [];
+  pitch.interceptTweens = (pitch.interceptTweens || []).filter((tw) => tw?.node?.uid === stealerUid);
+  pitch.slideTweens = (pitch.slideTweens || []).filter((tw) => tw?.node?.uid === stealerUid);
 
   [...pitch.userNodes, ...pitch.oppNodes].forEach((n) => {
     if (n.uid === stealerUid || n.role === "GK" || n.sentOff) return;
@@ -951,7 +952,7 @@ function processStoppageSubstitutions(st, pitch, reasonLabel = "Parada") {
   }
 }
 
-function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDiff, gkMoveName = null, skipInstant = false) {
+function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDiff, gkMoveName = null, skipInstant = false, isSpecialShot = false) {
   if (!st || !pitch || pitch.is5v5) return false;
   const attNodes = attIsUser ? (pitch.userNodes || []) : (pitch.oppNodes || []);
   const defNodes = attIsUser ? (pitch.oppNodes || []) : (pitch.userNodes || []);
@@ -962,8 +963,51 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
   else pitch.stats.oppCorners = (pitch.stats.oppCorners || 0) + 1;
 
   const cornerSideTop = (shotGoalY ?? 50) < 50;
-  const outX = attIsUser ? 98.5 : 1.5;
-  const outY = cornerSideTop ? 18 : 82;
+  const rDeflect = Math.random();
+  let deflectProfile = "HIGH_LOOPER";
+  let outX;
+  let outY;
+  let deflectMs;
+  let peakZ;
+  let bounceAt;
+  let bounceHeight;
+  let horzEasePow;
+  let trailColor;
+  let deflectNarrText;
+  if (isSpecialShot ? rDeflect < 0.38 : rDeflect < 0.62) {
+    deflectProfile = "HIGH_LOOPER";
+    outX = attIsUser ? (97.2 + Math.random() * 1.4) : (1.4 + Math.random() * 1.4);
+    outY = cornerSideTop ? (22 + Math.random() * 12) : (66 + Math.random() * 12);
+    deflectMs = Math.round(1080 + Math.random() * 200);
+    peakZ = Number((1.65 + Math.random() * 0.40).toFixed(2));
+    bounceAt = 0.76;
+    bounceHeight = Number((peakZ * 0.25).toFixed(2));
+    horzEasePow = 2.65;
+    trailColor = "#cbd5e1";
+    deflectNarrText = "espalmou pra cima — a bola subiu, perdeu força e caiu fora pela linha de fundo!";
+  } else if (isSpecialShot ? rDeflect < 0.64 : rDeflect < 0.90) {
+    deflectProfile = "MEDIUM_ARC_PARRY";
+    outX = attIsUser ? 98.2 : 1.8;
+    outY = cornerSideTop ? (18 + Math.random() * 10) : (72 + Math.random() * 10);
+    deflectMs = Math.round(740 + Math.random() * 140);
+    peakZ = Number((1.05 + Math.random() * 0.28).toFixed(2));
+    bounceAt = 0.78;
+    bounceHeight = Number((peakZ * 0.22).toFixed(2));
+    horzEasePow = 2.25;
+    trailColor = "#38bdf8";
+    deflectNarrText = "espalmou em arco pela linha de fundo!";
+  } else {
+    deflectProfile = "FIERCE_PARRY";
+    outX = attIsUser ? 98.6 : 1.4;
+    outY = cornerSideTop ? (14 + Math.random() * 8) : (78 + Math.random() * 8);
+    deflectMs = Math.round(470 + Math.random() * 90);
+    peakZ = Number((0.62 + Math.random() * 0.24).toFixed(2));
+    bounceAt = 0.84;
+    bounceHeight = 0.16;
+    horzEasePow = 1.8;
+    trailColor = isSpecialShot ? "#facc15" : "#38bdf8";
+    deflectNarrText = "desviou forte pela linha de fundo!";
+  }
   const cornerX = attIsUser ? 95 : 5;
   const cornerY = cornerSideTop ? 8 : 92;
 
@@ -989,6 +1033,10 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
 
   const executeFastCorner = () => {
     processStoppageSubstitutions(st, pitch, "Escanteio");
+    pitch.slideTweens = [];
+    [...(pitch.userNodes || []), ...(pitch.oppNodes || [])].forEach((n) => {
+      if (n) n._slidingActive = false;
+    });
     taker.x = cornerX;
     taker.y = cornerY;
     taker.vx = 0;
@@ -1024,14 +1072,14 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
   };
 
   if (typeof showPitchBadge === "function") {
-    showPitchBadge(pitch, outX, outY, "ESCANTEIO!", "badge-pass", 1100, "BALL");
+    showPitchBadge(pitch, outX, outY, "ESCANTEIO!", "badge-pass", deflectMs + 420, "BALL");
   }
-  pitch.ticker = `${st.minute}' 🚩 Escanteio! ${gkNode?.player?.name || "Goleiro"} espalmou pela linha de fundo!`;
+  pitch.ticker = `${st.minute}' 🚩 Escanteio! ${gkNode?.player?.name || "Goleiro"} ${deflectNarrText}`;
   if (typeof prependNarrationLine === "function") {
     prependNarrationLine(
       st,
       "nar-pass",
-      `${st.minute}' 🚩 [Escanteio] ${gkNode?.player?.name || "O goleiro"} espalmou pela linha de fundo! ${taker.player.name} vai bater o escanteio!`,
+      `${st.minute}' 🚩 [Escanteio] ${gkNode?.player?.name || "O goleiro"} ${deflectNarrText} ${taker.player.name} vai bater o escanteio!`,
       { name: taker.player.name, sprite: taker.player.sprite, side: taker.side },
       null,
       "BALL"
@@ -1043,10 +1091,9 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
     return true;
   }
 
-  // Fase 1 (340ms): bola voa visivelmente espalmada para fora pela linha de fundo
+  // Fase 1: bola voa visivelmente em arco variado até cair e quicar fora pela linha de fundo
   const fromX = gkNode ? gkNode.x : (attIsUser ? 92 : 8);
   const fromY = gkNode ? gkNode.y : (shotGoalY ?? 50);
-  const deflectMs = 340;
   const setupMs = 760;
   pitch.ballMode = "HOLD";
   pitch.carrierUid = null;
@@ -1054,21 +1101,33 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
   pitch.passState = null;
   pitch.looseState = null;
   pitch.holdBallPos = { x: outX, y: outY };
-  startBallFlight(pitch, fromX, fromY, outX, outY, deflectMs, 1.4, "PASS", "#38bdf8", { linear: false });
+  startBallFlight(pitch, fromX, fromY, outX, outY, deflectMs, 0, "CORNER_DEFLECT", trailColor, {
+    peakZ,
+    bounceAt,
+    bounceHeight,
+    horzEasePow,
+    profile: deflectProfile
+  });
   if (state.tournament.timerId) {
     clearInterval(state.tournament.timerId);
     state.tournament.timerId = null;
-  }
-  const cornerCalloutEl = typeof document !== "undefined" ? document.getElementById("pitch-center-callout") : null;
-  if (cornerCalloutEl) {
-    cornerCalloutEl.className = "pitch-center-callout callout-corner";
-    cornerCalloutEl.innerHTML = `<span class="callout-tag">🚩 ESCANTEIO!</span><strong>${taker.player.name}</strong><span>Cobrança pela linha de fundo</span>`;
-    cornerCalloutEl.style.display = "flex";
   }
   if (typeof syncLivePitchDOM === "function") syncLivePitchDOM(st);
 
   let cornerResolved = false;
   let phase = 1;
+  let calloutTimer = null;
+
+  const showCornerCallout = () => {
+    if (cornerResolved || st.finished) return;
+    const cornerCalloutEl = typeof document !== "undefined" ? document.getElementById("pitch-center-callout") : null;
+    if (cornerCalloutEl) {
+      cornerCalloutEl.className = "pitch-center-callout callout-corner";
+      cornerCalloutEl.innerHTML = `<span class="callout-tag">🚩 ESCANTEIO!</span><strong>${taker.player.name}</strong><span>Cobrança pela linha de fundo</span>`;
+      cornerCalloutEl.style.display = "flex";
+    }
+  };
+  calloutTimer = setTimeout(showCornerCallout, Math.min(340, Math.round(deflectMs * 0.35)));
 
   const clearCornerCallout = () => {
     const cEl = typeof document !== "undefined" ? document.getElementById("pitch-center-callout") : null;
@@ -1082,6 +1141,10 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
   const finishCornerKick = (skipDelay = false) => {
     if (cornerResolved) return;
     cornerResolved = true;
+    if (calloutTimer) {
+      clearTimeout(calloutTimer);
+      calloutTimer = null;
+    }
     clearCornerCallout();
     state.tournament.pendingNetFlightFinish = null;
     if (state.tournament.netFlightTimer) {
@@ -1093,6 +1156,10 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
       executeFastCorner();
     } else {
       pitch.pushTweens = [];
+      pitch.slideTweens = [];
+      [...(pitch.userNodes || []), ...(pitch.oppNodes || [])].forEach((n) => {
+        if (n) n._slidingActive = false;
+      });
       const boxX = attIsUser ? 84.5 : 15.5;
       receiverCandidates.slice(0, 3).forEach((n, idx) => {
         n.x = boxX - (attIsUser ? idx * 3.5 : -idx * 3.5);
@@ -1135,6 +1202,10 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
   state.tournament.pendingNetFlightFinish = finishCornerKick;
   state.tournament.netFlightTimer = setTimeout(() => {
     if (cornerResolved || st.finished) {
+      if (calloutTimer) {
+        clearTimeout(calloutTimer);
+        calloutTimer = null;
+      }
       clearCornerCallout();
       if (state.tournament.pendingNetFlightFinish === finishCornerKick) {
         state.tournament.pendingNetFlightFinish = null;
@@ -1142,6 +1213,7 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
       return;
     }
     phase = 2;
+    showCornerCallout();
     // Fase 2 (760ms): substituições de parada + corrida suave do cobrador e jogadores até a área (ZERO teleporte)
     processStoppageSubstitutions(st, pitch, "Escanteio");
     const tNow = performance.now();
@@ -1194,39 +1266,47 @@ function triggerCornerKickRestart(st, pitch, attIsUser, shotGoalY, gkNode, ovrDi
   return true;
 }
 
-function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, wonDribble, ovrDiff) {
+function pickDefenseTackleStyle(carrier, marker, dfPick) {
+  const moveStr = String(dfPick?.move || "");
+  const isSlideMove = /(carrinho|desliz|rasteir|escorreg|slide|ceifa)/i.test(moveStr);
+  const attIsUser = carrier?.side === "user";
+  const chasingBehind = Boolean(carrier && marker && (attIsUser ? marker.x < carrier.x - 0.8 : marker.x > carrier.x + 0.8));
+  const dist = carrier && marker ? visualPitchDist(marker.x, marker.y, carrier.x, carrier.y) : 2.0;
+  const fis = marker?.attrs?.fis || 75;
+  const vel = marker?.attrs?.vel || 75;
+
+  let slideW = 0.32 + (isSlideMove ? 0.26 : 0) + (chasingBehind || dist >= 2.8 ? 0.12 : 0) + (vel >= 84 ? 0.04 : 0);
+  let bodyW = 0.26 + (fis >= 82 ? 0.12 : 0);
+  let pokeW = Math.max(0.18, 0.42 - (isSlideMove ? 0.14 : 0));
+
+  const sum = slideW + bodyW + pokeW;
+  const r = Math.random() * sum;
+  if (r < slideW) return "SLIDE_TACKLE";
+  if (r < slideW + bodyW) return "BODY_BLOCK";
+  return "STAND_POKE";
+}
+
+function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, wonDribble, ovrDiff, tackleStyle = "STAND_POKE") {
   if (!st || !pitch || pitch.is5v5 || st.finished || st.inMatchPenalty) return false;
   if (typeof isStoryMode !== "function" || !isStoryMode()) return false;
   if ((pitch.foulCooldown || 0) > 0 || (pitch.stats?.fouls || 0) >= 4) return false;
   if (!marker || marker.role === "GK" || marker.sentOff || !carrier || carrier.role === "GK") return false;
+  if (tackleStyle === "STAND_POKE") return false;
 
-  const baseChance = wonDribble ? 0.04 : 0.14;
-  if (Math.random() >= baseChance) return false;
+  const baseChance =
+    tackleStyle === "SLIDE_TACKLE"
+      ? (wonDribble ? 0.14 : 0.30)
+      : tackleStyle === "BODY_BLOCK"
+      ? (wonDribble ? 0.02 : 0.05)
+      : 0;
+  if (baseChance <= 0 || Math.random() >= baseChance) return false;
 
   pitch.foulCooldown = 14;
   pitch.stats.fouls = (pitch.stats.fouls || 0) + 1;
 
   const inOppBox = ((attIsUser && carrier.x >= 82) || (!attIsUser && carrier.x <= 18)) && Math.abs(carrier.y - 50) <= 23;
-  if (inOppBox && (pitch.stats.penaltiesAwarded || 0) < 1 && Math.random() < 0.36 && typeof triggerInMatchPenalty === "function") {
-    pitch.stats.penaltiesAwarded = (pitch.stats.penaltiesAwarded || 0) + 1;
-    if (Math.random() < 0.45) {
-      marker.yellowCards = (marker.yellowCards || 0) + 1;
-      pitch.stats.yellowCards = (pitch.stats.yellowCards || 0) + 1;
-      if (marker.yellowCards >= 2) {
-        marker.sentOff = true;
-        marker.x = 50;
-        marker.y = -12;
-        pitch.stats.redCards = (pitch.stats.redCards || 0) + 1;
-        showNodeBadge(pitch, marker.uid, "🟥 EXPULSO!", "badge-lost", 2200);
-      } else {
-        showNodeBadge(pitch, marker.uid, "🟨 Amarelo", "badge-lost", 1500);
-      }
-    }
-    triggerInMatchPenalty(st, attIsUser ? "user" : "opp", carrier, marker);
-    return true;
-  }
+  const isPenaltyInBox = Boolean(inOppBox && (pitch.stats.penaltiesAwarded || 0) < 1 && Math.random() < 0.36 && typeof triggerInMatchPenalty === "function");
 
-  // Falta normal fora da área com chance balanceada de cartão + reorganização e barreira de falta
   const foulX = Math.max(10, Math.min(90, carrier.x));
   const foulY = Math.max(10, Math.min(90, carrier.y));
   const goalX = attIsUser ? 94 : 6;
@@ -1234,182 +1314,289 @@ function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, w
   const attSideList = attIsUser ? (pitch.userNodes || []) : (pitch.oppNodes || []);
   const defSideList = attIsUser ? (pitch.oppNodes || []) : (pitch.userNodes || []);
 
+  const ballOriginX = Number.isFinite(pitch.ballX) ? pitch.ballX : foulX;
+  const ballOriginY = Number.isFinite(pitch.ballY) ? pitch.ballY : foulY;
+  const tDx = foulX - marker.x;
+  const tDy = foulY - marker.y;
+  const tLen = Math.hypot(tDx, tDy);
+  const dirFallback = attIsUser ? -1 : 1;
+  const uxTackle = tLen > 0.25 ? tDx / tLen : dirFallback;
+  const uyTackle = tLen > 0.25 ? tDy / tLen : 0;
+
   let cardTag = "";
   let cardKind = null;
-  if (Math.random() < 0.38) {
-    marker.yellowCards = (marker.yellowCards || 0) + 1;
-    pitch.stats.yellowCards = (pitch.stats.yellowCards || 0) + 1;
-    if (marker.yellowCards >= 2) {
-      cardKind = "red";
-      marker.sentOff = true;
-      marker.x = 50;
-      marker.y = -12;
-      pitch.stats.redCards = (pitch.stats.redCards || 0) + 1;
-      cardTag = " — 🟥 2º Amarelo (EXPULSO!)";
-      showNodeBadge(pitch, marker.uid, "🟥 EXPULSO!", "badge-lost", 2200);
-    } else {
-      cardKind = "yellow";
-      cardTag = " — 🟨 Cartão Amarelo!";
-      showNodeBadge(pitch, marker.uid, "🟨 Cartão Amarelo", "badge-lost", 1700);
-    }
-  } else {
-    showNodeBadge(pitch, carrier.uid, "Falta marcada!", "badge-dribble", 1400);
-  }
-
-  const taker = (!carrier.sentOff ? carrier : attSideList.find((n) => n && n.role !== "GK" && !n.sentOff)) || carrier;
-  taker.duelCooldown = 1.2;
-  if (marker && !marker.sentOff) {
-    marker.duelCooldown = 1.8;
-    marker.staggerTimer = 1.8;
-  }
-
-  // Vetor da bola em direção ao gol adversário para posicionar a barreira
-  const gx = goalX - foulX;
-  const gy = 50 - foulY;
-  const gLen = Math.max(0.01, Math.hypot(gx, gy));
-  const ux = gx / gLen;
-  const uy = gy / gLen;
-  const px = -uy;
-  const py = ux;
-
-  const eligibleDefs = defSideList
-    .filter((d) => d && d.role !== "GK" && !d.sentOff)
-    .sort((a, b) => Math.hypot(a.x - foulX, a.y - foulY) - Math.hypot(b.x - foulX, b.y - foulY));
-  const wallCount = distToGoal < 38 ? Math.min(3, eligibleDefs.length) : Math.min(2, eligibleDefs.length);
-  const wallNodes = eligibleDefs.slice(0, wallCount);
-  const wallSet = new Set(wallNodes.map((n) => n.uid));
-
-  const reorganizeMoves = [];
-  const fDir = attIsUser ? 1 : -1;
-  reorganizeMoves.push({
-    node: taker,
-    toX: Math.max(8, Math.min(92, foulX - fDir * 1.6)),
-    toY: foulY
-  });
-
-  // Barreira alinhada a 9.2 unidades da bola entre a falta e o gol
-  wallNodes.forEach((wNode, idx) => {
-    const spread = (idx - (wallCount - 1) / 2) * 2.4;
-    const toX = Math.max(8, Math.min(92, foulX + ux * 9.2 + px * spread));
-    const toY = Math.max(10, Math.min(90, foulY + uy * 9.2 + py * spread));
-    reorganizeMoves.push({ node: wNode, toX, toY });
-  });
-
-  // Restante da defesa recua para proteger a área / intermediária
-  eligibleDefs.slice(wallCount).forEach((d, idx) => {
-    const defBaseX = attIsUser ? Math.max(foulX + 12, 74) : Math.min(foulX - 12, 26);
-    const clampedX = Math.max(12, Math.min(88, defBaseX + (idx % 2 === 0 ? 0 : (attIsUser ? 4 : -4))));
-    const laneY = Math.max(16, Math.min(84, 24 + (idx * 14) % 54));
-    reorganizeMoves.push({ node: d, toX: clampedX, toY: laneY });
-  });
-
-  // Companheiros do ataque avançam para linhas de passe / entrada da área
-  const attTeammates = attSideList.filter((a) => a && a.uid !== taker.uid && a.role !== "GK" && !a.sentOff);
-  attTeammates.forEach((a, idx) => {
-    const advanceX = distToGoal < 42
-      ? (attIsUser ? Math.min(84, foulX + 10 + (idx % 3) * 4) : Math.max(16, foulX - 10 - (idx % 3) * 4))
-      : (attIsUser ? Math.min(82, a.x + 6) : Math.max(18, a.x - 6));
-    const laneY = distToGoal < 42
-      ? Math.max(16, Math.min(84, 26 + ((idx * 13) % 50)))
-      : Math.max(12, Math.min(88, a.y));
-    reorganizeMoves.push({ node: a, toX: Math.max(8, Math.min(92, advanceX)), toY: laneY });
-  });
-
-  const fNow = performance.now();
-  pitch.ballMode = "HOLD";
-  pitch.carrierUid = null;
-  pitch.challengerUid = null;
-  pitch.holdBallPos = { x: foulX, y: foulY };
-  pitch.ballX = foulX;
-  pitch.ballY = foulY;
-  pitch.ballZ = 0;
-
-  if (state.simSpeed === 1) {
-    pitch.pushTweens = [];
-    reorganizeMoves.forEach(({ node, toX, toY }) => {
-      pitch.pushTweens.push({ node, fromX: node.x, fromY: node.y, toX, toY, start: fNow, duration: 860 });
-    });
-  } else {
-    reorganizeMoves.forEach(({ node, toX, toY }) => {
-      node.x = toX;
-      node.y = toY;
-      node.targetX = toX;
-      node.targetY = toY;
-    });
-  }
-  processStoppageSubstitutions(st, pitch, "Falta");
-
-  const executeFreeKickRestart = () => {
-    if (st.finished) return;
-    pitch.pushTweens = [];
-    reorganizeMoves.forEach(({ node, toX, toY }) => {
-      node.x = toX;
-      node.y = toY;
-      node.targetX = toX;
-      node.targetY = toY;
-      node.vx = 0;
-      node.vy = 0;
-    });
-    pitch.ballX = foulX;
-    pitch.ballY = foulY;
-    pitch.ballZ = 0;
-    pitch.ballSide = attIsUser ? "user" : "opp";
-    pitch.ballMode = "CARRIED";
-    pitch.carrierUid = taker.uid;
-    pitch.holdBallPos = null;
-    taker.carryTime = 0.25;
-    taker.decisionTimer = 0.35;
-    if (typeof triggerNodeAnim === "function") triggerNodeAnim(taker, "kick", 320);
-    if (typeof playSfx === "function") playSfx("pass_aerial");
-    if (typeof launchContinuousPass === "function") {
-      launchContinuousPass(st, pitch, taker, attSideList, defSideList, false, true, false, {
-        isCross: distToGoal < 42
-      });
+  const applyCardDecision = () => {
+    const cardProb = isPenaltyInBox ? 0.45 : (tackleStyle === "SLIDE_TACKLE" ? 0.42 : 0.20);
+    if (Math.random() < cardProb) {
+      marker.yellowCards = (marker.yellowCards || 0) + 1;
+      pitch.stats.yellowCards = (pitch.stats.yellowCards || 0) + 1;
+      if (marker.yellowCards >= 2) {
+        cardKind = "red";
+        marker.sentOff = true;
+        marker._slidingActive = false;
+        marker.x = 50;
+        marker.y = -12;
+        pitch.stats.redCards = (pitch.stats.redCards || 0) + 1;
+        cardTag = " — 🟥 2º Amarelo (EXPULSO!)";
+        showNodeBadge(pitch, marker.uid, "🟥 EXPULSO!", "badge-lost", 2200);
+      } else {
+        cardKind = "yellow";
+        cardTag = " — 🟨 Cartão Amarelo!";
+        showNodeBadge(pitch, marker.uid, "🟨 Cartão Amarelo", "badge-lost", 1700);
+      }
+    } else if (!isPenaltyInBox) {
+      showNodeBadge(pitch, carrier.uid, "Falta marcada!", "badge-dribble", 1400);
     }
   };
 
-  if (typeof triggerNodeAnim === "function") {
-    if (!marker.sentOff) triggerNodeAnim(marker, "tackle", 460);
-    triggerNodeAnim(carrier, "knockdown", 820);
-  }
-  if (typeof spawnPitchVfx === "function") {
-    spawnPitchVfx(pitch, "tackle", foulX, foulY);
-    spawnPitchVfx(pitch, "dust", foulX, foulY);
-  }
-  if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
-  if (typeof showPitchBadge === "function") {
-    showPitchBadge(
-      pitch,
-      foulX,
-      foulY,
-      cardKind === "red" ? "🟥 EXPULSO!" : cardKind === "yellow" ? "🟨 CARTÃO AMARELO!" : "⚠️ FALTA!",
-      "badge-lost",
-      1300
-    );
+  let impactPlayed = false;
+  const playFoulImpact = () => {
+    if (impactPlayed || st.finished) return;
+    impactPlayed = true;
+    triggerNodeAnim(carrier, "knockdown", 880);
+    if (typeof spawnPitchVfx === "function") {
+      spawnPitchVfx(pitch, "tackle", foulX, foulY);
+      spawnPitchVfx(pitch, "dust", foulX, foulY);
+    }
+    if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
+    const kbX = Math.max(7, Math.min(93, ballOriginX + uxTackle * 2.0));
+    const kbY = Math.max(9, Math.min(91, ballOriginY + uyTackle * 1.6));
+    if (typeof startBallFlight === "function" && state.simSpeed === 1) {
+      startBallFlight(pitch, ballOriginX, ballOriginY, kbX, kbY, 220, 0, "PASS", null, { peakZ: 0.22, horzEasePow: 2.2 });
+    } else {
+      pitch.ballX = kbX;
+      pitch.ballY = kbY;
+    }
+  };
+
+  const commitFoulWhistleAndRestart = (skipDelay = false) => {
+    if (isPenaltyInBox) {
+      pitch.stats.penaltiesAwarded = (pitch.stats.penaltiesAwarded || 0) + 1;
+      applyCardDecision();
+      if (typeof playSfx === "function") playSfx("foul_whistle", { card: cardKind });
+      triggerInMatchPenalty(st, attIsUser ? "user" : "opp", carrier, marker);
+      return;
+    }
+
+    applyCardDecision();
+    const taker = (!carrier.sentOff ? carrier : attSideList.find((n) => n && n.role !== "GK" && !n.sentOff)) || carrier;
+    taker.duelCooldown = 1.2;
+    if (marker && !marker.sentOff) {
+      marker.duelCooldown = 1.8;
+      marker.staggerTimer = 1.8;
+    }
+
+    // Vetor da bola em direção ao gol adversário para posicionar a barreira
+    const gx = goalX - foulX;
+    const gy = 50 - foulY;
+    const gLen = Math.max(0.01, Math.hypot(gx, gy));
+    const ux = gx / gLen;
+    const uy = gy / gLen;
+    const px = -uy;
+    const py = ux;
+
+    const eligibleDefs = defSideList
+      .filter((d) => d && d.role !== "GK" && !d.sentOff)
+      .sort((a, b) => Math.hypot(a.x - foulX, a.y - foulY) - Math.hypot(b.x - foulX, b.y - foulY));
+    const wallCount = distToGoal < 38 ? Math.min(3, eligibleDefs.length) : Math.min(2, eligibleDefs.length);
+    const wallNodes = eligibleDefs.slice(0, wallCount);
+
+    const reorganizeMoves = [];
+    const fDir = attIsUser ? 1 : -1;
+    reorganizeMoves.push({
+      node: taker,
+      toX: Math.max(8, Math.min(92, foulX - fDir * 0.95)),
+      toY: foulY
+    });
+
+    // Barreira alinhada a 9.2 unidades da bola entre a falta e o gol
+    wallNodes.forEach((wNode, idx) => {
+      const spread = (idx - (wallCount - 1) / 2) * 2.4;
+      const toX = Math.max(8, Math.min(92, foulX + ux * 9.2 + px * spread));
+      const toY = Math.max(10, Math.min(90, foulY + uy * 9.2 + py * spread));
+      reorganizeMoves.push({ node: wNode, toX, toY });
+    });
+
+    // Restante da defesa recua para proteger a área / intermediária
+    eligibleDefs.slice(wallCount).forEach((d, idx) => {
+      const defBaseX = attIsUser ? Math.max(foulX + 12, 74) : Math.min(foulX - 12, 26);
+      const clampedX = Math.max(12, Math.min(88, defBaseX + (idx % 2 === 0 ? 0 : (attIsUser ? 4 : -4))));
+      const laneY = Math.max(16, Math.min(84, 24 + (idx * 14) % 54));
+      reorganizeMoves.push({ node: d, toX: clampedX, toY: laneY });
+    });
+
+    // Companheiros do ataque avançam para linhas de passe / entrada da área
+    const attTeammates = attSideList.filter((a) => a && a.uid !== taker.uid && a.role !== "GK" && !a.sentOff);
+    attTeammates.forEach((a, idx) => {
+      const advanceX = distToGoal < 42
+        ? (attIsUser ? Math.min(84, foulX + 10 + (idx % 3) * 4) : Math.max(16, foulX - 10 - (idx % 3) * 4))
+        : (attIsUser ? Math.min(82, a.x + 6) : Math.max(18, a.x - 6));
+      const laneY = distToGoal < 42
+        ? Math.max(16, Math.min(84, 26 + ((idx * 13) % 50)))
+        : Math.max(12, Math.min(88, a.y));
+      reorganizeMoves.push({ node: a, toX: Math.max(8, Math.min(92, advanceX)), toY: laneY });
+    });
+
+    const fNow = performance.now();
+    pitch.ballMode = "HOLD";
+    pitch.carrierUid = null;
+    pitch.challengerUid = null;
+    pitch.ballFlight = null;
+    pitch.holdBallPos = { x: foulX, y: foulY };
+    pitch.ballX = foulX;
+    pitch.ballY = foulY;
+    pitch.ballZ = 0;
+    pitch.slideTweens = [];
+    [...(pitch.userNodes || []), ...(pitch.oppNodes || [])].forEach((n) => {
+      if (n) n._slidingActive = false;
+    });
+
+    if (state.simSpeed === 1 && !skipDelay) {
+      pitch.pushTweens = [];
+      reorganizeMoves.forEach(({ node, toX, toY }) => {
+        pitch.pushTweens.push({ node, fromX: node.x, fromY: node.y, toX, toY, start: fNow, duration: 860 });
+      });
+    } else {
+      reorganizeMoves.forEach(({ node, toX, toY }) => {
+        node.x = toX;
+        node.y = toY;
+        node.targetX = toX;
+        node.targetY = toY;
+      });
+    }
+    processStoppageSubstitutions(st, pitch, "Falta");
+
+    const executeFreeKickRestart = () => {
+      if (st.finished) return;
+      pitch.pushTweens = [];
+      reorganizeMoves.forEach(({ node, toX, toY }) => {
+        node.x = toX;
+        node.y = toY;
+        node.targetX = toX;
+        node.targetY = toY;
+        node.vx = 0;
+        node.vy = 0;
+      });
+      pitch.ballX = foulX;
+      pitch.ballY = foulY;
+      pitch.ballZ = 0;
+      pitch.ballSide = attIsUser ? "user" : "opp";
+      pitch.ballMode = "CARRIED";
+      pitch.carrierUid = taker.uid;
+      pitch.holdBallPos = null;
+      taker.carryTime = 0.25;
+      taker.decisionTimer = 0.35;
+      if (typeof triggerNodeAnim === "function") triggerNodeAnim(taker, "kick", 320);
+      if (typeof playSfx === "function") playSfx("pass_aerial");
+      if (typeof launchContinuousPass === "function") {
+        launchContinuousPass(st, pitch, taker, attSideList, defSideList, false, true, false, {
+          isCross: distToGoal < 42
+        });
+      }
+    };
+
+    if (typeof showPitchBadge === "function") {
+      showPitchBadge(
+        pitch,
+        foulX,
+        foulY,
+        cardKind === "red" ? "🟥 EXPULSO!" : cardKind === "yellow" ? "🟨 CARTÃO AMARELO!" : "⚠️ FALTA!",
+        "badge-lost",
+        1300
+      );
+    }
+
+    const foulActionWord = tackleStyle === "SLIDE_TACKLE" ? "deu carrinho em" : "derrubou";
+    if (typeof prependNarrationLine === "function") {
+      prependNarrationLine(
+        st,
+        "nar-save",
+        `${st.minute}' ⚠️ [Falta] ${marker.player.name} ${foulActionWord} ${carrier.player.name}${cardTag}! Barreira formada!`,
+        { name: carrier.player.name, sprite: carrier.player.sprite, side: carrier.side },
+        { name: marker.player.name, sprite: marker.player.sprite, side: marker.side },
+        "DF"
+      );
+    }
+    pitch.ticker = `${st.minute}' Falta de ${marker.player.name} sobre ${carrier.player.name}${cardTag} · Barreira formada`;
+    syncLivePitchDOM(st);
+    if (typeof playSfx === "function") playSfx("foul_whistle", { card: cardKind });
+    if (skipDelay || state.simSpeed !== 1) {
+      executeFreeKickRestart();
+      syncLivePitchDOM(st);
+      handleMinuteEndBoundaries(st, ovrDiff);
+      return;
+    }
+    const foulCalloutCls =
+      cardKind === "red" ? "callout-card-red" : cardKind === "yellow" ? "callout-card-yellow" : "callout-foul";
+    const foulTag =
+      cardKind === "red" ? "🟥 EXPULSO!" : cardKind === "yellow" ? "🟨 CARTÃO AMARELO!" : "⚠️ FALTA MARCADA!";
+    const foulCalloutHTML = `<span class="callout-tag">${foulTag}</span><strong>${marker.player.name}</strong><span>sobre ${carrier.player.name}${cardKind === "red" ? " · 2º Amarelo" : " · Barreira formada"}</span>`;
+    pauseForPitchBeat(st, foulCalloutHTML, foulCalloutCls, 1300, ovrDiff, executeFreeKickRestart);
+  };
+
+  if (state.simSpeed !== 1) {
+    playFoulImpact();
+    commitFoulWhistleAndRestart(true);
+    return true;
   }
 
-  if (typeof prependNarrationLine === "function") {
-    prependNarrationLine(
-      st,
-      "nar-save",
-      `${st.minute}' ⚠️ [Falta] ${marker.player.name} derrubou ${carrier.player.name} na disputa${cardTag}! Barreira formada!`,
-      { name: carrier.player.name, sprite: carrier.player.sprite, side: carrier.side },
-      { name: marker.player.name, sprite: marker.player.sprite, side: marker.side },
-      "DF"
-    );
+  // Fase 1 (visível): marcador desliza/chega no corpo antes do apito do árbitro
+  if (state.tournament.timerId) {
+    clearInterval(state.tournament.timerId);
+    state.tournament.timerId = null;
   }
-  pitch.ticker = `${st.minute}' Falta de ${marker.player.name} sobre ${carrier.player.name}${cardTag} · Barreira formada`;
+  pitch.ballMode = "HOLD";
+  pitch.carrierUid = null;
+  pitch.challengerUid = marker.uid;
+  pitch.passState = null;
+  pitch.looseState = null;
+  pitch.holdBallPos = { x: ballOriginX, y: ballOriginY };
+
+  const isSlideFoul = tackleStyle === "SLIDE_TACKLE";
+  const phaseMs = isSlideFoul ? 390 : 240;
+  const impactDelayMs = isSlideFoul ? 165 : 120;
+
+  if (isSlideFoul) {
+    const slideDist = Math.max(3.8, Math.min(5.6, (tLen || 1.8) + 2.4));
+    const slideEndX = Math.max(8, Math.min(92, marker.x + uxTackle * slideDist));
+    const slideEndY = Math.max(9, Math.min(91, marker.y + uyTackle * slideDist));
+    if (typeof startNodeSlideTween === "function") {
+      startNodeSlideTween(pitch, marker, slideEndX, slideEndY, 390, false);
+    }
+    if (typeof playSfx === "function") playSfx("slide_tackle");
+  } else {
+    if (typeof startNodeInterceptTween === "function") {
+      startNodeInterceptTween(pitch, marker, foulX, foulY, 180, false);
+    }
+    if (typeof triggerNodeAnim === "function") triggerNodeAnim(marker, "body_check", 340);
+    if (typeof playSfx === "function") playSfx("steal");
+  }
   syncLivePitchDOM(st);
-  if (typeof playSfx === "function") {
-    playSfx("slide_tackle");
-    playSfx("foul_whistle", { card: cardKind });
-  }
-  const foulCalloutCls =
-    cardKind === "red" ? "callout-card-red" : cardKind === "yellow" ? "callout-card-yellow" : "callout-foul";
-  const foulTag =
-    cardKind === "red" ? "🟥 EXPULSO!" : cardKind === "yellow" ? "🟨 CARTÃO AMARELO!" : "⚠️ FALTA MARCADA!";
-  const foulCalloutHTML = `<span class="callout-tag">${foulTag}</span><strong>${marker.player.name}</strong><span>sobre ${carrier.player.name}${cardKind === "red" ? " · 2º Amarelo" : " · Barreira formada"}</span>`;
-  pauseForPitchBeat(st, foulCalloutHTML, foulCalloutCls, 1300, ovrDiff, executeFreeKickRestart);
+
+  let foulResolved = false;
+  const impactTimer = setTimeout(() => {
+    if (!foulResolved && !st.finished) playFoulImpact();
+  }, impactDelayMs);
+
+  const finishFoulContact = (skipDelay = false) => {
+    if (foulResolved) return;
+    foulResolved = true;
+    clearTimeout(impactTimer);
+    state.tournament.pendingNetFlightFinish = null;
+    if (state.tournament.netFlightTimer) {
+      clearTimeout(state.tournament.netFlightTimer);
+      state.tournament.netFlightTimer = null;
+    }
+    if (st.finished) return;
+    playFoulImpact();
+    commitFoulWhistleAndRestart(skipDelay);
+  };
+
+  state.tournament.pendingNetFlightFinish = finishFoulContact;
+  state.tournament.netFlightTimer = setTimeout(() => {
+    finishFoulContact(false);
+  }, phaseMs);
+
   return true;
 }
 
@@ -1417,6 +1604,7 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
   const attIsUser = carrier.side === "user";
   const ofPick = pickStaminaGatedMove(carrier, "OF");
   const dfPick = pickStaminaGatedMove(marker, "DF");
+  const tackleStyle = pickDefenseTackleStyle(carrier, marker, dfPick);
   const carrierSpd = carrier.spd || calcPlayerSpeedStat(carrier.player, carrier.effOvr);
   const markerSpd = marker.spd || calcPlayerSpeedStat(marker.player, marker.effOvr);
   const spdDiff = carrierSpd - markerSpd;
@@ -1462,7 +1650,7 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
   applyCoopStaminaCost(carrier, ofPick.cost, coopOf.partners);
   applyCoopStaminaCost(marker, dfPick.cost + extraMarkCost, coopDf.partners);
 
-  if (maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, wonDribble, ovrDiff)) {
+  if (maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, wonDribble, ovrDiff, tackleStyle)) {
     return;
   }
 
@@ -1596,11 +1784,23 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
       flightDuration: dashMs,
       fadeUntil: performance.now() + dashMs + 520
     };
+    if (tackleStyle === "SLIDE_TACKLE" && state.simSpeed === 1 && Math.random() < 0.45 && typeof startNodeSlideTween === "function") {
+      const mDx = startX - marker.x;
+      const mDy = startY - marker.y;
+      const mLen = Math.hypot(mDx, mDy) || 1;
+      const mUx = mLen > 0.25 ? mDx / mLen : -dir;
+      const mUy = mLen > 0.25 ? mDy / mLen : 0;
+      const missEndX = Math.max(8, Math.min(92, marker.x + mUx * 4.2));
+      const missEndY = Math.max(9, Math.min(91, marker.y + mUy * 3.8));
+      startNodeSlideTween(pitch, marker, missEndX, missEndY, 340, false);
+      if (typeof playSfx === "function") playSfx("slide_tackle");
+    }
     if (state.simSpeed !== 1) {
       carrier.x = dashToX;
       carrier.y = dashToY;
-      pitch.ballX = dashToX;
-      pitch.ballY = dashToY;
+      const dFoot = typeof getNodeFootPos === "function" ? getNodeFootPos(pitch, carrier, { neutral: true }) : { x: dashToX, y: dashToY };
+      pitch.ballX = dFoot.x;
+      pitch.ballY = dFoot.y;
     }
     carrier.vx = dir * carrier.maxSpeed * 1.15;
     carrier.vy = dodgeSign * 6.5;
@@ -1628,6 +1828,14 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
     syncLivePitchDOM(st);
     pauseForPitchBeat(st, "", "", 1050, ovrDiff);
   } else {
+    const contactX = Number.isFinite(pitch.ballX) ? pitch.ballX : carrier.x;
+    const contactY = Number.isFinite(pitch.ballY) ? pitch.ballY : carrier.y;
+    const sDx = contactX - marker.x;
+    const sDy = contactY - marker.y;
+    const sLen = Math.hypot(sDx, sDy);
+    const ux = sLen > 0.25 ? sDx / sLen : -dir;
+    const uy = sLen > 0.25 ? sDy / sLen : 0;
+
     pitch.ballSide = attIsUser ? "opp" : "user";
     pitch.ballMode = "CARRIED";
     pitch.carrierUid = marker.uid;
@@ -1635,52 +1843,75 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
     pitch.holdBallPos = null;
     pitch.passState = null;
     pitch.looseState = null;
+    pitch.ballX = contactX;
+    pitch.ballY = contactY;
+    pitch.ballZ = 0;
+    pitch.ballVz = 0;
     pitch.lastAssistCandidate = null;
     pitch.lastPasserUid = null;
     pitch.lastAction = "STEAL";
     pitch.teamConsecutivePasses = 0;
-    if (typeof playSfx === "function") playSfx("slide_tackle");
     marker.carryTime = 0;
-    marker.decisionTimer = 0.25;
+    marker.pendingOneTwoReturn = null;
     marker.vx = -dir * marker.maxSpeed * 0.85;
     carrier.staggerTimer = 1.05;
     carrier.vx *= 0.15;
     carrier.vy *= 0.15;
-    // Jogador desliza/dá o carrinho até a bola (a bola NÃO teletransporta para o pé parado do marcador!)
-    const contactX = Number.isFinite(pitch.ballX) ? pitch.ballX : carrier.x;
-    const contactY = Number.isFinite(pitch.ballY) ? pitch.ballY : carrier.y;
-    const stealRollX = Math.max(6, Math.min(94, contactX - dir * 1.4));
-    const stealRollY = Math.max(9, Math.min(91, contactY));
-    if (typeof startNodeInterceptTween === "function") {
-      startNodeInterceptTween(pitch, marker, contactX, contactY, 200, state.simSpeed !== 1);
+
+    let styleBadgeWord = "Bote Limpo!";
+    if (tackleStyle === "SLIDE_TACKLE") {
+      styleBadgeWord = "Carrinho Limpo!";
+      marker.decisionTimer = 0.42;
+      const slideDist = Math.max(3.4, Math.min(5.2, (sLen || 1.5) + 1.9));
+      const slideEndX = Math.max(8, Math.min(92, marker.x + ux * slideDist));
+      const slideEndY = Math.max(9, Math.min(91, marker.y + uy * slideDist));
+      if (typeof startNodeSlideTween === "function") {
+        startNodeSlideTween(pitch, marker, slideEndX, slideEndY, 380, state.simSpeed !== 1);
+      }
+      if (typeof startBallControlRoll === "function") {
+        startBallControlRoll(pitch, marker, 320);
+      }
+      if (typeof playSfx === "function") playSfx("slide_tackle");
+      if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "tackle", contactX, contactY);
+    } else if (tackleStyle === "BODY_BLOCK") {
+      styleBadgeWord = "Corte de Corpo!";
+      marker.decisionTimer = 0.32;
+      const stepX = Math.max(8, Math.min(92, contactX - ux * 0.6));
+      const stepY = Math.max(9, Math.min(91, contactY - uy * 0.4));
+      if (typeof startNodeInterceptTween === "function") {
+        startNodeInterceptTween(pitch, marker, stepX, stepY, 155, state.simSpeed !== 1);
+      }
+      if (typeof triggerNodeAnim === "function") triggerNodeAnim(marker, "body_check", 360);
+      if (typeof startBallControlRoll === "function") {
+        startBallControlRoll(pitch, marker, 195);
+      }
+      if (typeof playSfx === "function") playSfx("steal");
+      if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "dust", contactX, contactY);
     } else {
-      marker.x = contactX;
-      marker.y = contactY;
-    }
-    if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "dust", contactX, contactY);
-    if (state.simSpeed === 1) {
-      startBallFlight(pitch, contactX, contactY, stealRollX, stealRollY, 175, 0, "CONTROL", null);
-    } else {
-      pitch.ballX = stealRollX;
-      pitch.ballY = stealRollY;
+      styleBadgeWord = "Bote Limpo!";
+      marker.decisionTimer = 0.30;
+      const stepX = Math.max(8, Math.min(92, contactX - ux * 0.65));
+      const stepY = Math.max(9, Math.min(91, contactY - uy * 0.45));
+      if (typeof startNodeInterceptTween === "function") {
+        startNodeInterceptTween(pitch, marker, stepX, stepY, 145, state.simSpeed !== 1);
+      }
+      if (typeof triggerNodeAnim === "function") triggerNodeAnim(marker, "steal_stand", 340);
+      if (typeof startBallControlRoll === "function") {
+        startBallControlRoll(pitch, marker, 185);
+      }
+      if (typeof playSfx === "function") playSfx("steal");
+      if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "steal_poke", contactX, contactY);
     }
 
     const spdDefTag = spdDiff <= -5 ? ` <span style="color:#7dd3fc; font-size:0.75rem;">(⚡ +${Math.abs(spdDiff)} VEL marcador)</span>` : "";
     const dfCoopNames = coopDf.partners.length > 0 ? ` c/ ${coopDf.partners.map((p) => p.name).join(" & ")}` : "";
-    pitch.ballZ = 0;
-    pitch.ballVz = 0;
     triggerStealShockwave(pitch, contactX, contactY, marker.uid, carrier.uid);
     if (typeof triggerNodeAnim === "function") {
-      triggerNodeAnim(marker, "tackle", 440);
       triggerNodeAnim(carrier, "stagger", 520);
-    }
-    if (typeof spawnPitchVfx === "function") {
-      spawnPitchVfx(pitch, "tackle", marker.x, marker.y);
-      spawnPitchVfx(pitch, "dust", marker.x, marker.y);
     }
     if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
     showNodeBadge(pitch, carrier.uid, "Perdeu a bola", "badge-lost", 1500);
-    showNodeBadge(pitch, marker.uid, dfPick.move ? `Roubou • ${dfMove}` : "Roubou (Sem técnica)", "badge-steal", 1500, dfPick.move ? "DF" : null);
+    showNodeBadge(pitch, marker.uid, dfPick.move ? `Roubou • ${dfMove}` : styleBadgeWord, "badge-steal", 1500, dfPick.move ? "DF" : null);
     if (!attIsUser) {
       pitch.stats.userSteals++;
       triggerCatenaccioCounterIfActive(pitch);
@@ -1688,13 +1919,14 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
     } else {
       pitch.catenaccioCounterTimer = 0;
     }
-    pitch.ticker = `${st.minute}' ${carrier.player.name} perdeu a bola — roubo de ${marker.player.name} (${dfMove}${dfCoopNames})!`;
+    const stealLabel = dfPick.move ? dfMove : styleBadgeWord;
+    pitch.ticker = `${st.minute}' ${carrier.player.name} perdeu a bola — ${stealLabel} de ${marker.player.name}${dfCoopNames}!`;
     prependNarrationLine(
       st,
       "nar-steal",
       dfPick.move
         ? `${st.minute}' [Desarme] ${marker.player.name} usou 【${dfMove}】${dfCoopNames} e roubou a bola de ${carrier.player.name}!${spdDefTag}`
-        : `${st.minute}' [Desarme] ${marker.player.name} roubou a bola sem técnica${dfPick.exhausted ? " (energia vermelha)" : ""} de ${carrier.player.name}!${spdDefTag}`,
+        : `${st.minute}' [Desarme] ${marker.player.name} aplicou ${styleBadgeWord.toLowerCase()}${dfPick.exhausted ? " (energia vermelha)" : ""} e tirou a bola de ${carrier.player.name}!${spdDefTag}`,
       { name: marker.player.name, sprite: marker.player.sprite, side: marker.side },
       { name: carrier.player.name, sprite: carrier.player.sprite, side: carrier.side },
       "DF"
@@ -1809,13 +2041,12 @@ function resolveGkRushClash(st, pitch, carrier, oppGk, attSupport, defSupport, o
   oppGk.carryTime = 0.08;
   oppGk.decisionTimer = 0.55;
 
-  const gkFootX = oppGk.x + (oppGk.side === "user" ? 1.8 : -1.8);
-  const gkFootY = oppGk.y + 0.6;
-  if (state.simSpeed === 1) {
-    startBallFlight(pitch, pitch.ballX, pitch.ballY, gkFootX, gkFootY, 130, 0, "CONTROL", null);
+  if (typeof startBallControlRoll === "function") {
+    startBallControlRoll(pitch, oppGk, 155);
   } else {
-    pitch.ballX = gkFootX;
-    pitch.ballY = gkFootY;
+    const gkFoot = typeof getNodeFootPos === "function" ? getNodeFootPos(pitch, oppGk, { neutral: true }) : { x: oppGk.x, y: oppGk.y };
+    pitch.ballX = gkFoot.x;
+    pitch.ballY = gkFoot.y;
   }
 
   triggerStealShockwave(pitch, oppGk.x, oppGk.y, oppGk.uid, carrier.uid);
@@ -2457,6 +2688,44 @@ function startNodeInterceptTween(pitch, node, toX, toY, durationMs, instant = fa
     toY: clampedY,
     start: performance.now(),
     duration: Math.max(80, durationMs)
+  });
+}
+
+function startNodeSlideTween(pitch, node, toX, toY, durationMs = 400, instant = false) {
+  if (!pitch || !node) return;
+  const minX = node.role === "GK" ? 4.5 : 8;
+  const maxX = node.role === "GK" ? 95.5 : 92;
+  const clampedX = Math.max(minX, Math.min(maxX, toX));
+  const clampedY = Math.max(9, Math.min(91, toY));
+  if (Array.isArray(pitch.interceptTweens)) {
+    pitch.interceptTweens = pitch.interceptTweens.filter((tw) => tw.node !== node);
+  }
+  if (Array.isArray(pitch.pushTweens)) {
+    pitch.pushTweens = pitch.pushTweens.filter((pt) => pt.node !== node);
+  }
+  if (!Array.isArray(pitch.slideTweens)) pitch.slideTweens = [];
+  pitch.slideTweens = pitch.slideTweens.filter((tw) => tw.node !== node);
+  if (instant || durationMs <= 70) {
+    node.x = clampedX;
+    node.y = clampedY;
+    node.vx = 0;
+    node.vy = 0;
+    node._slidingActive = false;
+    return;
+  }
+  const dur = Math.max(140, durationMs);
+  node._slidingActive = true;
+  if (typeof triggerNodeAnim === "function") triggerNodeAnim(node, "slide", dur + 60);
+  if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "slide_turf", node.x, node.y + 0.55);
+  pitch.slideTweens.push({
+    node,
+    fromX: node.x,
+    fromY: node.y,
+    toX: clampedX,
+    toY: clampedY,
+    start: performance.now(),
+    duration: dur,
+    lastTurfAt: 0
   });
 }
 
@@ -3138,7 +3407,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       curGkNode.y = Math.max(9, Math.min(91, duelY));
       commitSaveOutcome();
       const canCorner = !pitch.is5v5 && (activeIsHissatsu || Math.random() < 0.16);
-      if (canCorner && Math.random() < 0.24 && triggerCornerKickRestart(st, pitch, curAttIsUser, shotGoalY, curGkNode, ovrDiff, gkPick.move ? gkMoveName : null, Boolean(skipRestart || nowInstant))) {
+      if (canCorner && Math.random() < 0.24 && triggerCornerKickRestart(st, pitch, curAttIsUser, shotGoalY, curGkNode, ovrDiff, gkPick.move ? gkMoveName : null, Boolean(skipRestart || nowInstant), Boolean(activeIsHissatsu))) {
         return true;
       }
       const dragDir = curAttIsUser ? 1 : -1;
@@ -3171,9 +3440,18 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         activeShooter.vx = (activeShooter.vx || 0) * 0.2;
         activeShooter.vy = (activeShooter.vy || 0) * 0.2;
       }
-      pitch.ballFlight = null;
-      pitch.ballX = dragToX + (curGkNode.side === "user" ? 1.9 : -1.9);
-      pitch.ballY = curGkNode.y + 0.8;
+      pitch.ballX = duelX;
+      pitch.ballY = duelY;
+      pitch.ballZ = 0;
+      pitch.ballVz = 0;
+      if (typeof startBallControlRoll === "function" && !nowInstant && !skipRestart) {
+        startBallControlRoll(pitch, curGkNode, 150);
+      } else {
+        const gkFoot = typeof getNodeFootPos === "function" ? getNodeFootPos(pitch, curGkNode, { neutral: true }) : { x: dragToX, y: curGkNode.y };
+        pitch.ballFlight = null;
+        pitch.ballX = gkFoot.x;
+        pitch.ballY = gkFoot.y;
+      }
       pitch.passTrail = null;
       recomputePitchTargets(pitch);
 
@@ -3827,16 +4105,27 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       blockerNode.carryTime = 0;
       blockerNode.decisionTimer = 0.35;
       blockerNode.duelCooldown = 1.25;
-      pitch.ballFlight = null;
-      pitch.ballX = blockerNode.x + (blockerNode.side === "user" ? 1.9 : -1.9);
-      pitch.ballY = blockerNode.y + 1.0;
+      pitch.ballX = duelX;
+      pitch.ballY = duelY;
+      pitch.ballZ = 0;
+      pitch.ballVz = 0;
+      if (typeof startBallControlRoll === "function") {
+        startBallControlRoll(pitch, blockerNode, 185);
+      } else {
+        const blkFoot = typeof getNodeFootPos === "function" ? getNodeFootPos(pitch, blockerNode, { neutral: true }) : { x: blockerNode.x, y: blockerNode.y };
+        pitch.ballFlight = null;
+        pitch.ballX = blkFoot.x;
+        pitch.ballY = blkFoot.y;
+      }
       pitch.passTrail = null;
       if (state.simSpeed !== 1) {
         triggerSaveImplosion(pitch, duelX, duelY);
         triggerStealShockwave(pitch, blockerNode.x, blockerNode.y, blockerNode.uid, shooterNode?.uid || null, "INTERCEPT");
       }
-      if (typeof triggerNodeAnim === "function") triggerNodeAnim(blockerNode, "tackle", 460);
-      if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "tackle", blockerNode.x, blockerNode.y);
+      if (typeof triggerNodeAnim === "function") {
+        triggerNodeAnim(blockerNode, Math.random() < 0.55 ? "body_check" : "steal_stand", 420);
+      }
+      if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "steal_poke", blockerNode.x, blockerNode.y);
       if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
       showPitchBadge(pitch, blockerNode.x, blockerNode.y, blockMoveName, "badge-steal", 1000, "DF");
 
@@ -4649,6 +4938,7 @@ function stepContinuousPhysics(st, pitch, dt) {
         node.y = -12;
         return;
       }
+      if (node._slidingActive) return;
       const dx = node.targetX - node.x;
       const dy = node.targetY - node.y;
       const dist = Math.hypot(dx, dy);
@@ -4716,7 +5006,7 @@ function stepContinuousPhysics(st, pitch, dt) {
 
   // Colisão posicional suave entre jogadores para evitar sobreposição visual no campo
   const activeColNodes = [...pitch.userNodes, ...pitch.oppNodes].filter(
-    (n) => !n.sentOff && n.uid !== pitch.dashFx?.uid
+    (n) => !n.sentOff && n.uid !== pitch.dashFx?.uid && !n._slidingActive
   );
   for (let i = 0; i < activeColNodes.length; i++) {
     const a = activeColNodes[i];
@@ -4820,35 +5110,41 @@ function stepContinuousPhysics(st, pitch, dt) {
     carrier.carryTime += dt;
     carrier.decisionTimer -= dt;
 
-    const cVx = carrier.vx || 0;
-    const cVy = carrier.vy || 0;
-    const cSpd = Math.hypot(cVx, cVy);
-    const faceDir = typeof carrier._facingLeft === "boolean"
-      ? (pitch.sidesSwapped ? (carrier._facingLeft ? 1 : -1) : (carrier._facingLeft ? -1 : 1))
-      : (attIsUser ? 1 : -1);
-    const dirX = cSpd > 0.65 ? cVx / cSpd : faceDir;
-    const dirY = cSpd > 0.65 ? cVy / cSpd : 0;
-
-    let reach = 0.85;
-    let latWeave = 0;
-    if (cSpd > 0.65 && carrier.role !== "GK") {
-      const strideFreq = 3.2 + Math.min(2.6, cSpd * 0.18);
-      const phase = (pitch.simTime * strideFreq) % 1;
-      // Toque seco no pé (phase ~0) empurrando a bola levemente à frente e retomando o contato na passada
-      const tapArc = Math.sin(Math.pow(phase, 0.58) * Math.PI);
-      const tapForward = Math.min(1.45, 0.55 + cSpd * 0.065);
-      reach = 0.72 + tapArc * tapForward;
-      latWeave = Math.sin(pitch.simTime * 5.8) * 0.16;
-    }
-    const footX = carrier.x + dirX * reach;
-    const footY = carrier.y + 0.35 + dirY * (reach * 0.82) + latWeave;
+    const foot = typeof getNodeFootPos === "function"
+      ? getNodeFootPos(pitch, carrier)
+      : { x: carrier.x + (attIsUser ? 0.68 : -0.68), y: carrier.y + 0.16 };
     // Domínio suave sem teleporte: puxa a bola naturalmente do ponto de contato até o pé de condução
     if (!pitch.ballFlight) {
-      const betaSoft = true;
-      const settleRate = carrier.carryTime < 0.25 ? (betaSoft ? 10 : 14) : 28;
+      const settleRate = carrier.carryTime < 0.25 ? 16 : 30;
       const alpha = Math.min(1, dt * settleRate);
-      pitch.ballX += (footX - pitch.ballX) * alpha;
-      pitch.ballY += (footY - pitch.ballY) * alpha;
+      pitch.ballX += (foot.x - pitch.ballX) * alpha;
+      pitch.ballY += (foot.y - pitch.ballY) * alpha;
+    }
+    const ballAtFoot = typeof isBallAtCarrierFoot === "function"
+      ? isBallAtCarrierFoot(pitch, carrier, 1.85)
+      : (!pitch.ballFlight && visualPitchDist(foot.x, foot.y, pitch.ballX, pitch.ballY) <= 1.85);
+
+    if (carrier.pendingOneTwoReturn) {
+      if ((pitch.simTime || 0) > carrier.pendingOneTwoReturn.expiresAt) {
+        carrier.pendingOneTwoReturn = null;
+      } else if (ballAtFoot) {
+        const retInfo = carrier.pendingOneTwoReturn;
+        carrier.pendingOneTwoReturn = null;
+        const runner = findPitchNode(pitch, retInfo.runnerUid);
+        if (runner && !runner.sentOff) {
+          const runnerFwd = attIsUser ? runner.x >= carrier.x - 9 : runner.x <= carrier.x + 9;
+          const runnerOnside = pitch.is5v5 || !isNodeOffside(runner, carrier, attIsUser, defNodes);
+          if (runnerFwd && runnerOnside && Math.hypot(runner.x - carrier.x, runner.y - carrier.y) <= 34) {
+            carrier.duelCooldown = 0.65;
+            launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, false, false, {
+              targetReceiver: runner,
+              forceSpacePass: true,
+              isReturnOneTwo: true
+            });
+            return;
+          }
+        }
+      }
     }
 
     const oppGk = defNodes.find((d) => d.role === "GK");
@@ -4862,16 +5158,16 @@ function stepContinuousPhysics(st, pitch, dt) {
       }
     }
 
-    // 1) Checa saída/abafa do Goleiro na área ANTES do cooldown de drible: se o atacante colar, o GK rouba com a mão!
+    // 1) Checa saída/abafa do Goleiro na área ANTES do cooldown de drible: se o atacante colar na bola, o GK rouba com a mão!
     if (carrier.role !== "GK" && !pitch.justKickedOff) {
       if (oppGk && oppGk.staggerTimer <= 0 && oppGk.duelCooldown <= 0 && carrier.carryTime >= 0.05) {
-        const gkDist = visualPitchDist(oppGk.x, oppGk.y, carrier.x, carrier.y);
+        const gkBallDist = visualPitchDist(oppGk.x, oppGk.y, pitch.ballX, pitch.ballY);
         const carrierInOppBox = attIsUser
           ? carrier.x >= 75 && Math.abs(carrier.y - 50) <= 28
           : carrier.x <= 25 && Math.abs(carrier.y - 50) <= 28;
         const gkOffLine = attIsUser ? oppGk.x < 91.5 : oppGk.x > 8.5;
         const gkRushRange = gkOffLine ? 5.6 : 4.6;
-        if (carrierInOppBox && gkDist <= gkRushRange) {
+        if (carrierInOppBox && gkBallDist <= gkRushRange) {
           resolveGkRushClash(st, pitch, carrier, oppGk, attSupport, defSupport, ovrDiff);
           return;
         }
@@ -4897,10 +5193,11 @@ function stepContinuousPhysics(st, pitch, dt) {
         const defSpd = getEffectiveMatchSpeed(closestDef);
         const spdDiff = carrierSpd - defSpd;
         const oppGkDistNow = oppGk ? visualPitchDist(oppGk.x, oppGk.y, carrier.x, carrier.y) : 99;
+        const defBallDist = visualPitchDist(closestDef.x, closestDef.y, pitch.ballX, pitch.ballY);
 
-        // 1. ⚡ Arranque Veloz com range variável por velocidade/fôlego/espaço (não teletransporta para dentro das mãos do GK!)
+        // 1. ⚡ Arranque Veloz com range variável por velocidade/fôlego/espaço (somente com a bola no pé!)
         const stamThBurst = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds() : { green: 70, red: 45 };
-        if (carrier.stamina >= stamThBurst.red && spdDiff >= 6 && closestDist <= 6.2 && closestDist > 3.65 && oppGkDistNow > 9.5) {
+        if (ballAtFoot && carrier.stamina >= stamThBurst.red && spdDiff >= 6 && closestDist <= 6.2 && closestDist > 3.65 && oppGkDistNow > 9.5) {
           const burstChance = Math.min(0.68, 0.35 + (spdDiff - 6) * 0.04);
           if (Math.random() < burstChance) {
             spendStamina(carrier, typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive() ? 1.2 : 2.5);
@@ -4951,8 +5248,9 @@ function stepContinuousPhysics(st, pitch, dt) {
             if (state.simSpeed !== 1) {
               carrier.x = dashToX;
               carrier.y = dashToY;
-              pitch.ballX = dashToX + dir * 2.0;
-              pitch.ballY = dashToY + 0.9;
+              const dFoot = typeof getNodeFootPos === "function" ? getNodeFootPos(pitch, carrier, { neutral: true }) : { x: dashToX, y: dashToY };
+              pitch.ballX = dFoot.x;
+              pitch.ballY = dFoot.y;
             }
             carrier.vx = dir * carrier.maxSpeed * 1.15;
             carrier.vy = dodgeSign * 5.0;
@@ -4980,11 +5278,20 @@ function stepContinuousPhysics(st, pitch, dt) {
           }
         }
 
-        // 2. ⚡ Recuperação Veloz: Marcador descansado com vantagem de velocidade (spdDiff <= -6) engole a distância na corrida
+        // 2. ⚡ Recuperação Veloz: Marcador descansado com vantagem de velocidade (spdDiff <= -6) alcança a bola na corrida
         const stamThSprintRec = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds() : { red: 45 };
-        if (closestDef.stamina >= stamThSprintRec.red && spdDiff <= -6 && closestDist <= 5.4 && closestDist > 3.1) {
+        if (closestDef.stamina >= stamThSprintRec.red && spdDiff <= -6 && closestDist <= 3.95 && closestDist > 2.6 && defBallDist <= 4.1) {
           const recoveryChance = Math.min(0.65, 0.32 + (Math.abs(spdDiff) - 6) * 0.04);
           if (Math.random() < recoveryChance) {
+            const recContactX = Number.isFinite(pitch.ballX) ? pitch.ballX : carrier.x;
+            const recContactY = Number.isFinite(pitch.ballY) ? pitch.ballY : carrier.y;
+            const rDx = recContactX - closestDef.x;
+            const rDy = recContactY - closestDef.y;
+            const rLen = Math.hypot(rDx, rDy);
+            const rUx = rLen > 0.25 ? rDx / rLen : (attIsUser ? -1 : 1);
+            const rUy = rLen > 0.25 ? rDy / rLen : 0;
+            const useSlide = Math.random() < 0.45;
+
             spendStamina(closestDef, typeof isStoryBrasfootEnergyActive === "function" && isStoryBrasfootEnergyActive() ? 1.2 : 2.5);
             closestDef.duelCooldown = 0.95;
             carrier.duelCooldown = 1.35;
@@ -4996,22 +5303,47 @@ function stepContinuousPhysics(st, pitch, dt) {
             pitch.holdBallPos = null;
             pitch.passState = null;
             pitch.looseState = null;
+            pitch.ballX = recContactX;
+            pitch.ballY = recContactY;
+            pitch.ballZ = 0;
+            pitch.ballVz = 0;
             pitch.lastAssistCandidate = null;
             pitch.lastPasserUid = null;
             pitch.lastAction = "STEAL";
             pitch.teamConsecutivePasses = 0;
-            closestDef.carryTime = 0.1;
-            closestDef.decisionTimer = 0.32;
-            const recFootX = closestDef.x + (closestDef.side === "user" ? 1.9 : -1.9);
-            const recFootY = closestDef.y + 1.0;
-            if (state.simSpeed === 1) {
-              startBallFlight(pitch, pitch.ballX, pitch.ballY, recFootX, recFootY, 145, 0, "CONTROL", null);
+            closestDef.carryTime = 0;
+            closestDef.pendingOneTwoReturn = null;
+            closestDef.decisionTimer = useSlide ? 0.40 : 0.32;
+
+            if (useSlide && typeof startNodeSlideTween === "function") {
+              const sDist = Math.max(3.2, Math.min(4.8, (rLen || 1.6) + 1.8));
+              startNodeSlideTween(
+                pitch,
+                closestDef,
+                Math.max(8, Math.min(92, closestDef.x + rUx * sDist)),
+                Math.max(9, Math.min(91, closestDef.y + rUy * sDist)),
+                350,
+                state.simSpeed !== 1
+              );
+              if (typeof playSfx === "function") playSfx("slide_tackle");
             } else {
-              pitch.ballX = recFootX;
-              pitch.ballY = recFootY;
+              if (typeof startNodeInterceptTween === "function") {
+                startNodeInterceptTween(
+                  pitch,
+                  closestDef,
+                  Math.max(8, Math.min(92, recContactX - rUx * 0.55)),
+                  Math.max(9, Math.min(91, recContactY - rUy * 0.35)),
+                  155,
+                  state.simSpeed !== 1
+                );
+              }
+              if (typeof triggerNodeAnim === "function") triggerNodeAnim(closestDef, "body_check", 340);
+              if (typeof playSfx === "function") playSfx("steal");
             }
-            triggerStealShockwave(pitch, closestDef.x, closestDef.y, closestDef.uid, carrier.uid);
-            if (typeof playSfx === "function") playSfx("slide_tackle");
+            if (typeof startBallControlRoll === "function") {
+              startBallControlRoll(pitch, closestDef, useSlide ? 300 : 185);
+            }
+            triggerStealShockwave(pitch, recContactX, recContactY, closestDef.uid, carrier.uid);
             showNodeBadge(pitch, closestDef.uid, `⚡ Recuperação (+${Math.abs(spdDiff)} VEL)`, "badge-steal", 1500, "DF");
             showNodeBadge(pitch, carrier.uid, "Alcançado!", "badge-lost", 1500);
             pitch.ticker = `${st.minute}' Recuperação Veloz: ${closestDef.player.name} (VEL ${defSpd}) desarmou ${carrier.player.name} (VEL ${carrierSpd}) na corrida!`;
@@ -5038,7 +5370,7 @@ function stepContinuousPhysics(st, pitch, dt) {
 
         // 3) Quando o marcador se aproxima (entre 3.75 e 6.3 unidades visuais),
         // habilidade (OF vs DF), posição (CB/DM vs AM/ST/WING), personalidade e Estilo decidem entre TABELAR / ESCAPAR ou ir pro 1x1!
-        if (closestDist <= 6.3 && closestDist > 3.75 && carrier.carryTime >= 0.30) {
+        if (ballAtFoot && closestDist <= 6.3 && closestDist > 3.75 && carrier.carryTime >= 0.30) {
           const cProf = typeof getNodePersonality === "function" ? getNodePersonality(carrier) : { archetype: "COLETIVISTA", ego: 0.5, vision: 0.5, hasOfMove: false };
           const dProf = typeof getNodePersonality === "function" ? getNodePersonality(closestDef) : { archetype: "COMBATIVO", hasDfMove: false };
           const cTr = carrier.tacticalRole || carrier.role;
@@ -5096,7 +5428,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           }
         }
 
-        if (closestDist <= 3.75) {
+        if (closestDist <= 3.55 && defBallDist <= 4.1) {
           resolvePhysicalDribbleClash(st, pitch, carrier, closestDef, attSupport, defSupport, ovrDiff);
           return;
         }
@@ -5104,6 +5436,9 @@ function stepContinuousPhysics(st, pitch, dt) {
     }
 
     // 2) Decisão tática contínua guiada por personalidade, Estilo, Postura, Camisa 10 e leitura do goleiro
+    if (!ballAtFoot && !pitch.justKickedOff) {
+      return;
+    }
     const oppGkNow = defNodes.find((d) => d.role === "GK" && !d.sentOff);
     const gkVisDistNow = oppGkNow ? visualPitchDist(oppGkNow.x, oppGkNow.y, carrier.x, carrier.y) : 99;
     const gkUrgentPressure =
@@ -5777,7 +6112,7 @@ function stepContinuousPhysics(st, pitch, dt) {
         node.vx = 0;
         node.vy = 0;
       });
-      pitch.ballX = foulX + (defSideIsUser ? 1.6 : -1.6);
+      pitch.ballX = foulX + (defSideIsUser ? 0.85 : -0.85);
       pitch.ballY = foulY;
       pitch.ballMode = "CARRIED";
       pitch.carrierUid = restartDef.uid;
@@ -5946,8 +6281,12 @@ function stepContinuousPhysics(st, pitch, dt) {
         catcher.decisionTimer = Math.min(catcher.decisionTimer, 0.16);
       }
     }
-    // NUNCA teletransporta a bola ao recebedor: mantém pitch.ballX/Y onde houve o contato real;
-    // CARRIED desliza suavemente a bola do ponto de domínio para o pé de condução!
+    // NUNCA teletransporta a bola ao recebedor: mantém pitch.ballX/Y onde houve o contato real e rola suavemente ao pé!
+    const catchFoot = typeof getNodeFootPos === "function" ? getNodeFootPos(pitch, catcher, { neutral: true }) : { x: catcher.x, y: catcher.y };
+    if (state.simSpeed === 1 && typeof startBallControlRoll === "function" && visualPitchDist(catchFoot.x, catchFoot.y, pitch.ballX, pitch.ballY) > 0.65) {
+      startBallControlRoll(pitch, catcher, 130);
+    }
+    catcher.pendingOneTwoReturn = null;
 
     const isHarmonyActive =
       attIsUser && !pitch.is5v5 && (pitch.hissatsuTacticTimer || 0) > 0 && pitch.activeHissatsuTacticId === "raimon_harmony";
@@ -5958,13 +6297,20 @@ function stepContinuousPhysics(st, pitch, dt) {
       const runnerOnside =
         pitch.is5v5 || !isNodeOffside(runner, catcher, attIsUser, defNodes);
       if (runnerFwd && runnerOnside && Math.hypot(runner.x - catcher.x, runner.y - catcher.y) <= 34) {
-        catcher.duelCooldown = 0.65;
-        launchContinuousPass(st, pitch, catcher, attNodes, defNodes, true, false, false, {
-          targetReceiver: runner,
-          forceSpacePass: true,
-          isReturnOneTwo: true
-        });
-        return;
+        const readyNow = typeof isBallAtCarrierFoot === "function" ? isBallAtCarrierFoot(pitch, catcher, 1.55) : true;
+        if (readyNow) {
+          catcher.duelCooldown = 0.65;
+          launchContinuousPass(st, pitch, catcher, attNodes, defNodes, true, false, false, {
+            targetReceiver: runner,
+            forceSpacePass: true,
+            isReturnOneTwo: true
+          });
+          return;
+        }
+        catcher.pendingOneTwoReturn = {
+          runnerUid: runner.uid,
+          expiresAt: (pitch.simTime || 0) + 0.55
+        };
       }
     }
     syncLivePitchDOM(st);
@@ -6020,6 +6366,9 @@ function stepContinuousPhysics(st, pitch, dt) {
           pitch.ballVz = 0;
           oppGk.carryTime = 0.08;
           oppGk.decisionTimer = 0.45;
+          if (typeof startBallControlRoll === "function") {
+            startBallControlRoll(pitch, oppGk, 140);
+          }
           if (typeof triggerNodeAnim === "function") triggerNodeAnim(oppGk, "dive", 460);
           if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "save", oppGk.x, oppGk.y);
           if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
@@ -6047,7 +6396,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           !d.sentOff &&
           d.staggerTimer <= 0 &&
           d.duelCooldown <= 0 &&
-          visualPitchDist(d.x, d.y, pitch.ballX, pitch.ballY) <= 2.45
+          visualPitchDist(d.x, d.y, pitch.ballX, pitch.ballY) <= 2.05
       );
       if (interceptor) {
         interceptor.duelCooldown = 1.25;
@@ -6139,21 +6488,48 @@ function stepContinuousPhysics(st, pitch, dt) {
           pitch.ballZ = 0;
           pitch.ballVz = 0;
           interceptor.carryTime = 0;
-          interceptor.decisionTimer = 0.25;
-          // Interceptador dá o bote/carrinho até onde a bola realmente está (sem teletransportá-la!)
+          interceptor.pendingOneTwoReturn = null;
+          // Interceptador dá o bote em pé (~65%) ou carrinho deslizando (~35%) até onde a bola realmente está
           const intContactX = Number.isFinite(pitch.ballX) ? pitch.ballX : interceptor.x;
           const intContactY = Number.isFinite(pitch.ballY) ? pitch.ballY : interceptor.y;
-          if (typeof startNodeInterceptTween === "function") {
-            startNodeInterceptTween(pitch, interceptor, intContactX, intContactY, 170, state.simSpeed !== 1);
+          const iDx = intContactX - interceptor.x;
+          const iDy = intContactY - interceptor.y;
+          const iLen = Math.hypot(iDx, iDy);
+          const iUx = iLen > 0.2 ? iDx / iLen : (attIsUser ? -1 : 1);
+          const iUy = iLen > 0.2 ? iDy / iLen : 0;
+          const isSlideInt = Math.random() < 0.35;
+          interceptor.decisionTimer = isSlideInt ? 0.38 : 0.28;
+          pitch.ballX = intContactX;
+          pitch.ballY = intContactY;
+
+          if (isSlideInt && typeof startNodeSlideTween === "function") {
+            const slideDist = Math.max(2.4, Math.min(4.2, (iLen || 1.1) + 1.6));
+            startNodeSlideTween(
+              pitch,
+              interceptor,
+              Math.max(8, Math.min(92, interceptor.x + iUx * slideDist)),
+              Math.max(9, Math.min(91, interceptor.y + iUy * slideDist)),
+              320,
+              state.simSpeed !== 1
+            );
+            if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "tackle", intContactX, intContactY);
           } else {
-            interceptor.x = intContactX;
-            interceptor.y = intContactY;
+            const stepX = Math.max(8, Math.min(92, intContactX - iUx * 0.45));
+            const stepY = Math.max(9, Math.min(91, intContactY - iUy * 0.30));
+            if (typeof startNodeInterceptTween === "function") {
+              startNodeInterceptTween(pitch, interceptor, stepX, stepY, 155, state.simSpeed !== 1);
+            } else {
+              interceptor.x = stepX;
+              interceptor.y = stepY;
+            }
+            if (typeof triggerNodeAnim === "function") triggerNodeAnim(interceptor, "steal_stand", 360);
+            if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "steal_poke", intContactX, intContactY);
           }
-          if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "dust", intContactX, intContactY);
+          if (typeof startBallControlRoll === "function") {
+            startBallControlRoll(pitch, interceptor, isSlideInt ? 260 : 175);
+          }
 
           triggerStealShockwave(pitch, intContactX, intContactY, interceptor.uid, ps.passerNode?.uid || null, "INTERCEPT");
-          if (typeof triggerNodeAnim === "function") triggerNodeAnim(interceptor, "tackle", 400);
-          if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "tackle", interceptor.x, interceptor.y);
           if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
           if (ps.passerNode) showNodeBadge(pitch, ps.passerNode.uid, "Interceptado", "badge-lost", 1450);
           showNodeBadge(pitch, interceptor.uid, "Interceptou", "badge-steal", 1450, "BALL");
@@ -6171,7 +6547,7 @@ function stepContinuousPhysics(st, pitch, dt) {
             "BALL"
           );
           syncLivePitchDOM(st);
-          if (typeof playSfx === "function") playSfx("slide_tackle");
+          if (typeof playSfx === "function") playSfx(isSlideInt ? "slide_tackle" : "steal");
           pauseForPitchBeat(st, "", "", 950, ovrDiff);
           return;
         } else {
@@ -6230,10 +6606,14 @@ function stepContinuousPhysics(st, pitch, dt) {
           pitch.ballZ = 0;
           pitch.ballVz = 0;
           airDef.carryTime = 0;
-          airDef.decisionTimer = 0.25;
+          airDef.pendingOneTwoReturn = null;
+          airDef.decisionTimer = 0.28;
+          if (typeof startBallControlRoll === "function") {
+            startBallControlRoll(pitch, airDef, 170);
+          }
           triggerStealShockwave(pitch, airDef.x, airDef.y, airDef.uid, receiver?.uid || null, "INTERCEPT");
-          if (typeof triggerNodeAnim === "function") triggerNodeAnim(airDef, "tackle", 400);
-          if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "tackle", airDef.x, airDef.y);
+          if (typeof triggerNodeAnim === "function") triggerNodeAnim(airDef, "steal_stand", 340);
+          if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "dust", airDef.x, airDef.y);
           if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
           showNodeBadge(pitch, airDef.uid, "Interceptação!", "badge-steal", 1300, "DF");
           if (!attIsUser) {
@@ -6242,7 +6622,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           }
           pitch.ticker = `${st.minute}' ${airDef.player.name} interceptou o lançamento pelo alto!`;
           syncLivePitchDOM(st);
-          if (typeof playSfx === "function") playSfx("slide_tackle");
+          if (typeof playSfx === "function") playSfx("steal");
           pauseForPitchBeat(st, "", "", 780, ovrDiff);
           return;
         }
@@ -6254,7 +6634,7 @@ function stepContinuousPhysics(st, pitch, dt) {
     const canCatchByHeight = isBetaFlight
       ? (peakZ < 0.45 || (ps.progress >= 0.82 && pitch.ballZ <= 0.36) || pitch.ballZ <= 0.24)
       : (peakZ < 0.60 || pitch.ballZ <= 0.62 || ps.progress >= 0.72);
-    const catchRadius = (ps.isThroughBall || ps.isOneTwoPass) ? 2.85 : 2.35;
+    const catchRadius = (ps.isThroughBall || ps.isOneTwoPass) ? 2.15 : 1.75;
     let physicalCatcher = null;
     if (canCatchByHeight && receiver && !receiver.sentOff && ps.progress >= 0.32 && visualPitchDist(receiver.x, receiver.y, pitch.ballX, pitch.ballY) <= catchRadius) {
       physicalCatcher = receiver;
@@ -6264,7 +6644,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           n.uid !== ps.passerUid &&
           !n.sentOff &&
           n.staggerTimer <= 0 &&
-          visualPitchDist(n.x, n.y, pitch.ballX, pitch.ballY) <= 2.15
+          visualPitchDist(n.x, n.y, pitch.ballX, pitch.ballY) <= 1.65
       ) || null;
     }
 
@@ -6372,7 +6752,7 @@ function stepContinuousPhysics(st, pitch, dt) {
       const maxCatchZ = n.role === "GK" ? 0.85 : 0.48;
       if ((pitch.ballZ || 0) > maxCatchZ) return;
       const d = visualPitchDist(n.x, n.y, pitch.ballX, pitch.ballY);
-      const reach = n.uid === ls.receiverUid || n.role === "GK" ? 2.75 : 2.35;
+      const reach = n.uid === ls.receiverUid || n.role === "GK" ? 2.15 : 1.85;
       if (d <= reach) {
         const priorityScore = n.uid === ls.receiverUid ? d - 0.35 : n.side === (attIsUser ? "user" : "opp") ? d - 0.1 : d;
         if (priorityScore < bestScore) {
@@ -6402,7 +6782,11 @@ function stepContinuousPhysics(st, pitch, dt) {
         pitch.teamConsecutivePasses = 0;
         bestCollector.receiveDashUntil = 0;
         bestCollector.carryTime = 0;
+        bestCollector.pendingOneTwoReturn = null;
         bestCollector.decisionTimer = 0.25;
+        if (typeof startBallControlRoll === "function") {
+          startBallControlRoll(pitch, bestCollector, 150);
+        }
         showNodeBadge(pitch, bestCollector.uid, "Recuperou!", "badge-steal", 1100, "BALL");
         if (bestCollector.side === "user") {
           pitch.stats.userSteals++;
@@ -6413,7 +6797,7 @@ function stepContinuousPhysics(st, pitch, dt) {
         }
         pitch.ticker = `${st.minute}' ${bestCollector.player.name} ganhou a disputa na corrida e ficou com a bola!`;
         syncLivePitchDOM(st);
-        if (typeof playSfx === "function") playSfx("slide_tackle");
+        if (typeof playSfx === "function") playSfx("steal");
       }
     }
     return;

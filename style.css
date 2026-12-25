@@ -9892,11 +9892,11 @@ body.phase-menu .screen-card,
 
 @keyframes keshinFlameRise {
   0% {
-    transform: translate(-50%, -48%) scale(0.96, 0.94);
+    transform: translate(-50%, -48%) translateZ(-0.5px) scale(0.96, 0.94);
     opacity: 0.88;
   }
   100% {
-    transform: translate(-50%, -56%) scale(1.12, 1.18);
+    transform: translate(-50%, -56%) translateZ(-0.5px) scale(1.12, 1.18);
     opacity: 1;
   }
 }
@@ -18801,9 +18801,44 @@ body.phase-menu .screen-card,
    ========================================================================== */
 .pitch-player-token.has-chibi-body {
   width: 48px;
+  transform-style: preserve-3d;
+  transform-origin: 50% 78%;
   transform: translate(-50%, -78%) translateZ(4px) rotateX(-22deg);
   will-change: auto;
   transition: none;
+}
+
+.pitch-player-token.has-chibi-body .pitch-token-action-badge {
+  transform: translateX(-50%) translateZ(1px) scale(0.9);
+  z-index: 16;
+}
+
+.pitch-player-token.has-chibi-body .pitch-token-action-badge.is-visible {
+  transform: translateX(-50%) translateZ(1px) scale(1);
+}
+
+.pitch-player-token.has-chibi-body .pitch-token-action-badge.pos-left {
+  transform: translateX(-8%) translateZ(1px) scale(1);
+}
+
+.pitch-player-token.has-chibi-body .pitch-token-action-badge.pos-right {
+  transform: translateX(8%) translateZ(1px) scale(1);
+}
+
+.pitch-player-token.has-chibi-body .pitch-token-action-badge.pos-below {
+  transform: translateX(-50%) translateZ(11px) scale(0.9);
+}
+
+.pitch-player-token.has-chibi-body .pitch-token-action-badge.pos-below.is-visible {
+  transform: translateX(-50%) translateZ(11px) scale(1);
+}
+
+.pitch-player-token.has-chibi-body .pitch-token-action-badge.pos-below.pos-left {
+  transform: translateX(-8%) translateZ(11px) scale(1);
+}
+
+.pitch-player-token.has-chibi-body .pitch-token-action-badge.pos-below.pos-right {
+  transform: translateX(8%) translateZ(11px) scale(1);
 }
 
 .pitch-player-token.has-chibi-body.has-ball {
@@ -18823,34 +18858,39 @@ body.phase-menu .screen-card,
 }
 
 .pitch-player-token.has-chibi-body.is-jumping {
-  transform: translate(-50%, -78%) translateZ(var(--jump-z, 18px)) rotateX(-22deg) scale(var(--jump-scale, 1.12)) !important;
+  transform: translate(-50%, -78%) translateZ(var(--jump-z, 10px)) rotateX(-22deg) scale(var(--jump-scale, 1.12)) !important;
 }
 
 .pitch-player-token.has-chibi-body::before {
   display: none;
 }
 
-/* Anel tático 3D assentado exatamente sob as chuteiras + sombra de contato */
+/* Anel tático 3D assentado exatamente sob as chuteiras e atrás da energia */
 .pitch-ground-ring {
   position: absolute;
   left: 50%;
-  top: 41px;
+  top: 39px;
   width: 26px;
   height: 9px;
   border-radius: 50%;
   background: radial-gradient(ellipse, rgba(2, 6, 23, 0.62) 0%, rgba(2, 6, 23, 0.28) 54%, transparent 78%);
   border: 1px solid rgba(56, 189, 248, 0.28);
-  transform: translate(-50%, -50%) rotateX(22deg);
+  transform: translate(-50%, -50%) translateZ(-1px);
   pointer-events: none;
   z-index: 1;
 }
 
+.pitch-player-token.has-chibi-body .keshin-flame-aura {
+  transform: translate(-50%, -50%) translateZ(-0.5px);
+  z-index: 2;
+}
+
 .pitch-player-token.build-small .pitch-ground-ring {
-  top: 39px;
+  top: 37px;
 }
 
 .pitch-player-token.build-tall .pitch-ground-ring {
-  top: 43px;
+  top: 41px;
 }
 
 .pitch-player-token.side-opp .pitch-ground-ring {
@@ -18876,8 +18916,8 @@ body.phase-menu .screen-card,
 }
 
 @keyframes groundRingPulse {
-  0% { transform: translate(-50%, -50%) rotateX(22deg) scale(0.96); opacity: 0.86; }
-  100% { transform: translate(-50%, -50%) rotateX(22deg) scale(1.10); opacity: 1; }
+  0% { transform: translate(-50%, -50%) translateZ(-1px) scale(0.96); opacity: 0.86; }
+  100% { transform: translate(-50%, -50%) translateZ(-1px) scale(1.10); opacity: 1; }
 }
 
 /* Indicador triangular dourado sutil acima do portador da bola */
@@ -18892,7 +18932,7 @@ body.phase-menu .screen-card,
   border-right: 4.5px solid transparent;
   border-top: 6px solid #facc15;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
-  transform: translateX(-50%);
+  transform: translateX(-50%) translateZ(1px);
   pointer-events: none;
   z-index: 9;
   animation: carrierCursorBounce 0.55s ease-in-out infinite alternate;
@@ -18903,15 +18943,15 @@ body.phase-menu .screen-card,
 }
 
 @keyframes carrierCursorBounce {
-  0% { transform: translate(-50%, 0); }
-  100% { transform: translate(-50%, -3.5px); }
+  0% { transform: translate(-50%, 0) translateZ(1px); }
+  100% { transform: translate(-50%, -3.5px) translateZ(1px); }
 }
 
 /* Rig separado: .pitch-chibi-rig cuida do espelhamento horizontal,
    .pitch-chibi-body-group cuida da escala por biotipo e das animações de corpo inteiro */
 .pitch-chibi-rig {
   position: relative;
-  z-index: 3;
+  z-index: 4;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -19210,6 +19250,51 @@ body.phase-menu .screen-card,
   transform: rotate(45deg);
 }
 
+/* 7b. SLIDE: carrinho deslizando rente ao gramado */
+.pitch-player-token.chibi-pose-slide .pitch-chibi-body-group {
+  animation: cbSlideBody 0.42s cubic-bezier(0.18, 0.84, 0.28, 1) forwards;
+}
+.pitch-player-token.chibi-pose-slide .cb-leg-front {
+  transform: rotate(-84deg);
+}
+.pitch-player-token.chibi-pose-slide .cb-leg-back {
+  transform: rotate(56deg);
+}
+.pitch-player-token.chibi-pose-slide .cb-arm-front {
+  transform: rotate(-34deg);
+}
+.pitch-player-token.chibi-pose-slide .cb-arm-back {
+  transform: rotate(54deg);
+}
+
+/* 7c. STEAL STAND: bote em pé rápido na bola */
+.pitch-player-token.chibi-pose-steal-stand .pitch-chibi-body-group {
+  animation: cbStealStandBody 0.34s cubic-bezier(0.2, 0.86, 0.3, 1);
+}
+.pitch-player-token.chibi-pose-steal-stand .cb-leg-front {
+  transform: rotate(-52deg);
+}
+.pitch-player-token.chibi-pose-steal-stand .cb-leg-back {
+  transform: rotate(18deg);
+}
+.pitch-player-token.chibi-pose-steal-stand .cb-arm-front {
+  transform: rotate(-28deg);
+}
+.pitch-player-token.chibi-pose-steal-stand .cb-arm-back {
+  transform: rotate(32deg);
+}
+
+/* 7d. BODY CHECK: corte de corpo / ombro firme */
+.pitch-player-token.chibi-pose-body-check .pitch-chibi-body-group {
+  animation: cbBodyCheckBody 0.34s cubic-bezier(0.2, 0.82, 0.3, 1);
+}
+.pitch-player-token.chibi-pose-body-check .cb-arm-front {
+  transform: rotate(-24deg);
+}
+.pitch-player-token.chibi-pose-body-check .cb-arm-back {
+  transform: rotate(28deg);
+}
+
 /* 8. DIVE: ponte / mergulho horizontal do goleiro */
 .pitch-player-token.chibi-pose-dive .pitch-chibi-body-group {
   animation: cbDiveBody 0.50s cubic-bezier(0.18, 0.82, 0.3, 1);
@@ -19367,6 +19452,25 @@ body.phase-menu .screen-card,
   100% { transform: translate(0, 0) rotate(0deg); }
 }
 
+@keyframes cbSlideBody {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  22% { transform: translate(6px, 9px) rotate(-54deg); }
+  76% { transform: translate(10px, 10px) rotate(-58deg); }
+  100% { transform: translate(2px, 3px) rotate(-14deg); }
+}
+
+@keyframes cbStealStandBody {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  38% { transform: translate(5px, 0) rotate(9deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+@keyframes cbBodyCheckBody {
+  0% { transform: translate(0, 0) rotate(0deg) scaleX(1); }
+  40% { transform: translate(6px, -1px) rotate(14deg) scaleX(1.06); }
+  100% { transform: translate(0, 0) rotate(0deg) scaleX(1); }
+}
+
 @keyframes cbDiveBody {
   0% { transform: translate(0, 0) rotate(0deg); }
   35% { transform: translate(7px, -7px) rotate(56deg); }
@@ -19435,6 +19539,22 @@ body.phase-menu .screen-card,
   animation: vfxTackleBurst 0.36s ease-out forwards;
 }
 
+.pitch-vfx-pop.vfx-slide-turf.is-firing {
+  width: 24px;
+  height: 9px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(161, 136, 94, 0.72) 0%, rgba(134, 239, 172, 0.68) 45%, rgba(241, 245, 249, 0.52) 100%);
+  animation: vfxSlideTurf 0.40s ease-out forwards;
+}
+
+.pitch-vfx-pop.vfx-steal-poke.is-firing {
+  width: 24px;
+  height: 24px;
+  border: 2px solid #7dd3fc;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, rgba(56, 189, 248, 0.32) 48%, transparent 76%);
+  animation: vfxRingBurst 0.28s ease-out forwards;
+}
+
 .pitch-vfx-pop.vfx-save.is-firing {
   width: 40px;
   height: 40px;
@@ -19446,6 +19566,11 @@ body.phase-menu .screen-card,
 @keyframes vfxDustPop {
   0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.78; }
   100% { transform: translate(-50%, -95%) scale(1.65); opacity: 0; }
+}
+
+@keyframes vfxSlideTurf {
+  0% { transform: translate(-50%, -50%) scale(0.6, 0.75); opacity: 0.88; }
+  100% { transform: translate(-50%, -55%) scale(1.65, 1.35); opacity: 0; }
 }
 
 @keyframes vfxRingBurst {
@@ -19493,6 +19618,9 @@ body.phase-menu .screen-card,
 
 /* Ajuste limpo e conciso do nome/estamina abaixo do corpinho SD */
 .pitch-player-token.has-chibi-body .pitch-token-stamina {
+  position: relative;
+  z-index: 6;
+  transform: translateZ(1.2px);
   width: 22px;
   height: 2.5px;
   margin-top: 1px;
@@ -19501,6 +19629,9 @@ body.phase-menu .screen-card,
 }
 
 .pitch-player-token.has-chibi-body .pitch-token-name {
+  position: relative;
+  z-index: 7;
+  transform: translateZ(2.4px);
   opacity: 0;
   pointer-events: none;
   margin-top: 1px;
@@ -19558,15 +19689,15 @@ body.phase-menu .screen-card,
     height: 20px;
   }
   .pitch-ground-ring {
-    top: 34px;
+    top: 33px;
     width: 22px;
     height: 8px;
   }
   .pitch-player-token.build-small .pitch-ground-ring {
-    top: 32px;
+    top: 31px;
   }
   .pitch-player-token.build-tall .pitch-ground-ring {
-    top: 36px;
+    top: 35px;
   }
   .pitch-player-token.has-ball .pitch-ground-ring {
     width: 26px;
@@ -20803,6 +20934,9 @@ body.phase-menu .screen-card,
 }
 
 .beta-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 5px 10px;
   font-size: 0.68rem;
   font-weight: 900;
@@ -20817,10 +20951,15 @@ body.phase-menu .screen-card,
   border-color: #7dd3fc;
   color: #fff;
 }
+.beta-filter-cnt {
+  opacity: 0.78;
+  font-size: 0.62rem;
+  margin-left: 2px;
+}
 
 .beta-market-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 8px;
 }
 
@@ -20842,26 +20981,84 @@ body.phase-menu .screen-card,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
-  font-size: 0.6rem;
+  flex-wrap: nowrap;
+  gap: 6px;
+  font-size: 0.62rem;
   font-weight: 900;
 }
-.beta-mc-role { padding: 1px 5px; background: #1e40af; color: #fff; }
-.beta-mc-fit { color: #fde047; }
-.beta-mc-ovr { color: #4ade80; }
+.beta-mc-pos-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.beta-mc-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: #1e40af;
+  color: #fff;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.beta-mc-role .pos-icon-sm {
+  width: 12px;
+  height: 12px;
+  object-fit: contain;
+}
+.beta-mc-role.is-pos-gk { background: #b45309; }
+.beta-mc-role.is-pos-df { background: #1d4ed8; }
+.beta-mc-role.is-pos-mf { background: #15803d; }
+.beta-mc-role.is-pos-fw { background: #b91c1c; }
+.beta-mc-alt {
+  color: #93c5fd;
+  font-size: 0.58rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.beta-mc-fit {
+  color: #fde047;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.beta-mc-ovr {
+  color: #86efac;
+  font-size: 0.68rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.beta-mc-ovr strong {
+  color: #4ade80;
+  font-size: 0.78rem;
+}
 
 .beta-mc-body { display: flex; align-items: center; gap: 8px; }
-.beta-mc-sprite { width: 42px; height: 42px; object-fit: contain; background: rgba(255,255,255,0.06); border: 1px solid rgba(148,163,184,0.25); }
-.beta-mc-info { display: flex; flex-direction: column; min-width: 0; }
-.beta-mc-info strong { font-size: 0.8rem; color: #fff; }
+.beta-mc-sprite { width: 42px; height: 42px; object-fit: contain; flex-shrink: 0; background: rgba(255,255,255,0.06); border: 1px solid rgba(148,163,184,0.25); }
+.beta-mc-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.beta-mc-info strong { font-size: 0.8rem; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .beta-mc-info small { font-size: 0.64rem; color: #94a3b8; }
+.beta-mc-origin { font-size: 0.6rem !important; color: #64748b !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .beta-mc-keshin { font-size: 0.6rem; color: #facc15; font-weight: 800; }
 
 .beta-mc-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; }
-.beta-mc-price { display: flex; flex-direction: column; }
+.beta-mc-price { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .beta-mc-price del { font-size: 0.6rem; color: #94a3b8; }
 .beta-mc-price strong { font-size: 0.78rem; color: #facc15; }
-.beta-mc-actions { display: flex; gap: 5px; align-items: center; }
+.beta-mc-won-pill {
+  font-size: 0.62rem;
+  font-weight: 900;
+  color: #4ade80;
+  background: rgba(20, 83, 45, 0.55);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  padding: 2px 6px;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+.beta-mc-actions { display: flex; gap: 5px; align-items: center; flex-shrink: 0; }
 
 .beta-btn-trial {
   padding: 4px 7px;
@@ -21973,3 +22170,100 @@ body.phase-menu .screen-card,
     font-size: 0.5rem;
   }
 }
+
+.story-compact-daybar.is-day-over {
+  border-color: rgba(250, 204, 21, 0.8);
+  border-top: 2px solid #facc15;
+  box-shadow: 0 6px 22px rgba(250, 204, 21, 0.16), 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.scd-btn.is-advance-cta-pulse {
+  animation: scdAdvancePulse 1.6s ease-in-out infinite;
+  box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.65);
+}
+@keyframes scdAdvancePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.65), 0 4px 14px rgba(245, 158, 11, 0.35);
+    filter: brightness(1);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(250, 204, 21, 0), 0 6px 20px rgba(250, 204, 21, 0.55);
+    filter: brightness(1.08);
+  }
+}
+
+.prep-inazuma-map-stage.is-day-over .prep-inazuma-map-shade {
+  background: linear-gradient(180deg, rgba(2, 6, 23, 0.82) 0%, rgba(10, 24, 62, 0.62) 48%, rgba(2, 6, 23, 0.88) 100%);
+}
+
+.story-city-dayover-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 20px 18px;
+  text-align: center;
+}
+.story-city-dayover-overlay::before {
+  content: "";
+  position: absolute;
+  width: min(92%, 440px);
+  height: min(82%, 210px);
+  background: linear-gradient(180deg, rgba(12, 25, 54, 0.94), rgba(2, 6, 23, 0.96));
+  border: 1.5px solid rgba(96, 165, 250, 0.55);
+  border-top: 3px solid #facc15;
+  border-radius: 6px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
+  z-index: -1;
+}
+.scdo-arrow-up {
+  font-size: 1.65rem;
+  font-weight: 900;
+  line-height: 1;
+  color: #facc15;
+  text-shadow: 0 0 12px rgba(250, 204, 21, 0.75);
+  animation: scdoArrowBob 1.15s ease-in-out infinite;
+}
+@keyframes scdoArrowBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.scdo-icon .ie-tod-svg {
+  width: 28px;
+  height: 28px;
+}
+.scdo-title {
+  font-size: 1.02rem;
+  font-weight: 900;
+  color: #f8fafc;
+  max-width: 380px;
+}
+.scdo-desc {
+  margin: 0;
+  max-width: 390px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+.scdo-desc strong {
+  color: #fde047;
+}
+@media (max-width: 640px) {
+  .story-city-dayover-overlay {
+    padding: 14px 12px;
+    gap: 4px;
+  }
+  .story-city-dayover-overlay::before {
+    width: 94%;
+    height: min(86%, 185px);
+  }
+  .scdo-arrow-up { font-size: 1.35rem; }
+  .scdo-icon .ie-tod-svg { width: 22px; height: 22px; }
+  .scdo-title { font-size: 0.9rem; }
+  .scdo-desc { font-size: 0.7rem; }
+}
+

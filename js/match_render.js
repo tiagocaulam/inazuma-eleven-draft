@@ -211,6 +211,8 @@ function resetPitchForKickoff(pitch, kickoffSide, snapNodes = false, isGoalReset
     n.jumpStartMs = 0;
     n.jumpDurationMs = 0;
     n.jumpPeak = 0;
+    n._slidingActive = false;
+    n.pendingOneTwoReturn = null;
   });
   pitch.camX = 50;
   pitch.camY = 50;
@@ -219,6 +221,7 @@ function resetPitchForKickoff(pitch, kickoffSide, snapNodes = false, isGoalReset
   pitch.dashFx = null;
   pitch.pushTweens = [];
   pitch.interceptTweens = [];
+  pitch.slideTweens = [];
   pitch.shockFx = null;
   pitch.saveRingFx = null;
   pitch.justKickedOff = true;
@@ -793,6 +796,11 @@ function handleMinuteEndBoundaries(st, ovrDiff) {
       st.pitch.goalBurstFx = null;
       st.pitch.passState = null;
       st.pitch.looseState = null;
+      st.pitch.slideTweens = [];
+      st.pitch.interceptTweens = [];
+      [...(st.pitch.userNodes || []), ...(st.pitch.oppNodes || [])].forEach((n) => {
+        if (n) n._slidingActive = false;
+      });
       st.pitch.stoppageTicks = 0;
       st.pitch.stoppageBoundaryMin = null;
     }
@@ -1376,6 +1384,7 @@ function initMatchPitchState(st, stageIdx) {
     kickoffState: null,
     passTrail: null,
     interceptTweens: [],
+    slideTweens: [],
     floatBadge: null,
     nodeBadges: {},
     goalFlashSide: null,
@@ -1460,6 +1469,64 @@ function findPitchNode(pitch, uid) {
     pitch.oppNodes.find((n) => n.uid === uid) ||
     null
   );
+}
+
+function getNodeFootPos(pitch, node, opts = {}) {
+  if (!pitch || !node) return { x: 50, y: 50 };
+  const cVx = node.vx || 0;
+  const cVy = node.vy || 0;
+  const cSpd = Math.hypot(cVx, cVy);
+  const faceDir = typeof node._facingLeft === "boolean"
+    ? (pitch.sidesSwapped ? (node._facingLeft ? 1 : -1) : (node._facingLeft ? -1 : 1))
+    : (node.side === "user" ? 1 : -1);
+  const moving = !opts.neutral && cSpd > 0.65;
+  const dirX = moving ? cVx / cSpd : faceDir;
+  const dirY = moving ? cVy / cSpd : 0;
+
+  let reach = 0.68;
+  let latWeave = 0;
+  if (moving && node.role !== "GK") {
+    const strideFreq = 3.2 + Math.min(2.4, cSpd * 0.16);
+    const phase = ((pitch.simTime || 0) * strideFreq) % 1;
+    const tapArc = Math.sin(Math.pow(phase, 0.58) * Math.PI);
+    const tapForward = Math.min(0.60, 0.24 + cSpd * 0.026);
+    reach = 0.56 + tapArc * tapForward;
+    latWeave = Math.sin((pitch.simTime || 0) * 5.6) * 0.11;
+  }
+  return {
+    x: Math.max(5, Math.min(95, node.x + dirX * reach)),
+    y: Math.max(8, Math.min(92, node.y + 0.16 + dirY * (reach * 0.55) + latWeave))
+  };
+}
+
+function isBallAtCarrierFoot(pitch, carrier, maxDist = 1.85) {
+  if (!pitch || !carrier) return false;
+  if (pitch.ballFlight) return false;
+  const maxZ = (carrier.crossVolleyTimer || 0) > 0 ? 0.65 : 0.34;
+  if ((pitch.ballZ || 0) > maxZ) return false;
+  const foot = getNodeFootPos(pitch, carrier, { neutral: true });
+  return (
+    visualPitchDist(foot.x, foot.y, pitch.ballX, pitch.ballY) <= maxDist &&
+    visualPitchDist(carrier.x, carrier.y, pitch.ballX, pitch.ballY) <= (maxDist + 0.9)
+  );
+}
+
+function startBallControlRoll(pitch, targetNode, durationMs = 200) {
+  if (!pitch || !targetNode) return;
+  const foot = getNodeFootPos(pitch, targetNode, { neutral: true });
+  const fromX = Number.isFinite(pitch.ballX) ? pitch.ballX : foot.x;
+  const fromY = Number.isFinite(pitch.ballY) ? pitch.ballY : foot.y;
+  const dist = Math.hypot(foot.x - fromX, foot.y - fromY);
+  if ((typeof state !== "undefined" && state.simSpeed !== 1) || dist <= 0.55) {
+    pitch.ballFlight = null;
+    pitch.ballX = foot.x;
+    pitch.ballY = foot.y;
+    pitch.ballZ = 0;
+    pitch.ballVz = 0;
+    return;
+  }
+  const dur = Math.round(Math.max(115, Math.min(340, durationMs * Math.max(0.7, Math.min(1.45, dist / 2.2)))));
+  startBallFlight(pitch, fromX, fromY, foot.x, foot.y, dur, 0, "CONTROL", null, { followUid: targetNode.uid });
 }
 
 function pinNodeToCoord(pitch, node, wx, wy, snapImmediate = false) {
@@ -2812,6 +2879,10 @@ function spawnPitchVfx(pitch, kind, x, y, opts = null) {
         : "vfx-kick"
       : kind === "tackle"
       ? "vfx-tackle"
+      : kind === "slide_turf"
+      ? "vfx-slide-turf"
+      : kind === "steal_poke"
+      ? "vfx-steal-poke"
       : kind === "save"
       ? "vfx-save"
       : "vfx-dust";
@@ -3168,8 +3239,9 @@ function startBallFlight(pitch, fromX, fromY, toX, toY, durationMs, arcHeight = 
   const now = performance.now();
   const dur = Math.max(55, durationMs);
   const isShot = kind === "SHOT" || kind === "GOAL";
+  const hasExplicitPeakZ = typeof opts?.peakZ === "number" && opts.peakZ >= 0;
   // Disparo direto reto sem arco para chutes a gol
-  const actualArc = isShot || kind === "CONTROL" ? 0 : arcHeight;
+  const actualArc = isShot || kind === "CONTROL" || hasExplicitPeakZ ? 0 : arcHeight;
   const linearShot = Boolean(opts?.linear);
   pitch.ballFlight = {
     fromX,
@@ -3182,11 +3254,17 @@ function startBallFlight(pitch, fromX, fromY, toX, toY, durationMs, arcHeight = 
     kind,
     linear: linearShot,
     isSpecial: Boolean(opts?.isSpecial),
-    elem: opts?.elem || null
+    elem: opts?.elem || null,
+    followUid: opts?.followUid || null,
+    peakZ: hasExplicitPeakZ ? opts.peakZ : null,
+    bounceAt: typeof opts?.bounceAt === "number" ? opts.bounceAt : null,
+    bounceHeight: typeof opts?.bounceHeight === "number" ? opts.bounceHeight : null,
+    horzEasePow: typeof opts?.horzEasePow === "number" ? opts.horzEasePow : null
   };
-  if (kind !== "CONTROL") {
+  if (kind !== "CONTROL" && trailColor) {
     const trailFromX = typeof opts?.trailOriginX === "number" ? opts.trailOriginX : fromX;
     const trailFromY = typeof opts?.trailOriginY === "number" ? opts.trailOriginY : fromY;
+    const trailPeakZ = hasExplicitPeakZ ? opts.peakZ : 0;
     pitch.passTrail = {
       fromX: trailFromX,
       fromY: trailFromY,
@@ -3194,7 +3272,11 @@ function startBallFlight(pitch, fromX, fromY, toX, toY, durationMs, arcHeight = 
       toY,
       curX: fromX,
       curY: fromY,
-      peakZ: 0,
+      peakZ: trailPeakZ,
+      bounceAt: typeof opts?.bounceAt === "number" ? opts.bounceAt : null,
+      bounceHeight: typeof opts?.bounceHeight === "number" ? opts.bounceHeight : null,
+      horzEasePow: typeof opts?.horzEasePow === "number" ? opts.horzEasePow : null,
+      isAerial: trailPeakZ > 0.35,
       progress: 0,
       frozenPathD: null,
       isShot: Boolean(isShot),
@@ -3322,9 +3404,9 @@ function renderPitchDOMFrame(pitch, st, now) {
     if (dNode) {
       dNode.x = curX;
       dNode.y = curY;
-      const dir = dNode.side === "user" ? 1 : -1;
-      pitch.ballX = dNode.x + dir * 2.0;
-      pitch.ballY = dNode.y + 0.9;
+      const dFoot = getNodeFootPos(pitch, dNode, { neutral: true });
+      pitch.ballX = dFoot.x;
+      pitch.ballY = dFoot.y;
       if (pitch.passTrail && pitch.passTrail.isDash) {
         pitch.passTrail.curX = dNode.x;
         pitch.passTrail.curY = dNode.y;
@@ -3353,6 +3435,26 @@ function renderPitchDOMFrame(pitch, st, now) {
       const eased = 1 - Math.pow(1 - t, 2.4);
       tw.node.x = tw.fromX + (tw.toX - tw.fromX) * eased;
       tw.node.y = tw.fromY + (tw.toY - tw.fromY) * eased;
+      return t < 1;
+    });
+  }
+
+  if (pitch.slideTweens && pitch.slideTweens.length > 0) {
+    pitch.slideTweens = pitch.slideTweens.filter((tw) => {
+      if (!tw || !tw.node) return false;
+      const t = Math.min(1, Math.max(0, (now - tw.start) / tw.duration));
+      const eased = 1 - Math.pow(1 - t, 2.45);
+      tw.node.x = tw.fromX + (tw.toX - tw.fromX) * eased;
+      tw.node.y = tw.fromY + (tw.toY - tw.fromY) * eased;
+      const rawSlideDx = tw.toX - tw.fromX;
+      if (Math.abs(rawSlideDx) > 0.1) {
+        tw.node._facingLeft = pitch.sidesSwapped ? rawSlideDx > 0 : rawSlideDx < 0;
+      }
+      if (state.simSpeed === 1 && t < 0.86 && now - (tw.lastTurfAt || 0) >= 52) {
+        tw.lastTurfAt = now;
+        spawnPitchVfx(pitch, "slide_turf", tw.node.x, tw.node.y + 0.55);
+      }
+      tw.node._slidingActive = t < 1;
       return t < 1;
     });
   }
@@ -3408,7 +3510,7 @@ function renderPitchDOMFrame(pitch, st, now) {
       if (jZ > 0.04) {
         if (typeof el.style.setProperty === "function") {
           el.style.setProperty("--jump-scale", (1 + jZ * 0.14).toFixed(2));
-          el.style.setProperty("--jump-z", `${(4 + jZ * 28).toFixed(1)}px`);
+          el.style.setProperty("--jump-z", `${(4 + jZ * 9).toFixed(1)}px`);
         }
       } else {
         if (typeof el.style.removeProperty === "function") {
@@ -3481,7 +3583,10 @@ function renderPitchDOMFrame(pitch, st, now) {
         activeAnim === "clash" ? "clash" :
         activeAnim === "flip" ? "flip" :
         activeAnim === "dive" ? "dive" :
+        (node._slidingActive || activeAnim === "slide") ? "slide" :
         activeAnim === "tackle" ? "tackle" :
+        activeAnim === "steal_stand" ? "steal_stand" :
+        activeAnim === "body_check" ? "body_check" :
         activeAnim === "kick" ? "kick" :
         isDribbleDash ? "dribble" :
         (node.staggerTimer || 0) > 0.18 && moved < 0.35 ? "stagger" :
@@ -3496,7 +3601,10 @@ function renderPitchDOMFrame(pitch, st, now) {
         el.classList.toggle("chibi-pose-dribble", pose === "dribble");
         el.classList.toggle("chibi-pose-kick", pose === "kick");
         el.classList.toggle("chibi-pose-flip", pose === "flip");
+        el.classList.toggle("chibi-pose-slide", pose === "slide");
         el.classList.toggle("chibi-pose-tackle", pose === "tackle");
+        el.classList.toggle("chibi-pose-steal-stand", pose === "steal_stand");
+        el.classList.toggle("chibi-pose-body-check", pose === "body_check");
         el.classList.toggle("chibi-pose-dive", pose === "dive");
         el.classList.toggle("chibi-pose-clash", pose === "clash");
         el.classList.toggle("chibi-pose-knockdown", pose === "knockdown");
@@ -3692,7 +3800,7 @@ function renderPitchDOMFrame(pitch, st, now) {
     }
   }
 
-  const BETA_BALL_LIFT_MULT = 9.2;
+  const BETA_BALL_LIFT_MULT = 8.4;
   let ballScale = 1;
   let ballLocalTransform = "";
   let ballSvgSpinDeg = null;
@@ -3717,15 +3825,46 @@ function renderPitchDOMFrame(pitch, st, now) {
     const t = Math.min(1, Math.max(0, (now - f.start) / f.duration));
     const isShot = f.kind === "SHOT" || f.kind === "GOAL";
     isShotBall = isShot;
-    const eased = isShot ? (f.linear ? t : Math.pow(t, 1.06)) : (1 - Math.pow(1 - t, 2.1));
-    pitch.ballX = f.fromX + (f.toX - f.fromX) * eased;
-    const verticalArc = isShot ? 0 : Math.sin(t * Math.PI) * (f.arcHeight || 0);
-    if (betaOn) {
-      pitch.ballY = f.fromY + (f.toY - f.fromY) * eased;
-      pitch.ballZ = isShot ? 0 : Math.min(1.3, verticalArc * 0.25);
-    } else {
-      pitch.ballY = f.fromY + (f.toY - f.fromY) * eased - verticalArc;
+    if (f.kind === "CONTROL" && f.followUid) {
+      const followNode = findPitchNode(pitch, f.followUid);
+      if (followNode) {
+        const liveFoot = getNodeFootPos(pitch, followNode, { neutral: true });
+        f.toX = liveFoot.x;
+        f.toY = liveFoot.y;
+      }
+      const easedCtrl = 1 - Math.pow(1 - t, 2.2);
+      pitch.ballX = f.fromX + (f.toX - f.fromX) * easedCtrl;
+      pitch.ballY = f.fromY + (f.toY - f.fromY) * easedCtrl;
       pitch.ballZ = 0;
+    } else if (f.peakZ != null && !isShot) {
+      const easedArc = 1 - Math.pow(1 - t, f.horzEasePow || 2.4);
+      pitch.ballX = f.fromX + (f.toX - f.fromX) * easedArc;
+      pitch.ballY = f.fromY + (f.toY - f.fromY) * easedArc;
+      if (f.bounceAt && f.bounceAt > 0 && f.bounceAt < 0.98) {
+        if (t <= f.bounceAt) {
+          pitch.ballZ = Math.sin((t / f.bounceAt) * Math.PI) * f.peakZ;
+        } else {
+          if (!f._bounced) {
+            f._bounced = true;
+            if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "dust", pitch.ballX, pitch.ballY);
+          }
+          const u2 = (t - f.bounceAt) / Math.max(0.02, 1 - f.bounceAt);
+          pitch.ballZ = Math.sin(u2 * Math.PI) * (f.bounceHeight != null ? f.bounceHeight : f.peakZ * 0.26);
+        }
+      } else {
+        pitch.ballZ = Math.sin(t * Math.PI) * f.peakZ;
+      }
+    } else {
+      const eased = isShot ? (f.linear ? t : Math.pow(t, 1.06)) : (1 - Math.pow(1 - t, 2.1));
+      pitch.ballX = f.fromX + (f.toX - f.fromX) * eased;
+      const verticalArc = isShot ? 0 : Math.sin(t * Math.PI) * (f.arcHeight || 0);
+      if (betaOn) {
+        pitch.ballY = f.fromY + (f.toY - f.fromY) * eased;
+        pitch.ballZ = isShot ? 0 : Math.min(1.3, verticalArc * 0.25);
+      } else {
+        pitch.ballY = f.fromY + (f.toY - f.fromY) * eased - verticalArc;
+        pitch.ballZ = 0;
+      }
     }
 
     if (isShot) {
@@ -3738,12 +3877,15 @@ function renderPitchDOMFrame(pitch, st, now) {
       const squash = Math.max(0.62, 1.0 - flightIntensity * 0.32);
       ballLocalTransform = `rotate(${angleDeg.toFixed(1)}deg) scale(${stretch.toFixed(2)}, ${squash.toFixed(2)})`;
       ballSvgSpinDeg = null;
+    } else if (f.kind === "CONTROL") {
+      ballLocalTransform = "";
+      ballSvgSpinDeg = null;
     } else {
-      ballScale = betaOn ? 1 + (pitch.ballZ || 0) * 0.24 + Math.sin(t * Math.PI) * 0.06 : 1 + Math.sin(t * Math.PI) * 0.26;
+      ballScale = betaOn ? 1 + Math.min(2.2, pitch.ballZ || 0) * 0.22 + Math.sin(t * Math.PI) * 0.05 : 1 + Math.sin(t * Math.PI) * 0.26;
       ballLocalTransform = `scale(${ballScale.toFixed(2)})`;
       ballSvgSpinDeg = null;
     }
-    if (pitch.passTrail) {
+    if (pitch.passTrail && f.kind !== "CONTROL") {
       pitch.passTrail.curX = pitch.ballX;
       pitch.passTrail.curY = pitch.ballY;
       pitch.passTrail.progress = t;
@@ -3796,7 +3938,7 @@ function renderPitchDOMFrame(pitch, st, now) {
     pitch.ballZ = 0;
   }
 
-  const ballZVis = !betaOn || isShotBall ? 0 : Math.max(0, Math.min(1.8, Number(pitch.ballZ) || 0));
+  const ballZVis = !betaOn || isShotBall ? 0 : Math.max(0, Math.min(2.4, Number(pitch.ballZ) || 0));
   const visBallX = mapPitchX(pitch, pitch.ballX);
   const visBallY = mapPitchY(pitch, pitch.ballY);
   const ballShadowEl = document.getElementById("live-pitch-ball-shadow");
@@ -3804,8 +3946,8 @@ function renderPitchDOMFrame(pitch, st, now) {
     ballShadowEl.style.left = `${visBallX.toFixed(2)}%`;
     ballShadowEl.style.top = `${(visBallY + 0.6).toFixed(2)}%`;
     if (ballZVis > 0.02) {
-      const shScale = Math.max(0.48, 1 - ballZVis * 0.28);
-      const shAlpha = Math.max(0.22, 0.72 - ballZVis * 0.28);
+      const shScale = Math.max(0.36, 1 - ballZVis * 0.26);
+      const shAlpha = Math.max(0.16, 0.72 - ballZVis * 0.24);
       ballShadowEl.style.opacity = shAlpha.toFixed(2);
       ballShadowEl.style.transform = `translate(-50%, -50%) translateZ(1px) scale(${shScale.toFixed(2)})`;
       ballShadowEl.style.filter = `blur(${(0.6 + ballZVis * 1.4).toFixed(1)}px)`;
@@ -3817,13 +3959,15 @@ function renderPitchDOMFrame(pitch, st, now) {
   }
 
   const ballEl = document.getElementById("live-pitch-ball");
-  const liftedY = Math.max(2, visBallY - ballZVis * BETA_BALL_LIFT_MULT);
+  const liftedY = Math.max(1.5, visBallY - ballZVis * BETA_BALL_LIFT_MULT);
   if (ballEl) {
     ballEl.style.left = `${visBallX.toFixed(2)}%`;
     ballEl.style.top = `${liftedY.toFixed(2)}%`;
+    const carrierForZ = pitch.carrierUid ? findPitchNode(pitch, pitch.carrierUid) : null;
+    const minBallZPx = carrierForZ ? 18 + (carrierForZ.jumpZ || 0) * 12 : 18;
     const ballZPx = isShotBall
-      ? 16 + (pitch.ballFlight ? Math.sin(Math.min(1, Math.max(0, (now - pitch.ballFlight.start) / pitch.ballFlight.duration)) * Math.PI) : 0.5) * 14
-      : 10 + ballZVis * 20;
+      ? Math.max(20, 20 + (pitch.ballFlight ? Math.sin(Math.min(1, Math.max(0, (now - pitch.ballFlight.start) / pitch.ballFlight.duration)) * Math.PI) : 0.5) * 14)
+      : Math.max(minBallZPx, 18 + ballZVis * 34);
     ballEl.style.transform = `translate(-50%, -50%) translateZ(${ballZPx.toFixed(1)}px) rotateX(-22deg)${ballLocalTransform ? " " + ballLocalTransform : ""}`;
     ballEl.style.zIndex = "260";
 
@@ -3873,10 +4017,11 @@ function renderPitchDOMFrame(pitch, st, now) {
       const fromX = mapPitchX(pitch, rawFromX);
       const fromY = mapPitchY(pitch, rawFromY);
       const rawEndX = tr.curX !== undefined ? tr.curX : tr.toX;
-      const isActivelyFlying = pitch.ballMode === "PASS_FLIGHT" || isShotBall || Boolean(tr.isDash && pitch.dashFx);
+      const isActiveFlightTrail = Boolean(pitch.ballFlight && pitch.ballFlight.kind !== "CONTROL");
+      const isActivelyFlying = pitch.ballMode === "PASS_FLIGHT" || isShotBall || isActiveFlightTrail || Boolean(tr.isDash && pitch.dashFx);
       const rawEndY = tr.curY !== undefined ? tr.curY : tr.toY;
       const endX = Number.isFinite(rawEndX) ? mapPitchX(pitch, rawEndX) : fromX;
-      const endY = betaOn && (pitch.ballMode === "PASS_FLIGHT" || isShotBall)
+      const endY = betaOn && (pitch.ballMode === "PASS_FLIGHT" || isShotBall || isActiveFlightTrail)
         ? liftedY
         : (Number.isFinite(rawEndY) ? mapPitchY(pitch, rawEndY) : fromY);
       const remain = Math.max(0, Math.min(1, (tr.fadeUntil - now) / 420));
@@ -3916,14 +4061,26 @@ function renderPitchDOMFrame(pitch, st, now) {
         const segs = [];
         for (let s = 0; s <= steps; s++) {
           const tp = (s / steps) * maxP;
-          const up = typeof easePassProgress === "function" ? easePassProgress(tp) : tp;
+          const up = tr.horzEasePow
+            ? 1 - Math.pow(1 - tp, tr.horzEasePow)
+            : (typeof easePassProgress === "function" ? easePassProgress(tp) : tp);
           const pt = typeof evalQuadraticBezier === "function"
             ? evalQuadraticBezier(rawFromX, rawFromY, rawCpx, rawCpy, rawDstX, rawDstY, up)
             : { x: rawFromX + (rawDstX - rawFromX) * up, y: rawFromY + (rawDstY - rawFromY) * up };
           const vx = mapPitchX(pitch, pt.x);
           const visPtY = mapPitchY(pitch, pt.y);
-          const zAt = 4 * tp * (1 - tp) * tr.peakZ;
-          const vy = Math.max(2, visPtY - zAt * BETA_BALL_LIFT_MULT);
+          let zAt = 0;
+          if (tr.bounceAt && tr.bounceAt > 0 && tr.bounceAt < 0.98) {
+            if (tp <= tr.bounceAt) {
+              zAt = Math.sin((tp / tr.bounceAt) * Math.PI) * tr.peakZ;
+            } else {
+              const u2 = (tp - tr.bounceAt) / Math.max(0.02, 1 - tr.bounceAt);
+              zAt = Math.sin(u2 * Math.PI) * (tr.bounceHeight != null ? tr.bounceHeight : tr.peakZ * 0.26);
+            }
+          } else {
+            zAt = 4 * tp * (1 - tp) * tr.peakZ;
+          }
+          const vy = Math.max(1.5, visPtY - zAt * BETA_BALL_LIFT_MULT);
           segs.push(`${s === 0 ? "M" : "L"} ${vx.toFixed(1)} ${vy.toFixed(1)}`);
         }
         pathD = segs.join(" ");

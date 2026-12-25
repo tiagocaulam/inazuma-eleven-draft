@@ -9502,11 +9502,35 @@ function buildSquadGroupChimeIns(participants, coreCount, category, interactionM
       `Esse elenco tem uma energia única, até no intervalo do treino rende história.`
     ]
   };
-  if (e1) {
+  let lastIdx = -1;
+  let lastName = "";
+  if (Array.isArray(ctx.existingMessages)) {
+    for (let k = ctx.existingMessages.length - 1; k >= 0; k--) {
+      const prev = ctx.existingMessages[k];
+      if (!prev || prev.speakerRole === "SYSTEM") continue;
+      if (prev.speakerRole === "COACH") break;
+      lastIdx = Number.isInteger(prev.senderIdx) ? prev.senderIdx : -1;
+      lastName = String(prev.speakerName || "").trim();
+      break;
+    }
+  }
+  const canSpeak = (idx, actor) => {
+    if (!actor) return false;
+    if (idx === lastIdx) return false;
+    const nm = String(actor.name || "").trim();
+    if (lastName && nm && nm === lastName) return false;
+    return true;
+  };
+  const markSpoke = (idx, actor) => {
+    lastIdx = idx;
+    lastName = String(actor?.name || "").trim();
+  };
+  if (canSpeak(e1Idx, e1)) {
     const tone1 = category === "RAIVA" ? "tense" : category === "CRIAR_TECNICA" ? "idea" : category === "ELOGIO" ? "praise" : "normal";
     out.push(mkSpontaneousMsg(participants, e1Idx, pickChatVariant(byCatLine1[category] || byCatLine1.RESENHA), tone1));
+    markSpoke(e1Idx, e1);
   }
-  if (e2 && (interactionMode === "AUTO_COMPLETE" || Math.random() < 0.72)) {
+  if (canSpeak(e2Idx, e2) && (interactionMode === "AUTO_COMPLETE" || Math.random() < 0.72)) {
     const line2 = pickChatVariant([
       `Exatamente o que eu ia falar! ${a0.name} levantou um ponto que envolve o time todo.`,
       `Estou acompanhando tudo aqui, o que decidirmos agora vai refletir direto contra ${opp}.`,
@@ -9514,13 +9538,16 @@ function buildSquadGroupChimeIns(participants, coreCount, category, interactionM
       `Se todo mundo remar para o mesmo lado, ${opp} não segura nosso ritmo.`
     ]);
     out.push(mkSpontaneousMsg(participants, e2Idx, line2, category === "RAIVA" ? "calm" : "hype"));
+    markSpoke(e2Idx, e2);
   }
-  if (e3 && interactionMode === "AUTO_COMPLETE") {
+  const e3Idx = coreCount + 2;
+  if (canSpeak(e3Idx, e3) && interactionMode === "AUTO_COMPLETE") {
     const line3 = pickChatVariant([
       `Fechado com vocês! O elenco inteiro sente quando o grupo se movimenta junto.`,
       `Boa! Agora ficou muito mais claro para todo mundo do time.`
     ]);
-    out.push(mkSpontaneousMsg(participants, coreCount + 2, line3, "calm"));
+    out.push(mkSpontaneousMsg(participants, e3Idx, line3, "calm"));
+    markSpoke(e3Idx, e3);
   }
   return out;
 }
@@ -9529,13 +9556,103 @@ function buildSilentResolutionDialogue(participants, coreCount, silentMatured, c
   if (typeof buildDynamicSilentResolution === "function") {
     return buildDynamicSilentResolution(participants, coreCount, silentMatured, category, ctx, state?.tournament);
   }
+  if (!Array.isArray(participants) || participants.length === 0) return [];
   const opp = ctx.oppName || "o adversário";
-  const a0 = participants[0] || { name: "Jogador" };
-  const a1 = participants[1] || participants[0] || { name: "Companheiro" };
-  const hasMediator = participants.length >= 3;
-  const medIdx = hasMediator ? 2 : 0;
+  let lastSpIdx = -1;
+  let lastSpName = "";
+  if (Array.isArray(ctx.existingMessages)) {
+    for (let k = ctx.existingMessages.length - 1; k >= 0; k--) {
+      const prev = ctx.existingMessages[k];
+      if (!prev || prev.speakerRole === "SYSTEM") continue;
+      if (prev.speakerRole === "COACH") break;
+      lastSpIdx = Number.isInteger(prev.senderIdx) ? prev.senderIdx : -1;
+      lastSpName = String(prev.speakerName || "").trim();
+      break;
+    }
+  }
+  const swap01 = participants.length >= 2 && (lastSpIdx === 0 || (lastSpName && String(participants[0]?.name || "").trim() === lastSpName));
+  const firstIdx = swap01 ? 1 : 0;
+  const secondIdx = swap01 ? 0 : 1;
+  const a0 = participants[firstIdx] || participants[0] || { name: "Jogador" };
+  const a1 = participants[secondIdx] || a0;
+
+  if (participants.length === 1) {
+    return [
+      mkSpontaneousMsg(
+        participants,
+        0,
+        silentMatured
+          ? `O professor visualizou e confiou que a gente se acerta. Bora focar em ${opp}!`
+          : `Sério que o técnico só visualizou a mensagem e não falou nada?! Assim fica difícil!`,
+        silentMatured ? "calm" : "toxic"
+      )
+    ];
+  }
+
+  if (participants.length === 2) {
+    if (silentMatured) {
+      const cool1 = pickChatVariant([
+        `Bora esfriar a cabeça, ${a0.name}. Eu passei do ponto também — o foco tem que ser ganhar de ${opp}!`,
+        `Ele está certo em confiar na gente, ${a0.name}. Vamos deixar isso para trás e focar em ${opp}.`
+      ]);
+      return [
+        mkSpontaneousMsg(
+          participants,
+          firstIdx,
+          pickChatVariant([
+            `Parece que o técnico visualizou e preferiu deixar a gente resolver como time...`,
+            `O professor nem precisou responder. O recado está claro, temos que resolver isso entre a gente.`
+          ]),
+          "tense"
+        ),
+        mkSpontaneousMsg(participants, secondIdx, cool1, "calm"),
+        mkSpontaneousMsg(
+          participants,
+          firstIdx,
+          pickChatVariant([
+            `Fechado, ${a1.name}! Resolvido entre nós — agora ninguém segura a nossa sintonia contra ${opp}!`,
+            `Beleza, ${a1.name}. Bola para frente e foco total no próximo jogo!`
+          ]),
+          "hype",
+          { quote: { speakerName: a1.name, text: cool1 } }
+        )
+      ];
+    }
+
+    return [
+      mkSpontaneousMsg(
+        participants,
+        firstIdx,
+        pickChatVariant([
+          `Sério que o técnico só visualizou a mensagem e não falou nada?! Assim fica difícil!`,
+          `Ele leu tudo e ficou calado... parece que ninguém está levando a sério o que eu disse.`
+        ]),
+        "toxic"
+      ),
+      mkSpontaneousMsg(
+        participants,
+        secondIdx,
+        pickChatVariant([
+          `Está vendo, ${a0.name}? Se nem a comissão se posiciona, cada um vai ter que se virar em campo mesmo.`,
+          `Melhor encerrar esse assunto por aqui antes que piore ainda mais para o jogo contra ${opp}.`
+        ]),
+        "toxic"
+      ),
+      mkSpontaneousMsg(
+        participants,
+        firstIdx,
+        pickChatVariant([
+          `O clima ficou pesado de vez... vamos ver como vamos reagir quando a bola rolar.`,
+          `Treino hoje vai ser tenso. Tomara que essa faísca não atrapalhe nossos passes em campo.`
+        ]),
+        "tense"
+      )
+    ];
+  }
+
+  const medIdx = 2;
   const med = participants[medIdx] || a0;
-  const fourthIdx = participants.length >= 4 ? 3 : 1;
+  const fourthIdx = participants.length >= 4 ? 3 : firstIdx;
 
   if (silentMatured) {
     const medLine = pickChatVariant([
@@ -9545,7 +9662,7 @@ function buildSilentResolutionDialogue(participants, coreCount, silentMatured, c
     return [
       mkSpontaneousMsg(
         participants,
-        0,
+        firstIdx,
         pickChatVariant([
           `Parece que o técnico visualizou e preferiu deixar a gente resolver como time...`,
           `O professor nem precisou responder. O recado está claro, temos que resolver isso entre a gente.`
@@ -9560,7 +9677,7 @@ function buildSilentResolutionDialogue(participants, coreCount, silentMatured, c
       ),
       mkSpontaneousMsg(
         participants,
-        1,
+        secondIdx,
         pickChatVariant([
           `Você tem razão, ${med.name}. Eu passei do ponto também... bola para frente, ${a0.name}.`,
           `Beleza, ${a0.name}. Vamos deixar a cabeça quente para trás e pensar só em ganhar de ${opp}.`
@@ -9583,7 +9700,7 @@ function buildSilentResolutionDialogue(participants, coreCount, silentMatured, c
   return [
     mkSpontaneousMsg(
       participants,
-      0,
+      firstIdx,
       pickChatVariant([
         `Sério que o técnico só visualizou a mensagem e não falou nada?! Assim fica difícil!`,
         `Ele leu tudo e ficou calado... parece que ninguém está levando a sério o que eu disse.`
@@ -9592,7 +9709,7 @@ function buildSilentResolutionDialogue(participants, coreCount, silentMatured, c
     ),
     mkSpontaneousMsg(
       participants,
-      1,
+      secondIdx,
       pickChatVariant([
         `Está vendo, ${a0.name}? Se nem a comissão se posiciona, cada um vai ter que se virar em campo mesmo.`,
         `Melhor encerrar esse assunto por aqui antes que piore ainda mais para o jogo contra ${opp}.`
@@ -9624,22 +9741,56 @@ function buildPostDecisionWrapUpMessages(participants, coreCount, quality, categ
   if (typeof buildDynamicPostDecisionWrapUp === "function") {
     return buildDynamicPostDecisionWrapUp(participants, coreCount, quality, category, configChanges, ctx, existingCount, state?.tournament, learnedCoop);
   }
+  if (!Array.isArray(participants) || participants.length === 0) return [];
   const opp = ctx.oppName || "o adversário";
   const out = [];
-  const totalWanted = Math.random() < 0.52 ? 4 : 3;
-  const needed = Math.max(0, totalWanted - existingCount);
-  if (needed === 0) return out;
-
   const hasTacChange = Array.isArray(configChanges) && configChanges.length > 0;
   const tacText = hasTacChange ? configChanges[0] : "";
-  const extraStart = participants.length > coreCount ? coreCount : 0;
+  const coopMove = learnedCoop?.learned ? learnedCoop.move : "";
+  const hasSpecificHighlight = Boolean(tacText || coopMove);
+  const isStoryEvent = Boolean(ctx.isStoryEvent);
+  let needed = 0;
+  if (isStoryEvent && existingCount >= 1 && !hasSpecificHighlight) {
+    needed = 0;
+  } else if (existingCount >= 2) {
+    needed = hasSpecificHighlight ? 1 : 0;
+  } else if (existingCount === 1) {
+    needed = 1;
+  } else {
+    needed = Math.min(2, participants.length);
+  }
+  if (needed === 0) return out;
 
-  const pickSpeaker = (stepIdx) => {
-    if (participants.length <= 2) return stepIdx % 2;
-    if (stepIdx === 0 && extraStart > 0) return extraStart;
-    if (stepIdx === 1) return Math.min(1, participants.length - 1);
-    if (stepIdx === 2 && participants.length > extraStart + 1) return extraStart + 1;
-    return stepIdx % participants.length;
+  let lastSpIdx = -1;
+  let lastSpName = "";
+  if (Array.isArray(ctx.existingMessages)) {
+    for (let k = ctx.existingMessages.length - 1; k >= 0; k--) {
+      const prev = ctx.existingMessages[k];
+      if (!prev || prev.speakerRole === "SYSTEM") continue;
+      if (prev.speakerRole === "COACH") break;
+      lastSpIdx = Number.isInteger(prev.senderIdx) ? prev.senderIdx : -1;
+      lastSpName = String(prev.speakerName || "").trim();
+      break;
+    }
+  }
+  const usedSpIdxs = new Set();
+  const usedSpNames = new Set();
+  const pickSpeaker = () => {
+    const safeCoreEnd = Math.max(0, Math.min(coreCount || 0, participants.length));
+    const isOk = (idx, p) => {
+      if (!p) return false;
+      const nm = String(p.name || "").trim();
+      if (idx === lastSpIdx || (lastSpName && nm === lastSpName)) return false;
+      if (usedSpIdxs.has(idx) || (nm && usedSpNames.has(nm))) return false;
+      return true;
+    };
+    for (let idx = safeCoreEnd; idx < participants.length; idx++) {
+      if (isOk(idx, participants[idx])) return idx;
+    }
+    for (let idx = 0; idx < safeCoreEnd; idx++) {
+      if (isOk(idx, participants[idx])) return idx;
+    }
+    return -1;
   };
 
   const positiveLines = [
@@ -9670,13 +9821,20 @@ function buildPostDecisionWrapUpMessages(participants, coreCount, quality, categ
 
   const usedIdx = new Set();
   for (let i = 0; i < needed; i++) {
+    const spIdx = pickSpeaker();
+    if (spIdx < 0) break;
     let pIdx = i % pool.length;
     while (usedIdx.has(pIdx) && usedIdx.size < pool.length) {
       pIdx = (pIdx + 1) % pool.length;
     }
     usedIdx.add(pIdx);
-    const spIdx = pickSpeaker(i);
+    const actor = participants[spIdx];
     out.push(mkSpontaneousMsg(participants, spIdx, pool[pIdx], tone));
+    usedSpIdxs.add(spIdx);
+    const nm = String(actor?.name || "").trim();
+    if (nm) usedSpNames.add(nm);
+    lastSpIdx = spIdx;
+    lastSpName = nm;
   }
   return out;
 }
@@ -10809,7 +10967,13 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
     });
     const rVal = typeof getCoachRespectInfo === "function" ? getCoachRespectInfo(t).value : 66;
     silentMatured = Math.random() < (rVal >= 65 ? 0.56 : 0.40);
-    const silentMsgs = buildSilentResolutionDialogue(chat.participants || [], coreCount, silentMatured, chat.category, chat.ctx || {});
+    const silentMsgs = buildSilentResolutionDialogue(
+      chat.participants || [],
+      coreCount,
+      silentMatured,
+      chat.category,
+      { ...(chat.ctx || {}), existingMessages: chat.messages }
+    );
     silentMsgs.forEach((sm) => {
       chat.messages.push({
         ...sm,
@@ -11258,11 +11422,26 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
       quality,
       chat.category,
       configChanges,
-      { ...(chat.ctx || {}), existingMessages: chat.messages },
+      {
+        ...(chat.ctx || {}),
+        existingMessages: chat.messages,
+        isStoryEvent: Boolean(chat.isStoryEvent) || String(chat.id || "").startsWith("story_ev_")
+      },
       baseReactionCount,
       learnedCoop
     );
     extraWrapUp.forEach((wm) => {
+      let prevPlayer = null;
+      for (let k = chat.messages.length - 1; k >= 0; k--) {
+        const prev = chat.messages[k];
+        if (!prev || prev.speakerRole === "SYSTEM") continue;
+        if (prev.speakerRole === "COACH") break;
+        prevPlayer = prev;
+        break;
+      }
+      const sameIdx = prevPlayer && Number.isInteger(prevPlayer.senderIdx) && prevPlayer.senderIdx >= 0 && prevPlayer.senderIdx === wm.senderIdx;
+      const sameName = prevPlayer && prevPlayer.speakerName && wm.speakerName && String(prevPlayer.speakerName).trim() === String(wm.speakerName).trim();
+      if (sameIdx || sameName) return;
       chat.messages.push({
         ...wm,
         time: wm.time || formatChatTimestamp(baseT, chat.messages.length)
@@ -13410,12 +13589,15 @@ function buildBetweenMatchPrepHTML(t, stats) {
             </div>
           `
         : "";
+      const recNatPos = ["GK", "DF", "MF", "FW"].includes(recPlayer.pos) ? recPlayer.pos : (rec.role || "MF");
+      const recAlts = (Array.isArray(recPlayer.altPositions) ? recPlayer.altPositions : []).filter((r) => ["GK", "DF", "MF", "FW"].includes(r) && r !== recNatPos);
+      const recPosLabel = `${recNatPos}${recAlts.length ? `/${recAlts.join("/")}` : ""}`;
       bodyHTML = `
         <div class="prep-recruit-container">
           <div class="prep-recruit-hero">
             <div class="prep-recruit-badge">⭐ ${isMarketChallengeOffer ? "DESAFIO VENCIDO · CONTRATAÇÃO IMEDIATA" : isCityScoutOffer ? "OLHEIRO NA CIDADE • AGENTE LIVRE + TREINO" : isStoryFreeAgent ? "PENEIRA 5x5 • AGENTE LIVRE DISPONÍVEL" : "OPORTUNIDADE DE RECRUTAMENTO DE CRAQUE"} ⭐</div>
             <div style="font-size:1.15rem; font-weight:900; color:#fff; margin-top:6px;">
-              ${recPlayer.name} (OVR ${recPlayer.ovr} · ${recPlayer.pos}) quer jogar no seu time!
+              ${recPlayer.name} (OVR ${recPlayer.ovr} · ${recPosLabel}) quer jogar no seu time!
             </div>
             <div style="font-size:0.78rem; color:#cbd5e1; max-width:620px; margin:4px auto 0;">
               ${
@@ -13433,10 +13615,10 @@ function buildBetweenMatchPrepHTML(t, stats) {
           </div>
 
           <div class="prep-recruit-card-preview">
-            <img class="prep-recruit-img" src="${(typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(recPlayer, recPlayer.pos || "MF") : "") || recPlayer.sprite || recPlayer.spriteUrl || ""}" alt="${recPlayer.name}" />
+            <img class="prep-recruit-img" src="${(typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(recPlayer, recNatPos) : "") || recPlayer.sprite || recPlayer.spriteUrl || ""}" alt="${recPlayer.name}" />
             <div>
               <div style="font-size:1.05rem; font-weight:900; color:#fde047;">${recPlayer.name}</div>
-              <div style="font-size:0.78rem; font-weight:800; color:#93c5fd;">${posIconHTML(recPlayer.pos, true)} OVR ${recPlayer.ovr} • ${rec.teamName}</div>
+              <div style="font-size:0.78rem; font-weight:800; color:#93c5fd;">${posIconHTML(recNatPos, true)} ${recPosLabel} · OVR ${recPlayer.ovr} • ${rec.teamName}</div>
               <div class="prep-recruit-moves">${recMovesHTML || `<span class="prep-recruit-move-chip">${escapeHtml(recPlayer.hissatsu || "Super Técnica")}</span>`}</div>
               ${recKeshinHTML}
             </div>
@@ -13462,6 +13644,8 @@ function buildBetweenMatchPrepHTML(t, stats) {
               const recLvl = isStoryFreeAgent
                 ? Math.max(curLvl, typeof getStorySquadAvgLevel === "function" ? getStorySquadAvgLevel() : 1)
                 : Math.max(curLvl, STAGE_OPPONENT_LEVELS[Math.min(nextIdx, STAGE_OPPONENT_LEVELS.length - 1)] || 1);
+              const recEffOvr = getEffectiveOvr(recPlayer, slot.role);
+              const recFitsPos = typeof playerMatchesRole === "function" ? playerMatchesRole(recPlayer, slot.role) : (recNatPos === slot.role);
               const recPwr = calcIndividualPlayerPower({ ...recPlayer, level: recLvl }, slot.role, recLvl);
               const curStatTxt = isStoryFreeAgent && typeof getPlayerAttrAvg === "function"
                 ? `Status ${getPlayerAttrAvg(p, slot.role)}`
@@ -13480,7 +13664,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
                       OVR ${curOvr} • ${curStatTxt}
                     </div>
                     <div style="font-size:0.64rem; color:#fde047; font-weight:700;">
-                      Entra ${recPlayer.name} (OVR ${recPlayer.ovr} • Nv.${recLvl} • ${recStatTxt})
+                      Entra ${recPlayer.name} (OVR ${recEffOvr}${!recFitsPos ? " · Fora de pos." : ""} • Nv.${recLvl} • ${recStatTxt})
                     </div>
                   </div>
                 </div>

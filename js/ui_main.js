@@ -941,8 +941,8 @@ function renderTournamentScreen() {
       });
       container.querySelectorAll("[data-beta-market-role]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          if (typeof rerollStoryBetaMarket === "function") {
-            rerollStoryBetaMarket(btn.getAttribute("data-beta-market-role"));
+          if (typeof setStoryMarketFilterRole === "function") {
+            setStoryMarketFilterRole(btn.getAttribute("data-beta-market-role"));
           }
         });
       });

@@ -1050,7 +1050,10 @@ function buildChibiBodySVG(profile) {
 
 const NODE_ANIM_PRIORITY = {
   kick: 1,
+  steal_stand: 2,
+  body_check: 2,
   tackle: 2,
+  slide: 3,
   dive: 3,
   flip: 4,
   clash: 4,

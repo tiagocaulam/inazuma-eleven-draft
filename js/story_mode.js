@@ -5424,6 +5424,7 @@ function buildStoryEventChatObj({ t, sr, idSuffix, category, categoryLabel, cate
   if (!Array.isArray(prep.teamChats)) prep.teamChats = [];
   const baseMin = 600 + ((getStoryCurrentCalendarDay(sr) % 6) * 85) + prep.teamChats.length * 19;
   const participants = [];
+  const participantPlayers = [];
   const selectedIds = [];
   const usedKeys = new Set();
   speakers.forEach((sp) => {
@@ -5433,13 +5434,27 @@ function buildStoryEventChatObj({ t, sr, idSuffix, category, categoryLabel, cate
     if (usedKeys.has(k)) return;
     usedKeys.add(k);
     if (!sp.isBench && sp.slotId && !selectedIds.includes(sp.slotId)) selectedIds.push(sp.slotId);
+    const spRole = sp.role || p.pos || "MF";
+    const slotArg = { id: sp.isBench ? null : (sp.slotId || null), role: spRole };
+    const baseActor = typeof buildChatActorProfile === "function"
+      ? buildChatActorProfile(slotArg, p, t)
+      : {
+          slotId: slotArg.id,
+          id: p.id,
+          name: p.name,
+          fullName: p.fullName || "",
+          role: spRole,
+          element: p.element || "Vento",
+          sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, spRole) : ""
+        };
+    participantPlayers.push(p);
     participants.push({
+      ...baseActor,
       slotId: sp.isBench ? null : (sp.slotId || null),
-      id: p.id,
-      name: p.name,
+      role: spRole,
+      pos: p.pos || spRole,
       roleLabel: sp.isBench ? `RES · ${sp.role}` : sp.role,
-      role: sp.role || p.pos || "MF",
-      sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, sp.role || p.pos || "MF") : ""
+      sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, spRole) : (baseActor.sprite || "")
     });
   });
   if (participants.length < 2) return null;
@@ -5450,10 +5465,16 @@ function buildStoryEventChatObj({ t, sr, idSuffix, category, categoryLabel, cate
     });
   }
 
+  let prevLineIdx = -1;
   const msgs = lines.map((ln, idx) => {
-    const pIdx = Math.max(0, Math.min(participants.length - 1, Number(ln.senderIdx) || 0));
+    const rawIdx = Math.max(0, Number(ln.senderIdx) || 0);
+    let pIdx = rawIdx % participants.length;
+    if (pIdx === prevLineIdx && participants.length > 1) {
+      pIdx = (pIdx + 1) % participants.length;
+    }
+    prevLineIdx = pIdx;
     const part = participants[pIdx];
-    const cleanTxt = typeof humanizeInaZapText === "function" ? humanizeInaZapText(ln.text, speakers[pIdx]?.player || null) : ln.text;
+    const cleanTxt = typeof humanizeInaZapText === "function" ? humanizeInaZapText(ln.text, participantPlayers[pIdx] || null) : ln.text;
     return {
       senderIdx: pIdx,
       speakerRole: "PLAYER",
@@ -5466,24 +5487,32 @@ function buildStoryEventChatObj({ t, sr, idSuffix, category, categoryLabel, cate
     };
   });
 
-  const cleanChoices = (choices || []).map((c) => ({
-    ...c,
-    approachTag: c.approachTag || c.hint || "Orientar",
-    coachLine: typeof humanizeInaZapText === "function" ? humanizeInaZapText(c.coachLine, null) : c.coachLine,
-    reactions: (c.reactions || []).map((r) => {
-      const pIdx = Math.max(0, Math.min(participants.length - 1, Number(r.senderIdx) || 0));
-      const part = participants[pIdx];
-      return {
-        senderIdx: pIdx,
-        speakerRole: "PLAYER",
-        speakerName: part.name,
-        speakerSprite: part.sprite,
-        roleTag: part.roleLabel,
-        tone: r.tone || "fire",
-        text: typeof humanizeInaZapText === "function" ? humanizeInaZapText(r.text, speakers[pIdx]?.player || null) : r.text
-      };
-    })
-  }));
+  const cleanChoices = (choices || []).map((c) => {
+    let prevReactIdx = -1;
+    return {
+      ...c,
+      approachTag: c.approachTag || c.hint || "Orientar",
+      coachLine: typeof humanizeInaZapText === "function" ? humanizeInaZapText(c.coachLine, null) : c.coachLine,
+      reactions: (c.reactions || []).map((r) => {
+        const rawIdx = Math.max(0, Number(r.senderIdx) || 0);
+        let pIdx = rawIdx % participants.length;
+        if (pIdx === prevReactIdx && participants.length > 1) {
+          pIdx = (pIdx + 1) % participants.length;
+        }
+        prevReactIdx = pIdx;
+        const part = participants[pIdx];
+        return {
+          senderIdx: pIdx,
+          speakerRole: "PLAYER",
+          speakerName: part.name,
+          speakerSprite: part.sprite,
+          roleTag: part.roleLabel,
+          tone: r.tone || "fire",
+          text: typeof humanizeInaZapText === "function" ? humanizeInaZapText(r.text, participantPlayers[pIdx] || null) : r.text
+        };
+      })
+    };
+  });
 
   if (typeof attachDynamicEmojiReactions === "function") {
     attachDynamicEmojiReactions(msgs, participants, category || "RESENHA", "GOOD", 0);
@@ -5491,6 +5520,7 @@ function buildStoryEventChatObj({ t, sr, idSuffix, category, categoryLabel, cate
 
   const chatObj = {
     id: `story_ev_${idSuffix || Date.now()}_${Math.floor(Math.random() * 10000)}`,
+    isStoryEvent: true,
     templateId: idSuffix || category,
     category: category || "RESENHA",
     categoryLabel: categoryLabel || "Centro Técnico",
@@ -8583,6 +8613,7 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
   const mapImgSrc = UI.inazumaMap || UI.locTown || UI.stadiumBg;
   const actLeft = typeof mgr?.actionsLeft === "number" ? mgr.actionsLeft : 3;
   const actMax = mgr?.maxActions || 3;
+  const isDayOver = actLeft <= 0;
   const tod = getStoryTimeOfDayFromActions(actLeft);
   const todSvg = buildStoryTimeOfDaySvg(tod);
   const cut = mgr?.pendingActionCutscene || null;
@@ -8594,7 +8625,7 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
       ? "Fim de Tarde em Inazuma"
       : cut.to === 1
       ? "Noite em Inazuma"
-      : "Dia Encerrado — Hora de Dormir";
+      : "Dia Encerrado — Avance para o Próximo Dia";
     const pipsHTML = Array.from({ length: cut.max || actMax }, (_, idx) => {
       const pipNum = idx + 1;
       const cls = pipNum <= cut.to ? "is-on" : pipNum <= cut.from ? "is-spent" : "is-off";
@@ -8626,7 +8657,7 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
 
   return `
     <div class="story-mgr-hub">
-      <div class="story-compact-daybar">
+      <div class="story-compact-daybar ${isDayOver ? "is-day-over" : ""}">
         <div class="scd-top">
           <div class="scd-when">
             <span class="story-wip-pill">MÊS ${md.month} · DIA ${md.day}</span>
@@ -8636,8 +8667,8 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
           <span class="scd-fitness-pill ${injCnt > 0 ? "is-danger" : tiredStartersCnt > 0 ? "is-warn" : "is-ok"}" title="Condição Individual dos Titulares">${injCnt > 0 ? `🏥 ${injCnt} DM` : tiredStartersCnt > 0 ? `⚠️ ${tiredStartersCnt} Cansado(s)` : "✓ Elenco em Forma"}</span>
         </div>
         <div class="scd-actions">
-          <button type="button" class="ie-cmd-btn ie-cmd-gold scd-btn" data-story-mgr-action="sleep">
-            <span>🌙 Dormir (Dia ${md.day + 1})</span>
+          <button type="button" class="ie-cmd-btn ie-cmd-gold scd-btn ${isDayOver ? "is-advance-cta-pulse" : ""}" data-story-mgr-action="sleep">
+            <span>${isDayOver ? `🌙 Avançar para o Dia ${md.day + 1} →` : `🌙 Dormir (Dia ${md.day + 1})`}</span>
           </button>
           <button type="button" class="ie-cmd-btn ie-cmd-slate ie-cmd-secondary scd-btn" id="btn-story-mgr-skip-matchday">
             <span>⏭ Simular p/ Jogo</span>
@@ -8646,49 +8677,58 @@ function buildStoryManagerCityHTML(t = state.tournament, stats = calcSquadStats(
       </div>
 
       ${mapImgSrc ? `
-        <div class="prep-inazuma-map-stage has-beta-chat-fab is-story-clean-map is-tod-${tod}">
+        <div class="prep-inazuma-map-stage has-beta-chat-fab is-story-clean-map is-tod-${tod} ${isDayOver ? "is-day-over" : ""}">
           <img class="prep-inazuma-map-img" src="${mapImgSrc}" alt="Mapa de Inazuma" />
           <div class="prep-inazuma-map-shade"></div>
-          ${mapPins.map((pin) => `
-            <div class="prep-map-pin ${pin.extraCls || ""}" data-story-mgr-loc="${pin.id}" ${pin.disabled ? 'data-pin-disabled="1" aria-disabled="true"' : ""} style="left:${pin.mapX}%; top:${pin.mapY}%;" title="${escapeHtmlAttr(pin.title)}" data-tip="${escapeHtmlAttr(pin.title)}">
-              <div class="prep-map-pin-orb">
-                ${pin.badgeIcon ? `<img class="pin-main-icon" src="${pin.badgeIcon}" alt="" />` : ""}
-                ${pin.subIcon ? `<span class="prep-map-pin-sub"><img src="${pin.subIcon}" alt="" /></span>` : ""}
-                <span class="pin-energy-tag ${pin.tagCls}">${escapeHtml(pin.tag)}</span>
-              </div>
-              <span class="prep-map-pin-label">${escapeHtml(pin.label)}</span>
+          ${isDayOver ? `
+            <div class="story-city-dayover-overlay" role="status" aria-live="polite">
+              <div class="scdo-arrow-up" aria-hidden="true">↑</div>
+              <div class="scdo-icon">${buildStoryTimeOfDaySvg("night")}</div>
+              <strong class="scdo-title">Ações do Dia ${md.day} Encerradas</strong>
+              <p class="scdo-desc">Todas as ${actMax} ações de hoje foram concluídas. Clique no botão <strong>"Avançar para o Dia ${md.day + 1}"</strong> acima para dormir e seguir para o próximo dia.</p>
             </div>
-          `).join("")}
-          ${pendingCamp && pendingCamp.target?.player ? (() => {
-            const pTarget = pendingCamp.target;
-            const rawSp = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(pTarget.player, pTarget.role || "MF") : (pTarget.player.spriteUrl || pTarget.player.sprite || "");
-            const normSp = typeof HEAD_NORM_CACHE !== "undefined" && HEAD_NORM_CACHE.get(rawSp) ? HEAD_NORM_CACHE.get(rawSp) : rawSp;
-            const shortNm = String(pTarget.player.name || "").split(" ").slice(-1)[0];
-            return `
-              <button type="button" class="prep-map-pin is-recruit-mini-pin" data-beta-launch-campinho-trial="${pendingCamp.idx}" style="left:29.5%; top:70%;" title="${escapeHtmlAttr(`${pTarget.player.name} (${pendingCamp.meta.title}) — Clique para iniciar o desafio!`)}" data-tip="${escapeHtmlAttr(`${pTarget.player.name} · ${pendingCamp.meta.ruleLine}`)}">
-                <div class="prep-map-pin-orb is-recruit-mini-orb">
-                  <img class="pin-main-icon is-recruit-face" src="${normSp}" data-raw-sprite="${escapeHtmlAttr(rawSp)}" alt="${escapeHtmlAttr(pTarget.player.name)}" />
-                  <span class="pin-energy-tag is-cost is-recruit-tag">${escapeHtml(pendingCamp.meta.mapBadge)}</span>
+          ` : `
+            ${mapPins.map((pin) => `
+              <div class="prep-map-pin ${pin.extraCls || ""}" data-story-mgr-loc="${pin.id}" ${pin.disabled ? 'data-pin-disabled="1" aria-disabled="true"' : ""} style="left:${pin.mapX}%; top:${pin.mapY}%;" title="${escapeHtmlAttr(pin.title)}" data-tip="${escapeHtmlAttr(pin.title)}">
+                <div class="prep-map-pin-orb">
+                  ${pin.badgeIcon ? `<img class="pin-main-icon" src="${pin.badgeIcon}" alt="" />` : ""}
+                  ${pin.subIcon ? `<span class="prep-map-pin-sub"><img src="${pin.subIcon}" alt="" /></span>` : ""}
+                  <span class="pin-energy-tag ${pin.tagCls}">${escapeHtml(pin.tag)}</span>
                 </div>
-                <span class="prep-map-pin-label is-recruit-mini-label">${escapeHtml(shortNm)}</span>
-              </button>
-            `;
-          })() : ""}
-          ${betaSpot && !betaSpot.done ? `
-            <button type="button" class="prep-map-pin beta-spot-pin" data-beta-spot-event="1" style="left:${betaSpot.mapX}%; top:${betaSpot.mapY}%;" title="${escapeHtmlAttr(betaSpot.desc)}" data-tip="${escapeHtmlAttr(betaSpot.desc)}">
-              <div class="prep-map-pin-orb is-spot-orb">
-                <span class="beta-spot-star">★</span>
-                <span class="pin-energy-tag is-gain">${escapeHtml(betaSpot.tag)}</span>
+                <span class="prep-map-pin-label">${escapeHtml(pin.label)}</span>
               </div>
-              <span class="prep-map-pin-label">${escapeHtml(betaSpot.label)}</span>
-            </button>
-          ` : ""}
-          ${typeof buildInaZapMapFabHTML === "function"
-            ? buildInaZapMapFabHTML(unreadMgrChats, {
-                title: "Abrir InaZap do elenco",
-                ariaLabel: `InaZap (${unreadMgrChats} pendentes)`
-              })
-            : ""}
+            `).join("")}
+            ${pendingCamp && pendingCamp.target?.player ? (() => {
+              const pTarget = pendingCamp.target;
+              const rawSp = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(pTarget.player, pTarget.role || "MF") : (pTarget.player.spriteUrl || pTarget.player.sprite || "");
+              const normSp = typeof HEAD_NORM_CACHE !== "undefined" && HEAD_NORM_CACHE.get(rawSp) ? HEAD_NORM_CACHE.get(rawSp) : rawSp;
+              const shortNm = String(pTarget.player.name || "").split(" ").slice(-1)[0];
+              return `
+                <button type="button" class="prep-map-pin is-recruit-mini-pin" data-beta-launch-campinho-trial="${pendingCamp.idx}" style="left:29.5%; top:70%;" title="${escapeHtmlAttr(`${pTarget.player.name} (${pendingCamp.meta.title}) — Clique para iniciar o desafio!`)}" data-tip="${escapeHtmlAttr(`${pTarget.player.name} · ${pendingCamp.meta.ruleLine}`)}">
+                  <div class="prep-map-pin-orb is-recruit-mini-orb">
+                    <img class="pin-main-icon is-recruit-face" src="${normSp}" data-raw-sprite="${escapeHtmlAttr(rawSp)}" alt="${escapeHtmlAttr(pTarget.player.name)}" />
+                    <span class="pin-energy-tag is-cost is-recruit-tag">${escapeHtml(pendingCamp.meta.mapBadge)}</span>
+                  </div>
+                  <span class="prep-map-pin-label is-recruit-mini-label">${escapeHtml(shortNm)}</span>
+                </button>
+              `;
+            })() : ""}
+            ${betaSpot && !betaSpot.done ? `
+              <button type="button" class="prep-map-pin beta-spot-pin" data-beta-spot-event="1" style="left:${betaSpot.mapX}%; top:${betaSpot.mapY}%;" title="${escapeHtmlAttr(betaSpot.desc)}" data-tip="${escapeHtmlAttr(betaSpot.desc)}">
+                <div class="prep-map-pin-orb is-spot-orb">
+                  <span class="beta-spot-star">★</span>
+                  <span class="pin-energy-tag is-gain">${escapeHtml(betaSpot.tag)}</span>
+                </div>
+                <span class="prep-map-pin-label">${escapeHtml(betaSpot.label)}</span>
+              </button>
+            ` : ""}
+            ${typeof buildInaZapMapFabHTML === "function"
+              ? buildInaZapMapFabHTML(unreadMgrChats, {
+                  title: "Abrir InaZap do elenco",
+                  ariaLabel: `InaZap (${unreadMgrChats} pendentes)`
+                })
+              : ""}
+          `}
         </div>
       ` : ""}
       ${actionCutsceneHTML}

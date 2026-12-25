@@ -1257,12 +1257,42 @@
     return null;
   }
 
+  function getLastPlayerSpeaker(messages) {
+    if (!Array.isArray(messages) || messages.length === 0) return { idx: -1, name: "" };
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (!m || m.speakerRole === "SYSTEM") continue;
+      if (m.speakerRole === "COACH") return { idx: -1, name: "" };
+      return {
+        idx: Number.isInteger(m.senderIdx) ? m.senderIdx : -1,
+        name: String(m.speakerName || "").trim()
+      };
+    }
+    return { idx: -1, name: "" };
+  }
+
+  function getPostCoachSpoken(messages) {
+    const idxs = new Set();
+    const names = new Set();
+    if (!Array.isArray(messages) || messages.length === 0) return { idxs, names };
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (!m || m.speakerRole === "SYSTEM") continue;
+      if (m.speakerRole === "COACH") break;
+      if (Number.isInteger(m.senderIdx) && m.senderIdx >= 0) idxs.add(m.senderIdx);
+      const nm = String(m.speakerName || "").trim();
+      if (nm) names.add(nm);
+    }
+    return { idxs, names };
+  }
+
   function buildDynamicGroupChimeIns(participants, coreCount, category, interactionMode, ctx = {}, t = (typeof state !== "undefined" ? state.tournament : null)) {
     const out = [];
     if (!Array.isArray(participants) || participants.length <= coreCount) return out;
     const opp = ctx.oppName || "o próximo time";
     const a0 = participants[0] || { name: "Parceiro" };
     const a1 = participants[1] || a0;
+    let lastSp = getLastPlayerSpeaker(ctx.existingMessages);
     const threadUsedTexts = new Set(
       (Array.isArray(ctx.existingMessages) ? ctx.existingMessages : [])
         .map((m) => String(m?.text || "").trim().toLowerCase())
@@ -1275,6 +1305,7 @@
 
       const actor = participants[idx];
       if (!actor) continue;
+      if (idx === lastSp.idx || (lastSp.name && String(actor.name || "").trim() === lastSp.name)) continue;
       const persona = resolveInazumaPersona(actor);
       const otherActor = idx % 2 === 0 ? a0 : a1;
       const otherShort = shortFirstName(otherActor);
@@ -1317,39 +1348,100 @@
       threadUsedTexts.add(norm);
       if (typeof mkSpontaneousMsg === "function") {
         out.push(mkSpontaneousMsg(participants, idx, rawLine, tone));
+        lastSp = { idx, name: String(actor.name || "").trim() };
       }
     }
     return out;
   }
 
   function buildDynamicSilentResolution(participants, coreCount, silentMatured, category, ctx = {}, t = (typeof state !== "undefined" ? state.tournament : null)) {
-    if (typeof mkSpontaneousMsg !== "function") return [];
+    if (typeof mkSpontaneousMsg !== "function" || !Array.isArray(participants) || participants.length === 0) return [];
     const opp = ctx.oppName || "o adversário";
-    const a0 = participants[0] || { name: "Jogador" };
-    const a1 = participants[1] || a0;
-    const medIdx = participants.length >= 3 ? 2 : 0;
-    const med = participants[medIdx] || a0;
-    const fourthIdx = participants.length >= 4 ? 3 : 1;
-    const fourth = participants[fourthIdx] || a1;
-
+    const lastSp = getLastPlayerSpeaker(ctx.existingMessages);
+    const swap01 = participants.length >= 2 && (lastSp.idx === 0 || (lastSp.name && String(participants[0]?.name || "").trim() === lastSp.name));
+    const firstIdx = swap01 ? 1 : 0;
+    const secondIdx = swap01 ? 0 : 1;
+    const a0 = participants[firstIdx] || participants[0] || { name: "Jogador" };
+    const a1 = participants[secondIdx] || a0;
     const p0 = resolveInazumaPersona(a0).voice;
     const p1 = resolveInazumaPersona(a1).voice;
-    const pMed = resolveInazumaPersona(med).voice;
-    const p4 = resolveInazumaPersona(fourth).voice;
-
     const n0 = shortFirstName(a0);
     const n1 = shortFirstName(a1);
+
+    const open0 = p0 === "COLD_ACE"
+      ? `O professor só leu. Quer que a gente resolva sozinho.`
+      : p0 === "REBEL_TROLL"
+      ? `kkkk o técnico meteu só um visualizado e sumiu, brabo.`
+      : p0 === "HOTHEAD"
+      ? `Ótimo, o técnico nem respondeu... deixou na nossa mão mesmo.`
+      : `Parece que o professor visualizou e confiou que a gente se acerta por aqui.`;
+
+    const bad0 = p0 === "HOTHEAD"
+      ? `Sério que o técnico só olhou a mensagem e ignorou?! Assim não dá!`
+      : p0 === "REBEL_TROLL"
+      ? `Vácuo ao vivo kkkk tá ótimo, cada um por si no vestiário então.`
+      : p0 === "COLD_ACE"
+      ? `Se ninguém da comissão responde, não espera clima bom depois.`
+      : `Pô, leu tudo e não falou nada... fica difícil saber o que fazer assim.`;
+
+    if (participants.length === 1) {
+      return [mkSpontaneousMsg(participants, 0, silentMatured ? open0 : bad0, silentMatured ? "calm" : "toxic")];
+    }
+
+    if (participants.length === 2) {
+      if (silentMatured) {
+        const cool1 = p1 === "COLD_ACE"
+          ? `Certo, ${n0}. Passei do ponto também. Foco contra ${opp}.`
+          : p1 === "HOTHEAD"
+          ? `Tá bom vai... esquentei à toa mesmo, ${n0}. Em campo a gente se entende na bola.`
+          : p1 === "DIVINE_PRIDE"
+          ? `Admito que exagerei um pouco, ${n0}. Deixemos o orgulho de lado contra ${opp}.`
+          : `Bora esfriar a cabeça, ${n0}. O foco agora tem que ser ganhar de ${opp}!`;
+
+        const close0 = p0 === "REBEL_TROLL"
+          ? `Olha só, quem diria que ia acabar em paz kkk. Agora quero ver gols, ${n1}!`
+          : p0 === "CHILL_JOKER"
+          ? `Aeeee!! Agora sim deu paz no grupo, ${n1}! Bora descansar bem pra amanhã!`
+          : p0 === "CAPTAIN_FIRE"
+          ? `É disso que eu tô falando, ${n1}!! Assim mesmo que o time fica forte de verdade!`
+          : `Fechou, ${n1}! Resolvido entre nós — amanhã contra ${opp} vai dar gosto de jogar.`;
+
+        return [
+          mkSpontaneousMsg(participants, firstIdx, open0, "tense"),
+          mkSpontaneousMsg(participants, secondIdx, cool1, "calm"),
+          mkSpontaneousMsg(participants, firstIdx, close0, "hype", { quote: { speakerName: a1.name, text: cool1 } })
+        ];
+      }
+
+      const bad1Two = p1 === "COLD_ACE"
+        ? `Tanto faz. No campo eu resolvo do meu jeito.`
+        : p1 === "HOTHEAD"
+        ? `Beleza ${n0}, então nem adianta falar mais nada! Quebra tudo lá em campo e pronto!`
+        : `Viu só, ${n0}? Melhor parar por aqui antes que dê briga pior antes de ${opp}.`;
+
+      const badClose0 = p0 === "CAPTAIN_FIRE"
+        ? `Poxa ${n1}... assim vai ser duro segurar o vestiário amanhã.`
+        : p0 === "COLD_ACE"
+        ? `Treino pesado hoje. Fim de papo.`
+        : `Tomara que essa treta não atrapalhe na hora que a bola rolar contra ${opp}...`;
+
+      return [
+        mkSpontaneousMsg(participants, firstIdx, bad0, "toxic"),
+        mkSpontaneousMsg(participants, secondIdx, bad1Two, "toxic"),
+        mkSpontaneousMsg(participants, firstIdx, badClose0, "tense")
+      ];
+    }
+
+    const medIdx = 2;
+    const med = participants[medIdx] || a0;
+    const fourthIdx = participants.length >= 4 ? 3 : firstIdx;
+    const fourth = participants[fourthIdx] || a0;
+
+    const pMed = resolveInazumaPersona(med).voice;
+    const p4 = resolveInazumaPersona(fourth).voice;
     const nMed = shortFirstName(med);
 
     if (silentMatured) {
-      const open0 = p0 === "COLD_ACE"
-        ? `O professor só leu. Quer que a gente resolva sozinho.`
-        : p0 === "REBEL_TROLL"
-        ? `kkkk o técnico meteu só um visualizado e sumiu, brabo.`
-        : p0 === "HOTHEAD"
-        ? `Ótimo, o técnico nem respondeu... deixou na nossa mão mesmo.`
-        : `Parece que o professor visualizou e confiou que a gente se acerta por aqui.`;
-
       const medPool = {
         CAPTAIN_FIRE: `Então bora resolver logo! ${n0} e ${n1}, a gente precisa de vocês dois voando contra ${opp}!`,
         TACTICIAN: `Ele fez certo em não interferir. ${n0}, ${n1}, olhem pro campo: contra ${opp} vocês se completam se não segurarem a bola demais.`,
@@ -1380,22 +1472,14 @@
         : `Resolvido entre nós então! Amanhã contra ${opp} vai dar gosto de jogar.`;
 
       return [
-        mkSpontaneousMsg(participants, 0, open0, "tense"),
+        mkSpontaneousMsg(participants, firstIdx, open0, "tense"),
         mkSpontaneousMsg(participants, medIdx, medLine, "calm"),
-        mkSpontaneousMsg(participants, 1, ack1, "calm", { quote: { speakerName: med.name, text: medLine } }),
+        mkSpontaneousMsg(participants, secondIdx, ack1, "calm", { quote: { speakerName: med.name, text: medLine } }),
         mkSpontaneousMsg(participants, fourthIdx, close4, "hype")
       ];
     }
 
     // Clima azedou após vácuo
-    const bad0 = p0 === "HOTHEAD"
-      ? `Sério que o técnico só olhou a mensagem e ignorou?! Assim não dá!`
-      : p0 === "REBEL_TROLL"
-      ? `Vácuo ao vivo kkkk tá ótimo, cada um por si no vestiário então.`
-      : p0 === "COLD_ACE"
-      ? `Se ninguém da comissão responde, não espera clima bom depois.`
-      : `Pô, leu tudo e não falou nada... fica difícil saber o que fazer assim.`;
-
     const bad1 = p1 === "COLD_ACE"
       ? `Tanto faz. No campo eu resolvo do meu jeito.`
       : p1 === "HOTHEAD"
@@ -1415,8 +1499,8 @@
       : `Tomara que essa treta não atrapalhe na hora que a bola rolar contra ${opp}...`;
 
     return [
-      mkSpontaneousMsg(participants, 0, bad0, "toxic"),
-      mkSpontaneousMsg(participants, 1, bad1, "toxic"),
+      mkSpontaneousMsg(participants, firstIdx, bad0, "toxic"),
+      mkSpontaneousMsg(participants, secondIdx, bad1, "toxic"),
       mkSpontaneousMsg(participants, medIdx, badMed, "tense"),
       mkSpontaneousMsg(participants, fourthIdx, bad4, "tense")
     ];
@@ -1429,17 +1513,51 @@
     const tacText = Array.isArray(configChanges) && configChanges.length > 0 ? configChanges[0] : "";
     const coopMove = learnedCoop?.learned ? learnedCoop.move : "";
     const coopCat = learnedCoop?.learned ? (learnedCoop.cat || "SH") : "";
-    // Máximo 3 mensagens pós-técnico somando baseReactions + wrap-up dinâmico (coeso e sem encher linguiça)
-    const totalWanted = existingCount >= 2 ? existingCount + 1 : 3;
-    const needed = Math.max(0, Math.min(2, totalWanted - existingCount));
+    // Máximo coeso de mensagens pós-técnico evitando repetição e encheção de linguiça
+    const hasSpecificHighlight = Boolean(tacText || coopMove);
+    const isStoryEvent = Boolean(ctx.isStoryEvent);
+    let needed = 0;
+    if (isStoryEvent && existingCount >= 1 && !hasSpecificHighlight) {
+      needed = 0;
+    } else if (existingCount >= 2) {
+      needed = hasSpecificHighlight ? 1 : 0;
+    } else if (existingCount === 1) {
+      needed = 1;
+    } else {
+      needed = Math.min(2, participants.length);
+    }
     if (needed === 0) return out;
 
-    const extraStart = participants.length > coreCount ? coreCount : 0;
-    const pickSpeaker = (stepIdx) => {
-      if (participants.length <= 2) return stepIdx % participants.length;
-      if (stepIdx === 0 && extraStart > 0) return extraStart;
-      if (stepIdx === 1) return Math.min(1, participants.length - 1);
-      return (stepIdx + 1) % participants.length;
+    let lastSp = getLastPlayerSpeaker(ctx.existingMessages);
+    const spokenPostCoach = getPostCoachSpoken(ctx.existingMessages);
+    const usedWrapIdxs = new Set();
+    const usedWrapNames = new Set();
+
+    const isSameAsLast = (idx, p) =>
+      idx === lastSp.idx || (lastSp.name && String(p?.name || "").trim() === lastSp.name);
+    const alreadyUsedWrap = (idx, p) =>
+      usedWrapIdxs.has(idx) || (p?.name && usedWrapNames.has(String(p.name).trim()));
+    const spokePostCoach = (idx, p) =>
+      spokenPostCoach.idxs.has(idx) || (p?.name && spokenPostCoach.names.has(String(p.name).trim()));
+
+    const pickNextDistinctSpeaker = () => {
+      const safeCoreEnd = Math.max(0, Math.min(coreCount || 0, participants.length));
+      for (let idx = safeCoreEnd; idx < participants.length; idx++) {
+        const p = participants[idx];
+        if (!p) continue;
+        if (!isSameAsLast(idx, p) && !alreadyUsedWrap(idx, p) && !spokePostCoach(idx, p)) return idx;
+      }
+      for (let idx = 0; idx < safeCoreEnd; idx++) {
+        const p = participants[idx];
+        if (!p) continue;
+        if (!isSameAsLast(idx, p) && !alreadyUsedWrap(idx, p) && !spokePostCoach(idx, p)) return idx;
+      }
+      for (let idx = 0; idx < participants.length; idx++) {
+        const p = participants[idx];
+        if (!p) continue;
+        if (!isSameAsLast(idx, p) && !alreadyUsedWrap(idx, p)) return idx;
+      }
+      return -1;
     };
 
     const qBucket = quality === "GREAT" ? "GREAT" : quality === "GOOD" ? "GOOD" : quality === "TRADEOFF" ? "TRADEOFF" : "POOR";
@@ -1451,7 +1569,8 @@
         .filter(Boolean)
     );
     for (let i = 0; i < needed; i++) {
-      const spIdx = pickSpeaker(i);
+      const spIdx = pickNextDistinctSpeaker();
+      if (spIdx < 0) break;
       const actor = participants[spIdx] || participants[0];
       const partner = participants[0] && participants[0].id !== actor.id ? participants[0] : (participants[1] || actor);
       const persona = resolveInazumaPersona(actor);
@@ -1500,14 +1619,10 @@
       if (usedLineTexts.has(normTxt)) continue;
       usedLineTexts.add(normTxt);
       out.push(mkSpontaneousMsg(participants, spIdx, msgText, tone));
-
-      if (picked?.extra && i === needed - 1 && Math.random() < 0.35 && persona.voice !== "COLD_ACE") {
-        const extraNorm = String(picked.extra).trim().toLowerCase();
-        if (!usedLineTexts.has(extraNorm)) {
-          usedLineTexts.add(extraNorm);
-          out.push(mkSpontaneousMsg(participants, spIdx, picked.extra, tone));
-        }
-      }
+      usedWrapIdxs.add(spIdx);
+      const spName = String(actor.name || "").trim();
+      if (spName) usedWrapNames.add(spName);
+      lastSp = { idx: spIdx, name: spName };
     }
     return out;
   }

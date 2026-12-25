@@ -11,6 +11,7 @@ function ensureStoryBetaState(sr = state.storyRun) {
       fans: 180,
       boardTrust: 68,
       scoutFocusRole: "ALL",
+      marketFilterRole: "ALL",
       marketTargets: [],
       marketCycleKey: null,
       marketSignReplaceIdx: null,
@@ -34,6 +35,7 @@ function ensureStoryBetaState(sr = state.storyRun) {
   b.boardTrust = Math.max(0, Math.min(100, Math.round(b.boardTrust)));
   b.budget = Math.max(0, Math.round(b.budget));
   if (!["ALL", "GK", "DF", "MF", "FW"].includes(b.scoutFocusRole)) b.scoutFocusRole = "ALL";
+  if (!["ALL", "GK", "DF", "MF", "FW"].includes(b.marketFilterRole)) b.marketFilterRole = "ALL";
   if (!Array.isArray(b.marketTargets)) b.marketTargets = [];
   if (b.pendingCampinhoTargetIdx !== null && b.pendingCampinhoTargetIdx !== undefined) {
     const pIdx = Number(b.pendingCampinhoTargetIdx);
@@ -364,24 +366,41 @@ function ensureStoryBetaMarketTargets(sr = state.storyRun, forceRefresh = false)
   if (!b) return [];
   const cycleKey = getStoryBetaCycleKey(sr);
   if (!forceRefresh && Array.isArray(b.marketTargets) && b.marketTargets.length > 0 && b.marketCycleKey === cycleKey) {
-    const counts = {};
-    b.marketTargets.forEach((tg) => {
-      if (tg && MARKET_CHALLENGE_TYPES.includes(tg.challengeType)) {
-        counts[tg.challengeType] = (counts[tg.challengeType] || 0) + 1;
-      }
-    });
-    b.marketTargets.forEach((tg, i) => {
-      if (tg && !MARKET_CHALLENGE_TYPES.includes(tg.challengeType)) {
-        tg.challengeType = assignMarketTargetChallengeType(tg.role, counts, i);
-      }
-    });
-    return b.marketTargets;
+    const hasProgress = b.marketTargets.some((tg) => tg && (tg.signed || tg.dismissed || tg.trialDone || tg.trialWon))
+      || b.pendingCampinhoTargetIdx !== null;
+    if (b.marketTargets.length >= 8 || hasProgress) {
+      const counts = {};
+      b.marketTargets.forEach((tg, i) => {
+        if (!tg) return;
+        tg.idx = i;
+        if (tg.player) {
+          const validPos = ["GK", "DF", "MF", "FW"].includes(tg.player.pos)
+            ? tg.player.pos
+            : (["GK", "DF", "MF", "FW"].includes(tg.role) ? tg.role : "MF");
+          tg.player.pos = validPos;
+          tg.role = validPos;
+          const cleanAlts = Array.isArray(tg.player.altPositions)
+            ? [...new Set(tg.player.altPositions.filter((r) => ["GK", "DF", "MF", "FW"].includes(r) && r !== validPos))]
+            : [];
+          tg.player.altPositions = cleanAlts;
+          tg.altPositions = cleanAlts;
+        }
+        if (MARKET_CHALLENGE_TYPES.includes(tg.challengeType)) {
+          counts[tg.challengeType] = (counts[tg.challengeType] || 0) + 1;
+        }
+      });
+      b.marketTargets.forEach((tg, i) => {
+        if (tg && !MARKET_CHALLENGE_TYPES.includes(tg.challengeType)) {
+          tg.challengeType = assignMarketTargetChallengeType(tg.role, counts, i);
+        }
+      });
+      return b.marketTargets;
+    }
   }
 
   const occupied = typeof getAllOccupiedStoryPlayerKeys === "function"
     ? getAllOccupiedStoryPlayerKeys(sr, { ignoreFriendlyClubs: true })
     : new Set();
-  const focus = b.scoutFocusRole || "ALL";
   const rep = getStoryBetaReputationTier(b.fans);
   const userAvgOvr = typeof calcSquadStats === "function" ? (calcSquadStats()?.ovr || 80) : 80;
   const userAvgLvl = typeof getStorySquadAvgLevel === "function" ? (getStorySquadAvgLevel() || 1) : 1;
@@ -393,12 +412,12 @@ function ensureStoryBetaMarketTargets(sr = state.storyRun, forceRefresh = false)
     const key = typeof normalizeStoryPlayerKey === "function" ? normalizeStoryPlayerKey(pl) : String(pl.name).toLowerCase();
     if (!key || occupied.has(key)) return;
     const pos = ["GK", "DF", "MF", "FW"].includes(pl.pos) ? pl.pos : "MF";
-    const alts = Array.isArray(pl.altPositions) ? pl.altPositions : [];
-    const roleMatch = focus === "ALL" || pos === focus || alts.includes(focus);
-    if (!roleMatch) return;
+    const alts = Array.isArray(pl.altPositions)
+      ? [...new Set(pl.altPositions.filter((r) => ["GK", "DF", "MF", "FW"].includes(r) && r !== pos))]
+      : [];
     const prev = candMap.get(key);
-    if (!prev || (pl.ovr || 0) > (prev.player.ovr || 0)) {
-      candMap.set(key, { key, player: pl, role: focus !== "ALL" && alts.includes(focus) ? focus : pos, srcName, srcEmblem });
+    if (!prev || (Number(pl.ovr) || 0) > (Number(prev.player.ovr) || 0)) {
+      candMap.set(key, { key, player: pl, role: pos, altPositions: alts, srcName, srcEmblem });
     }
   };
 
@@ -407,28 +426,99 @@ function ensureStoryBetaMarketTargets(sr = state.storyRun, forceRefresh = false)
     (tm?.players || []).forEach((pl) => pushCand(pl, tm.name || "Clube", tm.emblem || ""));
   });
 
-  let pool = [...candMap.values()];
-  if (pool.length < 4 && focus !== "ALL") {
-    b.scoutFocusRole = "ALL";
-    return ensureStoryBetaMarketTargets(sr, true);
+  const shuffleList = (arr) => (typeof shuffleStoryCopy === "function" ? shuffleStoryCopy(arr) : arr.slice());
+  const byRole = { GK: [], DF: [], MF: [], FW: [] };
+  [...candMap.values()].forEach((entry) => {
+    if (byRole[entry.role]) byRole[entry.role].push(entry);
+  });
+
+  const picked = [];
+  const pickedKeys = new Set();
+  const rolesOrder = ["GK", "DF", "MF", "FW"];
+  rolesOrder.forEach((r) => {
+    const rolePool = byRole[r].slice().sort(
+      (a, bItem) => Math.abs((Number(a.player.ovr) || 78) - targetOvr) - Math.abs((Number(bItem.player.ovr) || 78) - targetOvr)
+    );
+    if (rolePool.length === 0) return;
+
+    const hiWin = rolePool.filter((c) => {
+      const ov = Number(c.player.ovr) || 78;
+      return ov >= userAvgOvr - 1 && ov <= Math.min(96, userAvgOvr + 5 + rep.marketOvrBonus);
+    });
+    const firstPool = hiWin.length > 0 ? hiWin : rolePool.slice(0, Math.min(12, rolePool.length));
+    const first = shuffleList(firstPool)[0];
+    if (first) {
+      picked.push(first);
+      pickedKeys.add(first.key);
+    }
+
+    const restPool = rolePool.filter((c) => !pickedKeys.has(c.key));
+    if (restPool.length > 0) {
+      const wideWin = restPool.filter((c) => {
+        const ov = Number(c.player.ovr) || 78;
+        return ov >= Math.max(74, userAvgOvr - 6) && ov <= Math.min(96, userAvgOvr + 6 + rep.marketOvrBonus);
+      });
+      const baseSecond = wideWin.length > 0 ? wideWin : restPool.slice(0, Math.min(18, restPool.length));
+      const diffOvr = first ? baseSecond.filter((c) => (Number(c.player.ovr) || 78) !== (Number(first.player.ovr) || 78)) : [];
+      const secondPool = diffOvr.length > 0 ? diffOvr : baseSecond;
+      const second = shuffleList(secondPool)[0];
+      if (second) {
+        picked.push(second);
+        pickedKeys.add(second.key);
+      }
+    }
+  });
+
+  if (picked.length < 8) {
+    const leftovers = [...candMap.values()]
+      .filter((c) => !pickedKeys.has(c.key))
+      .sort((a, bItem) => Math.abs((Number(a.player.ovr) || 78) - targetOvr) - Math.abs((Number(bItem.player.ovr) || 78) - targetOvr));
+    for (const c of shuffleList(leftovers.slice(0, Math.min(20, leftovers.length)))) {
+      if (picked.length >= 8) break;
+      picked.push(c);
+      pickedKeys.add(c.key);
+    }
   }
-  pool.sort((a, bItem) => Math.abs((a.player.ovr || 78) - targetOvr) - Math.abs((bItem.player.ovr || 78) - targetOvr));
-  const slicePool = pool.slice(0, Math.min(pool.length, 28));
-  const picked = (typeof shuffleStoryCopy === "function" ? shuffleStoryCopy(slicePool) : slicePool).slice(0, 4);
+
+  const roleChallengeSlots = {
+    GK: shuffleList(["ATTACK_2V1_GK", "5V5"]),
+    DF: (() => {
+      const first = shuffleList(["ATTACK_1V2", "ATTACK_2V1_DF"])[0];
+      const second = shuffleList(["ATTACK_1V2", "ATTACK_2V1_DF", "5V5"].filter((k) => k !== first))[0];
+      return shuffleList([first, second]);
+    })(),
+    MF: (() => {
+      const first = shuffleList(["DEFEND_2V1", "ATTACK_1V2", "ATTACK_2V1_DF"])[0];
+      const second = shuffleList(["DEFEND_2V1", "ATTACK_1V2", "ATTACK_2V1_DF", "5V5"].filter((k) => k !== first))[0];
+      return shuffleList([first, second]);
+    })(),
+    FW: shuffleList(["DEFEND_2V1", Math.random() < 0.7 ? "5V5" : "DEFEND_2V1"])
+  };
+  const roleUsedCnt = { GK: 0, DF: 0, MF: 0, FW: 0 };
 
   const challengeCounts = {};
   const targets = picked.map((entry, idx) => {
     const pCopy = JSON.parse(JSON.stringify(entry.player));
+    pCopy.pos = entry.role;
+    pCopy.altPositions = entry.altPositions;
+    pCopy.ovr = Number(entry.player.ovr) || 78;
     pCopy.level = Math.max(1, Math.min(30, userAvgLvl));
     if (typeof checkAndLearnLevelMoves === "function") checkAndLearnLevelMoves(pCopy, entry.role);
     const price = calcBetaPlayerPrice(pCopy, rep.level - 1);
-    const diff = (Number(pCopy.ovr) || 78) - userAvgOvr;
-    const fitLabel = diff >= 3 ? "Reforço de Peso" : diff >= 0 ? "Briga p/ Titular" : "Promessa p/ Banco";
-    const challengeType = assignMarketTargetChallengeType(entry.role, challengeCounts, idx);
+    const diff = pCopy.ovr - userAvgOvr;
+    const fitLabel = diff >= 3 ? "Destaque" : diff >= 0 ? "Titular" : "Promessa";
+    const rSlot = roleUsedCnt[entry.role] || 0;
+    roleUsedCnt[entry.role] = rSlot + 1;
+    const plannedType = roleChallengeSlots[entry.role]?.[rSlot];
+    const challengeType = plannedType && MARKET_CHALLENGE_TYPES.includes(plannedType)
+      ? plannedType
+      : assignMarketTargetChallengeType(entry.role, challengeCounts, idx);
+    challengeCounts[challengeType] = (challengeCounts[challengeType] || 0) + 1;
     return {
       idx,
       key: entry.key,
       role: entry.role,
+      altPositions: entry.altPositions,
       srcName: entry.srcName,
       srcEmblem: entry.srcEmblem,
       price,
@@ -442,18 +532,40 @@ function ensureStoryBetaMarketTargets(sr = state.storyRun, forceRefresh = false)
 
   b.marketTargets = targets;
   b.marketCycleKey = cycleKey;
+  if (!forceRefresh) b.marketFilterRole = "ALL";
+  else if (!["ALL", "GK", "DF", "MF", "FW"].includes(b.marketFilterRole)) b.marketFilterRole = "ALL";
   b.marketSignReplaceIdx = null;
   b.pendingCampinhoTargetIdx = null;
   return targets;
 }
 
-function rerollStoryBetaMarket(focusRole = null) {
+function setStoryMarketFilterRole(role = "ALL") {
   const sr = state.storyRun;
   const b = ensureStoryBetaState(sr);
   if (!b) return;
-  if (focusRole && ["ALL", "GK", "DF", "MF", "FW"].includes(focusRole)) {
-    b.scoutFocusRole = focusRole;
+  const nextRole = ["ALL", "GK", "DF", "MF", "FW"].includes(role) ? role : "ALL";
+  b.marketFilterRole = nextRole;
+  if (typeof isStoryBetaMode !== "function" || !isStoryBetaMode()) {
+    if (b._marketNotice && /verba|¥|ienes|olheiro trouxe/i.test(b._marketNotice)) {
+      b._marketNotice = null;
+    }
   }
+  if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  renderTournamentScreen();
+}
+
+function rerollStoryBetaMarket(focusRole = null) {
+  if (typeof isStoryBetaMode !== "function" || !isStoryBetaMode()) {
+    if (focusRole) setStoryMarketFilterRole(focusRole);
+    return;
+  }
+  if (focusRole) {
+    setStoryMarketFilterRole(focusRole);
+    return;
+  }
+  const sr = state.storyRun;
+  const b = ensureStoryBetaState(sr);
+  if (!b) return;
   const cost = 400;
   if (b.budget < cost) {
     if (typeof playSfx === "function") playSfx("error");
@@ -462,8 +574,8 @@ function rerollStoryBetaMarket(focusRole = null) {
     return;
   }
   b.budget -= cost;
-  pushBetaBudgetLog(b, -cost, `Olheiro focado (${b.scoutFocusRole})`);
-  b._marketNotice = `Olheiro trouxe 4 novos nomes (${b.scoutFocusRole === "ALL" ? "Todas posições" : b.scoutFocusRole})!`;
+  pushBetaBudgetLog(b, -cost, "Novo relatório do olheiro");
+  b._marketNotice = "Olheiro trouxe 8 novos nomes para todas as posições!";
   ensureStoryBetaMarketTargets(sr, true);
   if (typeof playSfx === "function") playSfx("prep_reward");
   if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
@@ -635,7 +747,6 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
   const b = ensureStoryBetaState(sr);
   if (!b) return "";
   const targets = ensureStoryBetaMarketTargets(sr, false);
-  const rep = getStoryBetaReputationTier(b.fans);
   const bench = Array.isArray(sr?.bench) ? sr.bench : [];
   const replaceForIdx = b.marketSignReplaceIdx;
   const pendingCamp = getPendingCampinhoRecruitTarget(sr);
@@ -653,6 +764,19 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
   const actionsLeft = typeof t?.prep?.storyMgr?.actionsLeft === "number" ? t.prep.storyMgr.actionsLeft : 3;
   const wonPending = targets.filter((tg) => tg && tg.trialWon && !tg.signed && !tg.dismissed);
 
+  const visibleNotice = b._marketNotice && (isBetaEconomies || !/verba|¥|ienes/i.test(b._marketNotice))
+    ? b._marketNotice
+    : null;
+  const activeFilter = ["ALL", "GK", "DF", "MF", "FW"].includes(b.marketFilterRole) ? b.marketFilterRole : "ALL";
+  const targetMatchesRole = (tg, rKey) => {
+    if (!tg || !tg.player) return false;
+    if (rKey === "ALL") return true;
+    const nat = ["GK", "DF", "MF", "FW"].includes(tg.player.pos) ? tg.player.pos : tg.role;
+    const alts = Array.isArray(tg.player.altPositions) ? tg.player.altPositions : (Array.isArray(tg.altPositions) ? tg.altPositions : []);
+    return nat === rKey || alts.includes(rKey);
+  };
+  const filteredTargets = targets.filter((tg) => targetMatchesRole(tg, activeFilter));
+
   return `
     <div class="game-tab-panel is-market-panel">
       ${sceneHTML}
@@ -661,11 +785,11 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
         <small>${isBetaEconomies ? `Verba: <strong>${formatBetaYen(b.budget)}</strong> · ` : ""}Chame p/ Campinho e vença o desafio · Ações: <strong>${actionsLeft}/${t?.prep?.storyMgr?.maxActions || 3}</strong></small>
       </div>
 
-      ${b._marketNotice ? `<div class="beta-inline-notice">${escapeHtml(b._marketNotice)}</div>` : ""}
+      ${visibleNotice ? `<div class="beta-inline-notice">${escapeHtml(visibleNotice)}</div>` : ""}
 
       ${pendingCamp ? `
         <div class="beta-campinho-banner">
-          <img class="bcb-avatar" src="${typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(pendingCamp.target.player, pendingCamp.target.role) : ""}" alt="${escapeHtmlAttr(pendingCamp.target.player.name)}" />
+          <img class="bcb-avatar" src="${typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(pendingCamp.target.player, pendingCamp.target.player.pos || pendingCamp.target.role) : ""}" alt="${escapeHtmlAttr(pendingCamp.target.player.name)}" />
           <div class="bcb-info">
             <strong>📍 ${escapeHtml(pendingCamp.target.player.name)} está esperando no Campinho na Cidade!</strong>
             <small>${escapeHtml(pendingCamp.meta.title)} · ${escapeHtml(pendingCamp.meta.desc)}</small>
@@ -677,27 +801,34 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
         </div>
       ` : ""}
 
-      ${wonPending.length > 0 ? wonPending.map((tg) => `
+      ${wonPending.length > 0 ? wonPending.map((tg) => {
+        const wOrigIdx = typeof tg.idx === "number" ? tg.idx : targets.indexOf(tg);
+        const wNat = ["GK", "DF", "MF", "FW"].includes(tg.player?.pos) ? tg.player.pos : (tg.role || "MF");
+        return `
         <div class="beta-replace-box">
           <div class="beta-replace-head">
-            <strong>🏆 Vitória no desafio!</strong> Deseja contratar <span>${escapeHtml(tg.player.name)}</span> (${tg.role} · OVR ${tg.player.ovr})?
+            <strong>🏆 Vitória no desafio!</strong> Deseja contratar <span>${escapeHtml(tg.player.name)}</span> (${wNat} · OVR ${Number(tg.player.ovr) || 78})?
             <div style="display:flex; gap:6px;">
-              <button type="button" class="ie-cmd-btn ie-cmd-green beta-btn-sign" data-beta-market-sign="${tg.idx}"><span>✅ Contratar p/ Banco</span></button>
-              <button type="button" class="beta-mini-cancel" data-beta-market-dismiss="${tg.idx}">Dispensar</button>
+              <button type="button" class="ie-cmd-btn ie-cmd-green beta-btn-sign" data-beta-market-sign="${wOrigIdx}"><span>✅ Contratar p/ Banco</span></button>
+              <button type="button" class="beta-mini-cancel" data-beta-market-dismiss="${wOrigIdx}">Dispensar</button>
             </div>
           </div>
         </div>
-      `).join("") : ""}
+      `;
+      }).join("") : ""}
 
       <div class="beta-scout-toolbar">
         <div class="beta-role-filters">
-          ${roles.map(([k, lbl]) => `
-            <button type="button" class="beta-filter-pill ${b.scoutFocusRole === k ? "is-active" : ""}" data-beta-market-role="${k}" data-tip="Filtrar relatório do olheiro por ${lbl}">
-              ${lbl}
+          ${roles.map(([k, lbl]) => {
+            const cnt = targets.filter((tg) => targetMatchesRole(tg, k)).length;
+            return `
+            <button type="button" class="beta-filter-pill ${activeFilter === k ? "is-active" : ""}" data-beta-market-role="${k}" data-tip="Filtrar relatório atual por ${lbl} (não gasta ações)">
+              ${lbl} <span class="beta-filter-cnt">${cnt}</span>
             </button>
-          `).join("")}
+          `;
+          }).join("")}
         </div>
-        ${isBetaEconomies ? `<button type="button" class="ie-cmd-btn ie-cmd-slate beta-reroll-btn" data-beta-market-reroll="1" ${b.budget < 400 ? "disabled" : ""} data-tip="Gastar ¥ 400 para pedir 4 novos alvos ao olheiro">
+        ${isBetaEconomies ? `<button type="button" class="ie-cmd-btn ie-cmd-slate beta-reroll-btn" data-beta-market-reroll="1" ${b.budget < 400 ? "disabled" : ""} data-tip="Gastar ¥ 400 para trocar todos os 8 alvos da rodada">
           <span>🔄 Novo Relatório (¥ 400)</span>
         </button>` : ""}
       </div>
@@ -709,46 +840,63 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
             <button type="button" class="beta-mini-cancel" data-beta-market-cancel-replace="1">Cancelar</button>
           </div>
           <div class="beta-replace-grid">
-            ${bench.map((bp, bIdx) => `
+            ${bench.map((bp, bIdx) => {
+              const bpNat = ["GK", "DF", "MF", "FW"].includes(bp.pos) ? bp.pos : "MF";
+              const bpStatus = typeof getPlayerAttrAvg === "function" ? getPlayerAttrAvg(bp, bpNat) : (Number(bp.ovr) || 78);
+              return `
               <button type="button" class="beta-replace-card" data-beta-market-confirm-replace="${replaceForIdx}:${bIdx}">
-                <img src="${typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(bp, bp.pos || "MF") : ""}" alt="" />
+                <img src="${typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(bp, bpNat) : ""}" alt="" />
                 <div>
                   <strong>${escapeHtml(bp.name)}</strong>
-                  <small>${bp.pos || "MF"} · OVR ${bp.ovr || 78}</small>
+                  <small>${bpNat} · OVR ${Number(bp.ovr) || 78} · Status ${bpStatus}</small>
                 </div>
               </button>
-            `).join("")}
+            `;
+            }).join("")}
           </div>
         </div>
       ` : ""}
 
       <div class="beta-market-grid">
-        ${targets.map((tg, idx) => {
+        ${filteredTargets.map((tg) => {
+          const origIdx = typeof tg.idx === "number" ? tg.idx : targets.indexOf(tg);
           const pl = tg.player;
+          const natPos = ["GK", "DF", "MF", "FW"].includes(pl.pos) ? pl.pos : (tg.role || "MF");
+          const alts = (Array.isArray(pl.altPositions) ? pl.altPositions : (Array.isArray(tg.altPositions) ? tg.altPositions : []))
+            .filter((r) => ["GK", "DF", "MF", "FW"].includes(r) && r !== natPos);
+          const plLvl = typeof getPlayerLevel === "function" ? getPlayerLevel(pl) : (Number(pl.level) || 1);
+          const plStatus = typeof getPlayerAttrAvg === "function" ? getPlayerAttrAvg(pl, natPos) : (Number(pl.ovr) || 78);
           const finalPrice = tg.discounted ? Math.round(tg.price * 0.6) : tg.price;
           const canAfford = b.budget >= finalPrice;
-          const sprite = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(pl, tg.role) : (pl.spriteUrl || pl.sprite || "");
+          const sprite = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(pl, natPos) : (pl.spriteUrl || pl.sprite || "");
           const meta = getMarketChallengeMeta(tg.challengeType, tg);
-          const isInvitedHere = pendingCamp && pendingCamp.idx === idx;
+          const isInvitedHere = pendingCamp && pendingCamp.idx === origIdx;
           return `
             <div class="beta-market-card ${tg.signed ? "is-signed" : ""} ${tg.discounted ? "is-discounted" : ""} ${isInvitedHere ? "is-campinho-waiting" : ""}">
               <div class="beta-mc-top">
-                <span class="beta-mc-role">${tg.role}</span>
-                <span class="beta-mc-fit">${escapeHtml(tg.fitLabel)}</span>
-                <span class="beta-mc-challenge" data-tip="${escapeHtmlAttr(meta.ruleLine)}">${escapeHtml(meta.shortBadge)}</span>
-                <span class="beta-mc-ovr">OVR ${pl.ovr || 78}</span>
+                <div class="beta-mc-pos-group">
+                  <span class="beta-mc-role is-pos-${natPos.toLowerCase()}">${typeof posIconHTML === "function" ? posIconHTML(natPos, true) : ""}<span>${natPos}</span></span>
+                  ${alts.length > 0 ? `<span class="beta-mc-alt" title="Posição secundária">/${alts.join("/")}</span>` : ""}
+                  <span class="beta-mc-fit">${escapeHtml(tg.fitLabel)}</span>
+                </div>
+                <span class="beta-mc-ovr">OVR <strong>${Number(pl.ovr) || 78}</strong></span>
               </div>
               <div class="beta-mc-body">
                 <img class="beta-mc-sprite" src="${sprite}" alt="${escapeHtmlAttr(pl.name)}" />
                 <div class="beta-mc-info">
                   <strong>${escapeHtml(pl.name)}</strong>
-                  <small>${escapeHtml(pl.element || "Vento")} · Origem: ${escapeHtml(tg.srcName)}</small>
+                  <small>${escapeHtml(pl.element || "Vento")} · Nv.${plLvl} · Status ${plStatus}</small>
+                  <small class="beta-mc-origin">Origem: ${escapeHtml(tg.srcName)}</small>
                   ${pl.keshin ? `<span class="beta-mc-keshin">⚡ ${escapeHtml(pl.keshin.name)}</span>` : ""}
                 </div>
               </div>
               <div class="beta-mc-foot">
                 <div class="beta-mc-price">
-                  ${isBetaEconomies ? `${tg.discounted ? `<del>${formatBetaYen(tg.price)}</del>` : ""}<strong>${formatBetaYen(finalPrice)}</strong>` : `<strong>${tg.trialWon ? "LIBERADO" : escapeHtml(meta.shortBadge)}</strong>`}
+                  ${isBetaEconomies
+                    ? `${tg.discounted ? `<del>${formatBetaYen(tg.price)}</del>` : ""}<strong>${formatBetaYen(finalPrice)}</strong><span class="beta-mc-challenge" data-tip="${escapeHtmlAttr(meta.ruleLine)}">${escapeHtml(meta.shortBadge)}</span>`
+                    : (tg.trialWon
+                      ? `<span class="beta-mc-won-pill">✓ Liberado</span>`
+                      : `<span class="beta-mc-challenge" data-tip="${escapeHtmlAttr(meta.ruleLine)}">${escapeHtml(meta.shortBadge)}</span>`)}
                 </div>
                 <div class="beta-mc-actions">
                   ${tg.signed
@@ -757,8 +905,8 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
                     ? `<span class="beta-form-empty">Dispensado</span>`
                     : tg.trialWon
                     ? `
-                      <button type="button" class="beta-mini-cancel" data-beta-market-dismiss="${idx}">Dispensar</button>
-                      <button type="button" class="ie-cmd-btn ${!isBetaEconomies || canAfford ? "ie-cmd-green" : "ie-cmd-slate"} beta-btn-sign" data-beta-market-sign="${idx}" ${isBetaEconomies && !canAfford ? "disabled" : ""}>
+                      <button type="button" class="beta-mini-cancel" data-beta-market-dismiss="${origIdx}">Dispensar</button>
+                      <button type="button" class="ie-cmd-btn ${!isBetaEconomies || canAfford ? "ie-cmd-green" : "ie-cmd-slate"} beta-btn-sign" data-beta-market-sign="${origIdx}" ${isBetaEconomies && !canAfford ? "disabled" : ""}>
                         <span>Contratar</span>
                       </button>`
                     : tg.trialDone
@@ -769,8 +917,8 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
                         <span>📍 Ir p/ Campinho →</span>
                       </button>
                       <button type="button" class="beta-mini-cancel" data-beta-market-cancel-campinho="1" title="Cancelar convite">✕</button>`
-                    : `<button type="button" class="ie-cmd-btn ie-cmd-blue beta-btn-sign" data-beta-market-trial="${idx}" data-tip="${escapeHtmlAttr(meta.ruleLine)} (Chamar é grátis; 1 Ação ao jogar no Campinho)">
-                        <span>⚔️ Desafiar (${escapeHtml(meta.shortBadge)})</span>
+                    : `<button type="button" class="ie-cmd-btn ie-cmd-blue beta-btn-sign" data-beta-market-trial="${origIdx}" data-tip="${escapeHtmlAttr(meta.ruleLine)} (Chamar é grátis; 1 Ação ao jogar no Campinho)">
+                        <span>⚔️ Desafiar</span>
                       </button>`}
                 </div>
               </div>
@@ -779,7 +927,7 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
         }).join("")}
       </div>
 
-      ${b.budgetLog.length > 0 ? `
+      ${isBetaEconomies && b.budgetLog.length > 0 ? `
         <div class="beta-finance-log">
           <div class="beta-finance-log-title">Últimas movimentações da Verba</div>
           <div class="beta-finance-log-list">
@@ -1234,11 +1382,20 @@ function buildStoryBetaLocationSceneHTML(loc, sr = state.storyRun, t = state.tou
     statusTxt = picked.length > 0 ? `${picked.length} em treino secreto` : "Nenhuma vaga ocupada";
     propType = "spark";
   } else if (loc === "market") {
-    const targets = (sr?.betaMgr?.marketTargets || []).filter(
+    const allAvail = (sr?.betaMgr?.marketTargets || []).filter(
       (tg) => tg && !tg.signed && !tg.dismissed && !ownedNames.has(String(tg.player?.name || "").toLowerCase())
     );
-    picked = targets.slice(0, 4).map((tg) => ({ player: tg.player, role: tg.role, isTarget: true }));
-    statusTxt = picked.length > 0 ? `${picked.length} alvo(s) disponíveis` : "Nenhum alvo restante";
+    const fRole = ["GK", "DF", "MF", "FW"].includes(sr?.betaMgr?.marketFilterRole) ? sr.betaMgr.marketFilterRole : "ALL";
+    const matching = fRole === "ALL"
+      ? allAvail
+      : allAvail.filter((tg) => {
+          const nat = ["GK", "DF", "MF", "FW"].includes(tg.player?.pos) ? tg.player.pos : tg.role;
+          const alts = Array.isArray(tg.player?.altPositions) ? tg.player.altPositions : (Array.isArray(tg.altPositions) ? tg.altPositions : []);
+          return nat === fRole || alts.includes(fRole);
+        });
+    const targets = matching.length > 0 ? matching : allAvail;
+    picked = targets.slice(0, 4).map((tg) => ({ player: tg.player, role: tg.player?.pos || tg.role, isTarget: true }));
+    statusTxt = picked.length > 0 ? `${picked.length} alvo(s) exibidos` : "Nenhum alvo restante";
     propType = "scout";
   } else if (loc === "shop") {
     statusTxt = isBeta ? `Verba: ${formatBetaYen(sr?.betaMgr?.budget || 0)}` : "Vitrine Promocional";
