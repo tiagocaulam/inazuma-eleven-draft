@@ -2157,6 +2157,14 @@ function setBetaPairArc(pA, pB, arcState, topic = "", t = state.tournament) {
     chapter: prev && prev.state !== arcState ? (prev.chapter || 1) + 1 : (prev?.chapter || 1)
   };
   t.chatArcs[key] = entry;
+  if (arcState !== "TRETA_ABERTA" && Array.isArray(t.activeCityPlots)) {
+    t.activeCityPlots.forEach((pl) => {
+      if (pl && !pl.resolved && pl.arcKey === key) {
+        pl.resolved = true;
+        pl.resolvedBy = arcState;
+      }
+    });
+  }
   return entry;
 }
 
@@ -2431,8 +2439,50 @@ function teachCoopMoveToGroup(groupEntries, minAffinityLvl = 1, preferredCat = n
     });
   });
 
+  const CANONICAL_COOP_SIGNATURE_PAIRS = [
+    { move: "Tempestade Relâmpago", cat: "SH", tier: "TRIO", groups: [["endou", "mark evans", "satoru"], ["gouenji", "axel"], ["kidou", "jude"]] },
+    { move: "Pinguins Imperiais Nº 3", cat: "SH", tier: "TRIO", groups: [["kidou", "jude"], ["sakuma", "david"], ["fudou", "caleb"]] },
+    { move: "A Fênix", cat: "SH", tier: "TRIO", groups: [["endou", "mark evans", "satoru"], ["ichinose", "erik"], ["domon", "bobby"]] },
+    { move: "Relâmpago Nº 1", cat: "SH", tier: "DUO", groups: [["endou", "mark evans", "satoru"], ["gouenji", "axel"]] },
+    { move: "Furacão Dragão", cat: "SH", tier: "DUO", groups: [["gouenji", "axel"], ["someoka", "kevin"]] },
+    { move: "Fogo Cruzado", cat: "SH", tier: "DUO", groups: [["gouenji", "axel"], ["fubuki", "shawn"]] },
+    { move: "Pinguins Imperiais Nº 2", cat: "SH", tier: "DUO", groups: [["kidou", "jude"], ["sakuma", "david"]] },
+    { move: "Explosão Glacial", cat: "SH", tier: "DUO", groups: [["burn", "nagumo", "torch"], ["gazel", "suzuno", "gazelle"]] },
+    { move: "A Origem", cat: "SH", tier: "DUO", groups: [["kiyama hiroto", "kiyama tatsuya", "xavier", "gran"], ["fubuki", "shawn"]] },
+    { move: "Lenda Suprema", cat: "SH", tier: "DUO", groups: [["gouenji", "axel"], ["kidou", "jude"]] },
+    { move: "Tempestade do Tigre", cat: "SH", tier: "DUO", groups: [["gouenji", "axel"], ["toramaru", "austin"]] },
+    { move: "Zero Magnum", cat: "SH", tier: "DUO", groups: [["tsurugi", "victor"], ["hakuryuu", "bailong"]] },
+    { move: "Muralha de Ferro", cat: "DF", tier: "DUO", groups: [["endou", "mark evans", "satoru"], ["kabeyama", "jack"]] },
+    { move: "Ciclone Duplo", cat: "OF", tier: "DUO", groups: [["kazemaru", "nathan"], ["fubuki", "shawn"]] },
+    { move: "Impulso Duplo", cat: "SH", tier: "DUO", groups: [["tenma", "arion"], ["tsurugi", "victor"]] },
+    { move: "Harmonia Olímpica", cat: "OF", tier: "DUO", groups: [["shindou", "riccardo"], ["kirino", "gabriel"]] }
+  ];
+  const actorHasToken = (p, tokens) => {
+    const raw = `${p?.name || ""} ${p?.fullName || ""}`
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+    return tokens.some((tok) => new RegExp(`\\b${tok}\\b`, "i").test(raw));
+  };
   let chosen = null;
+  for (const sig of CANONICAL_COOP_SIGNATURE_PAIRS) {
+    if (valid.length < sig.groups.length) continue;
+    const allMatched = sig.groups.every((grp) => valid.some((e) => actorHasToken(e.player, grp)));
+    if (!allMatched) continue;
+    const sigKey = normalizeLearnableCoopName(sig.move);
+    if (usedCoopSet.has(sigKey)) continue;
+    const missingAny = valid.some((e) => {
+      const list = Array.isArray(e.player?.moves?.[sig.cat]) ? e.player.moves[sig.cat] : [];
+      return !list.some((m) => normalizeLearnableCoopName(m).startsWith(sigKey));
+    });
+    if (missingAny) {
+      chosen = { move: sig.move, cat: sig.cat, tier: sig.tier, canonicalSignature: true };
+      break;
+    }
+  }
+
   for (const prefix of tierPrefixes) {
+    if (chosen) break;
     for (const cat of catOrder) {
       const pool = COOP_LEARNABLE_MOVES[`${prefix}_${cat}`] || [];
       if (!pool.length) continue;
@@ -4327,6 +4377,60 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
         type: "friendship",
         label: `${activePairs.length}x Sintonia de Campo ${fmtBondStat(synChem, synPwr)}`,
         players: activePairs.map((ap) => `${ap.aName} & ${ap.bName} (Nv.${ap.level})`)
+      });
+    }
+  }
+
+  // 3c. Arcos de Vestiário entre titulares (MELHORES_AMIGOS, RECONCILIADOS, TRETA_ABERTA)
+  if (!isOpponent && isBetaMode() && state.phase === "tournament" && state.tournament?.chatArcs) {
+    const starterList = Object.values(slotPlayerMap).filter(Boolean);
+    const bestFriends = [];
+    const reconciled = [];
+    const openFeuds = [];
+    for (let i = 0; i < starterList.length; i++) {
+      for (let j = i + 1; j < starterList.length; j++) {
+        const pA = starterList[i];
+        const pB = starterList[j];
+        const arc = getBetaPairArc(pA, pB, state.tournament);
+        if (!arc?.state) continue;
+        const pairLabel = `${pA.name || pA.fullName} & ${pB.name || pB.fullName}`;
+        if (arc.state === "MELHORES_AMIGOS") bestFriends.push(pairLabel);
+        else if (arc.state === "RECONCILIADOS") reconciled.push(pairLabel);
+        else if (arc.state === "TRETA_ABERTA") openFeuds.push(pairLabel);
+      }
+    }
+    const bondPairs = [...bestFriends, ...reconciled];
+    if (bondPairs.length > 0) {
+      const arcChem = Math.min(6, bondPairs.length * 2);
+      const arcPwr = Math.min(Math.round(40 * tierScale), Math.round(bondPairs.length * 14 * tierScale));
+      chem += arcChem;
+      bondsPower += arcPwr;
+      const bfChem = Math.min(arcChem, bestFriends.length * 2);
+      const recChem = Math.max(0, arcChem - bfChem);
+      const bfPwr = Math.min(arcPwr, Math.round(bestFriends.length * 14 * tierScale));
+      const recPwr = Math.max(0, arcPwr - bfPwr);
+      if (bestFriends.length > 0) {
+        activeBonds.push({
+          type: "friendship",
+          label: `💛 Laço Inquebrável ${fmtBondStat(bfChem, bfPwr)}`,
+          players: bestFriends
+        });
+      }
+      if (reconciled.length > 0) {
+        activeBonds.push({
+          type: "friendship",
+          label: `✨ Reconciliados ${fmtBondStat(recChem, recPwr)}`,
+          players: reconciled
+        });
+      }
+    }
+    if (openFeuds.length > 0) {
+      const feudPen = Math.min(6, openFeuds.length * 2);
+      chem = Math.max(0, chem - feudPen);
+      activeBonds.push({
+        type: "warn-pos",
+        label: `💢 Treta Aberta (-${feudPen}%)`,
+        players: openFeuds
       });
     }
   }

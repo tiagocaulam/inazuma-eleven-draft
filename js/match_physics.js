@@ -540,15 +540,16 @@ function evaluateCoopMoveSupport(moveName, cat, actorNode, teamNodes, pitch, awa
     if (typeof isBetaMode === "function" && isBetaMode()) {
       if (
         Array.isArray(state.tournament?.nextMatchChatBuffs) &&
-        state.tournament.nextMatchChatBuffs.some((b) => b.type === "COOP_SYNC" && actorNode?.player?.id && b.playerIds?.includes(actorNode.player.id))
+        state.tournament.nextMatchChatBuffs.some((b) => b.type === "COOP_SYNC" && (!Array.isArray(b.playerIds) || b.playerIds.length === 0 || (actorNode?.player?.id && b.playerIds.includes(actorNode.player.id))))
       ) {
-        total += 0.80;
+        total += 0.95;
       }
       if (typeof getBetaPairArc === "function") {
         partners.forEach((pt) => {
           const arc = getBetaPairArc(actorNode.player, pt.node?.player);
           if (!arc) return;
-          if (arc.state === "PARCERIA_EM_ALTA" || arc.state === "RECONCILIADOS") total += 0.45;
+          if (arc.state === "MELHORES_AMIGOS") total += 0.65;
+          else if (arc.state === "PARCERIA_EM_ALTA" || arc.state === "RECONCILIADOS") total += 0.45;
           else if (arc.state === "TRETA_ABERTA") total -= 0.55;
         });
       }
@@ -4590,6 +4591,15 @@ function stepContinuousPhysics(st, pitch, dt) {
           n.player.keshin = kObj;
           const squadPlayer = Object.values(state.squad || {}).find((sp) => sp && sp.id === q.playerId);
           if (squadPlayer) squadPlayer.keshin = { ...kObj };
+          const qPidKey = String(n.player.id || n.player.name);
+          if (state.storyRun?.trainingProgress?.keshin && qPidKey in state.storyRun.trainingProgress.keshin) {
+            delete state.storyRun.trainingProgress.keshin[qPidKey];
+          }
+          if (Array.isArray(state.storyRun?.dailyRoutine?.secretSlots)) {
+            state.storyRun.dailyRoutine.secretSlots = state.storyRun.dailyRoutine.secretSlots.filter(
+              (sl) => String(sl?.playerId || sl?.key || "") !== qPidKey
+            );
+          }
           n.keshinUsed = true;
           n.keshinState = "ACTIVE";
           n.keshinTimer = 14.0;
@@ -4674,6 +4684,11 @@ function stepContinuousPhysics(st, pitch, dt) {
           if (squadPlayer) squadPlayer.keshin = { ...kObj };
           if (state.storyRun?.trainingProgress?.keshin && pid in state.storyRun.trainingProgress.keshin) {
             delete state.storyRun.trainingProgress.keshin[pid];
+          }
+          if (Array.isArray(state.storyRun?.dailyRoutine?.secretSlots)) {
+            state.storyRun.dailyRoutine.secretSlots = state.storyRun.dailyRoutine.secretSlots.filter(
+              (sl) => String(sl?.playerId || sl?.key || "") !== pid
+            );
           }
           n.keshinUsed = true;
           n.keshinState = "ACTIVE";
@@ -6445,10 +6460,18 @@ function stepContinuousPhysics(st, pitch, dt) {
             if (typeof isBetaMode === "function" && isBetaMode() && Array.isArray(state.tournament?.nextMatchChatBuffs)) {
               const cBuffs = state.tournament.nextMatchChatBuffs;
               if (cBuffs.some((b) => b.type === "RIVAL_READ")) {
+                finalInterceptProb *= 0.86;
+              }
+              if (cBuffs.some((b) => b.type === "COOP_SYNC" && (!Array.isArray(b.playerIds) || b.playerIds.length === 0 || (ps.passerNode?.player?.id && b.playerIds.includes(ps.passerNode.player.id))))) {
                 finalInterceptProb *= 0.88;
               }
-              if (cBuffs.some((b) => b.type === "COOP_SYNC" && ps.passerNode?.player?.id && b.playerIds?.includes(ps.passerNode.player.id))) {
-                finalInterceptProb *= 0.90;
+              if (cBuffs.some((b) => b.type === "LOCKER_TENSION" && (!Array.isArray(b.playerIds) || b.playerIds.length === 0 || (ps.passerNode?.player?.id && b.playerIds.includes(ps.passerNode.player.id))))) {
+                finalInterceptProb = Math.min(0.85, finalInterceptProb * 1.12);
+              }
+            }
+            if (typeof isBetaMode === "function" && isBetaMode() && ps.passerNode?.player && receiver?.player && typeof getBetaPairArc === "function") {
+              if (getBetaPairArc(ps.passerNode.player, receiver.player)?.state === "MELHORES_AMIGOS") {
+                finalInterceptProb *= 0.86;
               }
             }
           }

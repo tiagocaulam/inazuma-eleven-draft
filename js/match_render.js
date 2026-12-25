@@ -566,9 +566,22 @@ function applyIntervalStaminaRecharge(st, fieldGain, gkGain) {
     restBonus
   };
   if (!st?.pitch) return result;
+  const lightLockerBuff =
+    typeof isBetaMode === "function" &&
+    isBetaMode() &&
+    Array.isArray(state.tournament?.nextMatchChatBuffs)
+      ? state.tournament.nextMatchChatBuffs.find((b) => b.type === "LIGHT_LOCKER")
+      : null;
   [...(st.pitch.userNodes || []), ...(st.pitch.oppNodes || [])].forEach((n) => {
     const base = n.role === "GK" ? gkGain : fieldGain;
-    const bonus = n.side === "user" ? restBonus : 0;
+    const pid = n.player?.id;
+    const llBonus =
+      n.side === "user" &&
+      lightLockerBuff &&
+      (!Array.isArray(lightLockerBuff.playerIds) || lightLockerBuff.playerIds.length === 0 || (pid && lightLockerBuff.playerIds.includes(pid)))
+        ? 8
+        : 0;
+    const bonus = n.side === "user" ? restBonus + llBonus : 0;
     n.stamina = Math.min(100, Math.round((n.stamina + base + bonus) * 10) / 10);
     // Intervalo / prorrogação limpa a exaustão pós-Keshin (mantendo keshinUsed = true)
     if (n.keshinState === "EXHAUSTED") {
@@ -1083,15 +1096,56 @@ function calcNodeDuelScore(node, teamSupportBonus, opponentElem = null, actionKi
       }
       if (typeof isBetaMode === "function" && isBetaMode() && !isIn5v5 && Array.isArray(state.tournament?.nextMatchChatBuffs)) {
         const pid = node?.player?.id;
+        const curMin = activeStage?.minute || 0;
+        const isTrailingNow = (activeStage?.userScore || 0) < (activeStage?.oppScore || 0);
+        const matchesBuff = (cb) =>
+          !Array.isArray(cb.playerIds) || cb.playerIds.length === 0 || (pid && cb.playerIds.includes(pid));
         for (const cb of state.tournament.nextMatchChatBuffs) {
-          if (cb.type === "BLOOD_FOCUS" && pid && cb.playerIds?.includes(pid)) {
+          if (cb.type === "BLOOD_FOCUS" && matchesBuff(cb)) {
+            tacticalAndEnergyAdj += 1.05;
+          } else if (cb.type === "MORALE_BOOST" && (node?.stamina || 0) >= 55) {
             tacticalAndEnergyAdj += 0.75;
-          } else if (cb.type === "MORALE_BOOST" && (node?.stamina || 0) >= 60) {
-            tacticalAndEnergyAdj += 0.45;
+          } else if (cb.type === "RIVAL_READ" && (roleOrAction === "DF" || roleOrAction === "GK")) {
+            tacticalAndEnergyAdj += 0.55;
+          } else if (cb.type === "FIRST_HALF_BLITZ" && curMin <= 35 && (roleOrAction === "SH" || roleOrAction === "OF")) {
+            tacticalAndEnergyAdj += 1.15;
+          } else if (cb.type === "SECOND_HALF_SURGE" && (curMin >= 46 || isTrailingNow)) {
+            tacticalAndEnergyAdj += 1.25;
+          } else if (cb.type === "KEEPER_WALL_AURA" && (roleOrAction === "GK" || roleOrAction === "DF")) {
+            tacticalAndEnergyAdj += 1.15;
+          } else if (cb.type === "RIVALRY_SPARK" && matchesBuff(cb)) {
+            tacticalAndEnergyAdj += 1.35;
+          } else if (cb.type === "ELEMENTAL_EDGE" && (roleOrAction === "SH" || roleOrAction === "OF")) {
+            tacticalAndEnergyAdj += 1.00;
+          } else if (cb.type === "LOCKER_TENSION" && matchesBuff(cb)) {
+            tacticalAndEnergyAdj -= 0.65;
           }
         }
       }
+      if (!isIn5v5 && typeof isBetaMode === "function" && isBetaMode() && typeof getBetaPairArc === "function" && node?.player && Array.isArray(livePitch?.userNodes)) {
+        let gotBestFriend = false;
+        let gotColdRival = false;
+        for (const mate of livePitch.userNodes) {
+          if (!mate?.player || mate.player.id === node.player.id) continue;
+          const arc = getBetaPairArc(node.player, mate.player);
+          if (!arc?.state) continue;
+          if (!gotBestFriend && arc.state === "MELHORES_AMIGOS") {
+            tacticalAndEnergyAdj += 0.35;
+            gotBestFriend = true;
+          } else if (!gotColdRival && arc.state === "RIVALIDADE_FRIA") {
+            tacticalAndEnergyAdj += 0.45;
+            gotColdRival = true;
+          }
+          if (gotBestFriend && gotColdRival) break;
+        }
+      }
       const isStoryNow = typeof isStoryMode === "function" && isStoryMode();
+      if (isStoryNow && !isIn5v5 && typeof getStoryRivalryInfo === "function" && activeStage?.oppTeam?.id) {
+        const riv = getStoryRivalryInfo(activeStage.oppTeam.id);
+        if (riv && riv.heat >= 45 && (activeStage?.minute || 0) >= 60 && (activeStage?.userScore || 0) <= (activeStage?.oppScore || 0)) {
+          tacticalAndEnergyAdj += 0.50;
+        }
+      }
       const gkReflexLvl = !isStoryNow ? (state.tournament?.prepBonuses?.gkReflexLvl || 0) : 0;
       if (gkReflexLvl > 0 && roleOrAction === "GK") {
         tacticalAndEnergyAdj += [0, 0.8, 1.6, 2.4][gkReflexLvl] || 0;
@@ -1192,8 +1246,21 @@ function spendStamina(node, cost) {
     if (tac.style === "possession") extraMul *= 0.90;
     if (typeof isBetaMode === "function" && isBetaMode() && Array.isArray(state.tournament?.nextMatchChatBuffs)) {
       const pid = node?.player?.id;
-      if (pid && state.tournament.nextMatchChatBuffs.some((b) => b.type === "LIGHT_LOCKER" && b.playerIds?.includes(pid))) {
+      const matchesCb = (b) => !Array.isArray(b.playerIds) || b.playerIds.length === 0 || (pid && b.playerIds.includes(pid));
+      if (state.tournament.nextMatchChatBuffs.some((b) => b.type === "LIGHT_LOCKER" && matchesCb(b))) {
         extraMul *= 0.88;
+      }
+      if (state.tournament.nextMatchChatBuffs.some((b) => b.type === "MORALE_BOOST" && matchesCb(b))) {
+        extraMul *= 0.94;
+      }
+      if (state.tournament.nextMatchChatBuffs.some((b) => b.type === "RIVALRY_SPARK" && matchesCb(b))) {
+        extraMul *= 1.14;
+      }
+    }
+    if (typeof isStoryMode === "function" && isStoryMode() && typeof getStoryRivalryInfo === "function" && activeStage?.oppTeam?.id) {
+      const riv = getStoryRivalryInfo(activeStage.oppTeam.id);
+      if (riv && riv.heat >= 70) {
+        extraMul *= 1.06;
       }
     }
     const lp = activeStage?.pitch;

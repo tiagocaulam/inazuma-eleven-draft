@@ -195,7 +195,7 @@ function getPrepBuffPill(ev) {
   if (ev.shortDesc) return ev.shortDesc;
   if (ev.kind === "PASSIVE_DOUBLE_EVENT") return `<span class="b-tech">4 Ações/Rodada</span> • <span class="b-chem">-3% Custo · 4ª Ação 50% OFF</span>`;
   if (ev.kind === "PASSIVE_LATE_RESIST") return `<span class="b-chem">-50% Desgaste (75'+)</span>`;
-  if (ev.kind === "STREET_5V5") return `<span class="b-lvl">+95–115 XP</span> • <span class="b-tech">Recruta Craque</span>`;
+  if (ev.kind === "STREET_5V5") return `<span class="b-lvl">+95 a 115 XP</span> • <span class="b-tech">Recruta Craque</span>`;
   if (ev.id === "shoes_legend") return `<span class="b-lvl">+1 Nv</span> • <span class="b-pwr">+5 FOR / +5 VEL</span> • <span class="b-pwr">+26 Poder</span>`;
   if (ev.id === "glove_legend") return `<span class="b-lvl">+1 Nv</span> • <span class="b-pwr">+6 DEF / +4 FIS</span> • <span class="b-pwr">+28 Poder</span>`;
   if (ev.id === "shoes_thunder") return `<span class="b-lvl">+1 Nv</span> • <span class="b-chem">+8 VEL / +3 TEC</span> • <span class="b-pwr">+22 Poder</span>`;
@@ -319,7 +319,7 @@ function getPrepChoiceSummary(ev) {
     }
     if (ev.buffKey === "enduranceLvl") {
       const nextP = [0, 8, 15, 22][nextLvl] || 22;
-      return `Economiza <span class="b-chem">${nextP}% de energia</span> durante a partida inteira — seus titulares usam mais Super Técnicas antes de cansar.`;
+      return `Economiza <span class="b-chem">${nextP}% de energia</span> durante a partida inteira, seus titulares usam mais Super Técnicas antes de cansar.`;
     }
     if (ev.buffKey === "wingExplosionLvl") {
       return `Deixa Atacantes e Meias mais rápidos nas arrancadas e com finalizações mais pesadas (<span class="b-pwr">+${nextLvl * 2} VEL e FOR</span> permanentes).`;
@@ -867,7 +867,7 @@ function getPrepLocationsCatalog() {
           maxLevel: 3,
           teamPower: 10,
           weight: 2.0,
-          summary: `Economiza energia durante toda a partida — seus titulares usam mais Super Técnicas antes de cansar.`
+          summary: `Economiza energia durante toda a partida, seus titulares usam mais Super Técnicas antes de cansar.`
         },
         {
           id: "elem_resonance_tome",
@@ -950,7 +950,7 @@ function getPrepLocationsCatalog() {
       energyGain: fullRestGain,
       isRestLocation: true,
       cta: "Visitar Dormitório (Grátis)",
-      resultEyebrow: "Dormitório do Clube • Escolha 1 Rotina (Grátis — encerra o dia)",
+      resultEyebrow: "Dormitório do Clube • Escolha 1 Rotina (Grátis, encerra o dia)",
       banner: UI.locTown || UI.stadiumBg,
       badgeIcon: (typeof getActiveUserEmblem === "function" ? getActiveUserEmblem() : "") || UI.raimonEmblem || UI.iconDestVR || UI.ffLogo,
       subIcon: UI.onigiriIcon || UI.sportsDrink || UI.tpPendant,
@@ -2088,7 +2088,7 @@ function buildCityPlotOptionPitch(ev, side, myName, otherName) {
   if (id === "hibiki_ramen") {
     return isSideA
       ? `Professor, leva o time pro "${title}"! Sentar todo mundo na barraca do Mestre Hibiki acalma os ânimos e devolve energia!`
-      : `Nem tudo se resolve correndo, ${myName}: "${title}" junta o elenco inteiro e tira esse clima pesado!`;
+      : `Nem tudo se resolve correndo, ${otherName}: "${title}" junta o elenco inteiro e tira esse clima pesado!`;
   }
   if (id === "tactical_visor" || bk === "passBypassLvl" || bk === "midSynergyLvl") {
     return isSideA
@@ -2136,7 +2136,7 @@ function buildCityPlotOptionPitch(ev, side, myName, otherName) {
 }
 
 function buildCityPlotDebateContext(t, plot, choices = []) {
-  if (!plot || !Array.isArray(choices) || choices.length === 0) return null;
+  if (!plot || !Array.isArray(choices) || choices.length < 2) return null;
   const aName = plot.aName || "Jogador A";
   const bName = plot.bName || "Jogador B";
   const findSprite = (pid, fallback = "") => {
@@ -2224,7 +2224,7 @@ function startPrepLocationTripleSlot(locId) {
 
   const reqCost = getPrepLocationCost(loc, t);
   if (reqCost > 0 && getTeamEnergy() < reqCost) {
-    t.prep.energyNotice = `Energia insuficiente para ${loc.title} (precisa de ${reqCost}% — descanse no Dormitório do Clube!).`;
+    t.prep.energyNotice = `Energia insuficiente para ${loc.title} (precisa de ${reqCost}%, descanse no Dormitório do Clube!).`;
     renderTournamentScreen();
     return;
   }
@@ -2379,7 +2379,7 @@ function handleChoosePrepOption(choiceEvent, choiceIdx = -1) {
     prep.phase = "DONE";
     prep.affectedPlayers = affected;
     const plotNoteRest = typeof resolveCityPlotsForLocation === "function" ? resolveCityPlotsForLocation(t, prep.locId, choiceEvent.title) : "";
-    prep.appliedMsg = `${choiceEvent.title}: <span class="b-chem">+${gain}% Energia</span> (${prevE}% ➔ ${nextE}%)${extraTxt}. <span style="color:#93c5fd;">(Noite encerrada — pronto para o jogo!)</span>${plotNoteRest}`;
+    prep.appliedMsg = `${choiceEvent.title}: <span class="b-chem">+${gain}% Energia</span> (${prevE}% ➔ ${nextE}%)${extraTxt}. <span style="color:#93c5fd;">(Noite encerrada, pronto para o jogo!)</span>${plotNoteRest}`;
     t.prepBonuses.log.push(`${choiceEvent.title} (+${gain}% Energia)`);
     if (typeof playSfx === "function") {
       const anyUp = affected.some((ap) => (ap.levelsGained || 0) > 0 || (ap.learnedMoves && ap.learnedMoves.length > 0));
@@ -2405,7 +2405,7 @@ function handleChoosePrepOption(choiceEvent, choiceIdx = -1) {
     return;
   }
 
-  // 2. Passiva: Pingente da Resistência Final (-50% gasto de stamina após 75' — única vez!)
+  // 2. Passiva: Pingente da Resistência Final (-50% gasto de stamina após 75', única vez!)
   if (choiceEvent.kind === "PASSIVE_LATE_RESIST") {
     if (!t.prepBonuses.lateMatchNoStaminaLoss) {
       t.prepBonuses.lateMatchNoStaminaLoss = true;
@@ -2741,6 +2741,114 @@ function handleChoosePrepOption(choiceEvent, choiceIdx = -1) {
   renderTournamentScreen();
 }
 
+function applyInitialRecruitSquadBond(newP, t = state.tournament) {
+  if (!newP || !t) return null;
+  const squadList = Object.values(state.squad || {}).filter((p) => p && p.id !== newP.id);
+  const benchList = Array.isArray(state.storyRun?.bench) ? state.storyRun.bench.filter((p) => p && p.id !== newP.id) : [];
+  const allOthers = [...squadList, ...benchList];
+  let result = null;
+  if (typeof findSquadCanonicalBondPair === "function") {
+    for (const other of allOthers) {
+      const bPair = findSquadCanonicalBondPair([newP, other]);
+      if (bPair && typeof addPairAffinityPoints === "function") {
+        addPairAffinityPoints(newP, other, 18, null, t);
+        result = { kind: "BOND", partner: other, label: bPair.label || "Velha Amizade" };
+        break;
+      }
+    }
+  }
+  if (!result && typeof hasFriendshipLinkBetween === "function") {
+    const friend = allOthers.find((other) => hasFriendshipLinkBetween(newP, other));
+    if (friend && typeof addPairAffinityPoints === "function") {
+      addPairAffinityPoints(newP, friend, 18, null, t);
+      result = { kind: "BOND", partner: friend, label: "Laço de Equipe" };
+    }
+  }
+  if (typeof findSquadCanonicalTensionPair === "function") {
+    for (const other of allOthers) {
+      const tPair = findSquadCanonicalTensionPair([newP, other]);
+      if (tPair && typeof setBetaPairArc === "function") {
+        setBetaPairArc(newP, other, "RIVALIDADE_FRIA", tPair.label || "Rivalidade Antiga", t);
+        if (!result) result = { kind: "RIVAL", partner: other, label: tPair.label || "Rivalidade Antiga" };
+        break;
+      }
+    }
+  }
+  return result;
+}
+
+function buildRecruitOfferDialogueHTML(recPlayer, rec) {
+  if (!recPlayer) return "";
+  const persona = typeof resolveInazumaPersona === "function" ? resolveInazumaPersona(recPlayer) : { voice: "CAPTAIN_FIRE" };
+  const teamRaw = typeof getActiveTeamName === "function" ? getActiveTeamName() : "nosso time";
+  const teamG = typeof formatClubGrammarPT === "function"
+    ? formatClubGrammarPT(teamRaw)
+    : { em: `no ${teamRaw}`, pra: `pro ${teamRaw}`, de: `do ${teamRaw}` };
+  const recShort = typeof shortFirstName === "function" ? shortFirstName(recPlayer) : recPlayer.name;
+  const srcClubRaw = rec?.teamName || "";
+  const srcClean = typeof cleanSpokenClubName === "function" ? cleanSpokenClubName(srcClubRaw) : srcClubRaw;
+  const voiceLines = {
+    COLD_ACE: `Se a proposta é séria, eu fecho. Não vim ${teamG.pra} passear, vim pra vencer.`,
+    DIVINE_PRIDE: `Reconhecer meu nível foi o primeiro passo certo. Vou elevar o padrão ${teamG.de}.`,
+    REBEL_TROLL: `Curti o desafio! Prometo dar show, irritar rival e animar esse vestiário kkk`,
+    TACTICIAN: `Gostei da estrutura ${teamG.de}. Já enxerguei duas formas de acelerar a saída de bola com esse grupo.`,
+    HOTHEAD: `É isso aí! Me entrega a camisa que eu entro com sangue nos olhos pra derrubar qualquer um!`,
+    STOIC_WALL: `Poucas palavras e muito trabalho. Se precisar segurar a bronca ${teamG.em}, pode contar comigo.`,
+    SPEED_SPARK: `Partiu! Esse campo parece perfeito pra arrancar em velocidade e incendiar a torcida!`,
+    CHILL_JOKER: `Pelo clima do grupo parece da hora jogar aqui! Só me diz onde fica o armário e a cantina kkk`,
+    HEART_TEAM: `Fico feliz de verdade com o convite! Vou dar o máximo por cada companheiro ${teamG.em}!`,
+    CAPTAIN_FIRE: `Aceito na hora! Jogar ${teamG.em} vai ser incrível, bora buscar cada vitória juntos!`
+  };
+  let recLine = voiceLines[persona?.voice] || voiceLines.CAPTAIN_FIRE;
+  if (srcClean && !/agente livre|mercado|olheiro|sem clube/i.test(srcClean)) {
+    recLine = `Saio ${typeof formatClubGrammarPT === "function" ? formatClubGrammarPT(srcClean).de : `de ${srcClean}`} com respeito, mas agora quero vestir a camisa ${teamG.de}. ${recLine}`;
+  }
+  const squadList = Object.values(state.squad || {}).filter(Boolean);
+  let bondPartner = null;
+  let tensionPartner = null;
+  if (typeof findSquadCanonicalBondPair === "function") {
+    bondPartner = squadList.find((p) => findSquadCanonicalBondPair([recPlayer, p]));
+  }
+  if (!bondPartner && typeof hasFriendshipLinkBetween === "function") {
+    bondPartner = squadList.find((p) => hasFriendshipLinkBetween(recPlayer, p));
+  }
+  if (typeof findSquadCanonicalTensionPair === "function") {
+    tensionPartner = squadList.find((p) => findSquadCanonicalTensionPair([recPlayer, p]));
+  }
+  const reactTarget = tensionPartner || bondPartner || squadList[0] || null;
+  const reactShort = reactTarget ? (typeof shortFirstName === "function" ? shortFirstName(reactTarget) : reactTarget.name) : "";
+  const reactSprite = reactTarget
+    ? ((typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(reactTarget, reactTarget.pos || "MF") : "") || reactTarget.sprite || "")
+    : "";
+  const reactText = tensionPartner
+    ? `Não acredito que trouxeram ${typeof playerArt === "function" ? playerArt(recPlayer) : recShort}... Tudo bem, mas a disputa pela vaga vai pegar fogo!`
+    : bondPartner
+    ? `${recShort} aqui ${teamG.em}?! Agora sim, a gente já se entende de olhos fechados em campo!`
+    : `Reforço de peso pra somar no grupo! Bem-vindo ao vestiário, ${recShort}!`;
+  const reactBadge = tensionPartner ? "⚔️ Rivalidade Antiga" : bondPartner ? "💛 Velha Amizade" : "📣 Reação do Elenco";
+  const recSprite = (typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(recPlayer, recPlayer.pos || "MF") : "") || recPlayer.sprite || recPlayer.spriteUrl || "";
+  return `
+    <div class="recruit-offer-chat-box">
+      <div class="recruit-offer-bubble is-recruit">
+        ${recSprite ? `<img src="${recSprite}" alt="" />` : ""}
+        <div class="recruit-offer-bubble-body">
+          <div class="recruit-offer-bubble-head"><strong>${escapeHtml(recPlayer.name)}</strong><span>${escapeHtml(persona?.meta?.label || "Reforço")}</span></div>
+          <div class="recruit-offer-bubble-text">"${escapeHtml(typeof humanizeInaZapText === "function" ? humanizeInaZapText(recLine, recPlayer) : recLine)}"</div>
+        </div>
+      </div>
+      ${reactTarget ? `
+        <div class="recruit-offer-bubble is-squad ${tensionPartner ? "is-rival" : bondPartner ? "is-bond" : ""}">
+          ${reactSprite ? `<img src="${reactSprite}" alt="" />` : ""}
+          <div class="recruit-offer-bubble-body">
+            <div class="recruit-offer-bubble-head"><strong>${escapeHtml(reactTarget.name)}</strong><span>${reactBadge}</span></div>
+            <div class="recruit-offer-bubble-text">"${escapeHtml(typeof humanizeInaZapText === "function" ? humanizeInaZapText(reactText, reactTarget) : reactText)}"</div>
+          </div>
+        </div>
+      ` : ""}
+    </div>
+  `;
+}
+
 function handleRecruitStarPlayer(starRecruit, replaceSlotId) {
   const t = state.tournament;
   const prep = t?.prep;
@@ -2840,6 +2948,7 @@ function handleRecruitStarPlayer(starRecruit, replaceSlotId) {
       ? `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu o XI inicial e ${oldPlayer.name} foi para o Banco (${sr.bench.length}/5)!`
       : `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu vaga no XI inicial!`;
     t.prepBonuses.log.push(`Recrutou ${newP.name} (Nv.${recruitLvl})`);
+    if (typeof applyInitialRecruitSquadBond === "function") applyInitialRecruitSquadBond(newP, t);
     spawnRosterChangeInaZapChats(t, {
       joinedPlayer: newP,
       joinedRole: targetRole,
@@ -2865,8 +2974,10 @@ function handleRecruitStarPlayer(starRecruit, replaceSlotId) {
     newP.keshin = { ...starRecruit.previewKeshin };
   }
   state.squad[replaceSlotId] = newP;
-  if (oldPlayer?.id && getTactics().acePlayerId === oldPlayer.id) {
-    getTactics().acePlayerId = null;
+  if (oldPlayer?.id) {
+    const tacNs = getTactics();
+    if (tacNs.acePlayerId === oldPlayer.id) tacNs.acePlayerId = null;
+    if (tacNs.captainPlayerId === oldPlayer.id) tacNs.captainPlayerId = newP.id;
   }
   const newPwr = calcIndividualPlayerPower(newP, targetRole, recruitLvl);
   prep.pendingStarterSwap = null;
@@ -2874,6 +2985,7 @@ function handleRecruitStarPlayer(starRecruit, replaceSlotId) {
   prep.recruitCandidate = null;
   prep.appliedMsg = `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Poder ${newPwr}) entrou como titular no lugar de ${oldPlayer?.name || "titular"}!`;
   t.prepBonuses.log.push(`Recrutou ${newP.name} (Nv.${recruitLvl})`);
+  if (typeof applyInitialRecruitSquadBond === "function") applyInitialRecruitSquadBond(newP, t);
   spawnRosterChangeInaZapChats(t, {
     joinedPlayer: newP,
     joinedRole: targetRole,
@@ -3420,15 +3532,25 @@ function computeGroupChatClimate(selectedIds, t = state.tournament) {
       if (pA.element && pA.element === pB.element) {
         relBonus += 6;
       }
-      const arcA = pA.archetype || "";
-      const arcB = pB.archetype || "";
-      const vA = typeof resolveInazumaPersona === "function" ? resolveInazumaPersona(pA)?.voice : "";
-      const vB = typeof resolveInazumaPersona === "function" ? resolveInazumaPersona(pB)?.voice : "";
+      const persA = typeof resolveInazumaPersona === "function" ? resolveInazumaPersona(pA) : null;
+      const persB = typeof resolveInazumaPersona === "function" ? resolveInazumaPersona(pB) : null;
+      const arcA = (typeof computePlayerArchetype === "function" ? computePlayerArchetype(pA)?.id : "") || pA.archetype || persA?.archetype || "";
+      const arcB = (typeof computePlayerArchetype === "function" ? computePlayerArchetype(pB)?.id : "") || pB.archetype || persB?.archetype || "";
+      const vA = persA?.voice || "";
+      const vB = persB?.voice || "";
       const egoVoices = new Set(["EGO_STRIKER", "DIVINE_PRIDE", "REBEL_TROLL", "HOTHEAD", "COLD_ACE"]);
-      const isEgoA = arcA === "INDIVIDUALISTA" || egoVoices.has(vA);
-      const isEgoB = arcB === "INDIVIDUALISTA" || egoVoices.has(vB);
+      const isEgoA = arcA === "EGO_STRIKER" || egoVoices.has(vA);
+      const isEgoB = arcB === "EGO_STRIKER" || egoVoices.has(vB);
       if (isEgoA && isEgoB && (ent?.points || 0) < 35) {
         egoClash += 12;
+      }
+      if (typeof getBetaPairArc === "function") {
+        const pairArc = getBetaPairArc(pA, pB, t);
+        if (pairArc?.state === "TRETA_ABERTA") relBonus -= 18;
+        else if (pairArc?.state === "RIVALIDADE_FRIA") relBonus -= 8;
+        else if (pairArc?.state === "PARCERIA_EM_ALTA") relBonus += 10;
+        else if (pairArc?.state === "RECONCILIADOS") relBonus += 14;
+        else if (pairArc?.state === "MELHORES_AMIGOS") relBonus += 20;
       }
     }
   }
@@ -3647,12 +3769,23 @@ function pickChatActorsByPredicates(actors, specs = [], t = state.tournament) {
     return scored[0].actor;
   };
 
-  const tryPick = (predFn, roleFallback = null) => {
+  const tryPick = (predFn, roleFallback = null, voicesFilter = null) => {
     const avail = actors.filter((a) => !used.has(a.slotId));
     if (avail.length === 0) return null;
+    const matchVoices = (list) => {
+      if (!Array.isArray(voicesFilter) || voicesFilter.length === 0 || typeof resolveInazumaPersona !== "function") return list;
+      const vSet = new Set(voicesFilter);
+      const matched = list.filter((a) => vSet.has(resolveInazumaPersona(a)?.voice));
+      return matched.length > 0 ? matched : list;
+    };
     let pool = predFn ? avail.filter((a) => predFn(a, picked)) : [];
+    if (pool.length > 0) pool = matchVoices(pool);
+    if (pool.length === 0 && Array.isArray(voicesFilter) && voicesFilter.length > 0) {
+      const voicePool = matchVoices(avail);
+      if (voicePool.length !== avail.length) pool = voicePool;
+    }
     if (pool.length === 0 && roleFallback) {
-      pool = avail.filter((a) => a.role === roleFallback);
+      pool = matchVoices(avail.filter((a) => a.role === roleFallback));
     }
     if (pool.length === 0) {
       pool = avail;
@@ -3665,8 +3798,8 @@ function pickChatActorsByPredicates(actors, specs = [], t = state.tournament) {
     return found;
   };
   specs.forEach((sp) => {
-    if (typeof sp === "function") tryPick(sp, null);
-    else if (sp && typeof sp === "object") tryPick(sp.pred, sp.role);
+    if (typeof sp === "function") tryPick(sp, null, null);
+    else if (sp && typeof sp === "object") tryPick(sp.pred, sp.role, sp.voices);
   });
   return picked;
 }
@@ -3712,7 +3845,7 @@ function describeChatTacticsPatch(patch, actors = [], ctx = {}) {
     parts.push({ wings: "Pontas", center: "Meio", balanced: "Livre" }[patch.lane] || patch.lane);
   }
   if (patch.intensity) {
-    parts.push(`Esforço ${patch.intensity === "high" ? "Alta" : patch.intensity === "low" ? "Baixa" : "Média"}`);
+    parts.push(`Esforço ${patch.intensity === "high" ? "Alto" : patch.intensity === "low" ? "Baixo" : "Médio"}`);
   }
   if (patch.hissatsuTactic && typeof HISSATSU_TACTICS_CATALOG === "object" && HISSATSU_TACTICS_CATALOG[patch.hissatsuTactic]) {
     parts.push(HISSATSU_TACTICS_CATALOG[patch.hissatsuTactic].name);
@@ -3765,7 +3898,7 @@ function applyChatTacticalPatch(t, patch, actors = [], ctx = {}, opts = {}) {
   }
   if (patch.intensity && ["high", "medium", "low"].includes(patch.intensity)) {
     tac.intensity = patch.intensity;
-    const lbl = `Esforço: ${{ high: "Alta", medium: "Média", low: "Baixa" }[patch.intensity]}`;
+    const lbl = `Esforço: ${{ high: "Alto", medium: "Médio", low: "Baixo" }[patch.intensity]}`;
     changes.push(lbl);
     if (shouldPromise) recordBetaChatPromise(t, "intensity", patch.intensity, lbl, leadActor?.id, leadActor?.name);
   }
@@ -3821,7 +3954,11 @@ function applyChatTacticalPatch(t, patch, actors = [], ctx = {}, opts = {}) {
             ch.participants.forEach((pt) => {
               if (pt.id && idToSlot[pt.id]) pt.slotId = idToSlot[pt.id];
             });
-            ch.selectedIds = ch.participants.map((pt) => pt.slotId).filter(Boolean);
+            const coreLimit = ch.coreCount || ch.selectedIds?.length || ch.participants.length;
+            const prevSet = new Set(Array.isArray(ch.selectedIds) ? ch.selectedIds : []);
+            const mappedAll = ch.participants.map((pt) => pt.slotId).filter(Boolean);
+            ch.selectedIds = mappedAll.slice(0, coreLimit);
+            if (prevSet.size > 0 && ch.selectedIds.length === 0) ch.selectedIds = mappedAll.slice(0, Math.min(coreLimit, mappedAll.length));
           }
         });
       }
@@ -3857,7 +3994,7 @@ function buildShuffledChatChoices(actors, defs, ctx = {}) {
     const cleanCoach = typeof humanizeInaZapText === "function" ? humanizeInaZapText(d.coachLine, null) : d.coachLine;
     return {
       quality: q.toUpperCase(),
-      label: d.label,
+      label: typeof cleanInaZapLabel === "function" ? cleanInaZapLabel(d.label) : d.label,
       approachTag: d.approachTag,
       configTag: patchDesc,
       tacticsPatch: d.tacticsPatch || null,
@@ -3891,7 +4028,7 @@ function makeChatTpl(id, category, title, specs, buildDialogue, buildChoices) {
     categoryLabel: meta.categoryLabel,
     categoryIcon: meta.categoryIcon,
     badgeClass: meta.badgeClass,
-    pickActors: (actors) => pickChatActorsByPredicates(actors, specs),
+    pickActors: (actors, t) => pickChatActorsByPredicates(actors, specs, t),
     buildDialogue,
     buildChoices
   };
@@ -3937,7 +4074,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       poor: {
         label: "Cobrar só o Goleiro para defender qualquer chute",
         approachTag: "Pulso Firme",
-        coachLine: `${actors[0].name}, goleiro decisivo garante mesmo se a zaga falhar — para de reclamar e segura tudo!`,
+        coachLine: `${actors[0].name}, goleiro decisivo garante mesmo se a zaga falhar, para de reclamar e segura tudo!`,
         reactions: [
           { idx: 0, text: `Ah, claro! Agora eu viro mágico sozinho contra onze?! Inacreditável...`, tone: "toxic" },
           { idx: 1, text: `Puts... isso só deixou o clima ainda mais pesado no vestiário.`, tone: "tense" }
@@ -3957,7 +4094,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     (actors, ctx) => [
       mkSpontaneousMsg(actors, 0, `Você segura a bola demais no meio, ${actors[1].name}! Eu faço o facão pronto pra soltar ${typeof moveWithArticle === "function" ? moveWithArticle(actors[0].shMove) : actors[0].shMove} e o passe nunca chega!`, "toxic"),
       mkSpontaneousMsg(actors, 1, `Claro que não chega! Você corre em linha reta para o meio de três marcadores e acha que eu tenho telepatia!`, "toxic"),
-      mkSpontaneousMsg(actors, 0, `Sou ${actors[0].archetypeLabel}, minha função é definir! Contra ${ctx.oppName} precisa ser mais direto!`, "toxic"),
+      mkSpontaneousMsg(actors, 0, `Minha função em campo é decidir! Contra ${ctx.oppName} o passe precisa chegar mais direto!`, "toxic"),
       mkSpontaneousMsg(actors, 1, `E eu organizo o time! Sem ângulo decente sua corrida só entrega contra-ataque!`, "tense")
     ],
     (actors, ctx) => buildShuffledChatChoices(actors, {
@@ -4009,7 +4146,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       great: {
         label: "Instruir passe adiantado no espaço vazio para o velocista atacar na passada",
         approachTag: "Bola no Espaço",
-        coachLine: `${actors[1].name}, não mire no pé dele — jogue 5 metros à frente no espaço vivo para o ${actors[0].name} usar a velocidade!`,
+        coachLine: `${actors[1].name}, não mire no pé dele, jogue 5 metros à frente no espaço vivo para o ${actors[0].name} usar a velocidade!`,
         reactions: [
           { idx: 0, text: `ISSO! Bola solta na frente é tudo que eu preciso para sumir na corrida!`, tone: "hype" },
           { idx: 1, text: `Beleza, agora fica muito mais fácil lançar sabendo onde você vai buscar.`, tone: "calm" }
@@ -4064,7 +4201,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       good: {
         label: "Subir os três juntos em bloco mais compacto",
         approachTag: "Compactação",
-        coachLine: `Encurtam a distância entre zaga e ataque em 10 metros. Fica tudo mais próximo.`,
+        coachLine: `Encurtem a distância entre zaga e ataque em 10 metros. Fica tudo mais próximo.`,
         reactions: [
           { idx: 1, text: `Faz sentido, reduz meu sufoco no meio.`, tone: "calm" },
           { idx: 2, text: `Posso testar me aproximar um pouco mais.`, tone: "normal" }
@@ -4154,7 +4291,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       good: {
         label: "Focar nos fundamentos neutros sem depender de sinergia elemental",
         approachTag: "Fundamento Básico",
-        coachLine: `Esqueçam o estilo por um segundo — um passe simples no pé sempre funciona.`,
+        coachLine: `Esqueçam o estilo por um segundo, um passe simples no pé sempre funciona.`,
         reactions: [
           { idx: 0, text: `É, no simples não tem como errar tanto.`, tone: "calm" },
           { idx: 1, text: `Verdade, menos atrito assim.`, tone: "normal" }
@@ -4235,7 +4372,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       great: {
         label: "Elogiar a garra do zagueiro e canalizá-la para antecipar a bola antes do contato",
         approachTag: "Intensidade Limpa",
-        coachLine: `Admiro essa entrega, ${actors[0].name}! Mas use essa explosão para cortar a linha de passe ANTES do choque — assim protege nosso time e apavora o rival!`,
+        coachLine: `Admiro essa entrega, ${actors[0].name}! Mas use essa explosão para cortar a linha de passe ANTES do choque, assim protege nosso time e apavora o rival!`,
         reactions: [
           { idx: 0, text: `Antecipar o corte sem dar mole... beleza! ${actors[1].name}, valeu por aguentar a pressão, vai nos deixar casca-grossa.`, tone: "calm" },
           { idx: 1, text: `É isso aí! Se antecipar desse jeito atrás, eu jogo muito mais solto na frente.`, tone: "hype" }
@@ -4344,7 +4481,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       poor: {
         label: "Trocar o triângulo por jogada parada só esperando rebote",
         approachTag: "Conservador Demais",
-        coachLine: `Inventar jogada em trio cansa muito — fiquem cada um fixo na sua zona esperando a sobra.`,
+        coachLine: `Inventar jogada em trio cansa muito, fiquem cada um fixo na sua zona esperando a sobra.`,
         reactions: [
           { idx: 0, text: `Ué... matou nossa melhor ideia antes mesmo de testar.`, tone: "tense" },
           { idx: 1, text: `Sem movimento ninguém abre aquela defesa...`, tone: "tense" }
@@ -4414,7 +4551,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       great: {
         label: "Sincronizar a dobra: primeiro tira o ângulo, segundo trava e sai jogando",
         approachTag: "Engenharia Defensiva",
-        coachLine: `${actors[0].name} induz para o corredor e ${actors[1].name} fecha o cadeado no timing certo — e já sai com posse limpa!`,
+        coachLine: `${actors[0].name} induz para o corredor e ${actors[1].name} fecha o cadeado no timing certo, e já sai com posse limpa!`,
         reactions: [
           { idx: 0, text: `Ninguém passa por essa muralha! Ficou sólido demais!`, tone: "hype" },
           { idx: 1, text: `E a bola ainda sobra limpa no nosso pé para ligar o contra-ataque!`, tone: "hype" }
@@ -4452,17 +4589,17 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors, ctx) => [
       mkSpontaneousMsg(actors, 0, `Toda vez que eu paro o ataque com ${actors[0].dfMove}, olho para frente já querendo ligar vocês dois em 2 toques!`, "idea"),
-      mkSpontaneousMsg(actors, 1, `Se eu nem dominar — já devolver de primeira por cima para o ${actors[2].name} correr no espaço...`, "idea"),
+      mkSpontaneousMsg(actors, 1, `Se eu nem dominar, já devolver de primeira por cima para o ${actors[2].name} correr no espaço...`, "idea"),
       mkSpontaneousMsg(actors, 2, `Em 3 segundos a gente sai da nossa área e já está chutando contra ${ctx.oppName}! Vamos criar essa sequência!`, "hype")
     ],
     (actors) => buildShuffledChatChoices(actors, {
       great: {
         label: "Ensaiar passe de primeira do zagueiro e giro cego do meia para o atacante disparar",
         approachTag: "Transição Relâmpago",
-        coachLine: `Recuperou atrás, olho no ${actors[1].name} antes mesmo da bola chegar — toque único de primeira rasgando o campo para o ${actors[2].name}!`,
+        coachLine: `Recuperou atrás, olho no ${actors[1].name} antes mesmo da bola chegar, toque único de primeira rasgando o campo para o ${actors[2].name}!`,
         reactions: [
           { idx: 0, text: `Bola na saída perfeita!`, tone: "hype" },
-          { idx: 1, text: `De primeira no ponto futuro — sem dar chance de voltarem!`, tone: "hype" },
+          { idx: 1, text: `De primeira no ponto futuro, sem dar chance de voltarem!`, tone: "hype" },
           { idx: 2, text: `Gol em quatro segundos no treino!! ${actors[0].name}, que ligação absurda!`, tone: "hype" }
         ]
       },
@@ -4521,7 +4658,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       poor: {
         label: "Mandar driblar tudo sozinho antes de pensar em tocar",
         approachTag: "Individualismo",
-        coachLine: `Não precisam cruzar juntos — quem pegar primeiro dribla todo mundo sozinho.`,
+        coachLine: `Não precisam cruzar juntos, quem pegar primeiro dribla todo mundo sozinho.`,
         reactions: [
           { idx: 0, text: `Mas a graça justamente era quebrar dois de uma vez em dupla...`, tone: "tense" },
           { idx: 1, text: `Vai cansar à toa no meio-campo.`, tone: "tense" }
@@ -4546,7 +4683,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       great: {
         label: "Alinhar o ritmo respiratório para dispararem a energia elemental juntos",
         approachTag: "Fusão Elemental",
-        coachLine: `Deixem a mesma energia elemental correr no passe antes do golpe final — a bola vai ganhar rotação dupla!`,
+        coachLine: `Deixem a mesma energia elemental correr no passe antes do golpe final, a bola vai ganhar rotação dupla!`,
         reactions: [
           { idx: 0, text: `A aura de ${actors[0].element} duplicou de brilho na hora!!`, tone: "hype" },
           { idx: 1, text: `Nossa conexão está num nível surreal agora!`, tone: "hype" }
@@ -4564,7 +4701,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       poor: {
         label: "Ignorar a vantagem elemental e focar só em passe lateral lento",
         approachTag: "Desperdiçar Potencial",
-        coachLine: `Não forcem aura nenhuma — joguem morno e sem arriscar técnica.`,
+        coachLine: `Não forcem aura nenhuma, joguem morno e sem arriscar técnica.`,
         reactions: [
           { idx: 0, text: `Que desperdício de sintonia natural...`, tone: "tense" },
           { idx: 1, text: `Logo hoje que a gente estava voando juntos!`, tone: "tense" }
@@ -4594,7 +4731,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       great: {
         label: "Desenhar a finta: astro atrai a dobra e solta para o ataque conjunto no ponto cego",
         approachTag: "Isca & Golpe Final",
-        coachLine: `${actors[0].name} puxa os holofotes e segura meio segundo — na hora da dobra, aciona ${actors[1].name} e ${actors[2].name} para o ataque combinado!`,
+        coachLine: `${actors[0].name} puxa os holofotes e segura meio segundo, na hora da dobra, aciona ${actors[1].name} e ${actors[2].name} para o ataque combinado!`,
         reactions: [
           { idx: 0, text: `Eles vão cair na armadilha toda santa vez!!`, tone: "hype" },
           { idx: 1, text: `Técnica de seleção campeã isso aqui!!`, tone: "hype" },
@@ -4634,7 +4771,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors, ctx) => [
       mkSpontaneousMsg(actors, 0, `Cara, precisa falar: jogar atrás sabendo que ${actors[1].name} garante tudo com ${actors[1].gkMove} muda completamente nossa confiança!`, "praise"),
-      mkSpontaneousMsg(actors, 2, `Até nos treinos de finalização é um sufoco passar por você, ${actors[1].archetypeLabel}!`, "praise"),
+      mkSpontaneousMsg(actors, 2, `Até nos treinos de finalização é um sufoco passar por você, ${actors[1].name}!`, "praise"),
       mkSpontaneousMsg(actors, 1, `Vocês que tornam meu trabalho possível! Quando vocês fecham o ângulo na frente, fica muito mais tranquilo ler o chute de ${ctx.oppName}!`, "praise")
     ],
     (actors) => buildShuffledChatChoices(actors, {
@@ -4643,7 +4780,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         approachTag: "Inspirar Elenco",
         coachLine: `Essa confiança entre linha de frente, zaga e gol é o que constrói campeões. Levem essa leveza e fome de vitória para todo o time!`,
         reactions: [
-          { idx: 1, text: `Podem ir para o ataque sem medo — o gol está trancado hoje!!`, tone: "hype" },
+          { idx: 1, text: `Podem ir para o ataque sem medo, o gol está trancado hoje!!`, tone: "hype" },
           { idx: 0, text: `O astral do grupo subiu nas alturas agora!`, tone: "hype" },
           { idx: 2, text: `Estou até sentindo as pernas mais leves para voar em campo!`, tone: "hype" }
         ]
@@ -4689,7 +4826,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         approachTag: "Moral Máxima",
         coachLine: `Você representa a nossa identidade dentro das quatro linhas, ${actors[0].name}. Guiem o elenco com essa energia hoje!`,
         reactions: [
-          { idx: 0, text: `TIME! Ninguém larga a mão de ninguém hoje — eles não têm chance contra nós!!`, tone: "hype" },
+          { idx: 0, text: `TIME! Ninguém larga a mão de ninguém hoje, eles não têm chance contra nós!!`, tone: "hype" },
           { idx: 1, text: `BORA!! Estou pilhado para deixar tudo no gramado!`, tone: "hype" },
           { idx: 2, text: `Esse vestiário está imparável!!`, tone: "hype" }
         ]
@@ -4749,7 +4886,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       poor: {
         label: "Dizer que só tiveram sorte nas últimas finalizações",
         approachTag: "Minimizar Mérito",
-        coachLine: `Não se empolguem demais — várias bolas entraram por sorte ou desvio.`,
+        coachLine: `Não se empolguem demais, várias bolas entraram por sorte ou desvio.`,
         reactions: [
           { idx: 1, text: `Treinei horas todo dia para ouvir que foi sorte?!`, tone: "tense" },
           { idx: 0, text: `Poxa, treinador... reconhecimento zero hoje.`, tone: "tense" }
@@ -4810,14 +4947,14 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       { pred: (a) => a.archetype === "STRATEGIST" || a.role === "MF", role: "MF" }
     ],
     (actors, ctx) => [
-      mkSpontaneousMsg(actors, 0, `${actors[1].name}, jogar na frente contigo é fácil demais — seus passes com ${actors[1].ofMove} já chegam dizendo "só chuta"!`, "praise"),
+      mkSpontaneousMsg(actors, 0, `${actors[1].name}, jogar na frente contigo é fácil demais, seus passes com ${actors[1].ofMove} já chegam dizendo "só chuta"!`, "praise"),
       mkSpontaneousMsg(actors, 1, `Só funciona porque sua leitura de espaço é afiada! Contra ${ctx.oppName} vou te achar de novo nas costas da linha!`, "hype")
     ],
     (actors) => buildShuffledChatChoices(actors, {
       great: {
         label: "Incentivar essa sintonia refinada para acelerar a conexão nos jogos grandes",
         approachTag: "Refinar Conexão",
-        coachLine: `Mantenham esse olhar conectado desde o aquecimento — a confiança entre vocês eleva o nível técnico de todo ataque!`,
+        coachLine: `Mantenham esse olhar conectado desde o aquecimento, a confiança entre vocês eleva o nível técnico de todo ataque!`,
         reactions: [
           { idx: 1, text: `Meu campo de visão até parece maior jogando com ele!`, tone: "hype" },
           { idx: 0, text: `Hoje sai gol de placa, pode anotar!`, tone: "hype" }
@@ -4881,7 +5018,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       poor: {
         label: "Dizer que ainda falta muito para serem um time bom de verdade",
         approachTag: "Pessimismo",
-        coachLine: `Não vejo motivo para comemorar — comparando com os favoritos ainda estamos bem atrás.`,
+        coachLine: `Não vejo motivo para comemorar, comparando com os favoritos ainda estamos bem atrás.`,
         reactions: [
           { idx: 2, text: `Nossa... a gente tentando levantar a moral e você derruba assim.`, tone: "tense" },
           { idx: 1, text: `Difícil manter a confiança desse jeito.`, tone: "tense" }
@@ -4899,7 +5036,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       { pred: (a, p) => p[0] && a.element === p[0].element, role: "FW" }
     ],
     (actors) => [
-      mkSpontaneousMsg(actors, 0, `${actors[1].name}, incrível como nos entendemos só no olhar — o ritmo de ${actors[0].element} conecta nossos passos automático!`, "praise"),
+      mkSpontaneousMsg(actors, 0, `${actors[1].name}, incrível como nos entendemos só no olhar, o ritmo de ${actors[0].element} conecta nossos passos automático!`, "praise"),
       mkSpontaneousMsg(actors, 1, `Total! Jogando lado a lado parece que cada dividida fica mais leve!`, "praise")
     ],
     (actors) => buildShuffledChatChoices(actors, {
@@ -4971,7 +5108,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       poor: {
         label: "Ignorar a análise e pedir para o time chutar de qualquer distância desde o meio",
         approachTag: "Forçar Chutes",
-        coachLine: `Não precisa ler defesa nenhuma — recebeu no meio, manda chutar direto de longe!`,
+        coachLine: `Não precisa ler defesa nenhuma, recebeu no meio, manda chutar direto de longe!`,
         reactions: [
           { idx: 0, text: `Chutar cego no bloco fechado só entrega a bola para ${ctx.oppName}...`, tone: "tense" },
           { idx: 2, text: `Desperdiçamos o estudo inteiro do rival.`, tone: "tense" }
@@ -5036,13 +5173,13 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors, ctx) => [
       mkSpontaneousMsg(actors, 0, `${actors[1].name}, a zaga de ${ctx.oppName} intercepta muito passe curto no chão quando aperta o meio.`, "normal"),
-      mkSpontaneousMsg(actors, 1, `Então varia! Se fecharem o corredor rasteiro, manda cavadinha ou virada alta para o meu domínio — eu mato no peito e acelero!`, "idea")
+      mkSpontaneousMsg(actors, 1, `Então varia! Se fecharem o corredor rasteiro, manda cavadinha ou virada alta para o meu domínio, eu mato no peito e acelero!`, "idea")
     ],
     (actors) => buildShuffledChatChoices(actors, {
       great: {
         label: "Liberar cavadinhas e lançamentos altos sempre que houver bloqueio no corredor",
         approachTag: "Variação Aérea",
-        coachLine: `Quando o zagueiro fechar sua linha de passe rasteira, erga a bola por cima para o ${actors[1].name} matar na corrida — leitura pura!`,
+        coachLine: `Quando o zagueiro fechar sua linha de passe rasteira, erga a bola por cima para o ${actors[1].name} matar na corrida, leitura pura!`,
         reactions: [
           { idx: 0, text: `Perfeito! Com passe rasteiro e cavadinha alternados eles não leem nada!`, tone: "hype" },
           { idx: 1, text: `Adoro matar lançamento longo na passada!`, tone: "hype" }
@@ -5149,7 +5286,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       poor: {
         label: "Ordenar arrancada máxima o jogo todo mesmo sem energia",
         approachTag: "Exaustão",
-        coachLine: `Não existe administrar nada — corram no máximo até as pernas travarem!`,
+        coachLine: `Não existe administrar nada, corram no máximo até as pernas travarem!`,
         reactions: [
           { idx: 1, text: `No segundo tempo ninguém vai conseguir nem ativar técnica desse jeito...`, tone: "tense" },
           { idx: 2, text: `Risco enorme de perdermos todos os duelos finais.`, tone: "tense" }
@@ -5169,7 +5306,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors, ctx) => [
       mkSpontaneousMsg(actors, 0, `Se o nosso meio subir forte para apoiar o ataque contra ${ctx.oppName}, quem fica cobrindo o contra-ataque na intermediária?`, "normal"),
-      mkSpontaneousMsg(actors, 1, `Eu seguro um passo atrás sempre que o ataque entrar na área — leio fácil onde eles tentam sair jogando!`, "idea"),
+      mkSpontaneousMsg(actors, 1, `Eu seguro um passo atrás sempre que o ataque entrar na área, leio fácil onde eles tentam sair jogando!`, "idea"),
       mkSpontaneousMsg(actors, 2, `Sabendo que está coberto atrás, eu parto para cima com muito mais ousadia!`, "hype")
     ],
     (actors) => buildShuffledChatChoices(actors, {
@@ -5217,7 +5354,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     (actors, ctx) => [
       mkSpontaneousMsg(actors, 0, `Bora fazer valer a pena contra ${ctx.oppName}: quem errar mais passes fáceis hoje paga o lámen da galera depois!`, "banter"),
       mkSpontaneousMsg(actors, 1, `Haha! Já vai separando o dinheiro, ${actors[0].name}, porque você chuta tudo e quase não toca!`, "banter"),
-      mkSpontaneousMsg(actors, 2, `Eu vou é roubar três bolas e só dar toquinho seguro para o lado — refeição grátis garantida!`, "banter")
+      mkSpontaneousMsg(actors, 2, `Eu vou é roubar três bolas e só dar toquinho seguro para o lado, refeição grátis garantida!`, "banter")
     ],
     (actors) => buildShuffledChatChoices(actors, {
       great: {
@@ -5233,7 +5370,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       good: {
         label: "Rir da aposta e lembrar de priorizar a vitória do time",
         approachTag: "Bom Humor",
-        coachLine: `Só não fiquem prendendo a bola por medo da aposta — joguem pelo time!`,
+        coachLine: `Só não fiquem prendendo a bola por medo da aposta, joguem pelo time!`,
         reactions: [
           { idx: 1, text: `Haha, claro professor!`, tone: "banter" },
           { idx: 0, text: `Vitória em primeiro lugar sempre!`, tone: "calm" }
@@ -5267,7 +5404,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       great: {
         label: "Brincar que a jogada combinada das duas juntas teria o nome mais temido do torneio",
         approachTag: "Resenha Criativa",
-        coachLine: `As duas são incríveis — imagina só o terror da torcida quando vocês usarem "${actors[0].sigMove}" e "${actors[1].sigMove}" na mesma jogada!`,
+        coachLine: `As duas são incríveis, imagina só o terror da torcida quando vocês usarem "${actors[0].sigMove}" e "${actors[1].sigMove}" na mesma jogada!`,
         reactions: [
           { idx: 0, text: `Haha! Verdade, combinado fica invencível!`, tone: "hype" },
           { idx: 1, text: `Ganhamos os dois então! Clima leve antes do jogo ajuda demais.`, tone: "banter" }
@@ -5305,14 +5442,14 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors) => [
       mkSpontaneousMsg(actors, 0, `Nem usando ${actors[1].shMove} dez vezes seguidas você fura ${typeof moveWithArticle === "function" ? moveWithArticle(actors[0].gkMove) : actors[0].gkMove} hoje, ${actors[1].name}!`, "banter"),
-      mkSpontaneousMsg(actors, 1, `Apostado! Três cobranças depois do aquecimento — se eu fizer duas você limpa as chuteiras de todo mundo!`, "banter"),
+      mkSpontaneousMsg(actors, 1, `Apostado! Três cobranças depois do aquecimento, se eu fizer duas você limpa as chuteiras de todo mundo!`, "banter"),
       mkSpontaneousMsg(actors, 2, `Eu sirvo as bolas só para assistir de camarote!`, "banter")
     ],
     (actors) => buildShuffledChatChoices(actors, {
       great: {
         label: "Autorizar só 2 minutinhos de desafio para afiar reflexos e soltar o grupo",
         approachTag: "Aquecimento Divertido",
-        coachLine: `Dou 2 minutos valendo — aquece a luva do ${actors[0].name}, afia o pé do ${actors[1].name} e ainda deixa todo mundo leve!`,
+        coachLine: `Dou 2 minutos valendo, aquece a luva do ${actors[0].name}, afia o pé do ${actors[1].name} e ainda deixa todo mundo leve!`,
         reactions: [
           { idx: 0, text: `PEGUEI!! Pode ir separando a escova de chuteira aí, haha!`, tone: "hype" },
           { idx: 1, text: `Na gaveta no segundo chute!! Está equilibrado demais, que ótimo clima!`, tone: "banter" },
@@ -5396,15 +5533,15 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors, ctx) => [
       mkSpontaneousMsg(actors, 0, `Todo mundo na cidade falando que ${ctx.oppName} está forte... ótimo! Adoro estragar festa de favorito!`, "banter"),
-      mkSpontaneousMsg(actors, 1, `Haha! Eles ainda não viram nosso estilo encaixado em campo — vão levar um susto logo aos 10 minutos!`, "hype")
+      mkSpontaneousMsg(actors, 1, `Haha! Eles ainda não viram nosso estilo encaixado em campo, vão levar um susto logo aos 10 minutos!`, "hype")
     ],
     (actors) => buildShuffledChatChoices(actors, {
       great: {
         label: "Canalizar essa confiança leve para o jogo sem pressão excessiva",
         approachTag: "Confiança Leve",
-        coachLine: `Deixem o peso da obrigação nos ombros deles — vocês entram livres, rápidos e curtindo cada jogada!`,
+        coachLine: `Deixem o peso da obrigação nos ombros deles, vocês entram livres, rápidos e curtindo cada jogada!`,
         reactions: [
-          { idx: 0, text: `Sem peso nenhum nas costas — eles que se cuidem!!`, tone: "hype" },
+          { idx: 0, text: `Sem peso nenhum nas costas, eles que se cuidem!!`, tone: "hype" },
           { idx: 1, text: `Melhor espírito possível para jogar solto!`, tone: "hype" }
         ]
       },
@@ -5420,7 +5557,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       poor: {
         label: "Falar para o grupo ficar assustado e jogar esperando o rival mandar",
         approachTag: "Submissão",
-        coachLine: `Temos que respeitar muito eles mesmo — provavelmente são bem melhores que a gente.`,
+        coachLine: `Temos que respeitar muito eles mesmo, provavelmente são bem melhores que a gente.`,
         reactions: [
           { idx: 0, text: `Ué... o próprio treinador já entrou derrotado?!`, tone: "toxic" },
           { idx: 1, text: `Que discurso estranho antes do jogo...`, tone: "tense" }
@@ -5465,7 +5602,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: "Deixar o Camisa 10 distribuído automaticamente conforme o espaço",
         approachTag: "Fluxo Livre",
         tacticsPatch: { aceActorIdx: "CLEAR" },
-        coachLine: `Ninguém tem passe exclusivo — toca em quem estiver melhor livre contra ${ctx.oppName}.`,
+        coachLine: `Ninguém tem passe exclusivo, toca em quem estiver melhor livre contra ${ctx.oppName}.`,
         reactions: [
           { idx: 1, text: `Mais justo para o coletivo mesmo.`, tone: "calm" },
           { idx: 0, text: `Só me deixem livre então!`, tone: "normal" }
@@ -5558,7 +5695,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: "Centralizar as infiltrações pelo Meio usando posse curta",
         approachTag: "Infiltração Central",
         tacticsPatch: { lane: "center", style: "possession" },
-        coachLine: `Vamos pelo Meio com toque curto — ${actors[0].name} fecha por dentro junto com o meia.`,
+        coachLine: `Vamos pelo Meio com toque curto, ${actors[0].name} fecha por dentro junto com o meia.`,
         reactions: [
           { idx: 1, text: `Por dentro o gol fica logo ali!`, tone: "calm" },
           { idx: 0, text: `Vou cortar da ponta para o centro então.`, tone: "normal" }
@@ -5585,7 +5722,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       { pred: (a) => a.role === "MF" || a.role === "FW", role: "MF" }
     ],
     (actors, ctx) => [
-      mkSpontaneousMsg(actors, 0, `🎤 Áudio (0:14): "Olha o vídeo do gol que levamos no treino!! Eu dando carrinho com ${actors[0].dfMove} e ninguém fecha a sobra da entrada da área!"`, "toxic"),
+      mkSpontaneousMsg(actors, 0, `Olha o vídeo do gol que levamos no treino!! Eu dando carrinho com ${actors[0].dfMove} e ninguém fecha a sobra da entrada da área!`, "toxic"),
       mkSpontaneousMsg(actors, 1, `Escutei o áudio no volume mínimo e já deu para sentir a bronca daqui... contra ${ctx.oppName} eu volto sim!`, "tense")
     ],
     (actors, ctx) => buildShuffledChatChoices(actors, {
@@ -5593,7 +5730,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: "Reconhecer a falha e ajustar Postura Recuada + Contra-Ataque Catenaccio",
         approachTag: "Fechar Sobras",
         tacticsPatch: { posture: "defensive", hissatsuTactic: "catenaccio" },
-        coachLine: `${actors[0].name} tem ponto — contra ${ctx.oppName} ajustamos Postura Recuada e Catenaccio para transformar cada rebote em contra-ataque!`,
+        coachLine: `${actors[0].name} tem ponto, contra ${ctx.oppName} ajustamos Postura Recuada e Catenaccio para transformar cada rebote em contra-ataque!`,
         reactions: [
           { idx: 0, text: `Isso mesmo, professor! Catenaccio trava tudo e ainda devolve rápido!`, tone: "hype" },
           { idx: 1, text: `E eu saio voando na transição assim que você roubar!`, tone: "hype" }
@@ -5762,14 +5899,14 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
   makeChatTpl(
     "rage_blooper_laugh",
     "RAIVA",
-    "Furada Viralisou",
+    "Furada Viralizou",
     [
       { pred: (a) => a.role === "FW", role: "FW" },
-      { pred: (a) => a.role === "MF" || a.role === "GK", role: "MF" },
+      { pred: (a) => a.role === "MF" || a.role === "GK", role: "MF", voices: ["REBEL_TROLL", "CHILL_JOKER", "SPEED_SPARK"] },
       { pred: (a) => a.role === "DF", role: "DF" }
     ],
     (actors) => [
-      mkSpontaneousMsg(actors, 1, `! alguém viu o vídeo do ${actors[0].name} furando a bola tentando mandar ${actors[0].shMove} no treino?!`, "banter"),
+      mkSpontaneousMsg(actors, 1, `Alguém viu o vídeo de ${actors[0].name} furando a bola tentando mandar ${actors[0].shMove} no treino?!`, "banter"),
       mkSpontaneousMsg(actors, 0, `APAGA ESSA PORCARIA AGORA!! A bola molhada quicou errado e vocês ficam rindo igual bobos?!`, "toxic"),
       mkSpontaneousMsg(actors, 2, `Ih, pesou o clima... melhor nem mandar figurinha agora.`, "tense")
     ],
@@ -5820,7 +5957,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: "Ajustar estilo Posse para dar opção curta segura antes do drible",
         approachTag: "Apoio Curto",
         tacticsPatch: { style: "possession", lane: "center" },
-        coachLine: `Com estilo Posse todo mundo se aproxima para dar passe curto — só use ${actors[1].ofMove} quando estiver no 1x1 limpo!`,
+        coachLine: `Com estilo Posse todo mundo se aproxima para dar passe curto, só use ${actors[1].ofMove} quando estiver no 1x1 limpo!`,
         reactions: [
           { idx: 1, text: `Tendo opção próxima eu solto muito mais fácil!`, tone: "calm" },
           { idx: 0, text: `E eu fico atrás pronto para cobertura!`, tone: "hype" }
@@ -6050,7 +6187,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: "Acelerar no corredor e consolidar a técnica da dupla em velocidade!",
         approachTag: "Acelerar Jogada Combinada",
         tacticsPatch: { style: "vertical" },
-        coachLine: `Aproveitem o boost do equipamento no estilo Vertical — quero vocês rasgando a marcação em dupla!`,
+        coachLine: `Aproveitem o boost do equipamento no estilo Vertical, quero vocês rasgando a marcação em dupla!`,
         reactions: [
           { idx: 0, text: `QUE IMPACTO ABSURDO!! Parecia um cometa no campo!`, tone: "hype" },
           { idx: 1, text: `Encaixou no primeiro toque!`, tone: "hype" }
@@ -6218,7 +6355,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       { pred: (a) => a.role === "FW", role: "FW" }
     ],
     (actors) => [
-      mkSpontaneousMsg(actors, 0, `Toque de 1 metro, giro rápido e passe invisível entre nós três — vamos virar um carrossel no meio-campo!`, "idea"),
+      mkSpontaneousMsg(actors, 0, `Toque de 1 metro, giro rápido e passe invisível entre nós três, vamos virar um carrossel no meio-campo!`, "idea"),
       mkSpontaneousMsg(actors, 1, `Com Posse de Bola ativada ninguém intercepta um passe sequer!`, "hype"),
       mkSpontaneousMsg(actors, 2, `E no último toque eu finalizo livre dentro da área!!`, "hype")
     ],
@@ -6309,7 +6446,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       { pred: (a) => a.role === "FW", role: "FW" }
     ],
     (actors, ctx) => [
-      mkSpontaneousMsg(actors, 1, `${actors[0].name}, vi o treino de reflexos hoje — até bola desviada você foi buscar com ${actors[0].gkMove}!`, "praise"),
+      mkSpontaneousMsg(actors, 1, `${actors[0].name}, vi o treino de reflexos hoje, até bola desviada você foi buscar com ${actors[0].gkMove}!`, "praise"),
       mkSpontaneousMsg(actors, 0, `Estou no melhor momento do torneio! Podem ir buscar gols em cima de ${ctx.oppName} que eu seguro as pontas aqui atrás!`, "hype")
     ],
     (actors) => buildShuffledChatChoices(actors, {
@@ -6412,7 +6549,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: "Elogiar e manter variedade pelos dois lados",
         approachTag: "Corredor Livre",
         tacticsPatch: { lane: "balanced" },
-        coachLine: `Ótima sintonia — sigam variando quando a ala fechar.`,
+        coachLine: `Ótima sintonia, sigam variando quando a ala fechar.`,
         reactions: [
           { idx: 1, text: `Certo!`, tone: "calm" }
         ]
@@ -6528,7 +6665,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       great: {
         label: "Transformar essa confiança em energia extra imediata para o grupo!",
         approachTag: "Garra Inazuma",
-        coachLine: `Esse é o verdadeiro Futebol Inazuma — coragem até o último segundo do relógio!`,
+        coachLine: `Esse é o verdadeiro Futebol Inazuma, coragem até o último segundo do relógio!`,
         reactions: [
           { idx: 0, text: `ARREPIEI!! Bora entrar para vencer desde já!`, tone: "hype" },
           { idx: 1, text: `Energia renovada de verdade!`, tone: "hype" }
@@ -6539,13 +6676,13 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         approachTag: "Decidir Cedo",
         coachLine: `Ótima mentalidade, mas melhor construir o placar já no 1º tempo!`,
         reactions: [
-          { idx: 0, text: `Melhor ainda — resolver cedo!`, tone: "calm" }
+          { idx: 0, text: `Melhor ainda, resolver cedo!`, tone: "calm" }
         ]
       },
       poor: {
         label: "Falar que virar jogos foi sorte pura e não volta a acontecer",
         approachTag: "Descrença",
-        coachLine: `Se sairmos atrás de novo hoje, já era — não temos força para virar sempre.`,
+        coachLine: `Se sairmos atrás de novo hoje, já era, não temos força para virar sempre.`,
         reactions: [
           { idx: 2, text: `Caramba, que falta de fé no próprio elenco...`, tone: "tense" }
         ]
@@ -6567,7 +6704,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors) => buildShuffledChatChoices(actors, {
       great: {
-        label: "Reforçar essa parceria — juntos são imbatíveis no meio e na defesa!",
+        label: "Reforçar essa parceria, juntos são imbatíveis no meio e na defesa!",
         approachTag: "Dupla de Confiança",
         coachLine: `Essa entrega sem vaidade faz a equipe inteira crescer e poupa fôlego de todo mundo!`,
         reactions: [
@@ -6616,7 +6753,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: `Ativar Marcação Especial em ${ctx.rivalStar?.name || "estrela"} e fechar com ${actors[0].dfMove}!`,
         approachTag: "Sombra no Craque",
         tacticsPatch: { markRival: true },
-        coachLine: `Excelente scout! Marcação Especial ativada nele — cortem a linha do passe e não deem meio metro!`,
+        coachLine: `Excelente scout! Marcação Especial ativada nele, cortem a linha do passe e não deem meio metro!`,
         reactions: [
           { idx: 0, text: `Ele vai achar que tem minha sombra colada nas costas hoje!!`, tone: "hype" },
           { idx: 1, text: `E o passe para o resto do time deles vai cair todo errado!`, tone: "idea" }
@@ -6635,7 +6772,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: "Deixar o craque livre e mandar o time todo para o ataque",
         approachTag: "Ignorar Scout",
         tacticsPatch: { markRival: "CLEAR", posture: "offensive" },
-        coachLine: `Nem esquentem com quem tem a bola — deixem ele solto.`,
+        coachLine: `Nem esquentem com quem tem a bola, deixem ele solto.`,
         reactions: [
           { idx: 0, text: `Estudamos o cara à toa então...`, tone: "tense" }
         ]
@@ -6716,7 +6853,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: "Deixar corredor Livre para alternar entre centro e pontas",
         approachTag: "Corredor Livre",
         tacticsPatch: { lane: "balanced" },
-        coachLine: `Sem forçar só a ponta — escolham o lado que tiver mais espaço.`,
+        coachLine: `Sem forçar só a ponta, escolham o lado que tiver mais espaço.`,
         reactions: [
           { idx: 0, text: `Fica bem imprevisível também.`, tone: "calm" }
         ]
@@ -6813,7 +6950,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: "Manter Camisa 10 automático para o time decidir em campo",
         approachTag: "Sem Fixar 10",
         tacticsPatch: { aceActorIdx: "CLEAR" },
-        coachLine: `Cada lance pede um protagonista — mantemos o Camisa 10 aberto.`,
+        coachLine: `Cada lance pede um protagonista, mantemos o Camisa 10 aberto.`,
         reactions: [
           { idx: 1, text: `Boa flexibilidade.`, tone: "calm" }
         ]
@@ -6847,7 +6984,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: "Instruir estilo Posse para rodar a bola até achar o melhor ângulo/elemento!",
         approachTag: "Escolha Inteligente",
         tacticsPatch: { style: "possession" },
-        coachLine: `Estilo Posse ativo! Não forcem duelo desfavorável — toquem para o lado que tiver vantagem elemental!`,
+        coachLine: `Estilo Posse ativo! Não forcem duelo desfavorável, toquem para o lado que tiver vantagem elemental!`,
         reactions: [
           { idx: 0, text: `Inteligente demais! Se fecharem com vantagem elemental em mim, eu assisto o colega!`, tone: "hype" },
           { idx: 1, text: `Chance de gol sobe absurdo assim!`, tone: "calm" }
@@ -6866,7 +7003,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: "Mandar chutar de cara mesmo em total desvantagem elemental",
         approachTag: "Teimosia",
         tacticsPatch: { style: "vertical" },
-        coachLine: `Não interessa elemento — pegou a bola, chuta direto mesmo na desvantagem.`,
+        coachLine: `Não interessa elemento, pegou a bola, chuta direto mesmo na desvantagem.`,
         reactions: [
           { idx: 0, text: `O goleiro deles vai agradecer...`, tone: "tense" }
         ]
@@ -6934,7 +7071,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: "Mudar para 4-3-3 e atacar pelas Pontas!",
         approachTag: "4-3-3 Pontas",
         tacticsPatch: { formation: "4-3-3", lane: "wings" },
-        coachLine: `Vamos de 4-3-3 com ataque pelas Pontas — inundem a área adversária!`,
+        coachLine: `Vamos de 4-3-3 com ataque pelas Pontas, inundem a área adversária!`,
         reactions: [
           { idx: 0, text: `Bola na área não vai faltar hoje!!`, tone: "hype" },
           { idx: 1, text: `Munição garantida pelos dois lados!`, tone: "calm" }
@@ -6980,7 +7117,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: "Configurar Esforço Médio + Estilo Posse para administrar o fôlego e passes!",
         approachTag: "Controle + Posse",
         tacticsPatch: { intensity: "medium", style: "possession" },
-        coachLine: `Perfeito! Esforço Médio com Posse — o time controla a bola e guarda fôlego para os momentos agudos!`,
+        coachLine: `Perfeito! Esforço Médio com Posse, o time controla a bola e guarda fôlego para os momentos agudos!`,
         reactions: [
           { idx: 0, text: `Leitura madura de elenco campeão!`, tone: "hype" },
           { idx: 2, text: `Com perna inteira aos 80' ninguém me segura!`, tone: "hype" }
@@ -7045,7 +7182,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         label: "Forçar toque curto justamente onde estão os volantes deles",
         approachTag: "Teimar no Meio",
         tacticsPatch: { lane: "center", style: "possession" },
-        coachLine: `Não chutem longo jamais — entrem driblando no bolo deles.`,
+        coachLine: `Não chutem longo jamais, entrem driblando no bolo deles.`,
         reactions: [
           { idx: 0, text: `Perigo enorme de tomar contra-ataque ali...`, tone: "tense" }
         ]
@@ -7070,9 +7207,9 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors) => buildShuffledChatChoices(actors, {
       great: {
-        label: "Votar na corrida com o elenco inteiro — vitória é de todo o grupo!",
+        label: "Votar na corrida com o elenco inteiro, vitória é de todo o grupo!",
         approachTag: "União do Time",
-        coachLine: `Corre abraçando o time todo! Gol aqui nasce da zaga até a finalização — clima leve demais!`,
+        coachLine: `Corre abraçando o time todo! Gol aqui nasce da zaga até a finalização, clima leve demais!`,
         reactions: [
           { idx: 0, text: `FECHADO!! Time inteiro comemorando na bandeirinha!`, tone: "hype" },
           { idx: 2, text: `Melhor grupo que já joguei!!`, tone: "hype" }
@@ -7083,7 +7220,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
         approachTag: "Pé no Chão",
         coachLine: `Faz o que quiser quando abrirmos 2 gols de vantagem!`,
         reactions: [
-          { idx: 0, text: `Combinado, professor — foco em marcar dois gols rápido!`, tone: "banter" }
+          { idx: 0, text: `Combinado, professor, foco em marcar dois gols rápido!`, tone: "banter" }
         ]
       },
       poor: {
@@ -7109,7 +7246,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     (actors) => [
       mkSpontaneousMsg(actors, 0, `Invicto na mesa do clube há 5 jogos!! Reflexo de goleiro até na raquete é outro nível!`, "banter"),
       mkSpontaneousMsg(actors, 2, `Só ganhou porque eu ainda não entrei na chave! Daqui a pouco eu te amasso igual na finalização!`, "banter"),
-      mkSpontaneousMsg(actors, 1, `🎤 Áudio (0:06): "Estou organizando a tabela — técnico, entra no desafio também?"`, "banter")
+      mkSpontaneousMsg(actors, 1, `Estou organizando a tabela aqui. Técnico, entra no desafio também?`, "banter")
     ],
     (actors) => buildShuffledChatChoices(actors, {
       great: {
@@ -7150,13 +7287,13 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors, ctx) => [
       mkSpontaneousMsg(actors, 0, `Juro para você: toda vez que eu coloco primeiro a chuteira direita antes de pegar ${ctx.oppName}, eu guardo gol!`, "banter"),
-      mkSpontaneousMsg(actors, 1, `! superstição boba... mas olha que semana passada funcionou mesmo!`, "banter")
+      mkSpontaneousMsg(actors, 1, `Que superstição boba... mas olha que semana passada funcionou mesmo!`, "banter")
     ],
     (actors) => buildShuffledChatChoices(actors, {
       great: {
         label: "Entrar na brincadeira e reforçar que a maior sorte é o entrosamento deles!",
         approachTag: "Bom Humor",
-        coachLine: `Calça a direita, respira fundo e entra sorrindo — com a química de vocês a sorte sempre cai para o nosso lado!`,
+        coachLine: `Calça a direita, respira fundo e entra sorrindo, com a química de vocês a sorte sempre cai para o nosso lado!`,
         reactions: [
           { idx: 0, text: `Haha! Confiança no máximo agora!!`, tone: "hype" },
           { idx: 1, text: `Vestiário feliz joga muito melhor!`, tone: "banter" }
@@ -7191,7 +7328,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       { pred: (a) => a.role === "GK", role: "GK" }
     ],
     (actors) => [
-      mkSpontaneousMsg(actors, 1, `Bate do meio-campo e acerta o travessão, ${actors[0].name} — duvido acertar de primeira!`, "banter"),
+      mkSpontaneousMsg(actors, 1, `Bate do meio-campo e acerta o travessão, ${actors[0].name}, duvido acertar de primeira!`, "banter"),
       mkSpontaneousMsg(actors, 0, `Olha a curva que ${typeof moveWithArticle === "function" ? moveWithArticle(actors[0].shMove) : actors[0].shMove} vai fazer no ar... só assiste!!`, "hype"),
       mkSpontaneousMsg(actors, 2, `Se acertar a trave eu pago o isotônico do grupo inteiro!`, "banter")
     ],
@@ -7208,7 +7345,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       good: {
         label: "Sugerir tentar mirando no ângulo do gol normal",
         approachTag: "Mira no Gol",
-        coachLine: `Prefiro no fundo da rede do que na trave — capricha lá!`,
+        coachLine: `Prefiro no fundo da rede do que na trave, capricha lá!`,
         reactions: [
           { idx: 0, text: `No ângulo baixo então, fácil!`, tone: "calm" }
         ]
@@ -7238,7 +7375,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
     ],
     (actors) => buildShuffledChatChoices(actors, {
       great: {
-        label: "Usar a energia da torcida como combustível leve — divirtam-se jogando!",
+        label: "Usar a energia da torcida como combustível leve, divirtam-se jogando!",
         approachTag: "Show no Estádio",
         coachLine: `O estádio veio ver espetáculo! Entrem leves, confiantes e mostrem o melhor futebol de vocês!`,
         reactions: [
@@ -7324,7 +7461,7 @@ const SPONTANEOUS_CHAT_TEMPLATES = [
       great: {
         label: "Liberar pausa rápida para o lanche para todo mundo entrar leve e bem disposto!",
         approachTag: "Vibe Leve",
-        coachLine: `Comam tranquilo e conversem — time bem alimentado e unido cansa metade em campo!`,
+        coachLine: `Comam tranquilo e conversem, time bem alimentado e unido cansa metade em campo!`,
         reactions: [
           { idx: 2, text: `SALVOU DEMAIS TREINADOR!!`, tone: "hype" },
           { idx: 1, text: `Energia leve e elenco sorrindo!`, tone: "hype" }
@@ -7435,15 +7572,18 @@ function mkDilemmaChatTemplate(cfg) {
     pickActors: (actors, t) => pickChatActorsByPredicates(actors, cfg.actorSpecs, t),
     buildDialogue: (a, ctx) => cfg.dialogue(a, ctx).map((m) => mkSpontaneousMsg(a, m.idx, m.text, m.tone || "normal", m.quote ? { quote: m.quote } : {})),
     buildChoices: (a, ctx) => {
-      const list = cfg.options(a, ctx).map((opt) => ({
-        label: opt.label,
+      const list = cfg.options(a, ctx).map((opt, oIdx) => ({
+        id: opt.id ?? oIdx,
+        label: typeof cleanInaZapLabel === "function" ? cleanInaZapLabel(opt.label) : opt.label,
         approachTag: opt.approachTag || (opt.quality === "IGNORE_SILENT" ? "Não se meter" : "Escolha"),
         configTag: opt.tacticsPatch ? describeChatTacticsPatch(opt.tacticsPatch, a, ctx) : "",
         tacticsPatch: opt.tacticsPatch || null,
+        questSpec: opt.questSpec || null,
+        openFormationModal: Boolean(opt.openFormationModal),
         quality: opt.quality || "TRADEOFF",
         customEffects: opt.effects || {},
         coachLine: opt.coachLine || "",
-        reactions: (opt.reactions || []).map((r) => mkSpontaneousMsg(a, r.idx, r.text, r.tone || "normal"))
+        reactions: (opt.reactions || []).map((r) => mkSpontaneousMsg(a, r.idx, r.text, r.tone || "normal", r.quote ? { quote: r.quote } : {}))
       }));
       // Mantém opção de silêncio por último se existir, embaralhando as demais
       const silentOpts = list.filter((x) => x.quality === "IGNORE_SILENT");
@@ -7534,7 +7674,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     dialogue: (a) => [
       { idx: 0, text: `Achei um par de caneleiras de bloqueio pesadas lá no depósito do ginásio.` },
       { idx: 1, text: `Sério? Essas travam qualquer dividida dura! Testa aí no treino.` },
-      { idx: 0, text: `Testei agora num bote — nem senti o impacto. Vou levar para o jogo!`, tone: "hype" },
+      { idx: 0, text: `Testei agora num bote, nem senti o impacto. Vou levar para o jogo!`, tone: "hype" },
       { idx: 1, text: `Boa! Vai sobrar menos trabalho para o nosso goleiro.` }
     ],
     outcome: (a) => ({
@@ -7644,7 +7784,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     dialogue: (a) => [
       { idx: 0, text: `Ficamos até escurecer repetindo aquele passe com giro e... CARA, finalmente encaixou!` },
       { idx: 1, text: `Quando você girou no ar depois do meu toque por cima, a bola rasgou a rede de treino!`, tone: "hype" },
-      { idx: 0, text: `A gente nem precisou pedir para o técnico — nasceu no instinto puro!`, tone: "hype" },
+      { idx: 0, text: `A gente nem precisou pedir para o técnico, nasceu no instinto puro!`, tone: "hype" },
       { idx: 1, text: `Só guarda segredo até entrar em campo contra ${a[0].name ? "o próximo rival" : "eles"}!` }
     ],
     outcome: () => ({
@@ -7703,7 +7843,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     category: "RAIVA",
     categoryIcon: "💢",
     title: "Clima Pesado no Corredor",
-    actorSpecs: [{ role: "FW" }, { role: "MF" }],
+    actorSpecs: [{ role: "FW", voices: ["HOTHEAD", "COLD_ACE", "DIVINE_PRIDE"] }, { role: "MF", voices: ["COLD_ACE", "REBEL_TROLL", "TACTICIAN"] }],
     dialogue: (a) => [
       { idx: 0, text: `Fala sério, ${a[1].name}, no último treino você segurou a bola 3 vezes comigo livre. Está de brincadeira?`, tone: "toxic" },
       { idx: 1, text: `Eu não toco para quem fica parado reclamando em vez de dar opção. Quer bola? Corre.`, tone: "toxic", quote: { speakerName: a[0].name, text: "você segurou a bola 3 vezes comigo livre" } },
@@ -7725,7 +7865,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     category: "RAIVA",
     categoryIcon: "😤",
     title: "Ciúme da Entrevista",
-    actorSpecs: [{ role: "FW" }, { role: "DF" }],
+    actorSpecs: [{ role: "FW", voices: ["DIVINE_PRIDE", "COLD_ACE", "REBEL_TROLL", "HOTHEAD"] }, { role: "DF", voices: ["HOTHEAD", "STOIC_WALL", "COLD_ACE"] }],
     dialogue: (a) => [
       { idx: 1, text: `Vi o jornal da escola hoje... você falou que "decidiu o jogo sozinho", ${a[0].name}. E a gente lá atrás se matando?`, tone: "toxic" },
       { idx: 0, text: `Ué, o repórter perguntou do gol! Não tenho culpa se ninguém pergunta de carrinho.`, tone: "toxic" },
@@ -7811,7 +7951,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     id: "auto_tactic_self_mark",
     category: "TATICA_RIVAL",
     categoryIcon: "🎯",
-    title: "Dossiê do Craque Rival",
+    title: "Marcação Cerrada no 10",
     actorSpecs: [{ role: "DF" }, { role: "MF" }],
     dialogue: (a, ctx) => [
       { idx: 1, text: `${a[0].name}, assisti dois jogos do ${ctx.oppName}. Quase todas as jogadas passam pelo ${ctx.rivalStar?.name || "camisa 10 deles"}.` },
@@ -7981,10 +8121,10 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
         label: `Manter a faixa atual e pedir que os dois se complementem`,
         approachTag: "+Sintonia / Neutro",
         effects: { affPts: 16, xpAmt: 25, chemDelta: 1, note: "Sem mudança de capitão, mais entrosamento" },
-        coachLine: `Um cobra e o outro acolhe — o time precisa das duas vozes juntas.`,
+        coachLine: `Um cobra e o outro acolhe, o time precisa das duas vozes juntas.`,
         reactions: [
           { idx: 0, text: `Justo. Eu aperto, ele acalma.` },
-          { idx: 1, text: `Um cobra firme e o outro dá confiança — combinado!` }
+          { idx: 1, text: `Um cobra firme e o outro dá confiança, combinado!` }
         ]
       }
     ]
@@ -8141,7 +8281,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
         label: `Respeitar as afinidades naturais desde que entreguem em campo`,
         approachTag: "+Poder Combinado / -Química",
         effects: { pwrDelta: 10, chemDelta: -1, buffType: "COOP_SYNC", note: "Conexões fortes mantidas, vestiário menos homogêneo" },
-        coachLine: `Não precisam ser melhores amigos fora de campo — só respeitem e passem a bola lá dentro.`,
+        coachLine: `Não precisam ser melhores amigos fora de campo, só respeitem e passem a bola lá dentro.`,
         reactions: [
           { idx: 2, text: `Justo. Em campo eu jogo por todo mundo.` },
           { idx: 0, text: `Tudo bem, desde que não falte respeito.` }
@@ -8219,7 +8359,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
         approachTag: "Coletivo / +Química",
         tacticsPatch: { aceActorIdx: "CLEAR" },
         effects: { chemDelta: 3, affPts: 14, buffType: "RIVAL_READ", note: "Time mais imprevisível" },
-        coachLine: `Ninguém carrega o time sozinho. Todo mundo decide — assim eles não sabem quem marcar!`,
+        coachLine: `Ninguém carrega o time sozinho. Todo mundo decide, assim eles não sabem quem marcar!`,
         reactions: [{ idx: 1, text: `Perfeito! Vamos confundir a marcação deles.`, tone: "hype" }]
       },
       {
@@ -8236,7 +8376,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     id: "dilemma_trash_talk_rival",
     category: "RAIVA",
     title: "Provocação Antes do Jogo",
-    actorSpecs: [{ role: "FW" }, { role: "GK" }],
+    actorSpecs: [{ role: "FW", voices: ["REBEL_TROLL", "HOTHEAD", "DIVINE_PRIDE"] }, { role: "GK" }],
     dialogue: (a, ctx) => [
       { idx: 1, text: `${a[0].name}, você postou mesmo que a defesa do ${ctx.oppName} parece cone de treino?! Os rivais estão furiosos!`, tone: "tense" },
       { idx: 0, text: `Falei só a verdade! É bom que eles venham pilhados e deixem espaço atrás.`, tone: "hype" },
@@ -8262,7 +8402,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
         label: `Levar na esportiva para tirar o peso do grupo`,
         approachTag: "+Leveza / +XP",
         effects: { xpAmt: 30, affPts: 10, buffType: "LIGHT_LOCKER", note: "Sem estresse interno" },
-        coachLine: `Já está postado — só não deixa subir à cabeça. Riam disso e joguem leve.`,
+        coachLine: `Já está postado, só não deixa subir à cabeça. Riam disso e joguem leve.`,
         reactions: [{ idx: 0, text: `Haha combinado, professor!` }]
       }
     ]
@@ -8291,7 +8431,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
         approachTag: "+Poder / Avançado",
         tacticsPatch: { posture: "offensive" },
         effects: { pwrDelta: 12, affPts: -4, xpAmt: 25, note: "Ataque em alta, zaga mais cobrada" },
-        coachLine: `Cada setor tem seu papel — sem gol também não ganha. Foco no que cada um faz melhor.`,
+        coachLine: `Cada setor tem seu papel, sem gol também não ganha. Foco no que cada um faz melhor.`,
         reactions: [
           { idx: 1, text: `Vou continuar fazendo minha parte na frente.` },
           { idx: 0, text: `Entendi... vou provar meu valor em campo mesmo.`, tone: "tense" }
@@ -8338,7 +8478,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
         approachTag: "Estilo: Instinto",
         tacticsPatch: { style: "free" },
         effects: { affPts: 10, pwrDelta: 6, buffType: "MORALE_BOOST", note: "Imprevisibilidade total" },
-        coachLine: `Misturem os dois! Quando eles fecharem o chão, sobe a bola; quando recuarem, toca curto.`,
+        coachLine: `Misturem os dois! Quando eles fecharem o chão, sobe a bola. Quando recuarem, toca curto.`,
         reactions: [{ idx: 0, text: `Boa! Vai deixar a marcação deles perdida.` }]
       }
     ]
@@ -8354,7 +8494,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     title: "Faísca do 5x5 na Margem do Rio",
     actorSpecs: [{ role: "FW" }, { role: "MF" }],
     dialogue: (a, ctx) => [
-      { idx: 0, text: pickChatVariant([`Cara, que vitória insana no 5x5!!${ctx.scorerName ? ` Aquele gol de ouro do ${ctx.scorerName} foi absurdo!` : ""}`, `O 5x5 na Margem do Rio ligou um turbo na gente hoje!`]), tone: "hype" },
+      { idx: 0, text: pickChatVariant([`Cara, que vitória insana no 5x5!!${ctx.scorerName ? ` Aquele gol de ouro de ${ctx.scorerName} foi absurdo!` : ""}`, `O 5x5 na Margem do Rio ligou um turbo na gente hoje!`]), tone: "hype" },
       { idx: 1, text: `Na hora da tabela curta no espaço apertado, eu senti que nossa jogada combinada encaixou no automático!`, tone: "hype" },
       { idx: 0, text: `Se a gente levar esse mesmo tempo de passe para o campo oficial, ninguém segura a gente!` },
       { idx: 1, text: `Bora registrar essa jogada agora mesmo enquanto o corpo ainda lembra!`, tone: "hype" }
@@ -8541,7 +8681,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     contextTrigger: "POST_MATCH_HERO",
     category: "RAIVA",
     title: "Ciúme dos Holofotes Pós-Jogo",
-    actorSpecs: [{ role: "FW" }, { role: "FW" }],
+    actorSpecs: [{ role: "FW" }, { pred: (a) => a.role === "FW" || a.role === "MF", role: "MF", voices: ["HOTHEAD", "COLD_ACE", "DIVINE_PRIDE", "REBEL_TROLL"] }],
     dialogue: (a, ctx) => {
       const lm = ctx.lastMatch || {};
       return [
@@ -8623,7 +8763,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     dialogue: (a, ctx) => {
       const lm = ctx.lastMatch || {};
       return [
-        { idx: 0, text: `Tomar ${lm.oppScore ?? 2} gols do ${lm.oppName || "rival"} daquele jeito não dá! Parecia que eu estava jogando sozinho na área!`, tone: "toxic" },
+        { idx: 0, text: `Tomar ${lm.oppScore ?? 2} ${(lm.oppScore ?? 2) === 1 ? "gol" : "gols"} contra ${lm.oppName || "o rival"} daquele jeito não dá! Parecia que eu estava jogando sozinho na área!`, tone: "toxic" },
         { idx: 1, text: `Ah pronto, agora a culpa é toda da zaga? A bola passou debaixo do seu braço também!`, tone: "toxic" }
       ];
     },
@@ -8632,7 +8772,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
         label: `Cortar a briga e lembrar que todos perdem juntos`,
         approachTag: "+Respeito / +Sintonia",
         effects: { respectDelta: 4, affPts: 12, chemDelta: 2, note: "Vestiário apaziguado" },
-        coachLine: `Quando perde, perde todo mundo — inclusive eu. Esfriem a cabeça e fechem juntos!`,
+        coachLine: `Quando perde, perde todo mundo, inclusive eu. Esfriem a cabeça e fechem juntos!`,
         reactions: [{ idx: 0, text: `Certo, professor. Foi mal pelo exagero.` }]
       },
       {
@@ -8715,11 +8855,11 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
         reactions: [{ idx: 0, text: `...Tudo bem, professor. Entendi o recado.`, tone: "tense" }]
       },
       {
-        label: `Ouvir por que desobedeceram e abrir espaço para o instinto`,
-        approachTag: "Estilo Livre / +Moral",
+        label: `Ouvir por que desobedeceram e abrir espaço para o estilo Instinto`,
+        approachTag: "Estilo Instinto / +Moral",
         tacticsPatch: { style: "free" },
         effects: { respectDelta: 5, indivRespectDelta: 6, affPts: 10, buffType: "MORALE_BOOST", note: "Diálogo recuperou confiança" },
-        coachLine: `Se o plano travou vocês, me falem antes — não na birra. Vou dar mais liberdade no estilo Livre.`,
+        coachLine: `Se o plano travou vocês, me falem antes, não na birra. Vou dar mais liberdade no estilo Instinto.`,
         reactions: [{ idx: 0, text: `Valeu por escutar, professor. Agora estou fechado com você.`, tone: "hype" }]
       },
       {
@@ -8871,14 +9011,14 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     actorSpecs: [{ role: "GK" }, { role: "MF" }],
     dialogue: () => [
       { idx: 0, text: `Técnico, conversei com o pessoal do elenco. O clima estava tenso, mas todo mundo quer vencer esse campeonato.` },
-      { idx: 1, text: `Dá um gesto de confiança para o elenco hoje — uma folga leve ou apoio no vestiário — que o grupo fecha contigo de novo.` }
+      { idx: 1, text: `Dá um gesto de confiança para o elenco hoje, uma folga leve ou apoio no vestiário, que o grupo fecha contigo de novo.` }
     ],
     options: () => [
       {
         label: `Agradecer aos líderes e dar um voto de confiança total`,
         approachTag: "++Respeito / +Energia",
         effects: { respectDelta: 12, indivRespectDelta: 8, energyDelta: 6, buffType: "LIGHT_LOCKER", note: "Paz selada no vestiário" },
-        coachLine: `Obrigado por puxarem essa conversa. Hoje o grupo decide o ritmo do aquecimento — confio em vocês!`,
+        coachLine: `Obrigado por puxarem essa conversa. Hoje o grupo decide o ritmo do aquecimento, confio em vocês!`,
         reactions: [{ idx: 0, text: `Show!! O clima já mudou da água para o vinho!`, tone: "hype" }]
       },
       {
@@ -8929,7 +9069,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
         approachTag: "Alta / +Poder / -Respeito",
         tacticsPatch: { intensity: "high" },
         effects: { pwrDelta: 12, respectDelta: -7, indivRespectDelta: -8, energyDelta: -4, note: "Grupo irritado com sobrecarga" },
-        coachLine: `Sem corpo mole! Cansaço é psicológico — quero intensidade alta!`,
+        coachLine: `Sem corpo mole! Cansaço é psicológico, quero intensidade alta!`,
         reactions: [{ idx: 0, text: `Nossa... assim você vai quebrar o time inteiro.`, tone: "toxic" }]
       }
     ]
@@ -8952,7 +9092,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
         label: `Reconhecer e dar atenção especial para ${a[1].name} agora`,
         approachTag: "+Respeito / +Sintonia",
         effects: { respectDelta: 5, indivRespectDelta: 6, xpAmt: 40, affPts: 12, note: `${a[1].name} se sentiu valorizado` },
-        coachLine: `Justo, ${a[1].name}. Vou equilibrar melhor os treinos — hoje o foco extra é seu!`,
+        coachLine: `Justo, ${a[1].name}. Vou equilibrar melhor os treinos, hoje o foco extra é seu!`,
         reactions: [{ idx: 1, text: `Valeu, professor! Era só isso que eu queria sentir.`, tone: "hype" }]
       },
       {
@@ -8997,7 +9137,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
         label: `Transformar a treta em rivalidade saudável (quem joga mais)`,
         approachTag: "⚔️ Rivalidade / +Poder",
         effects: { pwrDelta: 16, chemDelta: -1, respectDelta: 2, setArc: "RIVALIDADE_FRIA", buffType: "BLOOD_FOCUS", note: "Rivalidade interna elevou o nível individual" },
-        coachLine: `Não precisam virar melhores amigos — disputem para ver quem decide mais jogos pelo time!`,
+        coachLine: `Não precisam virar melhores amigos, disputem para ver quem decide mais jogos pelo time!`,
         reactions: [
           { idx: 0, text: `Desafio aceito! Vou fazer mais que ele.`, tone: "hype" },
           { idx: 1, text: `Pode apostar que não vai!`, tone: "hype" }
@@ -9086,7 +9226,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
       affPts: 26,
       chemDelta: 3,
       xpAmt: 35,
-      setArc: "RECONCILIADOS",
+      setArc: "MELHORES_AMIGOS",
       buffType: "COOP_SYNC"
     })
   }),
@@ -9178,7 +9318,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     id: "dilemma_silent_late_training",
     category: "RAIVA",
     title: "Atraso no Treino da Manhã",
-    actorSpecs: [{ role: "DF" }, { role: "FW" }],
+    actorSpecs: [{ role: "DF", voices: ["STOIC_WALL", "CAPTAIN_FIRE", "TACTICIAN"] }, { role: "FW", voices: ["REBEL_TROLL", "CHILL_JOKER", "SPEED_SPARK"] }],
     dialogue: (a) => [
       { idx: 0, text: `Todo mundo no campo às 7h e o ${a[1].name} apareceu 20 minutos atrasado bocejando!`, tone: "toxic" },
       { idx: 1, text: `O trem atrasou, cara! Já pedi desculpa e corri dobrado no aquecimento!`, tone: "tense" }
@@ -9219,7 +9359,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
         label: `Faltas de longe com ${a[1].name}, cruzamentos com ${a[0].name}`,
         approachTag: "+Sintonia / +Combinada",
         effects: { affPts: 14, xpAmt: 25, respectDelta: 3, buffType: "COOP_SYNC", note: "Especialidades bem divididas" },
-        coachLine: `Bola na área é do ${a[0].name}; bomba para o gol é do ${a[1].name}. Simples!`,
+        coachLine: `Bola na área é de ${a[0].name}, bomba para o gol é de ${a[1].name}. Simples!`,
         reactions: [{ idx: 0, text: `Perfeito, faz total sentido!`, tone: "hype" }]
       },
       {
@@ -9240,7 +9380,7 @@ SPONTANEOUS_CHAT_TEMPLATES.push(
     id: "dilemma_silent_diet_snack",
     category: "RESENHA",
     title: "Flagra na Lanchonete",
-    actorSpecs: [{ role: "DF" }, { role: "MF" }],
+    actorSpecs: [{ role: "DF", voices: ["CHILL_JOKER", "REBEL_TROLL", "SPEED_SPARK"] }, { role: "MF", voices: ["CHILL_JOKER", "REBEL_TROLL", "SPEED_SPARK"] }],
     dialogue: (a) => [
       { idx: 0, text: `Professor, flagrei o ${a[1].name} comendo dois hambúrgueres gigantes na véspera do jogo!` },
       { idx: 1, text: `Dedo-duro!! 😂 Era carboidrato estratégico para aguentar correr 90 minutos!` }
@@ -9334,14 +9474,15 @@ const CHAT_FINDABLE_ITEMS = [
   { id: "lucky_amulet", title: "Talismã da Fortuna de Inazuma", roles: ["GK", "DF", "MF", "FW"], bonusPower: 20, spdBoost: 2, bonusStats: { tec: 4, fis: 3, vel: 2 }, iconKey: "itemBraceletFortune" }
 ];
 
-function applyChatEnergyDeltaSafe(delta) {
+function applyChatEnergyDeltaSafe(delta, targetSlotIds = null) {
   const d = Number(delta) || 0;
   if (d === 0) return Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
   if (typeof isStoryMode === "function" && isStoryMode() && typeof adjustPlayerCondition === "function") {
     const sr = state.storyRun;
-    [...Object.values(state.squad || {}), ...(Array.isArray(sr?.bench) ? sr.bench : [])]
-      .filter(Boolean)
-      .forEach((p) => adjustPlayerCondition(p, d));
+    const targets = Array.isArray(targetSlotIds) && targetSlotIds.length > 0
+      ? targetSlotIds.map((sid) => state.squad?.[sid]).filter(Boolean)
+      : [...Object.values(state.squad || {}), ...(Array.isArray(sr?.bench) ? sr.bench : [])].filter(Boolean);
+    targets.forEach((p) => adjustPlayerCondition(p, d));
     if (typeof syncTeamEnergyFromConditions === "function") {
       return Math.round(syncTeamEnergyFromConditions());
     }
@@ -9409,55 +9550,75 @@ function canLearnCoopMoveFromChat(t, quality = "GREAT", opts = {}) {
   const curStage = t?.prep?.nextStageIdx ?? t?.stageIndex ?? 0;
   const learnedCount = t?.chatCoopLearnCount || 0;
   const lastStage = Number.isFinite(t?.lastChatCoopLearnStage) ? t.lastChatCoopLearnStage : -99;
-  if (learnedCount >= 4) return false;
-  if (learnedCount > 0 && curStage - lastStage < 2) return false;
-  if (opts.forceAllowed) return true;
-  const prob = quality === "GREAT" ? (learnedCount === 0 ? 0.72 : 0.45) : quality === "GOOD" ? 0.14 : 0;
-  return Math.random() < prob;
+  const cap = opts.forceCoopByFriendship ? 10 : 8;
+  if (learnedCount >= cap) return false;
+  if (!opts.forceCoopByFriendship && learnedCount > 0 && curStage - lastStage < 2) return false;
+  if (opts.forceAllowed || opts.forceCoopByFriendship) return true;
+  const bonus = Number(opts.friendshipBonus) || 0;
+  const prob = (quality === "GREAT" ? (learnedCount === 0 ? 0.72 : 0.45) : quality === "GOOD" ? 0.14 : 0) + bonus;
+  return Math.random() < Math.min(0.95, prob);
 }
 
 function makeChatBuffByType(buffType, playerIds) {
-  if (buffType === "BLOOD_FOCUS") {
-    return {
-      type: "BLOOD_FOCUS",
+  const pids = Array.isArray(playerIds) ? playerIds : [];
+  const defs = {
+    BLOOD_FOCUS: {
       label: "🔥 Sangue nos Olhos (+Duelo)",
-      desc: "Participantes recebem +Duelo na próxima partida",
-      playerIds
-    };
-  }
-  if (buffType === "COOP_SYNC") {
-    return {
-      type: "COOP_SYNC",
+      desc: "Participantes recebem +1.05 de duelo na próxima partida"
+    },
+    COOP_SYNC: {
       label: "⚡ Sincronia Combinada (+Dupla/Passe)",
-      desc: "Participantes têm +força em técnicas combinadas e menos interceptações",
-      playerIds
-    };
-  }
-  if (buffType === "MORALE_BOOST") {
-    return {
-      type: "MORALE_BOOST",
-      label: "🌟 Moral Inspirada (+Energia & Duelo)",
-      desc: "Bônus de duelo acima de 60% de fôlego",
-      playerIds
-    };
-  }
-  if (buffType === "RIVAL_READ") {
-    return {
-      type: "RIVAL_READ",
-      label: "📋 Leitura do Rival (-12% Interceptações)",
-      desc: "Reduz em 12% as interceptações rivais na próxima partida",
-      playerIds
-    };
-  }
-  if (buffType === "LIGHT_LOCKER") {
-    return {
-      type: "LIGHT_LOCKER",
-      label: "😄 Vestiário Leve (-12% Cansaço)",
-      desc: "Participantes gastam 12% menos stamina no próximo jogo",
-      playerIds
-    };
-  }
-  return null;
+      desc: "Mais força em técnicas combinadas (+0.95) e 12% menos interceptações"
+    },
+    MORALE_BOOST: {
+      label: "🌟 Moral Inspirada (+Duelo & Fôlego)",
+      desc: "+0.75 de duelo acima de 55% de fôlego e 6% menos desgaste"
+    },
+    RIVAL_READ: {
+      label: "📋 Leitura do Rival (+Zaga / -14% Int.)",
+      desc: "+0.55 em duelos defensivos/GK e 14% menos interceptações"
+    },
+    LIGHT_LOCKER: {
+      label: "😄 Vestiário Leve (-12% Cansaço & +Intervalo)",
+      desc: "12% menos gasto de stamina e +8 de fôlego no intervalo"
+    },
+    FIRST_HALF_BLITZ: {
+      label: "🚀 Blitz Inicial (+Ataque até 35')",
+      desc: "+1.15 em chutes e dribles até os 35 minutos"
+    },
+    SECOND_HALF_SURGE: {
+      label: "💪 Virada no 2º Tempo (+Duelo 46'+)",
+      desc: "+1.25 de duelo no segundo tempo ou quando estiver atrás no placar"
+    },
+    KEEPER_WALL_AURA: {
+      label: "🧱 Muralha Blindada (+GK/DF)",
+      desc: "+1.15 de duelo para goleiro e defensores"
+    },
+    RIVALRY_SPARK: {
+      label: "⚔️ Faísca Rival (+1.35 Duelo / +14% Cansaço)",
+      desc: "Bônus ofensivo e defensivo intenso ao custo de maior gasto de fôlego",
+      isTradeoff: true
+    },
+    ELEMENTAL_EDGE: {
+      label: "✨ Sintonia Elemental (+SH/OF)",
+      desc: "+1.00 em chutes e dribles explorando vantagem elemental"
+    },
+    LOCKER_TENSION: {
+      label: "💢 Tensão no Vestiário (-0.65 Duelo / +12% Int.)",
+      desc: "Clima pesado reduz duelos e facilita interceptações do adversário",
+      isDebuff: true
+    }
+  };
+  const d = defs[buffType];
+  if (!d) return null;
+  return {
+    type: buffType,
+    label: d.label,
+    desc: d.desc,
+    isDebuff: Boolean(d.isDebuff),
+    isTradeoff: Boolean(d.isTradeoff),
+    playerIds: pids
+  };
 }
 
 function pickExtraGroupChatActors(actors, coreActors, desiredExtraCount, t = state.tournament) {
@@ -9612,7 +9773,7 @@ function buildSilentResolutionDialogue(participants, coreCount, silentMatured, c
   if (participants.length === 2) {
     if (silentMatured) {
       const cool1 = pickChatVariant([
-        `Bora esfriar a cabeça, ${a0.name}. Eu passei do ponto também — o foco tem que ser ganhar de ${opp}!`,
+        `Bora esfriar a cabeça, ${a0.name}. Eu passei do ponto também, o foco tem que ser ganhar de ${opp}!`,
         `Ele está certo em confiar na gente, ${a0.name}. Vamos deixar isso para trás e focar em ${opp}.`
       ]);
       return [
@@ -9630,7 +9791,7 @@ function buildSilentResolutionDialogue(participants, coreCount, silentMatured, c
           participants,
           firstIdx,
           pickChatVariant([
-            `Fechado, ${a1.name}! Resolvido entre nós — agora ninguém segura a nossa sintonia contra ${opp}!`,
+            `Fechado, ${a1.name}! Resolvido entre nós, agora ninguém segura a nossa sintonia contra ${opp}!`,
             `Beleza, ${a1.name}. Bola para frente e foco total no próximo jogo!`
           ]),
           "hype",
@@ -10047,8 +10208,12 @@ function resolveCityPlotsForLocation(t, locId, eventTitle = "") {
         chemDelta = 2;
         respectDelta = 2;
         headline = `🔥 ${winnerP.name} puxou ${otherP.name} em "${chosenTitle}" e virou Parceria em Alta!`;
-        lineA = `Depois daquele treino com "${chosenTitle}", a gente achou um ritmo absurdo juntos!`;
-        lineB = `Tô até assustado como encaixou fácil! Valeu por escolher isso, professor!`;
+        lineA = pickedIdx === 0
+          ? `Depois daquele treino com "${chosenTitle}", a gente achou um ritmo absurdo juntos!`
+          : `Confesso que duvidei, mas "${chosenTitle}" encaixou certinho com o meu jogo!`;
+        lineB = pickedIdx === 1
+          ? `Viu só, ${pl.aName}? Quando a gente junta ideia boa em campo o time voa!`
+          : `Tô até assustado como encaixou fácil! Valeu por escolher isso, professor!`;
         summaryText = `🔥 <strong>${escapeHtml(winnerP.name)} &amp; ${escapeHtml(otherP.name)}</strong> viraram Parceria em Alta em "${escapeHtml(chosenTitle)}" (+26 Sintonia, +2% Química)!`;
       } else {
         arcState = "RIVALIDADE_FRIA";
@@ -10058,8 +10223,12 @@ function resolveCityPlotsForLocation(t, locId, eventTitle = "") {
         indivRespectDelta = 2;
         powerBoostPid = otherP.id;
         headline = `⚔️ ${otherP.name} aceitou a rivalidade saudável após "${chosenTitle}"!`;
-        lineA = `O técnico escolheu "${chosenTitle}" e o resultado falou por si só.`;
-        lineB = `Justo... mas no próximo jogo quero provar meu valor em campo junto contigo, ${winnerP.name}!`;
+        lineA = pickedIdx === 0
+          ? `O técnico escolheu "${chosenTitle}" e o resultado falou por si só.`
+          : `Justo... mas no próximo jogo quero provar meu valor em campo junto contigo, ${winnerP.name}!`;
+        lineB = pickedIdx === 1
+          ? `O técnico escolheu "${chosenTitle}" e o resultado falou por si só.`
+          : `Justo... mas no próximo jogo quero provar meu valor em campo junto contigo, ${winnerP.name}!`;
         lineCap = `Competitividade no ponto certo!! Vai render gols no campeonato!`;
         summaryText = `⚔️ Rivalidade saudável! <strong>${escapeHtml(otherP.name)}</strong> ganhou +10 Poder de superação e +14 Sintonia com <strong>${escapeHtml(winnerP.name)}</strong>!`;
       }
@@ -10070,7 +10239,7 @@ function resolveCityPlotsForLocation(t, locId, eventTitle = "") {
         chemDelta = 3;
         respectDelta = 4;
         headline = `🧠 3ª Via! ${pl.aName} & ${pl.bName} aprovaram "${chosenTitle}" juntos!`;
-        lineA = `Haha o técnico não escolheu nem o meu nem o seu — mandou "${chosenTitle}" e calou os dois kkk!`;
+        lineA = `Haha o técnico não escolheu nem o meu nem o seu, mandou "${chosenTitle}" e calou os dois kkk!`;
         lineB = `Pior que deu certo demais!! Valeu por cortar a teimosia dos dois, professor!`;
         summaryText = `🧠 <strong>3ª Via!</strong> "${escapeHtml(chosenTitle)}" uniu <strong>${escapeHtml(pl.aName)} &amp; ${escapeHtml(pl.bName)}</strong> (+26 Sintonia, +4 Respeito, +3% Química)!`;
       } else if (r < 0.74) {
@@ -10330,11 +10499,11 @@ function spawnSpontaneousTeamChat(t = state.tournament, forcedCategory = null, o
 
   const tpl = pool[Math.floor(Math.random() * pool.length)];
   let actorSource = actors;
-  if (Array.isArray(opts.preferredPlayerIds) && opts.preferredPlayerIds.length >= 2) {
+  if (Array.isArray(opts.preferredPlayerIds) && opts.preferredPlayerIds.length >= 1) {
     const prefSet = new Set(opts.preferredPlayerIds);
     const preferred = actors.filter((a) => prefSet.has(a.id));
     const others = actors.filter((a) => !prefSet.has(a.id));
-    if (preferred.length >= 2) {
+    if (preferred.length >= 1) {
       actorSource = [...preferred, ...others];
     }
   }
@@ -10613,19 +10782,51 @@ function generateInitialRoundTeamChats(t = state.tournament) {
     }
   }
 
-  if (created.length === 0 && typeof getActiveBetaArcsByState === "function") {
+  // Gatilho prioritário: técnica combinada por amizade entre titulares
+  if (created.length < 2 && typeof spawnProceduralBetaChat === "function" && typeof getPairAffinityEntry === "function") {
+    if (!Array.isArray(t._friendshipCoopDoneKeys)) t._friendshipCoopDoneKeys = [];
+    const doneKeys = new Set(t._friendshipCoopDoneKeys);
+    const starterObjs = Object.values(state.squad || {}).filter(Boolean);
+    let coopPair = null;
+    for (let i = 0; i < starterObjs.length && !coopPair; i++) {
+      for (let j = i + 1; j < starterObjs.length && !coopPair; j++) {
+        const pA = starterObjs[i];
+        const pB = starterObjs[j];
+        const pk = typeof getPairAffinityKey === "function" ? getPairAffinityKey(pA.id, pB.id) : `${pA.id}__${pB.id}`;
+        if (!pk || doneKeys.has(pk)) continue;
+        const aff = getPairAffinityEntry(pA, pB, t);
+        const arc = typeof getBetaPairArc === "function" ? getBetaPairArc(pA, pB, t) : null;
+        const hasLink = typeof hasFriendshipLinkBetween === "function" && hasFriendshipLinkBetween(pA, pB);
+        if ((aff?.level || 0) >= 2 || (hasLink && (aff?.level || 0) >= 1) || arc?.state === "MELHORES_AMIGOS" || arc?.state === "RECONCILIADOS") {
+          coopPair = { pA, pB, pk };
+        }
+      }
+    }
+    if (coopPair && (created.length === 0 || Math.random() < 0.72)) {
+      const ch = spawnProceduralBetaChat(t, "PROC_FRIENDSHIP_COOP_UNLOCK", {
+        exactActorIds: [coopPair.pA.id, coopPair.pB.id],
+        extraCtx: { pairKey: coopPair.pk }
+      });
+      if (ch) {
+        ch.friendshipCoopPairKey = coopPair.pk;
+        t._friendshipCoopDoneKeys.push(coopPair.pk);
+        created.push(ch);
+      }
+    }
+  }
+
+  if (created.length < 2 && typeof getActiveBetaArcsByState === "function") {
     const openFeuds = getActiveBetaArcsByState("TRETA_ABERTA", t).filter((a) => curStage - (a.updatedStage ?? a.startedStage ?? 0) >= 1);
     if (openFeuds.length > 0 && Math.random() < 0.65) {
       const arc = openFeuds[Math.floor(Math.random() * openFeuds.length)];
-      const ch = spawnContextualBetaChat(t, "ARC_FEUD_CH2", {
-        exactActorIds: [arc.aId, arc.bId],
-        extraCtx: { arc }
-      });
+      const ch = Math.random() < 0.5 && typeof spawnProceduralBetaChat === "function"
+        ? spawnProceduralBetaChat(t, "PROC_FEUD_FOLLOWUP", { exactActorIds: [arc.aId, arc.bId], extraCtx: { arc } })
+        : spawnContextualBetaChat(t, "ARC_FEUD_CH2", { exactActorIds: [arc.aId, arc.bId], extraCtx: { arc } });
       if (ch) created.push(ch);
     }
   }
 
-  if (created.length === 0 && typeof getActiveBetaArcsByState === "function") {
+  if (created.length < 2 && typeof getActiveBetaArcsByState === "function") {
     const hotBonds = getActiveBetaArcsByState("PARCERIA_EM_ALTA", t).filter((a) => curStage - (a.updatedStage ?? a.startedStage ?? 0) >= 1);
     if (hotBonds.length > 0 && Math.random() < 0.48) {
       const arc = hotBonds[Math.floor(Math.random() * hotBonds.length)];
@@ -10650,7 +10851,7 @@ function generateInitialRoundTeamChats(t = state.tournament) {
     } else if (favEntries.length > 0 && favEntries[0][1] >= 2 && Math.random() < 0.38) {
       const favId = favEntries[0][0];
       t.prepFavoritismCounts[favId] = 0;
-      const favItemTitle = t.lastFavoritedItem?.playerId === favId ? (t.lastFavoritedItem.itemTitle || null) : (t.lastFavoritedItem?.itemTitle || null);
+      const favItemTitle = t.lastFavoritedItem?.playerId === favId ? (t.lastFavoritedItem.itemTitle || null) : null;
       const ch = spawnContextualBetaChat(t, "FAVORITISM", { preferredPlayerIds: [favId], extraCtx: { favPlayerId: favId, favItemTitle } });
       if (ch) created.push(ch);
     }
@@ -10740,7 +10941,7 @@ function finalizeAutonomousTeamChat(chatId, skipRender = false) {
     t.prepBonuses.power = (t.prepBonuses.power || 0) + pwrDelta;
   }
   if (energyDelta !== 0) {
-    applyChatEnergyDeltaSafe(energyDelta);
+    applyChatEnergyDeltaSafe(energyDelta, out?.targetSlotIds || null);
   }
 
   let foundItem = null;
@@ -10849,6 +11050,8 @@ function finalizeAutonomousTeamChat(chatId, skipRender = false) {
     }
     else if (autoArcState === "PARCERIA_EM_ALTA") autoDetails.push(`<span class="b-tech">🤝 Parceria em Alta</span>`);
     else if (autoArcState === "RECONCILIADOS") autoDetails.push(`<span class="b-chem">✨ Reconciliados</span>`);
+    else if (autoArcState === "MELHORES_AMIGOS") autoDetails.push(`<span class="b-chem">💛 Melhores Amigos</span>`);
+    else if (autoArcState === "RIVALIDADE_FRIA") autoDetails.push(`<span style="color:#fde68a;">⚔️ Rivalidade Fria</span>`);
   }
 
   if (affPts > 0) autoChips.push(`<span class="b-tech">+${affPts} Sintonia</span>`);
@@ -10856,6 +11059,7 @@ function finalizeAutonomousTeamChat(chatId, skipRender = false) {
   if (chemDelta > 0) autoChips.push(`<span class="b-chem">+${chemDelta}% ${isStoryChat ? "Entros." : "Química"}</span>`);
   else if (chemDelta < 0) autoChips.push(`<span style="color:#fca5a5;">${chemDelta}% ${isStoryChat ? "Entros." : "Química"}</span>`);
   if (!isStoryChat && pwrDelta > 0) autoChips.push(`<span class="b-pwr">+${pwrDelta} Poder</span>`);
+  else if (!isStoryChat && pwrDelta < 0) autoChips.push(`<span style="color:#fca5a5;">${pwrDelta} Poder</span>`);
   if (effectiveXpAmt > 0) autoChips.push(`<span class="b-lvl">+${effectiveXpAmt} XP</span>`);
   if (energyDelta > 0) autoChips.push(`<span class="b-chem">+${energyDelta}% Energia</span>`);
   else if (energyDelta < 0) autoChips.push(`<span style="color:#fca5a5;">${energyDelta}% Energia</span>`);
@@ -11067,10 +11271,13 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
     });
   }
 
+  const isExplicit = Boolean(ce?.explicitEffects);
   let affPts = isSilentIgnore
     ? (silentMatured ? 14 : -10)
     : ce && ce.affPts != null
     ? Number(ce.affPts)
+    : isExplicit
+    ? 0
     : quality === "TRADEOFF"
     ? 6
     : quality === "GREAT"
@@ -11082,6 +11289,8 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
     ? (silentMatured ? 25 : 0)
     : ce && ce.xpAmt != null
     ? Number(ce.xpAmt)
+    : isExplicit
+    ? 0
     : quality === "TRADEOFF"
     ? 20
     : quality === "GREAT"
@@ -11093,6 +11302,8 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
     ? (silentMatured ? 2 : -3)
     : ce && ce.chemDelta != null
     ? Number(ce.chemDelta)
+    : isExplicit
+    ? 0
     : quality === "TRADEOFF"
     ? 0
     : quality === "GREAT"
@@ -11104,6 +11315,8 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
     ? (silentMatured ? 6 : 0)
     : ce && ce.pwrDelta != null
     ? Number(ce.pwrDelta)
+    : isExplicit
+    ? 0
     : quality === "TRADEOFF"
     ? 6
     : quality === "GREAT"
@@ -11149,7 +11362,7 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
     t.prepBonuses.power = (t.prepBonuses.power || 0) + pwrDelta;
   }
   if (energyDelta !== 0) {
-    applyChatEnergyDeltaSafe(energyDelta);
+    applyChatEnergyDeltaSafe(energyDelta, ce?.targetSlotIds || null);
   }
 
   let learnedCoop = { learned: false, move: null, cat: null, tier: null, recipientNames: [], newlyAddedNames: [] };
@@ -11217,6 +11430,11 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
             const kObj = pickCanonicalKeshinForPlayer(tp, tp.pos || "MF", usedK, null);
             tp.keshin = kObj;
             delete bucket[ce.trainingBoost.key];
+            if (Array.isArray(state.storyRun?.dailyRoutine?.secretSlots)) {
+              state.storyRun.dailyRoutine.secretSlots = state.storyRun.dailyRoutine.secretSlots.filter(
+                (sl) => String(sl?.playerId || sl?.key || "") !== String(tp.id || tp.name) && String(sl?.playerId || sl?.key || "") !== String(ce.trainingBoost.key)
+              );
+            }
             chat.messages.push({
               senderIdx: -2,
               speakerRole: "SYSTEM",
@@ -11254,6 +11472,11 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
         const pidKey = String(targetP.id || targetP.name);
         if (state.storyRun?.trainingProgress?.keshin && pidKey in state.storyRun.trainingProgress.keshin) {
           delete state.storyRun.trainingProgress.keshin[pidKey];
+        }
+        if (Array.isArray(state.storyRun?.dailyRoutine?.secretSlots)) {
+          state.storyRun.dailyRoutine.secretSlots = state.storyRun.dailyRoutine.secretSlots.filter(
+            (sl) => String(sl?.playerId || sl?.key || "") !== pidKey
+          );
         }
         chat.messages.push({
           senderIdx: -2,
@@ -11310,6 +11533,7 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
     else if (targetArc === "RECONCILIADOS") detailRows.push(`<span class="b-chem">✨ Reconciliados</span>`);
     else if (targetArc === "RIVALIDADE_FRIA") detailRows.push(`<span style="color:#fde68a;">⚔️ Rivalidade Fria</span>`);
     else if (targetArc === "PARCERIA_EM_ALTA") detailRows.push(`<span class="b-tech">🤝 Parceria em Alta</span>`);
+    else if (targetArc === "MELHORES_AMIGOS") detailRows.push(`<span class="b-chem">💛 Melhores Amigos</span>`);
   }
 
   const isKeshinOrQuestChat = Boolean(
@@ -11322,15 +11546,24 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
   );
   const allowCoopTry = !isKeshinOrQuestChat && (
     (chat.category === "CRIAR_TECNICA" && (quality === "GREAT" || quality === "GOOD")) ||
-    Boolean(ce?.grantCoopAttempt)
+    Boolean(ce?.grantCoopAttempt) ||
+    Boolean(ce?.forceCoopByFriendship)
   );
   if (allowCoopTry) {
-    if (canLearnCoopMoveFromChat(t, quality === "TRADEOFF" ? "GREAT" : quality) && typeof teachCoopMoveToGroup === "function") {
+    const coopOpts = {
+      forceCoopByFriendship: Boolean(ce?.forceCoopByFriendship),
+      friendshipBonus: ce?.friendshipBonus || (maxNewAffLv >= 2 ? 0.25 : 0)
+    };
+    if (canLearnCoopMoveFromChat(t, quality === "TRADEOFF" ? "GREAT" : quality, coopOpts) && typeof teachCoopMoveToGroup === "function") {
       const groupEntries = selectedIds.map((sid) => ({
         player: state.squad[sid],
         role: slotsMap[sid]?.role || "MF"
       }));
-      learnedCoop = teachCoopMoveToGroup(groupEntries, Math.max(1, maxNewAffLv));
+      learnedCoop = teachCoopMoveToGroup(groupEntries, Math.max(1, maxNewAffLv), ce?.preferredCoopCat || null);
+      if (learnedCoop.learned && chat.friendshipCoopPairKey) {
+        if (!Array.isArray(t._friendshipCoopDoneKeys)) t._friendshipCoopDoneKeys = [];
+        if (!t._friendshipCoopDoneKeys.includes(chat.friendshipCoopPairKey)) t._friendshipCoopDoneKeys.push(chat.friendshipCoopPairKey);
+      }
       if (learnedCoop.learned) {
         t.chatCoopLearnCount = (t.chatCoopLearnCount || 0) + 1;
         t.lastChatCoopLearnStage = t?.prep?.nextStageIdx ?? t?.stageIndex ?? 0;
@@ -11377,7 +11610,7 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
       }
     }
     if (ce?.note) {
-      detailRows.push(ce.note);
+      detailRows.push(typeof cleanInaZapLabel === "function" ? cleanInaZapLabel(ce.note) : ce.note);
     }
   } else if (quality === "GREAT") {
     const catToBuff = {
@@ -11387,17 +11620,19 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
       TATICA_RIVAL: "RIVAL_READ",
       RESENHA: "LIGHT_LOCKER"
     };
-    if (chat.category === "ELOGIO" && !Number.isFinite(Number(ce?.energyDelta))) {
+    if (!isExplicit && chat.category === "ELOGIO" && !Number.isFinite(Number(ce?.energyDelta))) {
       const prevE = typeof getTeamEnergy === "function" ? Math.round(getTeamEnergy()) : 80;
       const nextE = applyChatEnergyDeltaSafe(6);
       statChips.push(`<span class="b-chem">+6% Energia</span>`);
       detailRows.push(`🔋 Energia do time: ${prevE}% ➔ ${nextE}%`);
     }
-    grantedBuff = makeChatBuffByType(ce?.buffType || catToBuff[chat.category] || "LIGHT_LOCKER", playerIds);
+    const desiredBuff = ce?.buffType || (!isExplicit ? (catToBuff[chat.category] || "LIGHT_LOCKER") : null);
+    grantedBuff = desiredBuff ? makeChatBuffByType(desiredBuff, playerIds) : null;
     if (grantedBuff) {
       pushNextMatchChatBuff(t, grantedBuff);
       detailRows.push(`✨ Buff ativo: <strong>${grantedBuff.label}</strong>`);
     }
+    if (ce?.note) detailRows.push(typeof cleanInaZapLabel === "function" ? cleanInaZapLabel(ce.note) : ce.note);
   } else if (quality === "GOOD") {
     if (ce?.buffType) {
       grantedBuff = makeChatBuffByType(ce.buffType, playerIds);
@@ -11406,16 +11641,26 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
         detailRows.push(`✨ Buff ativo: <strong>${grantedBuff.label}</strong>`);
       }
     }
-  } else if (quality === "POOR") {
-    if (chat.category === "CRIAR_TECNICA" && typeof getTeamEnergy === "function") {
+    if (ce?.note) detailRows.push(typeof cleanInaZapLabel === "function" ? cleanInaZapLabel(ce.note) : ce.note);
+  } else if (quality === "POOR" || (isSilentIgnore && !silentMatured)) {
+    if (!isSilentIgnore && chat.category === "CRIAR_TECNICA" && typeof getTeamEnergy === "function") {
       if (getTeamEnergy() > 14) {
         applyChatEnergyDeltaSafe(-4);
         statChips.push(`<span style="color:#fca5a5;">-4% Energia</span>`);
         detailRows.push(`<span style="color:#fca5a5;">😓 Desgaste forçado no treino extra.</span>`);
       }
-    } else if (chat.category === "RAIVA") {
-      detailRows.push(`<span style="color:#fca5a5;">⚠️ Atrito reduziu -6 Sintonia e -2% ${isStoryChat ? "Entrosamento" : "Química"}.</span>`);
     }
+    if ((quality === "POOR" && chat.category === "RAIVA") || (isSilentIgnore && !silentMatured)) {
+      grantedBuff = makeChatBuffByType(ce?.buffType || "LOCKER_TENSION", playerIds);
+      if (grantedBuff) {
+        pushNextMatchChatBuff(t, grantedBuff);
+        detailRows.push(`<span style="color:#fca5a5;">💢 ${grantedBuff.label}</span>`);
+      }
+      detailRows.push(`<span style="color:#fca5a5;">⚠️ Atrito aplicou ${affPts} Sintonia e ${chemDelta}% ${isStoryChat ? "Entrosamento" : "Química"}.</span>`);
+    }
+    if (ce?.note) detailRows.push(typeof cleanInaZapLabel === "function" ? cleanInaZapLabel(ce.note) : ce.note);
+  } else if (ce?.note) {
+    detailRows.push(typeof cleanInaZapLabel === "function" ? cleanInaZapLabel(ce.note) : ce.note);
   }
 
   const headerDesc = quality === "TRADEOFF"
@@ -11432,6 +11677,7 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
   if (chemDelta > 0) baseStatChips.push(`<span class="b-chem">+${chemDelta}% ${isStoryChat ? "Entros." : "Química"}</span>`);
   else if (chemDelta < 0) baseStatChips.push(`<span style="color:#fca5a5;">${chemDelta}% ${isStoryChat ? "Entros." : "Química"}</span>`);
   if (!isStoryChat && pwrDelta > 0) baseStatChips.push(`<span class="b-pwr">+${pwrDelta} Poder</span>`);
+  else if (!isStoryChat && pwrDelta < 0) baseStatChips.push(`<span style="color:#fca5a5;">${pwrDelta} Poder</span>`);
   if (energyDelta > 0) baseStatChips.push(`<span class="b-chem">+${energyDelta}% Energia</span>`);
   else if (energyDelta < 0) baseStatChips.push(`<span style="color:#fca5a5;">${energyDelta}% Energia</span>`);
 
@@ -11469,24 +11715,6 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
     });
   }
 
-  chat.messages = stampThreadTimestamps(chat.messages, baseT);
-  sanitizeChatQuotes(chat.messages, { startIdx: curLen, enrichNaturalQuotes: false });
-  if (typeof attachDynamicEmojiReactions === "function") {
-    attachDynamicEmojiReactions(chat.messages, chat.participants, chat.category, quality, curLen);
-  }
-
-  chat.resolved = true;
-  chat.chosenIdx = choiceIdx;
-  chat.outcomeQuality = quality;
-  chat.learnedCoop = learnedCoop;
-  chat.grantedBuff = grantedBuff;
-  chat.appliedConfigChanges = configChanges;
-  chat.needsFormationAdjust = Boolean(
-    choice?.tacticsPatch?.formation ||
-    choice?.openFormationModal ||
-    /forma[çc][ãa]o|escala[çc][ãa]o/i.test(chat.title || "") ||
-    /formation/i.test(chat.templateId || "")
-  );
   if (choice?.questSpec && typeof choice.questSpec === "object") {
     if (typeof ensureBetaDynamicsState === "function") ensureBetaDynamicsState(t);
     if (!Array.isArray(t.pendingMatchQuests)) t.pendingMatchQuests = [];
@@ -11526,6 +11754,24 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
       detailRows.push(`⚡ Promessa em campo: tentar despertar <strong>${escapeHtml(choice.questSpec.moveName)}</strong> no próximo jogo ou amistoso`);
     }
   }
+  chat.messages = stampThreadTimestamps(chat.messages, baseT);
+  sanitizeChatQuotes(chat.messages, { startIdx: curLen, enrichNaturalQuotes: false });
+  if (typeof attachDynamicEmojiReactions === "function") {
+    attachDynamicEmojiReactions(chat.messages, chat.participants, chat.category, quality, curLen);
+  }
+
+  chat.resolved = true;
+  chat.chosenIdx = choiceIdx;
+  chat.outcomeQuality = quality;
+  chat.learnedCoop = learnedCoop;
+  chat.grantedBuff = grantedBuff;
+  chat.appliedConfigChanges = configChanges;
+  chat.needsFormationAdjust = Boolean(
+    choice?.tacticsPatch?.formation ||
+    choice?.openFormationModal ||
+    /forma[çc][ãa]o|escala[çc][ãa]o/i.test(chat.title || "") ||
+    /formation/i.test(chat.templateId || "")
+  );
   if (configChanges.length > 0) {
     detailRows.push(`<span class="b-tech">⚙️ ${configChanges.join(" • ")}</span>`);
   }
@@ -11618,14 +11864,14 @@ function runStreet5v5Challenge() {
     const mgr = typeof ensureStoryManagerDayState === "function" ? ensureStoryManagerDayState(t, sr) : t.prep.storyMgr;
     const bMgr = sr?.betaMgr;
     if (typeof canSpendStoryDayAction === "function" && !canSpendStoryDayAction(mgr, 1)) {
-      if (bMgr) bMgr._marketNotice = "Sem ações restantes hoje (3/3 usadas) — durma no Dormitório para renovar.";
-      if (mgr) mgr.lastResultMsg = "Sem ações restantes hoje (3/3 usadas) — durma no Dormitório para renovar.";
+      if (bMgr) bMgr._marketNotice = "Sem ações restantes hoje (3/3 usadas), durma no Dormitório para renovar.";
+      if (mgr) mgr.lastResultMsg = "Sem ações restantes hoje (3/3 usadas), durma no Dormitório para renovar.";
       renderTournamentScreen();
       return;
     }
     if (typeof isStoryBetaMode === "function" && isStoryBetaMode() && typeof canSpendStoryBetaAgenda === "function") {
       if (!canSpendStoryBetaAgenda(1, mgr)) {
-        if (bMgr) bMgr._marketNotice = "Sem turnos de Agenda restantes neste ciclo — durma ou avance para o Dia de Jogo.";
+        if (bMgr) bMgr._marketNotice = "Sem turnos de Agenda restantes neste ciclo, durma ou avance para o Dia de Jogo.";
         if (mgr) mgr.lastResultMsg = "Sem turnos de Agenda restantes neste ciclo.";
         renderTournamentScreen();
         return;
@@ -11662,7 +11908,7 @@ function runStreet5v5Challenge() {
         iconCat: "FF",
         text: isMiniChallenge
           ? `0' ${cMeta.title}! ${cMeta.ruleLine}`
-          : "0' Começa o 5x5 na Margem do Rio (1 GK + 4 linha) — quem fizer o 1º gol vence!"
+          : "0' Começa o 5x5 na Margem do Rio (1 GK + 4 linha), quem fizer o 1º gol vence!"
       }
     ],
     running: true,
@@ -11748,7 +11994,21 @@ function runStreet5v5Challenge() {
         if (typeof adjustCoachRespect === "function") {
           adjustCoachRespect(won ? 2 : -1, quintetIds, won ? 2 : -1, t);
         }
-        if (typeof spawnContextualBetaChat === "function" && Math.random() < 0.62) {
+        if (isMiniChallenge && typeof spawnProceduralBetaChat === "function") {
+          const targetObj = state.storyRun?.betaMgr?.marketTargets?.[c5.betaMarketTrialTargetIdx] || null;
+          spawnProceduralBetaChat(t, "POST_CAMPINHO_DUEL", {
+            allowBonusCap: true,
+            preferredPlayerIds: quintetIds,
+            extraCtx: {
+              won,
+              duelMode: cMode,
+              challengeTitle: cMeta?.title || "desafio no Campinho",
+              targetName: c5.betaMarketTrialName || targetObj?.player?.name || "o alvo",
+              targetPlayer: targetObj?.player || null,
+              scorerName: scorerName || ""
+            }
+          });
+        } else if (!isMiniChallenge && typeof spawnContextualBetaChat === "function" && Math.random() < 0.62) {
           spawnContextualBetaChat(t, won ? "POST_5V5_WIN" : "POST_5V5_LOSS", {
             allowBonusCap: true,
             preferredPlayerIds: quintetIds,
@@ -12056,7 +12316,7 @@ function buildTacticsControlBarHTML(showSquadBtn = false, isLiveMatch = false) {
                 .join("")}
             </select>
             <div class="tac-aura-note" data-tac-captain-aura>
-              ${capAura ? `<span class="tac-archetype-chip">${capAura.archetypeLabel || "Líder"}</span> <strong>Aura: ${capAura.name}</strong> — ${capAura.shortEffect}` : ""}
+              ${capAura ? `<span class="tac-archetype-chip">${capAura.archetypeLabel || "Líder"}</span> <strong>Aura: ${capAura.name}</strong>, ${capAura.shortEffect}` : ""}
             </div>
           </div>
 
@@ -12248,7 +12508,7 @@ function bindTacticsControls(rootEl, onFormationChanged = null) {
     const aura = capObj ? getCaptainAuraInfo(capObj.player, capObj.role, tacRole) : null;
     rootEl.querySelectorAll("[data-tac-captain-aura]").forEach((el) => {
       el.innerHTML = aura
-        ? `<span class="tac-archetype-chip">${aura.archetypeLabel || "Líder"}</span> <strong>Aura: ${aura.name}</strong> — ${aura.shortEffect}`
+        ? `<span class="tac-archetype-chip">${aura.archetypeLabel || "Líder"}</span> <strong>Aura: ${aura.name}</strong>, ${aura.shortEffect}`
         : "";
     });
   };
@@ -12292,7 +12552,7 @@ function buildActiveScalableBuffsHTML(t) {
     const stat = "4 Ações (4ª com 50% OFF) • -3% Custo na Cidade";
     const desc = "Libera 1 ação extra na cidade antes de cada partida (com metade do custo de energia na 4ª ação) e barateia todas as visitas pelo resto do torneio.";
     chips.push(
-      `<button type="button" class="scalable-buff-chip is-passive" aria-label="${escapeHtmlAttr(`${title} — ${stat}`)}" data-buff-tip-title="${escapeHtmlAttr(title)}" data-buff-tip-stat="${escapeHtmlAttr(stat)}" data-buff-tip-desc="${escapeHtmlAttr(desc)}">Passe Livre <strong>4 Ações</strong></button>`
+      `<button type="button" class="scalable-buff-chip is-passive" aria-label="${escapeHtmlAttr(`${title}, ${stat}`)}" data-buff-tip-title="${escapeHtmlAttr(title)}" data-buff-tip-stat="${escapeHtmlAttr(stat)}" data-buff-tip-desc="${escapeHtmlAttr(desc)}">Passe Livre <strong>4 Ações</strong></button>`
     );
   }
   if (b.lateMatchNoStaminaLoss) {
@@ -12300,7 +12560,7 @@ function buildActiveScalableBuffsHTML(t) {
     const stat = "-50% Desgaste a partir dos 75'";
     const desc = "Seus 11 titulares gastam metade da energia na reta final das partidas, mantendo fôlego para viradas.";
     chips.push(
-      `<button type="button" class="scalable-buff-chip is-passive" aria-label="${escapeHtmlAttr(`${title} — ${stat}`)}" data-buff-tip-title="${escapeHtmlAttr(title)}" data-buff-tip-stat="${escapeHtmlAttr(stat)}" data-buff-tip-desc="${escapeHtmlAttr(desc)}">Resistência 75'+ <strong>-50%</strong></button>`
+      `<button type="button" class="scalable-buff-chip is-passive" aria-label="${escapeHtmlAttr(`${title}, ${stat}`)}" data-buff-tip-title="${escapeHtmlAttr(title)}" data-buff-tip-stat="${escapeHtmlAttr(stat)}" data-buff-tip-desc="${escapeHtmlAttr(desc)}">Resistência 75'+ <strong>-50%</strong></button>`
     );
   }
 
@@ -12331,7 +12591,7 @@ function buildActiveScalableBuffsHTML(t) {
       label: "Resistência",
       fullTitle: "Resistência em Campo",
       stat: (l) => `-${[0, 8, 15, 22][l] || 22}% Gasto em Campo`,
-      desc: () => "Economiza energia durante toda a partida — seus jogadores conseguem usar mais Super Técnicas antes de cansar."
+      desc: () => "Economiza energia durante toda a partida, seus jogadores conseguem usar mais Super Técnicas antes de cansar."
     },
     {
       key: "wingExplosionLvl",
@@ -12427,7 +12687,7 @@ function buildActiveScalableBuffsHTML(t) {
     const statTxt = d.stat(lvl);
     const descTxt = d.desc(lvl);
     chips.push(
-      `<button type="button" class="scalable-buff-chip ${cls}" aria-label="${escapeHtmlAttr(`${fullTitle} — ${statTxt}`)}" data-buff-tip-title="${escapeHtmlAttr(fullTitle)}" data-buff-tip-stat="${escapeHtmlAttr(statTxt)}" data-buff-tip-desc="${escapeHtmlAttr(descTxt)}">${d.label} <strong>Nv.${lvl}</strong></button>`
+      `<button type="button" class="scalable-buff-chip ${cls}" aria-label="${escapeHtmlAttr(`${fullTitle}, ${statTxt}`)}" data-buff-tip-title="${escapeHtmlAttr(fullTitle)}" data-buff-tip-stat="${escapeHtmlAttr(statTxt)}" data-buff-tip-desc="${escapeHtmlAttr(descTxt)}">${d.label} <strong>Nv.${lvl}</strong></button>`
     );
   });
 
@@ -12976,7 +13236,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
     const mgrActionsMax = isStory && t.prep?.storyMgr ? (t.prep.storyMgr.maxActions || 2) : totActions;
     const storySingleBonus = isStory ? (t.storyNextMatchPrepBonus || null) : null;
     const prepHeadline = isMatchDay
-      ? `Dia de Jogo! ${escapeHtml(activeTeamDisp)} vs ${escapeHtml(nextStage?.oppTeam?.name || "Adversário")} — defina a Marcação Especial e inicie a partida.`
+      ? `Dia de Jogo! ${escapeHtml(activeTeamDisp)} vs ${escapeHtml(nextStage?.oppTeam?.name || "Adversário")}, defina a Marcação Especial e inicie a partida.`
       : isStory
       ? `${storySeasonTag} • Planeje o dia antes de enfrentar ${escapeHtml(nextStage?.oppTeam?.name || "o próximo rival")}:`
       : isFirstMatchEver
@@ -12991,7 +13251,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
       : "";
     const activeChatBuffsHTML =
       isBeta && Array.isArray(t.nextMatchChatBuffs) && t.nextMatchChatBuffs.length > 0
-        ? `<div class="prep-banner-notice is-chat-buffs">${t.nextMatchChatBuffs.map((b) => `<span class="prep-chat-buff-pill" title="${b.desc || ""}">${b.label}</span>`).join("")}</div>`
+        ? `<div class="prep-banner-notice is-chat-buffs">${t.nextMatchChatBuffs.map((b) => `<span class="prep-chat-buff-pill${b.isDebuff ? " is-debuff" : b.isTradeoff ? " is-tradeoff" : ""}" title="${b.desc || ""}">${b.label}</span>`).join("")}</div>`
         : "";
     const storyInjuryHTML = isStory && typeof getStoryInjuryBannerHTML === "function" ? getStoryInjuryBannerHTML(curTeamEnergy) : "";
     const storyNoticePieces = [storyInjuryHTML, storyPrepTagHTML, activeChatBuffsHTML].filter(Boolean);
@@ -13142,15 +13402,15 @@ function buildBetweenMatchPrepHTML(t, stats) {
                 const plotHint = locPlot ? ` • Trama ativa: ${locPlot.aName} x ${locPlot.bName}` : "";
                 const pinTitle = (loc.isRestLocation
                   ? isRestUsed
-                    ? `${loc.title} — Descanso já utilizado nesta rodada`
+                    ? `${loc.title}, Descanso já utilizado nesta rodada`
                     : isRestEarlyDay
-                    ? `${loc.title} — Grátis: encerra as ações restantes do dia para conservar energia`
-                    : `${loc.title} — Descanso noturno gratuito para preparar o elenco`
+                    ? `${loc.title}, Grátis: encerra as ações restantes do dia para conservar energia`
+                    : `${loc.title}, Descanso noturno gratuito para preparar o elenco`
                   : isNoActions
-                  ? `${loc.title} — Ações desta rodada encerradas`
+                  ? `${loc.title}, Ações desta rodada encerradas`
                   : isDisabled
-                  ? `${loc.title} — Energia insuficiente (precisa de ${reqCost}%)`
-                  : `${loc.title} — ${loc.sub}`) + plotHint;
+                  ? `${loc.title}, Energia insuficiente (precisa de ${reqCost}%)`
+                  : `${loc.title}, ${loc.sub}`) + plotHint;
                 const energyBadge = loc.isRestLocation
                   ? `<span class="pin-energy-tag is-gain">${isRestUsed ? "Usado" : isRestEarlyDay ? "Encerra Dia" : "Grátis"}</span>`
                   : `<span class="pin-energy-tag is-cost">-${reqCost}%</span>`;
@@ -13309,11 +13569,11 @@ function buildBetweenMatchPrepHTML(t, stats) {
         bodyHTML = `
           <div class="game-tab-panel is-stats-panel" id="prep-inline-stats-panel">
             <div class="game-tab-panel-head">
-              <span>Central de Estatísticas • Ano ${sr.seasonNumber || 1} (${statsDivLbl}) • Notas 0–10</span>
+              <span>Central de Estatísticas • Ano ${sr.seasonNumber || 1} (${statsDivLbl}) • Notas 0 a 10</span>
             </div>
             <div class="story-stats-tabs">
               ${[
-                ["ratings", "Maiores Notas (0–10)"],
+                ["ratings", "Maiores Notas (0 a 10)"],
                 ["goals", "Artilharia"],
                 ["assists", "Assistências"],
                 ["gk", "Goleiros"],
@@ -13435,7 +13695,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
             ${buildTeamEnergyBarHTML(false)}
             ${!isPrepNightTime(t) ? `
               <div class="prep-early-rest-warn">
-                ${PREP_SVG_MOON} <span><strong>Encerrar o dia e descansar agora?</strong> Você ainda tem ${remActions} ${remActions === 1 ? "ação disponível" : "ações disponíveis"} na cidade — escolher uma rotina no Dormitório encerra o dia para preparar a equipe diretamente para a partida.</span>
+                ${PREP_SVG_MOON} <span><strong>Encerrar o dia e descansar agora?</strong> Você ainda tem ${remActions} ${remActions === 1 ? "ação disponível" : "ações disponíveis"} na cidade, escolher uma rotina no Dormitório encerra o dia para preparar a equipe diretamente para a partida.</span>
               </div>
             ` : ""}
             <div style="display:flex; justify-content:flex-end; margin-top:6px;">
@@ -13507,7 +13767,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
     const offerPriceBannerHTML = isBetaEconOffer
       ? `<div class="beta-offer-price-pill ${canAffordOffer ? "is-ok" : "is-short"}">
           Contrato com 40% OFF: <strong>${offerPriceLabel}</strong> · Sua verba: <strong>${typeof formatBetaYen === "function" ? formatBetaYen(offerBudget) : `¥ ${offerBudget}`}</strong>
-          ${!canAffordOffer ? ` <small>(Verba insuficiente — dispensar não perde, ou aguarde entrar caixa na aba Mercado)</small>` : ""}
+          ${!canAffordOffer ? ` <small>(Verba insuficiente, dispensar não perde, ou aguarde entrar caixa na aba Mercado)</small>` : ""}
         </div>`
       : "";
 
@@ -13588,7 +13848,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
           : `
             <div class="story-recruit-bench-full">
               <div style="font-size:0.78rem; font-weight:800; color:#facc15; margin-bottom:6px;">
-                Banco Completo (5/5) — clique em um reserva para substituí-lo por ${escapeHtml(recPlayer.name)}:
+                Banco Completo (5/5), clique em um reserva para substituí-lo por ${escapeHtml(recPlayer.name)}:
               </div>
               <div class="story-bench-grid">
                 ${curBench
@@ -13644,13 +13904,15 @@ function buildBetweenMatchPrepHTML(t, stats) {
             </div>
           </div>
 
+          ${buildRecruitOfferDialogueHTML(recPlayer, rec)}
+
           ${benchRecruitBlockHTML}
 
           <div style="font-size:0.78rem; font-weight:800; color:#facc15; margin:14px 0 6px;">
             ${isStoryFreeAgent
               ? (curBench.length < 5
                 ? `Ou clique em um titular para colocar ${escapeHtml(recPlayer.name)} direto no XI inicial (o titular substituído vai para o Banco ${curBench.length + 1}/5):`
-                : `Ou clique em um titular para colocar ${escapeHtml(recPlayer.name)} direto no XI inicial (Banco 5/5 — você escolherá qual reserva dispensar):`)
+                : `Ou clique em um titular para colocar ${escapeHtml(recPlayer.name)} direto no XI inicial (Banco 5/5, você escolherá qual reserva dispensar):`)
               : `Clique no titular que sairá para dar lugar a ${escapeHtml(recPlayer.name)}:`}
           </div>
           <div class="prep-pick-grid">
@@ -13784,7 +14046,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
                   <div style="font-size:0.7rem; font-weight:900; color:#facc15; text-transform:uppercase;">${isMiniCh ? `CAMPINHO • ${escapeHtml(cMeta.shortBadge.toUpperCase())}` : (activeLoc?.resultEyebrow || "Margem do Rio")}</div>
                   <div style="font-size:1.05rem; font-weight:900; color:#fff;">${escapeHtml(ev.title)}</div>
                   <div style="font-size:0.76rem; color:#cbd5e1;">${escapeHtml(ev.summary || cMeta?.ruleLine || "")}</div>
-                  ${noActsForPreview ? `<div style="font-size:0.72rem; color:#fca5a5; font-weight:800; margin-top:4px;">Sem ações restantes hoje — durma no Dormitório para renovar.</div>` : ""}
+                  ${noActsForPreview ? `<div style="font-size:0.72rem; color:#fca5a5; font-weight:800; margin-top:4px;">Sem ações restantes hoje, durma no Dormitório para renovar.</div>` : ""}
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                   ${isMarketPreview ? `<button type="button" class="ie-cmd-btn ie-cmd-slate" id="btn-cancel-5v5-preview"><span>← Voltar ao Mapa</span></button>` : ""}

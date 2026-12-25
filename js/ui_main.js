@@ -400,11 +400,25 @@ function initWppChatSequence(wppFeedEl) {
   const resolvedBarEl = document.getElementById("wpp-resolved-bar");
   const replyDrawerEl = document.getElementById("wpp-reply-drawer");
 
+  const isReplyMode = animMode === "REPLY";
+  const isRivalMode = animMode === "RIVAL";
   let finished = false;
+  const setSreActiveSpeaker = (speakerName) => {
+    if (!isRivalMode) return;
+    const sceneEl = document.getElementById("sre-meet-scene");
+    if (!sceneEl || typeof sceneEl.querySelectorAll !== "function") return;
+    const target = String(speakerName || "").trim();
+    sceneEl.querySelectorAll(".sre-meet-chibi").forEach((ch) => {
+      const chName = String(ch.getAttribute("data-sre-speaker") || "").trim();
+      ch.classList.toggle("is-speaking", Boolean(target && chName === target));
+    });
+  };
+
   const revealAllNow = () => {
     if (finished) return;
     finished = true;
     clearWppRevealTimers();
+    setSreActiveSpeaker("");
     if (typingEl) typingEl.style.display = "none";
     pendingRows.forEach((el) => {
       el.classList.remove("is-wpp-hidden");
@@ -445,15 +459,14 @@ function initWppChatSequence(wppFeedEl) {
     wppFeedEl.addEventListener("click", revealAllNow, { once: true });
   }
 
-  const isReplyMode = animMode === "REPLY";
-  const isRivalMode = animMode === "RIVAL";
   const playerMsgCount = pendingRows.filter((el) => el.getAttribute("data-msg-role") === "PLAYER").length;
   const typingDur = isRivalMode ? 720 : isReplyMode ? 430 : playerMsgCount > 4 ? 170 : 230;
   const betweenGap = isRivalMode ? 360 : isReplyMode ? 140 : 75;
 
   const showTypingFor = (rowEl) => {
-    if (!typingEl) return;
     const name = rowEl.getAttribute("data-speaker-name") || "Jogador";
+    setSreActiveSpeaker(name);
+    if (!typingEl) return;
     const sprite = rowEl.getAttribute("data-speaker-sprite") || "";
     if (typingNameEl) typingNameEl.textContent = isRivalMode ? `${name} está falando` : `${name} está digitando`;
     if (typingAvatarEl) {
@@ -476,6 +489,7 @@ function initWppChatSequence(wppFeedEl) {
   const runStep = (idx) => {
     if (finished) return;
     if (idx >= pendingRows.length) {
+      setSreActiveSpeaker("");
       if (typingEl) typingEl.style.display = "none";
       if (coopEl) {
         coopEl.classList.remove("is-wpp-hidden");
@@ -503,6 +517,7 @@ function initWppChatSequence(wppFeedEl) {
     const rowEl = pendingRows[idx];
     const role = rowEl.getAttribute("data-msg-role") || "PLAYER";
     if (role === "COACH" || role === "SYSTEM") {
+      if (role === "SYSTEM") setSreActiveSpeaker("");
       rowEl.classList.remove("is-wpp-hidden");
       rowEl.classList.add("is-wpp-pop");
       if (role === "COACH" && typeof playSfx === "function") playSfx("chat_send");
@@ -524,7 +539,8 @@ function initWppChatSequence(wppFeedEl) {
     }, typingDur);
   };
 
-  scheduleWppTimer(() => runStep(0), 60);
+  const startDelay = isRivalMode && document.getElementById("sre-meet-scene") ? 920 : 60;
+  scheduleWppTimer(() => runStep(0), startDelay);
 }
 
 // TELA 3: TORNEIO FUTEBOL FRONTEIRA & MUNDIAL (FFI)
