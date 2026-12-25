@@ -19340,19 +19340,27 @@ body.phase-menu .screen-card,
   transform-origin: 50% 82%;
 }
 
-.pitch-player-token.build-small .pitch-chibi-svg {
-  width: 24px;
-  height: 22px;
+.pitch-player-token.build-small .pitch-chibi-svg,
+.pitch-chibi-svg.is-build-small {
+  width: 34px;
+  height: 23px;
 }
 
-.pitch-player-token.build-tall .pitch-chibi-svg {
-  width: 28px;
-  height: 26px;
+.pitch-player-token.build-small .pitch-token-avatar {
+  width: 21px;
+  height: 21px;
 }
 
-.pitch-player-token.build-heavy .pitch-chibi-svg {
-  width: 32px;
-  height: 24px;
+.pitch-player-token.build-tall .pitch-chibi-svg,
+.pitch-chibi-svg.is-build-tall {
+  width: 34px;
+  height: 28px;
+}
+
+.pitch-player-token.build-heavy .pitch-chibi-svg,
+.pitch-chibi-svg.is-build-heavy {
+  width: 36px;
+  height: 27px;
 }
 
 /* Junção perfeita do rosto sem ombros/gola: cabeça proporcional + máscara suave */
@@ -19452,13 +19460,15 @@ body.phase-menu .screen-card,
 }
 
 .pitch-chibi-svg {
-  width: 28px;
-  height: 24px;
+  width: 34px;
+  height: 26px;
   display: block;
   overflow: visible;
   position: relative;
   z-index: 3;
   backface-visibility: hidden;
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
 }
 
 .pitch-chibi-svg g {
@@ -19475,13 +19485,30 @@ body.phase-menu .screen-card,
   transition: transform 0.12s ease-out;
 }
 
-.pitch-chibi-svg .cb-cape { transform-origin: 16px 4.5px; }
-.pitch-chibi-svg .cb-arm-back { transform-origin: 11px 6.5px; transition: transform 0.12s ease-out; }
-.pitch-chibi-svg .cb-arm-front { transform-origin: 21px 6.5px; transition: transform 0.12s ease-out; }
-.pitch-chibi-svg .cb-leg-back { transform-origin: 13.5px 15.2px; transition: transform 0.12s ease-out; }
-.pitch-chibi-svg .cb-leg-front { transform-origin: 18.5px 15.2px; transition: transform 0.12s ease-out; }
-.pitch-chibi-svg .cb-torso { transform-origin: 16px 12px; }
-.pitch-chibi-svg .cb-foot-shadow { transform-origin: 16px 26.4px; }
+.pitch-chibi-svg .cb-cape { transform-origin: 18px 4px; }
+.pitch-chibi-svg .cb-arm-back { transform-origin: 12px 6px; transition: transform 0.12s ease-out; }
+.pitch-chibi-svg .cb-arm-front { transform-origin: 23px 6px; transition: transform 0.12s ease-out; }
+.pitch-chibi-svg .cb-leg-back { transform-origin: 14px 16px; transition: transform 0.12s ease-out; }
+.pitch-chibi-svg .cb-leg-front { transform-origin: 21px 16px; transition: transform 0.12s ease-out; }
+.pitch-chibi-svg .cb-torso { transform-origin: 18px 12px; }
+.pitch-chibi-svg .cb-foot-shadow { transform-origin: 18px 26.5px; }
+
+/* Pivôs exatos por tipo corporal (pequeno / normal / gordo) */
+.pitch-chibi-svg.is-build-small .cb-cape { transform-origin: 18px 4px; }
+.pitch-chibi-svg.is-build-small .cb-arm-back { transform-origin: 13px 6px; }
+.pitch-chibi-svg.is-build-small .cb-arm-front { transform-origin: 22px 6px; }
+.pitch-chibi-svg.is-build-small .cb-leg-back { transform-origin: 15px 14px; }
+.pitch-chibi-svg.is-build-small .cb-leg-front { transform-origin: 20px 14px; }
+.pitch-chibi-svg.is-build-small .cb-torso { transform-origin: 18px 11px; }
+.pitch-chibi-svg.is-build-small .cb-foot-shadow { transform-origin: 18px 23.5px; }
+
+.pitch-chibi-svg.is-build-heavy .cb-cape { transform-origin: 18px 4px; }
+.pitch-chibi-svg.is-build-heavy .cb-arm-back { transform-origin: 10px 6px; }
+.pitch-chibi-svg.is-build-heavy .cb-arm-front { transform-origin: 25px 6px; }
+.pitch-chibi-svg.is-build-heavy .cb-leg-back { transform-origin: 13px 16px; }
+.pitch-chibi-svg.is-build-heavy .cb-leg-front { transform-origin: 22px 16px; }
+.pitch-chibi-svg.is-build-heavy .cb-torso { transform-origin: 18px 12px; }
+.pitch-chibi-svg.is-build-heavy .cb-foot-shadow { transform-origin: 18px 26.5px; }
 
 .pitch-chibi-svg .cb-armband {
   display: none;
@@ -20186,20 +20213,23 @@ body.phase-menu .screen-card,
     height: 26px;
   }
   .pitch-chibi-svg {
-    width: 24px;
-    height: 20px;
-  }
-  .pitch-player-token.build-small .pitch-chibi-svg {
-    width: 20px;
-    height: 18px;
-  }
-  .pitch-player-token.build-tall .pitch-chibi-svg {
-    width: 24px;
+    width: 28px;
     height: 22px;
   }
-  .pitch-player-token.build-heavy .pitch-chibi-svg {
-    width: 26px;
+  .pitch-player-token.build-small .pitch-chibi-svg,
+  .pitch-chibi-svg.is-build-small {
+    width: 28px;
     height: 20px;
+  }
+  .pitch-player-token.build-tall .pitch-chibi-svg,
+  .pitch-chibi-svg.is-build-tall {
+    width: 28px;
+    height: 24px;
+  }
+  .pitch-player-token.build-heavy .pitch-chibi-svg,
+  .pitch-chibi-svg.is-build-heavy {
+    width: 30px;
+    height: 23px;
   }
   .pitch-ground-ring {
     top: 33px;
@@ -21816,13 +21846,14 @@ body.phase-menu .screen-card,
 }
 
 .beta-chibi-body {
-  width: 36px;
-  height: 33px;
+  width: 40px;
+  height: 32px;
   overflow: visible;
   z-index: 1;
 }
 
 .beta-chibi-body svg { width: 100%; height: 100%; display: block; }
+.beta-chibi-body .pitch-chibi-svg { width: 100%; height: 100%; image-rendering: pixelated; shape-rendering: crispEdges; }
 
 .beta-chibi-name {
   position: relative;

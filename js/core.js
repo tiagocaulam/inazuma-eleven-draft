@@ -924,8 +924,21 @@ function resolvePlayerChibiProfile(player, role, side, oppTeam) {
   return { build, skin, skinShade, isGk, isCaptain, hasCape, capeColor, capeShade, longSleeve, collarPop, kit, elemSlug };
 }
 
+function renderPixelLayerPaths(layerMap, pal, extraCls = "") {
+  if (!layerMap) return "";
+  let out = "";
+  for (const key in layerMap) {
+    const d = layerMap[key];
+    const fill = pal[key];
+    if (!d || !fill) continue;
+    out += `<path d="${d}" fill="${fill}"/>`;
+  }
+  return extraCls ? `<g class="${extraCls}">${out}</g>` : out;
+}
+
 function buildChibiBodySVG(profile) {
   const { kit, skin, skinShade, isGk, isCaptain, hasCape, capeColor, capeShade, longSleeve, collarPop } = profile;
+  const build = profile.build || "normal";
   const o = "#0f172a";
   const m = kit.main;
   const ms = kit.mainShade;
@@ -939,6 +952,83 @@ function buildChibiBodySVG(profile) {
   const ba = kit.bootAccent || a;
   const g = isGk ? kit.glove : skin;
   const gs = isGk ? kit.gloveShade : skinShade;
+
+  // Sprite pixel art estilo Inazuma Eleven DS com base corporal e uniforme montado por cima
+  const pixelAtlas = typeof window !== "undefined" ? window.CHIBI_PIXEL_SPRITES : (typeof globalThis !== "undefined" ? globalThis.CHIBI_PIXEL_SPRITES : null);
+  const spriteBuild = build === "small" ? "small" : build === "heavy" ? "heavy" : "normal";
+  const spec = pixelAtlas && pixelAtlas[spriteBuild];
+  if (spec && spec.layers && spec.patterns) {
+    const patKey = spec.patterns[kit.pattern] ? kit.pattern : "center";
+    const slvMain = kit.pattern === "raimon" ? a : m;
+    const slvShade = kit.pattern === "raimon" ? a : ms;
+    const pal = {
+      o,
+      skin,
+      skinShade,
+      m,
+      ms,
+      a,
+      a2,
+      sh,
+      shs,
+      so,
+      sos,
+      b,
+      ba,
+      g,
+      gs,
+      cape: capeColor || "#dc2626",
+      capeShade: capeShade || "#991b1b",
+      hi: "rgba(255,255,255,0.34)",
+      backDim: "rgba(2,6,23,0.20)",
+      y: "#facc15",
+      r: "#dc2626"
+    };
+    const slvPal = { ...pal, m: slvMain, ms: slvShade };
+    const L = spec.layers;
+    const shd = spec.shadow || { cx: 18, cy: 26.4, rx: 9.6, ry: 1.8 };
+    const svgCls = `pitch-chibi-svg is-pixel-chibi is-build-${build}${isCaptain ? " is-canon-captain" : ""}${isGk ? " is-gk-svg" : ""}`;
+    const capeHTML = hasCape ? `<g class="cb-cape">${renderPixelLayerPaths(L.cape, pal)}</g>` : "";
+    const slvBackHTML = renderPixelLayerPaths(longSleeve ? L.sleeveLongBack : L.sleeveShortBack, slvPal, "cb-sleeve-overlay");
+    const slvFrontHTML = renderPixelLayerPaths(longSleeve ? L.sleeveLongFront : L.sleeveShortFront, slvPal, "cb-sleeve-overlay");
+    const handBackHTML = renderPixelLayerPaths(isGk ? L.gkHandBack : L.handBack, pal);
+    const handFrontHTML = renderPixelLayerPaths(isGk ? L.gkHandFront : L.handFront, pal);
+    const legBackKitHTML = renderPixelLayerPaths(L.kitLegBack, pal, "cb-kit-leg-overlay") + renderPixelLayerPaths(L.legBackDim, pal);
+    const legFrontKitHTML = renderPixelLayerPaths(L.kitLegFront, pal, "cb-kit-leg-overlay");
+    const uniformHTML =
+      renderPixelLayerPaths(spec.patterns[patKey], pal) +
+      renderPixelLayerPaths(collarPop ? L.collarPop : L.collarNormal, pal) +
+      renderPixelLayerPaths(L.shorts, pal);
+    const armbandHTML = renderPixelLayerPaths(L.armband, pal, "cb-armband");
+
+    return `<svg class="${svgCls}" viewBox="${spec.viewBox}" shape-rendering="crispEdges" aria-hidden="true">
+      <ellipse class="cb-foot-shadow" cx="${shd.cx}" cy="${shd.cy}" rx="${shd.rx}" ry="${shd.ry}" fill="rgba(2,6,23,0.46)"/>
+      ${capeHTML}
+      <g class="cb-arm-back">
+        ${renderPixelLayerPaths(L.armBackBase, pal)}
+        ${slvBackHTML}
+        ${handBackHTML}
+      </g>
+      <g class="cb-leg-back">
+        ${renderPixelLayerPaths(L.legBackBase, pal)}
+        ${legBackKitHTML}
+      </g>
+      <g class="cb-leg-front">
+        ${renderPixelLayerPaths(L.legFrontBase, pal)}
+        ${legFrontKitHTML}
+      </g>
+      <g class="cb-torso">
+        ${renderPixelLayerPaths(L.torsoBase, pal)}
+        <g class="cb-uniform-overlay">${uniformHTML}</g>
+      </g>
+      <g class="cb-arm-front">
+        ${renderPixelLayerPaths(L.armFrontBase, pal)}
+        ${slvFrontHTML}
+        ${armbandHTML}
+        ${handFrontHTML}
+      </g>
+    </svg>`;
+  }
 
   let jerseyPattern = "";
   if (kit.pattern === "raimon") {
