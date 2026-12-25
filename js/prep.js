@@ -1173,7 +1173,16 @@ function getEligibleSlotsForPrepEvent(ev) {
     if (ev.targetRoles && ev.targetRoles.length > 0 && !ev.targetRoles.includes(slot.role)) {
       return false;
     }
-    if (ev.kind === "ITEM_PICK" || ev.kind === "MANUAL_PICK" || ev.kind === "ELEM_BOOST_PICK") {
+    if (ev.kind === "ITEM_PICK" || ev.kind === "MANUAL_PICK") {
+      if (typeof canPlayerEquipItem === "function") {
+        if (!canPlayerEquipItem(p, ev).ok) return false;
+      } else {
+        const alreadyHas =
+          Array.isArray(p.equippedItems) &&
+          p.equippedItems.some((it) => it.id === ev.id || it.title === ev.title);
+        if (alreadyHas) return false;
+      }
+    } else if (ev.kind === "ELEM_BOOST_PICK") {
       const alreadyHas =
         Array.isArray(p.equippedItems) &&
         p.equippedItems.some((it) => it.id === ev.id || it.title === ev.title);
@@ -3199,7 +3208,10 @@ function applyPrepPlayerReward(slotId) {
       t.lastFavoritedItem = { playerId: player.id, playerName: player.name, itemId: event.id, itemTitle: event.title };
     }
     if (!Array.isArray(player.equippedItems)) player.equippedItems = [];
-    const alreadyHas = player.equippedItems.some((it) => it.id === event.id || it.title === event.title);
+    const equipCheck = typeof canPlayerEquipItem === "function"
+      ? canPlayerEquipItem(player, event)
+      : { ok: !player.equippedItems.some((it) => it.id === event.id || it.title === event.title), slot: "" };
+    const alreadyHas = !equipCheck.ok;
     if (!alreadyHas) {
       player.level = prevLvl + lvlGain;
       const isStoryInd = typeof isStoryMode === "function" && isStoryMode();
@@ -3228,7 +3240,8 @@ function applyPrepPlayerReward(slotId) {
       else if (event.id === "lucky_amulet") {
         player.bonusStats.tec += 4; player.bonusStats.fis += 3; player.bonusStats.vel += 2;
       }
-      player.equippedItems.push({ id: event.id, title: event.title, icon: event.icon });
+      const itemSlot = typeof getEquipmentItemSlot === "function" ? getEquipmentItemSlot(event) : (equipCheck.slot || "");
+      player.equippedItems.push({ id: event.id, title: event.title, ...(itemSlot ? { slot: itemSlot } : {}), icon: event.icon });
     }
     let misangaPairNote = "";
     if (!alreadyHas && event.id === "misanga_friend" && typeof isBetaMode === "function" && isBetaMode() && typeof addPairAffinityPoints === "function") {
@@ -9344,11 +9357,17 @@ function grantFoundItemFromChat(t, targetSlotId, preferredItemId = null) {
   if (!Array.isArray(player.equippedItems)) player.equippedItems = [];
   const ownedIds = new Set(player.equippedItems.map((it) => it.id));
 
+  const canEquipCandidate = (it) => {
+    if (!it) return false;
+    if (typeof canPlayerEquipItem === "function") return canPlayerEquipItem(player, it).ok;
+    return !ownedIds.has(it.id);
+  };
+
   if (typeof isStoryMode === "function" && isStoryMode() && typeof STORY_MGR_EQUIPMENT !== "undefined" && typeof applyStoryEquipmentItem === "function") {
-    let eq = preferredItemId ? STORY_MGR_EQUIPMENT.find((it) => it.id === preferredItemId && !ownedIds.has(it.id)) : null;
+    let eq = preferredItemId ? STORY_MGR_EQUIPMENT.find((it) => it.id === preferredItemId && canEquipCandidate(it)) : null;
     if (!eq) {
-      const rolePool = STORY_MGR_EQUIPMENT.filter((it) => !ownedIds.has(it.id) && it.roles.includes(role));
-      const pool = rolePool.length > 0 ? rolePool : STORY_MGR_EQUIPMENT.filter((it) => !ownedIds.has(it.id));
+      const rolePool = STORY_MGR_EQUIPMENT.filter((it) => canEquipCandidate(it) && it.roles.includes(role));
+      const pool = rolePool.length > 0 ? rolePool : STORY_MGR_EQUIPMENT.filter((it) => canEquipCandidate(it));
       if (pool.length > 0) eq = pool[Math.floor(Math.random() * pool.length)];
     }
     if (eq && applyStoryEquipmentItem(player, eq)) {
@@ -9358,10 +9377,10 @@ function grantFoundItemFromChat(t, targetSlotId, preferredItemId = null) {
     return { kind: "KIT", title: "Kit de Treino Secreto", playerName: player.name, powerGain: 0, gainLabel: "+35 XP" };
   }
 
-  let itemDef = preferredItemId ? CHAT_FINDABLE_ITEMS.find((it) => it.id === preferredItemId && !ownedIds.has(it.id)) : null;
+  let itemDef = preferredItemId ? CHAT_FINDABLE_ITEMS.find((it) => it.id === preferredItemId && canEquipCandidate(it)) : null;
   if (!itemDef) {
-    const roleMatches = CHAT_FINDABLE_ITEMS.filter((it) => !ownedIds.has(it.id) && it.roles.includes(role));
-    const pool = roleMatches.length > 0 ? roleMatches : CHAT_FINDABLE_ITEMS.filter((it) => !ownedIds.has(it.id));
+    const roleMatches = CHAT_FINDABLE_ITEMS.filter((it) => canEquipCandidate(it) && it.roles.includes(role));
+    const pool = roleMatches.length > 0 ? roleMatches : CHAT_FINDABLE_ITEMS.filter((it) => canEquipCandidate(it));
     if (pool.length > 0) {
       itemDef = pool[Math.floor(Math.random() * pool.length)];
     }
@@ -9375,7 +9394,8 @@ function grantFoundItemFromChat(t, targetSlotId, preferredItemId = null) {
       player.bonusStats[k] = (player.bonusStats[k] || 0) + itemDef.bonusStats[k];
     });
     const icon = (typeof UI === "object" && UI && UI[itemDef.iconKey]) ? UI[itemDef.iconKey] : "";
-    player.equippedItems.push({ id: itemDef.id, title: itemDef.title, icon });
+    const itemSlot = typeof getEquipmentItemSlot === "function" ? getEquipmentItemSlot(itemDef) : "";
+    player.equippedItems.push({ id: itemDef.id, title: itemDef.title, ...(itemSlot ? { slot: itemSlot } : {}), icon });
     return { kind: "ITEM", title: itemDef.title, playerName: player.name, powerGain: itemDef.bonusPower };
   }
 

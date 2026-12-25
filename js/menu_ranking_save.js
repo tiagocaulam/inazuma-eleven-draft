@@ -1297,7 +1297,7 @@ function serializeSquadForSave(squadObj) {
       bonusPower: p.bonusPower || 0,
       bonusSpd: p.bonusSpd || 0,
       equippedItems: Array.isArray(p.equippedItems)
-        ? p.equippedItems.map((it) => ({ id: it.id, title: it.title }))
+        ? p.equippedItems.map((it) => ({ id: it.id, title: it.title, ...(it.slot ? { slot: it.slot } : {}) }))
         : [],
       keshin: p.keshin ? { name: p.keshin.name, iconKey: p.keshin.iconKey } : null,
       moveEvoCount: p.moveEvoCount || 0,
@@ -1339,7 +1339,7 @@ function deserializeSquadFromSave(rawSquad) {
     p.bonusPower = Number(rawP.bonusPower) || 0;
     p.bonusSpd = Number(rawP.bonusSpd) || 0;
     p.equippedItems = Array.isArray(rawP.equippedItems)
-      ? rawP.equippedItems.map((it) => ({ id: it.id, title: it.title }))
+      ? rawP.equippedItems.map((it) => ({ id: it.id, title: it.title, ...(it.slot ? { slot: it.slot } : {}) }))
       : [];
     p.keshin = rawP.keshin
       ? {

@@ -1125,17 +1125,27 @@ function calcNodeDuelScore(node, teamSupportBonus, opponentElem = null, actionKi
   }
 
   if (typeof hasPlayerEquippedItem === "function" && node.player) {
-    if (roleOrAction === "SH" && hasPlayerEquippedItem(node.player, "shoes_legend")) {
-      tacticalAndEnergyAdj += 0.5;
+    if (roleOrAction === "SH") {
+      if (hasPlayerEquippedItem(node.player, "shoes_legend")) tacticalAndEnergyAdj += 0.5;
+      if (hasPlayerEquippedItem(node.player, "shoes_fire_striker")) tacticalAndEnergyAdj += 0.6;
+      if (hasPlayerEquippedItem(node.player, "cape_zeus")) tacticalAndEnergyAdj += 0.5;
     }
-    if (roleOrAction === "OF" && hasPlayerEquippedItem(node.player, "shoes_thunder")) {
-      tacticalAndEnergyAdj += 0.5;
+    if (roleOrAction === "OF") {
+      if (hasPlayerEquippedItem(node.player, "shoes_thunder")) tacticalAndEnergyAdj += 0.5;
+      if (hasPlayerEquippedItem(node.player, "shoes_wind_phantom")) tacticalAndEnergyAdj += 0.4;
+      if (hasPlayerEquippedItem(node.player, "cape_imperial")) tacticalAndEnergyAdj += 0.4;
+      if (hasPlayerEquippedItem(node.player, "cape_zeus")) tacticalAndEnergyAdj += 0.4;
+      if (hasPlayerEquippedItem(node.player, "wristband_gale")) tacticalAndEnergyAdj += 0.5;
     }
-    if (roleOrAction === "GK" && hasPlayerEquippedItem(node.player, "glove_legend")) {
-      tacticalAndEnergyAdj += 0.6;
+    if (roleOrAction === "GK") {
+      if (hasPlayerEquippedItem(node.player, "glove_legend")) tacticalAndEnergyAdj += 0.6;
+      if (hasPlayerEquippedItem(node.player, "glove_god_hand")) tacticalAndEnergyAdj += 0.7;
+      if (hasPlayerEquippedItem(node.player, "glove_flame_guard")) tacticalAndEnergyAdj += 0.5;
+      if (hasPlayerEquippedItem(node.player, "cape_shadow_guardian")) tacticalAndEnergyAdj += 0.5;
     }
-    if (roleOrAction === "DF" && hasPlayerEquippedItem(node.player, "spike_block")) {
-      tacticalAndEnergyAdj += 0.5;
+    if (roleOrAction === "DF") {
+      if (hasPlayerEquippedItem(node.player, "spike_block")) tacticalAndEnergyAdj += 0.5;
+      if (hasPlayerEquippedItem(node.player, "cape_shadow_guardian")) tacticalAndEnergyAdj += 0.5;
     }
     if (hasPlayerEquippedItem(node.player, "keshin_charm")) {
       if (node.keshinState === "ACTIVE") tacticalAndEnergyAdj += 0.8;
@@ -1217,13 +1227,20 @@ function spendStamina(node, cost) {
 
   const snackMul = !isIn5v5 && node.side === "user" ? (state.tournament?.nextMatchEnergyMul || 1) : 1;
   const prepStamMul = !isStorySpend && node.side === "user" ? (state.tournament?.prepBonuses?.staminaMul || 1) : 1;
-  const gkGloveMul =
-    node?.role === "GK" &&
-    typeof hasPlayerEquippedItem === "function" &&
-    hasPlayerEquippedItem(node.player, "raimon_keeper_gloves")
-      ? 0.85
-      : 1;
-  const mul = prepStamMul * snackMul * fisMul * tacIntMul * lateMul * extraMul * gkGloveMul;
+  let itemStamMul = 1;
+  if (typeof hasPlayerEquippedItem === "function" && node?.player) {
+    if (node.role === "GK") {
+      if (hasPlayerEquippedItem(node.player, "raimon_keeper_gloves")) itemStamMul *= 0.85;
+      if (hasPlayerEquippedItem(node.player, "glove_iron_wall")) itemStamMul *= 0.82;
+      if (hasPlayerEquippedItem(node.player, "glove_flame_guard")) itemStamMul *= 0.92;
+    }
+    if (hasPlayerEquippedItem(node.player, "shoes_wind_phantom")) itemStamMul *= 0.92;
+    if (hasPlayerEquippedItem(node.player, "cape_shadow_guardian")) itemStamMul *= 0.92;
+    if (hasPlayerEquippedItem(node.player, "headband_fire_spirit")) itemStamMul *= 0.90;
+    if (hasPlayerEquippedItem(node.player, "pendant_stamina_core")) itemStamMul *= 0.88;
+    itemStamMul = Math.max(0.70, itemStamMul);
+  }
+  const mul = prepStamMul * snackMul * fisMul * tacIntMul * lateMul * extraMul * itemStamMul;
   node.stamina = Math.max(5, node.stamina - cost * mul);
 }
 

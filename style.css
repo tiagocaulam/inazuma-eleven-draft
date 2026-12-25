@@ -16588,11 +16588,34 @@ body.phase-menu .screen-card,
   color: #93c5fd;
 }
 
-.story-secret-slots-grid,
-.story-shop-grid {
+.story-secret-slots-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 10px;
+}
+
+.story-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 620px) {
+  .story-shop-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.story-mgr-pick-card.is-tech-manual {
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.34), rgba(15, 23, 42, 0.94) 55%, rgba(180, 83, 9, 0.24));
+  border-color: rgba(250, 204, 21, 0.55);
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.2), 0 4px 12px rgba(2, 132, 199, 0.18);
+}
+
+.story-mgr-pick-card.is-tech-manual .smc-tag {
+  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.45);
+  background: rgba(120, 53, 15, 0.38);
 }
 
 .story-secret-slot-card {

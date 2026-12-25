@@ -4846,16 +4846,108 @@ function buildStoryPlayoffBracketHTML(sr = state.storyRun) {
 // ============================================================================
 // CENTRO DE TREINO DO TÉCNICO ENTRE JOGOS (SEM COMBOS / COM CALENDÁRIO REAL)
 // ============================================================================
+function makeStoryItemSvgDataUri(svgStr) {
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svgStr)}`;
+}
+
+const STORY_ITEM_SVG_ICONS = {
+  svgCapeImperial: makeStoryItemSvgDataUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b91c1c"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient></defs><path d="M18 14 L46 14 L56 56 Q32 48 8 56 Z" fill="url(#g)" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round"/><path d="M22 14 Q32 22 42 14 L40 24 Q32 28 24 24 Z" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/><circle cx="24" cy="18" r="3" fill="#fbbf24"/><circle cx="40" cy="18" r="3" fill="#fbbf24"/><path d="M24 24 L40 24" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/><path d="M32 28 L35 36 L32 43 L29 36 Z" fill="#fde047" opacity="0.85"/></svg>`
+  ),
+  svgCapeZeus: makeStoryItemSvgDataUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbeb"/><stop offset="1" stop-color="#fde68a"/></linearGradient></defs><path d="M16 14 L48 14 L58 55 Q32 47 6 55 Z" fill="url(#g)" stroke="#d97706" stroke-width="2.5" stroke-linejoin="round"/><path d="M12 30 Q22 22 32 30 Q42 22 52 30" fill="none" stroke="#f59e0b" stroke-width="2.5"/><path d="M20 14 Q32 24 44 14" fill="none" stroke="#b45309" stroke-width="3"/><circle cx="32" cy="18" r="4.5" fill="#f59e0b" stroke="#fef3c7" stroke-width="1.5"/><path d="M32 32 L36 39 L32 46 L28 39 Z" fill="#f59e0b"/></svg>`
+  ),
+  svgCapeShadow: makeStoryItemSvgDataUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#312e81"/><stop offset="1" stop-color="#0f172a"/></linearGradient></defs><path d="M17 13 L47 13 L57 56 Q32 49 7 56 Z" fill="url(#g)" stroke="#a78bfa" stroke-width="2.5" stroke-linejoin="round"/><path d="M32 22 L43 27 L41 39 Q32 46 32 46 Q32 46 23 39 L21 27 Z" fill="#1e1b4b" stroke="#c4b5fd" stroke-width="2"/><path d="M32 26 L32 42 M26 33 L38 33" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/></svg>`
+  ),
+  svgShoesFire: makeStoryItemSvgDataUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#9a3412"/></linearGradient></defs><path d="M12 22 L28 18 L34 32 L54 38 Q58 40 56 47 L10 47 Q8 34 12 22 Z" fill="url(#g)" stroke="#fde047" stroke-width="2.3" stroke-linejoin="round"/><path d="M10 47 L56 47 L54 52 L12 52 Z" fill="#1e293b"/><path d="M18 52 L18 56 M28 52 L28 56 M38 52 L38 56 M48 52 L48 56" stroke="#fde047" stroke-width="3" stroke-linecap="round"/><path d="M14 29 Q24 23 30 34 Q24 38 14 29 Z" fill="#fbbf24"/></svg>`
+  ),
+  svgShoesWind: makeStoryItemSvgDataUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#06b6d4"/><stop offset="1" stop-color="#0f766e"/></linearGradient></defs><path d="M12 22 L28 18 L34 32 L54 38 Q58 40 56 47 L10 47 Q8 34 12 22 Z" fill="url(#g)" stroke="#cffafe" stroke-width="2.3" stroke-linejoin="round"/><path d="M10 47 L56 47 L54 52 L12 52 Z" fill="#0f172a"/><path d="M18 52 L18 56 M28 52 L28 56 M38 52 L38 56 M48 52 L48 56" stroke="#67e8f9" stroke-width="3" stroke-linecap="round"/><path d="M6 26 Q18 22 28 27 M4 35 Q16 32 24 36" fill="none" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/></svg>`
+  ),
+  svgShoesRoyal: makeStoryItemSvgDataUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4338ca"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient></defs><path d="M12 22 L28 18 L34 32 L54 38 Q58 40 56 47 L10 47 Q8 34 12 22 Z" fill="url(#g)" stroke="#fbbf24" stroke-width="2.3" stroke-linejoin="round"/><path d="M10 47 L56 47 L54 52 L12 52 Z" fill="#0f172a"/><path d="M18 52 L18 56 M28 52 L28 56 M38 52 L38 56 M48 52 L48 56" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/><path d="M22 33 L44 39 L40 43 L20 39 Z" fill="#fbbf24"/></svg>`
+  ),
+  svgGloveGodHand: makeStoryItemSvgDataUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fef08a"/><stop offset="1" stop-color="#d97706"/></linearGradient></defs><path d="M18 46 L18 28 Q18 24 22 24 L24 24 L24 14 Q24 10 28 10 Q32 10 32 14 L32 22 L34 22 L34 12 Q34 8 38 8 Q42 8 42 12 L42 22 L44 22 L44 16 Q44 12 48 12 Q52 12 52 16 L52 38 Q52 48 40 50 L40 56 L22 56 L22 48 Z" fill="url(#g)" stroke="#78350f" stroke-width="2.2" stroke-linejoin="round"/><circle cx="36" cy="36" r="7" fill="#fffbeb" opacity="0.9"/><path d="M12 31 Q15 27 18 32" fill="none" stroke="#fef08a" stroke-width="2.5"/></svg>`
+  ),
+  svgGloveIronWall: makeStoryItemSvgDataUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cbd5e1"/><stop offset="1" stop-color="#334155"/></linearGradient></defs><path d="M18 46 L18 28 Q18 24 22 24 L24 24 L24 14 Q24 10 28 10 Q32 10 32 14 L32 22 L34 22 L34 12 Q34 8 38 8 Q42 8 42 12 L42 22 L44 22 L44 16 Q44 12 48 12 Q52 12 52 16 L52 38 Q52 48 40 50 L40 56 L22 56 L22 48 Z" fill="url(#g)" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round"/><rect x="26" y="30" width="18" height="12" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8"/><path d="M22 50 L40 50" stroke="#38bdf8" stroke-width="3"/></svg>`
+  ),
+  svgGloveFlame: makeStoryItemSvgDataUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fb923c"/><stop offset="1" stop-color="#b91c1c"/></linearGradient></defs><path d="M18 46 L18 28 Q18 24 22 24 L24 24 L24 14 Q24 10 28 10 Q32 10 32 14 L32 22 L34 22 L34 12 Q34 8 38 8 Q42 8 42 12 L42 22 L44 22 L44 16 Q44 12 48 12 Q52 12 52 16 L52 38 Q52 48 40 50 L40 56 L22 56 L22 48 Z" fill="url(#g)" stroke="#fde047" stroke-width="2.2" stroke-linejoin="round"/><path d="M35 28 Q42 34 38 43 Q33 40 31 43 Q29 35 35 28 Z" fill="#fef08a"/></svg>`
+  ),
+  svgHeadbandFire: makeStoryItemSvgDataUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M8 30 Q32 18 56 30 L56 41 Q32 29 8 41 Z" fill="#f97316" stroke="#fde047" stroke-width="2.4" stroke-linejoin="round"/><path d="M50 35 L60 44 L55 47 L48 39 Z" fill="#ea580c"/><path d="M47 39 L52 50 L46 51 L43 41 Z" fill="#fb923c"/><path d="M33 24 L29 32 L34 32 L30 39" fill="none" stroke="#fef08a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  ),
+  svgWristbandGale: makeStoryItemSvgDataUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#0284c7"/></linearGradient></defs><rect x="12" y="18" width="40" height="28" rx="10" fill="url(#g)" stroke="#e0f2fe" stroke-width="2.5"/><path d="M16 28 Q32 22 48 28 M16 36 Q32 42 48 36" fill="none" stroke="#fef08a" stroke-width="2.5" stroke-linecap="round"/><circle cx="32" cy="32" r="4" fill="#fff"/></svg>`
+  )
+};
+
+function getStoryShopItemIcon(itemDef) {
+  if (!itemDef) return (typeof UI === "object" && UI?.itemShoesLegend) || "";
+  if (itemDef.svgIconKey && STORY_ITEM_SVG_ICONS[itemDef.svgIconKey]) {
+    return STORY_ITEM_SVG_ICONS[itemDef.svgIconKey];
+  }
+  if (itemDef.iconKey && typeof UI === "object" && UI && UI[itemDef.iconKey]) {
+    return UI[itemDef.iconKey];
+  }
+  return (typeof UI === "object" && UI?.itemShoesLegend) || "";
+}
+
 const STORY_MGR_EQUIPMENT = [
-  { id: "shoes_legend", title: "Chuteiras Lendárias", desc: "+1 FOR e +2 VEL permanentes para chutes e arranques", roles: ["FW", "MF"], iconKey: "itemShoesLegend" },
-  { id: "shoes_thunder", title: "Chuteiras do Trovão", desc: "+2 VEL e +1 TEC permanentes + bônus de drible em campo", roles: ["FW", "MF", "DF"], iconKey: "itemShoesThunder" },
-  { id: "tactical_visor", title: "Óculos Táticos", desc: "+2 TEC e +1 DEF permanentes para leitura de passe e precisão", roles: ["MF", "DF"], iconKey: "manualSkill" },
-  { id: "spike_block", title: "Travas de Bloqueio", desc: "+2 DEF e +1 FIS permanentes para desarmes e bloqueios", roles: ["DF"], iconKey: "itemSpikeBlock" },
-  { id: "glove_legend", title: "Luvas Lendárias", desc: "+2 DEF e +1 FIS permanentes sob as traves", roles: ["GK"], iconKey: "itemGloveLegend" },
-  { id: "raimon_keeper_gloves", title: "Luvas Torre de Aço", desc: "+2 DEF e +1 FIS permanentes + 15% menos desgaste de fôlego no gol", roles: ["GK"], iconKey: "itemGloveRaimon" },
-  { id: "keshin_charm", title: "Amuleto da Incorporação", desc: "+1 FOR/+1 TEC/+1 FIS + -20% custo de Incorporação em campo", roles: ["GK", "DF", "MF", "FW"], iconKey: "keshinCoin" },
-  { id: "captain_armband", title: "Braçadeira do Líder", desc: "+1 TEC/+2 FIS permanentes e +2% Entrosamento do elenco", roles: ["GK", "DF", "MF", "FW"], iconKey: "captain" }
+  // Chuteiras & Travas (slot: boots)
+  { id: "shoes_legend", slot: "boots", title: "Chuteiras Lendárias", desc: "+1 FOR e +2 VEL permanentes + bônus de impacto em chutes (SH)", roles: ["FW", "MF"], stats: { for: 1, vel: 2 }, iconKey: "itemShoesLegend" },
+  { id: "shoes_thunder", slot: "boots", title: "Chuteiras do Trovão", desc: "+2 VEL e +1 TEC permanentes + bônus de drible em campo (OF)", roles: ["FW", "MF", "DF"], stats: { tec: 1, vel: 2 }, iconKey: "itemShoesThunder" },
+  { id: "spike_block", slot: "boots", title: "Travas de Bloqueio", desc: "+2 DEF e +1 FIS permanentes + bônus em desarmes e bloqueios (DF)", roles: ["DF"], stats: { def: 2, fis: 1 }, iconKey: "itemSpikeBlock" },
+  { id: "shoes_fire_striker", slot: "boots", title: "Chuteiras Chama Escarlate", desc: "+2 FOR e +1 VEL permanentes + forte impacto em chutes (SH)", roles: ["FW", "MF"], stats: { for: 2, vel: 1 }, svgIconKey: "svgShoesFire", iconKey: "itemShoesLegend" },
+  { id: "shoes_wind_phantom", slot: "boots", title: "Chuteiras Vento Fantasma", desc: "+3 VEL permanentes + bônus em dribles (OF) e -8% desgaste em campo", roles: ["FW", "MF", "DF"], stats: { vel: 3 }, svgIconKey: "svgShoesWind", iconKey: "itemShoesThunder" },
+  { id: "shoes_royal_maestro", slot: "boots", title: "Chuteiras Maestro Imperial", desc: "+2 TEC e +1 FOR permanentes + -10% chance de interceptação nos passes", roles: ["MF", "FW"], stats: { tec: 2, for: 1 }, svgIconKey: "svgShoesRoyal", iconKey: "itemShoesLegend" },
+  // Luvas de Goleiro (slot: gloves)
+  { id: "glove_legend", slot: "gloves", title: "Luvas Lendárias", desc: "+2 DEF e +1 FIS permanentes + bônus de defesa sob as traves (GK)", roles: ["GK"], stats: { def: 2, fis: 1 }, iconKey: "itemGloveLegend" },
+  { id: "raimon_keeper_gloves", slot: "gloves", title: "Luvas Torre de Aço", desc: "+2 DEF e +1 FIS permanentes + 15% menos desgaste de fôlego no gol", roles: ["GK"], stats: { def: 2, fis: 1 }, iconKey: "itemGloveRaimon" },
+  { id: "glove_god_hand", slot: "gloves", title: "Luvas Mão Celestial", desc: "+3 DEF permanentes + alto poder de defesa contra chutes especiais (GK)", roles: ["GK"], stats: { def: 3 }, svgIconKey: "svgGloveGodHand", iconKey: "itemGloveLegend" },
+  { id: "glove_iron_wall", slot: "gloves", title: "Luvas Muralha de Titânio", desc: "+1 DEF e +2 FIS permanentes + 18% menos desgaste de fôlego no gol", roles: ["GK"], stats: { def: 1, fis: 2 }, svgIconKey: "svgGloveIronWall", iconKey: "itemGloveRaimon" },
+  { id: "glove_flame_guard", slot: "gloves", title: "Luvas Punho Flamejante", desc: "+2 DEF e +1 FOR permanentes + bônus de defesa (GK) e -8% custo de técnicas", roles: ["GK"], stats: { def: 2, for: 1 }, svgIconKey: "svgGloveFlame", iconKey: "itemGloveLegend" },
+  // Capas / Mantos (slot: cape)
+  { id: "cape_imperial", slot: "cape", title: "Capa da Academia Imperial", desc: "+2 TEC e +1 VEL permanentes + -14% interceptação nos passes e bônus em dribles", roles: ["MF", "FW", "DF"], stats: { tec: 2, vel: 1 }, svgIconKey: "svgCapeImperial", iconKey: "captain" },
+  { id: "cape_zeus", slot: "cape", title: "Manto Dourado de Zeus", desc: "+2 FOR e +1 TEC permanentes + bônus em chutes (SH) e dribles (OF)", roles: ["FW", "MF"], stats: { for: 2, tec: 1 }, svgIconKey: "svgCapeZeus", iconKey: "captain" },
+  { id: "cape_shadow_guardian", slot: "cape", title: "Capa da Muralha Sombria", desc: "+2 DEF e +1 FIS permanentes + bônus em bloqueios/defesas e -8% desgaste", roles: ["DF", "GK"], stats: { def: 2, fis: 1 }, svgIconKey: "svgCapeShadow", iconKey: "steelTowerIcon" },
+  // Cabeça (slot: head)
+  { id: "tactical_visor", slot: "head", title: "Óculos Táticos", desc: "+2 TEC e +1 DEF permanentes + -16% interceptação nos passes", roles: ["MF", "DF"], stats: { tec: 2, def: 1 }, iconKey: "manualSkill" },
+  { id: "headband_fire_spirit", slot: "head", title: "Faixa do Espírito Inazuma", desc: "+1 DEF e +2 FIS permanentes + -10% gasto de fôlego na partida", roles: ["GK", "DF", "MF", "FW"], stats: { def: 1, fis: 2 }, svgIconKey: "svgHeadbandFire", iconKey: "captain" },
+  // Braçadeira / Munhequeira (slot: armband)
+  { id: "captain_armband", slot: "armband", title: "Braçadeira do Líder", desc: "+1 TEC/+2 FIS permanentes e +2% Entrosamento do elenco", roles: ["GK", "DF", "MF", "FW"], stats: { tec: 1, fis: 2 }, chemBonus: 2, iconKey: "captain" },
+  { id: "wristband_gale", slot: "armband", title: "Munhequeira do Furacão", desc: "+2 TEC e +1 VEL permanentes + bônus de agilidade em dribles (OF)", roles: ["FW", "MF", "DF"], stats: { tec: 2, vel: 1 }, svgIconKey: "svgWristbandGale", iconKey: "itemBraceletFortune" },
+  // Acessórios (slot: accessory)
+  { id: "keshin_charm", slot: "accessory", title: "Amuleto da Incorporação", desc: "+1 FOR/+1 TEC/+1 FIS + -20% custo e +45% despertar de Incorporação", roles: ["GK", "DF", "MF", "FW"], stats: { for: 1, tec: 1, fis: 1 }, iconKey: "keshinCoin" },
+  { id: "pendant_stamina_core", slot: "accessory", title: "Pingente Fôlego Inabalável", desc: "+2 FIS e +1 VEL permanentes + -12% gasto de energia em campo", roles: ["GK", "DF", "MF", "FW"], stats: { fis: 2, vel: 1 }, iconKey: "itemPendantLightning" },
+  { id: "misanga_friend", slot: "accessory", title: "Pulseira da Amizade", desc: "+1 TEC/+1 VEL/+1 FIS permanentes e +3% Entrosamento do elenco", roles: ["GK", "DF", "MF", "FW"], stats: { tec: 1, vel: 1, fis: 1 }, chemBonus: 3, iconKey: "itemMisangaFriend" }
 ];
+
+const STORY_MGR_TECH_MANUALS = [
+  { id: "manual_move_fire_tornado", kind: "TECH_MANUAL", slot: "manual", moveCat: "SH", teachMove: "Furacão de Fogo", title: "Manual: Furacão de Fogo", desc: "Ensina a técnica de chute 【Furacão de Fogo】 + +1 FOR permanente", roles: ["FW", "MF"], stats: { for: 1 }, iconKey: "moveSH" },
+  { id: "manual_move_eternal_blizzard", kind: "TECH_MANUAL", slot: "manual", moveCat: "SH", teachMove: "Vendaval Eterno", title: "Manual: Vendaval Eterno", desc: "Ensina a técnica de chute 【Vendaval Eterno】 + +1 VEL permanente", roles: ["FW", "MF"], stats: { vel: 1 }, iconKey: "moveSH" },
+  { id: "manual_move_astro_break", kind: "TECH_MANUAL", slot: "manual", moveCat: "SH", teachMove: "Chute Astro", title: "Manual: Chute Astro", desc: "Ensina a técnica de chute 【Chute Astro】 + +1 FOR permanente", roles: ["FW", "MF"], stats: { for: 1 }, iconKey: "moveSH" },
+  { id: "manual_move_emperor_penguin_2", kind: "TECH_MANUAL", slot: "manual", moveCat: "SH", teachMove: "Pinguins Imperiais Nº 2", title: "Manual: Pinguins Imperiais Nº 2", desc: "Ensina a técnica de chute 【Pinguins Imperiais Nº 2】 + +1 TEC permanente", roles: ["FW", "MF"], stats: { tec: 1 }, iconKey: "moveSH" },
+  { id: "manual_move_illusion_ball", kind: "TECH_MANUAL", slot: "manual", moveCat: "OF", teachMove: "Bola Ilusão", title: "Manual: Bola Ilusão", desc: "Ensina a técnica de drible 【Bola Ilusão】 + +1 TEC permanente", roles: ["MF", "FW"], stats: { tec: 1 }, iconKey: "moveOF" },
+  { id: "manual_move_heavens_time", kind: "TECH_MANUAL", slot: "manual", moveCat: "OF", teachMove: "Tempo Celestial (Heaven's Time)", title: "Manual: Tempo Celestial", desc: "Ensina a técnica de drible 【Tempo Celestial (Heaven's Time)】 + +1 TEC permanente", roles: ["MF", "FW"], stats: { tec: 1 }, iconKey: "moveOF" },
+  { id: "manual_move_wind_god_dance", kind: "TECH_MANUAL", slot: "manual", moveCat: "OF", teachMove: "Dança do Deus do Vento", title: "Manual: Dança do Deus do Vento", desc: "Ensina a técnica de drible 【Dança do Deus do Vento】 + +1 VEL permanente", roles: ["MF", "DF", "FW"], stats: { vel: 1 }, iconKey: "moveOF" },
+  { id: "manual_move_the_wall", kind: "TECH_MANUAL", slot: "manual", moveCat: "DF", teachMove: "O Muro (The Wall)", title: "Manual: O Muro", desc: "Ensina a técnica defensiva 【O Muro (The Wall)】 + +1 DEF permanente", roles: ["DF", "MF"], stats: { def: 1 }, iconKey: "moveDF" },
+  { id: "manual_move_spinning_cut", kind: "TECH_MANUAL", slot: "manual", moveCat: "DF", teachMove: "Corte Giratório", title: "Manual: Corte Giratório", desc: "Ensina a técnica defensiva 【Corte Giratório】 + +1 DEF permanente", roles: ["DF", "MF"], stats: { def: 1 }, iconKey: "moveDF" },
+  { id: "manual_move_ice_ground", kind: "TECH_MANUAL", slot: "manual", moveCat: "DF", teachMove: "Chão de Gelo", title: "Manual: Chão de Gelo", desc: "Ensina a técnica defensiva 【Chão de Gelo】 + +1 TEC permanente", roles: ["DF", "MF"], stats: { tec: 1 }, iconKey: "moveDF" },
+  { id: "manual_move_god_hand", kind: "TECH_MANUAL", slot: "manual", moveCat: "GK", teachMove: "Mão Fantasma (God Hand)", title: "Manual: Mão Fantasma", desc: "Ensina a técnica de goleiro 【Mão Fantasma (God Hand)】 + +1 DEF permanente", roles: ["GK"], stats: { def: 1 }, iconKey: "moveGK" },
+  { id: "manual_move_majin_hand", kind: "TECH_MANUAL", slot: "manual", moveCat: "GK", teachMove: "Mão Demoníaca (Majin The Hand)", title: "Manual: Mão Demoníaca", desc: "Ensina a técnica de goleiro 【Mão Demoníaca (Majin The Hand)】 + +1 FIS permanente", roles: ["GK"], stats: { fis: 1 }, iconKey: "moveGK" }
+];
+
+function findStoryShopItemById(itemId) {
+  if (!itemId) return null;
+  return STORY_MGR_EQUIPMENT.find((x) => x.id === itemId)
+    || STORY_MGR_TECH_MANUALS.find((x) => x.id === itemId)
+    || null;
+}
 
 function getStoryRoutineMoveCatRole(cat) {
   return cat === "SH" ? "FW" : cat === "OF" ? "MF" : cat === "DF" ? "DF" : "GK";
@@ -4939,10 +5031,58 @@ function buildStoryShopPromoOffer(sr = state.storyRun) {
       if (it?.id) ownedCounts.set(it.id, (ownedCounts.get(it.id) || 0) + 1);
     });
   });
-  const pool = shuffleStoryCopy(STORY_MGR_EQUIPMENT.map((x) => ({ ...x, roles: [...x.roles] })))
-    .sort((a, b) => (ownedCounts.get(a.id) || 0) - (ownedCounts.get(b.id) || 0));
+
+  const canAnyoneEquip = (itemDef) => {
+    if (roster.length === 0) return true;
+    return roster.some((e) => {
+      if (!e?.player) return false;
+      return typeof canPlayerEquipItem === "function" ? canPlayerEquipItem(e.player, itemDef).ok : true;
+    });
+  };
+
+  const wearablePool = shuffleStoryCopy(
+    STORY_MGR_EQUIPMENT.map((x) => ({ ...x, roles: [...x.roles], stats: { ...(x.stats || {}) } }))
+  ).sort((a, b) => {
+    const aEq = canAnyoneEquip(a) ? 0 : 1;
+    const bEq = canAnyoneEquip(b) ? 0 : 1;
+    if (aEq !== bEq) return aEq - bEq;
+    return (ownedCounts.get(a.id) || 0) - (ownedCounts.get(b.id) || 0);
+  });
+
+  const pickedWearables = [];
+  const usedSlots = new Set();
+  for (const item of wearablePool) {
+    if (pickedWearables.length >= 3) break;
+    const sl = typeof getEquipmentItemSlot === "function" ? getEquipmentItemSlot(item) : (item.slot || "accessory");
+    if (usedSlots.has(sl)) continue;
+    usedSlots.add(sl);
+    pickedWearables.push(item);
+  }
+  if (pickedWearables.length < 3) {
+    for (const item of wearablePool) {
+      if (pickedWearables.length >= 3) break;
+      if (pickedWearables.some((p) => p.id === item.id)) continue;
+      pickedWearables.push(item);
+    }
+  }
+
+  const manualPool = shuffleStoryCopy(
+    STORY_MGR_TECH_MANUALS.map((x) => ({ ...x, roles: [...x.roles], stats: { ...(x.stats || {}) } }))
+  );
+  const canRoleLearnManual = (m) => {
+    if (roster.length === 0) return true;
+    return roster.some((e) => {
+      if (!e?.player || !m.roles.includes(e.role)) return false;
+      return typeof playerAlreadyKnowsMove === "function" ? !playerAlreadyKnowsMove(e.player, m.teachMove) : true;
+    });
+  };
+  const pickedManual = manualPool.find(canRoleLearnManual)
+    || manualPool.find(canAnyoneEquip)
+    || manualPool[0]
+    || null;
+
   return {
-    items: pool.slice(0, 3),
+    items: [...pickedWearables, ...(pickedManual ? [pickedManual] : [])],
     claimed: false,
     claimedBy: null,
     claimedItemTitle: null
@@ -4951,30 +5091,51 @@ function buildStoryShopPromoOffer(sr = state.storyRun) {
 
 function applyStoryEquipmentItem(player, itemDef) {
   if (!player || !itemDef) return false;
-  if (!Array.isArray(player.equippedItems)) player.equippedItems = [];
-  if (player.equippedItems.some((it) => it && it.id === itemDef.id)) {
-    return false;
-  }
-  player.equippedItems.push({
-    id: itemDef.id,
-    title: itemDef.title,
-    icon: (itemDef.iconKey && UI[itemDef.iconKey]) || UI.itemShoesLegend || ""
-  });
-  if (itemDef.id === "shoes_legend") {
-    applyStoryTargetedAttrGain(player, { for: 1, vel: 2 });
-  } else if (itemDef.id === "shoes_thunder") {
-    applyStoryTargetedAttrGain(player, { tec: 1, vel: 2 });
-  } else if (itemDef.id === "tactical_visor") {
-    applyStoryTargetedAttrGain(player, { tec: 2, def: 1 });
-  } else if (itemDef.id === "spike_block" || itemDef.id === "glove_legend" || itemDef.id === "raimon_keeper_gloves") {
-    applyStoryTargetedAttrGain(player, { def: 2, fis: 1 });
-  } else if (itemDef.id === "captain_armband") {
-    applyStoryTargetedAttrGain(player, { tec: 1, fis: 2 });
-    if (state.tournament?.prepBonuses) {
-      state.tournament.prepBonuses.chem = Math.min(25, (state.tournament.prepBonuses.chem || 0) + 2);
+  const def = findStoryShopItemById(itemDef.id) || itemDef;
+  const check = typeof canPlayerEquipItem === "function" ? canPlayerEquipItem(player, def) : { ok: true };
+  if (!check.ok) return false;
+
+  if (def.kind === "TECH_MANUAL" || def.teachMove) {
+    if (!player.moves) player.moves = { SH: [], OF: [], DF: [], GK: [] };
+    const cat = ["SH", "OF", "DF", "GK"].includes(def.moveCat) ? def.moveCat : "SH";
+    if (!Array.isArray(player.moves[cat])) player.moves[cat] = [];
+    if (def.teachMove) {
+      player.moves[cat].unshift(def.teachMove);
+      if (!player.hissatsu) player.hissatsu = def.teachMove;
     }
+    if (def.stats && typeof applyStoryTargetedAttrGain === "function") {
+      applyStoryTargetedAttrGain(player, def.stats);
+    }
+    return true;
+  }
+
+  if (!Array.isArray(player.equippedItems)) player.equippedItems = [];
+  const slot = typeof getEquipmentItemSlot === "function" ? getEquipmentItemSlot(def) : (def.slot || "accessory");
+  player.equippedItems.push({
+    id: def.id,
+    title: def.title,
+    slot,
+    icon: getStoryShopItemIcon(def)
+  });
+
+  if (def.stats && typeof applyStoryTargetedAttrGain === "function") {
+    applyStoryTargetedAttrGain(player, def.stats);
+  } else if (def.id === "shoes_legend") {
+    applyStoryTargetedAttrGain(player, { for: 1, vel: 2 });
+  } else if (def.id === "shoes_thunder") {
+    applyStoryTargetedAttrGain(player, { tec: 1, vel: 2 });
+  } else if (def.id === "tactical_visor") {
+    applyStoryTargetedAttrGain(player, { tec: 2, def: 1 });
+  } else if (def.id === "spike_block" || def.id === "glove_legend" || def.id === "raimon_keeper_gloves") {
+    applyStoryTargetedAttrGain(player, { def: 2, fis: 1 });
+  } else if (def.id === "captain_armband") {
+    applyStoryTargetedAttrGain(player, { tec: 1, fis: 2 });
   } else {
     applyStoryTargetedAttrGain(player, { for: 1, tec: 1, fis: 1 });
+  }
+
+  if (def.chemBonus && state.tournament?.prepBonuses) {
+    state.tournament.prepBonuses.chem = Math.min(25, (state.tournament.prepBonuses.chem || 0) + Number(def.chemBonus));
   }
   return true;
 }
@@ -5136,7 +5297,7 @@ function ensureStoryManagerDayState(t = state.tournament, sr = state.storyRun) {
     };
   } else {
     const m = t.prep.storyMgr;
-    if (!m.shopOffer || !Array.isArray(m.shopOffer.items)) m.shopOffer = buildStoryShopPromoOffer(sr);
+    if (!m.shopOffer || !Array.isArray(m.shopOffer.items) || (!m.shopOffer.claimed && m.shopOffer.items.length < 4)) m.shopOffer = buildStoryShopPromoOffer(sr);
     if (m.activeLoc === undefined) m.activeLoc = null;
     if (m.subLoc === undefined) m.subLoc = null;
     if (m.activePickSlot === undefined) m.activePickSlot = null;
@@ -7385,6 +7546,8 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
   const energyAfter = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
   mgr.scrim5v5DoneToday = false;
   mgr.trainsDoneToday = 0;
+  mgr.hibikiUsedThisCycle = false;
+  mgr.hibikiPickedRefs = [];
   mgr.actionsLeft = mgr.maxActions || 3;
   ensureStoryDailyRoutine(sr);
 
@@ -7835,10 +7998,20 @@ function executeStoryManagerAction(actionKey, subKey = null) {
 
   if (actionKey === "shop_player") {
     if (mgr.shopOffer?.claimed || !mgr.shopSelectedItemId) return;
-    const itemDef = (mgr.shopOffer.items || []).find((x) => x.id === mgr.shopSelectedItemId)
-      || STORY_MGR_EQUIPMENT.find((x) => x.id === mgr.shopSelectedItemId);
+    const rawItemDef = (mgr.shopOffer.items || []).find((x) => x.id === mgr.shopSelectedItemId)
+      || findStoryShopItemById(mgr.shopSelectedItemId);
+    const itemDef = rawItemDef ? (findStoryShopItemById(rawItemDef.id) || rawItemDef) : null;
     const target = resolveStoryRosterRef(subKey, sr);
     if (!itemDef || !target) return;
+    const isManual = itemDef.kind === "TECH_MANUAL" || Boolean(itemDef.teachMove);
+    const preCheck = typeof canPlayerEquipItem === "function"
+      ? canPlayerEquipItem(target.player, itemDef)
+      : { ok: true, reason: "" };
+    if (!preCheck.ok) {
+      mgr.lastResultMsg = `${target.player.name}: ${preCheck.reason || "não pode receber este item."}`;
+      renderTournamentScreen();
+      return;
+    }
     const isBetaShop = typeof isStoryBetaMode === "function" && isStoryBetaMode();
     const betaItemPrice = isBetaShop && typeof getStoryBetaShopItemPrice === "function"
       ? getStoryBetaShopItemPrice(itemDef)
@@ -7863,7 +8036,7 @@ function executeStoryManagerAction(actionKey, subKey = null) {
     const applied = applyStoryEquipmentItem(target.player, itemDef);
     if (!applied) {
       if (isBetaShop && sr.betaMgr) sr.betaMgr.budget += betaItemPrice;
-      mgr.lastResultMsg = `${target.player.name} já possui ${itemDef.title} equipado!`;
+      mgr.lastResultMsg = `${target.player.name}: ${preCheck.reason || "não pode equipar este item!"}`;
       renderTournamentScreen();
       return;
     }
@@ -7880,18 +8053,20 @@ function executeStoryManagerAction(actionKey, subKey = null) {
     t.prep.phase = "STORY_MGR_PICK";
     mgr.lastActionResult = {
       tag: "LOJA DE INAZUMA",
-      title: `${itemDef.title} Equipado!`,
-      icon: (itemDef.iconKey && UI[itemDef.iconKey]) || UI.itemShoesLegend || "",
-      subtitle: `${target.player.name} recebeu ${itemDef.desc}`,
+      title: isManual ? "Técnica Aprendida!" : `${itemDef.title} Equipado!`,
+      icon: getStoryShopItemIcon(itemDef),
+      subtitle: `${target.player.name}: ${itemDef.desc}`,
       players: [{
         name: target.player.name,
         role: target.role,
         sprite: getPlayerFormSprite(target.player, target.role),
-        badge: itemDef.title,
+        badge: isManual ? `${itemDef.moveCat} · ${itemDef.teachMove}` : itemDef.title,
         sub: itemDef.desc
       }]
     };
-    mgr.lastResultMsg = `Loja: ${target.player.name} equipou ${itemDef.title}.`;
+    mgr.lastResultMsg = isManual
+      ? `Loja: ${target.player.name} aprendeu ${itemDef.teachMove}.`
+      : `Loja: ${target.player.name} equipou ${itemDef.title}.`;
     mgr.log.unshift(mgr.lastResultMsg);
     if (mgr.log.length > 8) mgr.log = mgr.log.slice(0, 8);
     if (typeof playSfx === "function") playSfx("prep_reward");
@@ -8073,9 +8248,11 @@ function executeStoryManagerAction(actionKey, subKey = null) {
       summary = `${pl.name} dominou ${learned?.move || "nova técnica"}!`;
     } else if (String(subKey || "").startsWith("equip:")) {
       const itemId = String(subKey).split(":")[1];
-      const itemDef = STORY_MGR_EQUIPMENT.find((x) => x.id === itemId) || STORY_MGR_EQUIPMENT[0];
-      applyStoryEquipmentItem(pl, itemDef);
-      summary = `${pl.name} equipou ${itemDef.title} (${itemDef.desc})!`;
+      const itemDef = findStoryShopItemById(itemId) || STORY_MGR_EQUIPMENT[0];
+      const ok = applyStoryEquipmentItem(pl, itemDef);
+      summary = ok
+        ? `${pl.name} equipou ${itemDef.title} (${itemDef.desc})!`
+        : `${pl.name} não pôde equipar ${itemDef.title} (slot ocupado ou item já equipado).`;
     }
     if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(pl, -8);
     if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
@@ -8332,7 +8509,7 @@ function executeStoryManagerAction(actionKey, subKey = null) {
     return;
   } else if (actionKey === "hibiki_serve" || actionKey === "rairaiken") {
     if (mgr.hibikiUsedThisCycle) {
-      mgr.lastResultMsg = "Recuperação do Mestre Hibiki já usada neste intervalo entre jogos!";
+      mgr.lastResultMsg = "Recuperação do Mestre Hibiki já usada hoje — volta amanhã!";
       renderTournamentScreen();
       return;
     }
@@ -9536,22 +9713,34 @@ function buildStoryManagerPickHTML(t = state.tournament) {
 
   if (loc === "shop") {
     const offer = mgr.shopOffer || buildStoryShopPromoOffer(sr);
-    const selItem = (offer.items || []).find((x) => x.id === mgr.shopSelectedItemId) || null;
+    const rawSelItem = (offer.items || []).find((x) => x.id === mgr.shopSelectedItemId) || null;
+    const selItem = rawSelItem ? (findStoryShopItemById(rawSelItem.id) || rawSelItem) : null;
     if (subLoc === "shop_player" && selItem && !offer.claimed) {
+      const isManual = selItem.kind === "TECH_MANUAL" || Boolean(selItem.teachMove);
+      const selSlot = typeof getEquipmentItemSlot === "function" ? getEquipmentItemSlot(selItem) : (selItem.slot || "accessory");
+      const slotRuleTxt = isManual
+        ? "📘 Manual de Técnica (não ocupa slot de equipamento)"
+        : `${typeof getEquipmentSlotIcon === "function" ? getEquipmentSlotIcon(selSlot) : "🎒"} Slot: ${typeof getEquipmentSlotLabel === "function" ? getEquipmentSlotLabel(selSlot) : selSlot} (máx. 1 por jogador)`;
       return `
         <div class="story-mgr-pick-wrap">
-          ${backHead("LOJA · EQUIPAR ITEM", selItem.title, selItem.desc, true)}
+          ${backHead(isManual ? "LOJA · ENSINAR TÉCNICA" : "LOJA · EQUIPAR ITEM", selItem.title, `${selItem.desc} · ${slotRuleTxt}`, true)}
           <div class="prep-pick-grid">
             ${allEntries.map((e) => {
               const p = e.player;
               const matchRole = selItem.roles.includes(e.role);
-              const alreadyHas = Array.isArray(p.equippedItems) && p.equippedItems.some((it) => it && it.id === selItem.id);
+              const check = typeof canPlayerEquipItem === "function"
+                ? canPlayerEquipItem(p, selItem)
+                : { ok: !(Array.isArray(p.equippedItems) && p.equippedItems.some((it) => it && it.id === selItem.id)), reason: "Já equipado ✓" };
+              const wornIcons = (p.equippedItems || [])
+                .map((it) => (typeof getEquipmentItemSlot === "function" && typeof getEquipmentSlotIcon === "function" ? getEquipmentSlotIcon(getEquipmentItemSlot(it)) : "🎒"))
+                .join(" ");
+              const wornTxt = wornIcons ? ` · Usados: ${wornIcons}` : " · Itens: 0";
               return `
-                <button type="button" class="prep-pick-card ${alreadyHas ? "is-disabled" : ""}" ${alreadyHas ? "disabled" : ""} data-story-shop-player="${escapeHtmlAttr(e.refKey)}">
+                <button type="button" class="prep-pick-card ${!check.ok ? "is-disabled" : ""}" ${!check.ok ? "disabled" : ""} data-story-shop-player="${escapeHtmlAttr(e.refKey)}">
                   <img class="prep-pick-sprite" src="${getPlayerFormSprite(p, e.role)}" alt="${escapeHtmlAttr(p.name)}" />
                   <div style="text-align:left; min-width:0; flex:1;">
                     <div style="font-size:0.76rem; font-weight:900; color:#fff;">${e.isBench ? "[RES] " : ""}${e.role} · ${escapeHtml(p.name)}</div>
-                    <div style="font-size:0.66rem; color:${alreadyHas ? "#facc15" : matchRole ? "#4ade80" : "#93c5fd"};">${alreadyHas ? "Já equipado ✓" : matchRole ? "✓ Ideal p/ função" : "Compatível"} · Itens: ${(p.equippedItems || []).length}</div>
+                    <div style="font-size:0.66rem; color:${!check.ok ? "#fbbf24" : matchRole ? "#4ade80" : "#93c5fd"};">${!check.ok ? escapeHtml(check.reason) : (matchRole ? "✓ Ideal p/ função" : "Compatível")}${escapeHtml(wornTxt)}</div>
                   </div>
                 </button>
               `;
@@ -9562,18 +9751,24 @@ function buildStoryManagerPickHTML(t = state.tournament) {
     }
     return `
       <div class="story-mgr-pick-wrap">
-        ${backHead("LOJA DE INAZUMA", isBetaView ? "Vitrine de Equipamentos (Com Verba)" : "Vitrine Promocional (1 Item/Ciclo)", isBetaView ? `Verba atual: ${formatBetaYen(sr?.betaMgr?.budget || 0)}` : (offer.claimed ? `Equipado: ${offer.claimedItemTitle} em ${offer.claimedBy}.` : ""))}
+        ${backHead("LOJA DE INAZUMA", isBetaView ? "Vitrine de Equipamentos & Manuais (Com Verba)" : "Vitrine Promocional (1 Item/Ciclo)", isBetaView ? `Verba atual: ${formatBetaYen(sr?.betaMgr?.budget || 0)}` : (offer.claimed ? `Adquirido: ${offer.claimedItemTitle} (${offer.claimedBy}).` : "3 equipamentos de slots distintos + 1 manual de técnica específica por ciclo."))}
         <div class="story-shop-grid">
-          ${(offer.items || []).map((eq) => {
-            const ico = (eq.iconKey && UI[eq.iconKey]) || UI.itemShoesLegend || "";
+          ${(offer.items || []).map((rawEq) => {
+            const eq = findStoryShopItemById(rawEq.id) || rawEq;
+            const ico = getStoryShopItemIcon(eq);
+            const isManual = eq.kind === "TECH_MANUAL" || Boolean(eq.teachMove);
+            const eqSlot = typeof getEquipmentItemSlot === "function" ? getEquipmentItemSlot(eq) : (eq.slot || "accessory");
             const price = isBetaView && typeof getStoryBetaShopItemPrice === "function" ? getStoryBetaShopItemPrice(eq) : 0;
             const cantAfford = isBetaView && ((sr?.betaMgr?.budget || 0) < price);
             const dis = isBetaView ? cantAfford : offer.claimed;
+            const tagTxt = isManual
+              ? (isBetaView ? `${formatBetaYen(price)} · 📘 TÉCNICA ${eq.moveCat}` : `📘 TÉCNICA ${eq.moveCat} · ${eq.roles.join("/")}`)
+              : `${isBetaView ? formatBetaYen(price) : "PROMO"} · ${typeof getEquipmentSlotIcon === "function" ? getEquipmentSlotIcon(eqSlot) : "🎒"} ${typeof getEquipmentSlotLabel === "function" ? getEquipmentSlotLabel(eqSlot) : eqSlot} · ${eq.roles.join("/")}`;
             return `
-              <button type="button" class="story-mgr-pick-card has-ico ${dis ? "is-disabled" : ""}" ${dis ? "disabled" : ""} data-story-shop-item="${eq.id}">
+              <button type="button" class="story-mgr-pick-card has-ico ${isManual ? "is-tech-manual" : ""} ${dis ? "is-disabled" : ""}" ${dis ? "disabled" : ""} data-story-shop-item="${eq.id}">
                 ${ico ? `<img class="smp-card-ico" src="${ico}" alt="" />` : ""}
                 <div class="smp-card-body">
-                  <span class="smc-tag">${isBetaView ? `${formatBetaYen(price)} · ${eq.roles.join("/")}` : `PROMO · ${eq.roles.join("/")}`}</span>
+                  <span class="smc-tag">${escapeHtml(tagTxt)}</span>
                   <strong>${escapeHtml(eq.title)}</strong>
                   <small>${escapeHtml(eq.desc)}</small>
                 </div>
@@ -9716,11 +9911,11 @@ function buildStoryManagerPickHTML(t = state.tournament) {
           <button type="button" class="story-mgr-pick-card has-ico ${mgr.hibikiUsedThisCycle ? "is-disabled" : ""}" ${mgr.hibikiUsedThisCycle ? "disabled" : ""} data-story-subloc="hibiki_pick">
             <img class="smp-card-ico" src="${UI.sportsDrink || UI.tpPendant || ""}" alt="" />
             <div class="smp-card-body">
-              <span class="smc-tag">${mgr.hibikiUsedThisCycle ? "SERVIDO ✓" : `${hibikiPicked.length}/3 SELECIONADOS`}</span>
+              <span class="smc-tag">${mgr.hibikiUsedThisCycle ? "SERVIDO HOJE ✓" : `${hibikiPicked.length}/3 SELECIONADOS · 1×/DIA`}</span>
               <strong>Lámen do Mestre Hibiki</strong>
               <small>${mgr.hibikiUsedThisCycle
-                ? "Já servido neste intervalo"
-                : "Escolha até 3 atletas para +26% energia individual"}</small>
+                ? "Já servido hoje — volta amanhã"
+                : "Escolha até 3 atletas para +26% energia individual (1×/dia · 1 Ação)"}</small>
             </div>
             ${mgr.hibikiUsedThisCycle ? "" : `<span class="smp-card-chevron">›</span>`}
           </button>

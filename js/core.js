@@ -1528,6 +1528,130 @@ function hasPlayerEquippedItem(player, itemId) {
   return Boolean(itemId && Array.isArray(player?.equippedItems) && player.equippedItems.some((it) => it && it.id === itemId));
 }
 
+const EQUIPMENT_SLOT_META = {
+  boots: { id: "boots", label: "Chuteiras", icon: "👟" },
+  gloves: { id: "gloves", label: "Luvas", icon: "🧤" },
+  cape: { id: "cape", label: "Capa / Manto", icon: "🦸" },
+  head: { id: "head", label: "Óculos / Faixa", icon: "🥽" },
+  armband: { id: "armband", label: "Braçadeira", icon: "🎖️" },
+  accessory: { id: "accessory", label: "Acessório", icon: "✨" },
+  crest: { id: "crest", label: "Insígnia Elemental", icon: "💠" },
+  manual: { id: "manual", label: "Manual de Técnica", icon: "📘", consumable: true }
+};
+
+const EQUIPMENT_ITEM_SLOTS = {
+  // Chuteiras & travas
+  shoes_legend: "boots",
+  shoes_thunder: "boots",
+  spike_block: "boots",
+  shoes_fire_striker: "boots",
+  shoes_wind_phantom: "boots",
+  shoes_royal_maestro: "boots",
+  // Luvas de goleiro
+  glove_legend: "gloves",
+  raimon_keeper_gloves: "gloves",
+  glove_god_hand: "gloves",
+  glove_iron_wall: "gloves",
+  glove_flame_guard: "gloves",
+  // Capas / Mantos
+  cape_imperial: "cape",
+  cape_zeus: "cape",
+  cape_shadow_guardian: "cape",
+  // Cabeça (óculos / faixa)
+  tactical_visor: "head",
+  headband_fire_spirit: "head",
+  // Braçadeira / Munhequeira
+  captain_armband: "armband",
+  wristband_gale: "armband",
+  // Acessórios (pingentes / amuletos / pulseira)
+  keshin_charm: "accessory",
+  misanga_friend: "accessory",
+  lucky_amulet: "accessory",
+  pendant_stamina_core: "accessory",
+  // Insígnia elemental
+  elem_crest_boost: "crest"
+};
+
+function getEquipmentItemSlot(itemOrId) {
+  let id = "";
+  let hint = "";
+  if (itemOrId && typeof itemOrId === "object") {
+    if (itemOrId.kind === "TECH_MANUAL" || itemOrId.teachMove) return "manual";
+    if (itemOrId.slot && EQUIPMENT_SLOT_META[itemOrId.slot]) return itemOrId.slot;
+    id = String(itemOrId.id || "");
+    hint = String(itemOrId.title || "");
+  } else {
+    id = String(itemOrId || "");
+  }
+  const lowId = id.toLowerCase();
+  if (lowId.startsWith("manual_move_")) return "manual";
+  if (EQUIPMENT_ITEM_SLOTS[id]) return EQUIPMENT_ITEM_SLOTS[id];
+  const probe = `${lowId} ${hint.toLowerCase()}`;
+  if (/shoes|spike|boot|chuteira|trava/.test(probe)) return "boots";
+  if (/glove|luva/.test(probe)) return "gloves";
+  if (/cape|cloak|manto|capa/.test(probe)) return "cape";
+  if (/visor|headband|óculos|oculos|faixa/.test(probe)) return "head";
+  if (/armband|wristband|braçadeira|bracadeira|munhequeira/.test(probe)) return "armband";
+  if (/elem_crest/.test(probe)) return "crest";
+  return "accessory";
+}
+
+function getEquipmentSlotLabel(slot) {
+  return EQUIPMENT_SLOT_META[slot]?.label || "Equipamento";
+}
+
+function getEquipmentSlotIcon(slot) {
+  return EQUIPMENT_SLOT_META[slot]?.icon || "🎒";
+}
+
+function findPlayerEquippedInSlot(player, itemOrSlot) {
+  const slot = EQUIPMENT_SLOT_META[itemOrSlot] ? itemOrSlot : getEquipmentItemSlot(itemOrSlot);
+  if (!slot || slot === "manual") return null;
+  const list = Array.isArray(player?.equippedItems) ? player.equippedItems : [];
+  return list.find((it) => it && getEquipmentItemSlot(it) === slot) || null;
+}
+
+function playerAlreadyKnowsMove(player, moveName) {
+  if (!player || !moveName) return false;
+  const target = String(moveName).trim().toLowerCase();
+  if (!target) return false;
+  const moves = player.moves;
+  if (!moves || typeof moves !== "object") return false;
+  for (const cat of ["SH", "OF", "DF", "GK"]) {
+    const arr = moves[cat];
+    if (Array.isArray(arr) && arr.some((m) => String(m || "").trim().toLowerCase() === target)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function canPlayerEquipItem(player, itemDef) {
+  if (!player || !itemDef) return { ok: false, reason: "Inválido", conflictItem: null, slot: "" };
+  const slot = getEquipmentItemSlot(itemDef);
+  if (slot === "manual" || itemDef.kind === "TECH_MANUAL" || itemDef.teachMove) {
+    if (itemDef.teachMove && playerAlreadyKnowsMove(player, itemDef.teachMove)) {
+      return { ok: false, reason: `Já domina ${itemDef.teachMove} ✓`, conflictItem: null, slot: "manual" };
+    }
+    return { ok: true, reason: "", conflictItem: null, slot: "manual" };
+  }
+  const list = Array.isArray(player.equippedItems) ? player.equippedItems : [];
+  const exact = list.find((it) => it && it.id === itemDef.id);
+  if (exact) {
+    return { ok: false, reason: "Já equipado ✓", conflictItem: exact, slot };
+  }
+  const conflict = findPlayerEquippedInSlot(player, slot);
+  if (conflict) {
+    return {
+      ok: false,
+      reason: `Já usa ${getEquipmentSlotLabel(slot)} (${conflict.title})`,
+      conflictItem: conflict,
+      slot
+    };
+  }
+  return { ok: true, reason: "", conflictItem: null, slot };
+}
+
 const RANKING_LOCAL_KEY = "ie_dream_team_rankings_v2";
 const TEAM_NAME_LOCAL_KEY = "ie_dream_team_nickname_v1";
 const ACTIVE_RUN_SAVE_KEY = "ie_dream_team_active_run_v1";
@@ -3536,6 +3660,9 @@ function pickStaminaGatedMove(node, category) {
   const keshinSurgeLvl = (node?.side === "user" && allowScalable) ? (state.tournament?.prepBonuses?.keshinSurgeLvl || 0) : 0;
   const hasKeshinCharm = typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(node?.player, "keshin_charm");
   const hasTowerGloves = category === "GK" && typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(node?.player, "raimon_keeper_gloves");
+  const hasIronWallGloves = category === "GK" && typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(node?.player, "glove_iron_wall");
+  const hasFlameGuardGloves = category === "GK" && typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(node?.player, "glove_flame_guard");
+  const gkGloveCostMul = (hasTowerGloves ? 0.85 : 1.0) * (hasIronWallGloves ? 0.82 : 1.0) * (hasFlameGuardGloves ? 0.92 : 1.0);
 
   // Técnica exclusiva de Keshin (quando invocada, exige pelo menos th.keshinActiveMin de fôlego para sustentar a aura)
   const keshin = node?.player?.keshin;
@@ -3546,7 +3673,7 @@ function pickStaminaGatedMove(node, category) {
     (keshin.moveCat === category || (!keshin.moveCat && (category === "SH" || category === "GK")))
   ) {
     const kSurgeDuel = [0, 0.6, 1.2, 1.8][keshinSurgeLvl] || 0;
-    const kSurgeCostMul = ([1, 0.85, 0.72, 0.60][keshinSurgeLvl] || 0.60) * (hasKeshinCharm ? 0.80 : 1.0) * (hasTowerGloves ? 0.85 : 1.0);
+    const kSurgeCostMul = ([1, 0.85, 0.72, 0.60][keshinSurgeLvl] || 0.60) * (hasKeshinCharm ? 0.80 : 1.0) * gkGloveCostMul;
     const keshinBaseCost = isStory
       ? (category === "GK" || category === "SH" ? 10 : 8)
       : (category === "GK" || category === "SH" ? 18 : 15);
@@ -3624,8 +3751,8 @@ function pickStaminaGatedMove(node, category) {
     if (isHeavyFlag && keshinSurgeLvl > 0) {
       c *= [1, 0.94, 0.88, 0.82][keshinSurgeLvl] || 0.82;
     }
-    if (hasTowerGloves) {
-      c *= 0.85;
+    if (gkGloveCostMul < 1.0) {
+      c *= gkGloveCostMul;
     }
     return Math.max(3, Math.round(c));
   };

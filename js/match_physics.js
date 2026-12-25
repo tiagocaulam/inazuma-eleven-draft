@@ -4833,7 +4833,12 @@ function stepContinuousPhysics(st, pitch, dt) {
           const postKeshinMul = n.keshinState === "EXHAUSTED" ? 1.25 : 1.0;
           const pressTacMul = isUserNode && pressActive ? 1.20 : 1.0;
           const snackMul = isUserNode ? (state.tournament?.nextMatchEnergyMul || 1) : 1;
-          const towerGloveMul = n.role === "GK" && typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(n.player, "raimon_keeper_gloves") ? 0.85 : 1.0;
+          let towerGloveMul = 1.0;
+          if (n.role === "GK" && typeof hasPlayerEquippedItem === "function") {
+            if (hasPlayerEquippedItem(n.player, "raimon_keeper_gloves")) towerGloveMul *= 0.85;
+            if (hasPlayerEquippedItem(n.player, "glove_iron_wall")) towerGloveMul *= 0.82;
+            if (hasPlayerEquippedItem(n.player, "glove_flame_guard")) towerGloveMul *= 0.92;
+          }
           const drain = Math.max(0.05, roleBase * intMul * markMul * styleMul * fisMul * capMul * postKeshinMul * pressTacMul * etMul * snackMul * towerGloveMul);
           n.stamina = Math.max(5, Math.min(100, n.stamina - drain));
         });
@@ -6415,8 +6420,10 @@ function stepContinuousPhysics(st, pitch, dt) {
             const mult = [1, 0.85, 0.72, 0.60][pbLvl] || 0.60;
             finalInterceptProb *= mult;
           }
-          if (typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(ps.passerNode?.player, "tactical_visor")) {
-            finalInterceptProb *= 0.84;
+          if (typeof hasPlayerEquippedItem === "function" && ps.passerNode?.player) {
+            if (hasPlayerEquippedItem(ps.passerNode.player, "tactical_visor")) finalInterceptProb *= 0.84;
+            if (hasPlayerEquippedItem(ps.passerNode.player, "cape_imperial")) finalInterceptProb *= 0.86;
+            if (hasPlayerEquippedItem(ps.passerNode.player, "shoes_royal_maestro")) finalInterceptProb *= 0.90;
           }
           if (!pitch.is5v5) {
             const tac = getTactics();

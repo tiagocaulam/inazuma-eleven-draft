@@ -102,9 +102,10 @@ function getStoryBetaUserForm(sr = state.storyRun) {
 
 function getStoryBetaShopItemPrice(item) {
   if (!item) return 1100;
+  if (item.kind === "TECH_MANUAL" || item.teachMove) return 1650;
   const id = String(item.id || "").toLowerCase();
-  if (id.includes("legend") || id.includes("keshin") || id.includes("secret")) return 2100;
-  if (id.includes("gold") || id.includes("pro") || id.includes("thunder")) return 1550;
+  if (id.includes("legend") || id.includes("keshin") || id.includes("secret") || id === "cape_zeus" || id === "glove_god_hand" || id === "shoes_fire_striker") return 2100;
+  if (id.includes("gold") || id.includes("pro") || id.includes("thunder") || id.startsWith("cape_") || id.includes("royal_maestro") || id.includes("iron_wall") || id.includes("flame_guard") || id.includes("wind_phantom")) return 1550;
   if (id.includes("drink") || id.includes("ramen") || id.includes("basic")) return 900;
   return 1250;
 }
