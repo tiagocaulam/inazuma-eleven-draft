@@ -604,7 +604,8 @@ function signStoryBetaMarketTarget(targetIdx, replaceBenchIdx = null) {
     return;
   }
   if (!Array.isArray(sr.bench)) sr.bench = [];
-  if (sr.bench.length >= 5 && replaceBenchIdx === null) {
+  const maxBenchCap = typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6;
+  if (sr.bench.length >= maxBenchCap && replaceBenchIdx === null) {
     b.marketSignReplaceIdx = Number(targetIdx);
     renderTournamentScreen();
     return;
@@ -613,7 +614,7 @@ function signStoryBetaMarketTarget(targetIdx, replaceBenchIdx = null) {
   newPlayer._storyLiving = true;
   newPlayer.condition = 100;
   newPlayer.fatigueLoad = 0;
-  if (sr.bench.length >= 5 && replaceBenchIdx !== null && sr.bench[replaceBenchIdx]) {
+  if (sr.bench.length >= maxBenchCap && replaceBenchIdx !== null && sr.bench[replaceBenchIdx]) {
     sr.bench[replaceBenchIdx] = newPlayer;
   } else {
     sr.bench.push(newPlayer);
@@ -847,7 +848,7 @@ function buildStoryBetaMarketTabHTML(t = state.tournament, sr = state.storyRun) 
       ${replaceForIdx !== null && targets[replaceForIdx] ? `
         <div class="beta-replace-box">
           <div class="beta-replace-head">
-            <strong>Banco cheio (5/5):</strong> escolha quem sai para entrada de <span>${escapeHtml(targets[replaceForIdx].player.name)}</span>
+            <strong>Banco cheio (${typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6}/${typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6}):</strong> escolha quem sai para entrada de <span>${escapeHtml(targets[replaceForIdx].player.name)}</span>
             <button type="button" class="beta-mini-cancel" data-beta-market-cancel-replace="1">Cancelar</button>
           </div>
           <div class="beta-replace-grid">

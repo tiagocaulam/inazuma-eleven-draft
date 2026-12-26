@@ -68,34 +68,122 @@ function awardPostMatchExperience(st) {
   const leveledNames = [];
   let minXpGained = Infinity;
   let maxXpGained = 0;
+  let totalXpGained = 0;
+  const xpCards = [];
 
   getSlots().forEach((slot) => {
     const p = state.squad[slot.id];
     if (!p) return;
     const uid = `u_${slot.id}`;
     const ps = pStats[uid] || {};
+    const goals = ps.goals || 0;
+    const assists = ps.assists || 0;
+    const saves = ps.saves || 0;
+    const steals = ps.steals || 0;
+    const blocks = ps.blocks || 0;
+    const passesOk = ps.passesOk || 0;
+    const dribblesOk = ps.dribblesOk || 0;
     const rawPerfXp =
-      (ps.goals || 0) * 10 +
-      (ps.assists || 0) * 8 +
-      Math.min(4, ps.saves || 0) * 6 +
-      Math.min(4, ps.steals || 0) * 5 +
-      Math.min(3, ps.blocks || 0) * 5 +
-      Math.min(5, ps.passesOk || 0) * 2.0 +
-      Math.min(4, ps.dribblesOk || 0) * 2.5;
+      goals * 10 +
+      assists * 8 +
+      Math.min(4, saves) * 6 +
+      Math.min(4, steals) * 5 +
+      Math.min(3, blocks) * 5 +
+      Math.min(5, passesOk) * 2.0 +
+      Math.min(4, dribblesOk) * 2.5;
     const perfXp = Math.min(38, rawPerfXp);
     const luckyMul = typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(p, "lucky_amulet") ? 1.20 : 1.0;
     const gained = Math.round((baseXp + cleanSheetBonus + marginBonus + perfXp) * xpMult * luckyMul);
     minXpGained = Math.min(minXpGained, gained);
     maxXpGained = Math.max(maxXpGained, gained);
+    totalXpGained += gained;
+
+    const rating = typeof computePlayerMatchRating === "function"
+      ? computePlayerMatchRating({
+          role: slot.role,
+          goals,
+          assists,
+          passesOk,
+          passesTry: ps.passesTry || 0,
+          dribblesOk,
+          steals,
+          blocks,
+          saves,
+          teamGF: st.userScore || 0,
+          teamGA: st.oppScore || 0
+        })
+      : null;
+
+    const statTags = [];
+    if (goals > 0) statTags.push(`${goals}G`);
+    if (assists > 0) statTags.push(`${assists}A`);
+    if (saves > 0) statTags.push(`${saves} DEF`);
+    if (steals > 0) statTags.push(`${steals} DES`);
+    if (blocks > 0) statTags.push(`${blocks} BLQ`);
 
     const res = gainPlayerXp(p, gained, slot.role);
+    const tierKey = res.levelsGained > 0 || (rating != null && rating >= 8.4)
+      ? "perfect"
+      : (rating != null && rating >= 7.4)
+      ? "great"
+      : (rating != null && rating >= 6.6)
+      ? "good"
+      : (rating != null && rating < 5.6)
+      ? "poor"
+      : "normal";
+    const tierShort = res.levelsGained > 0
+      ? "LEVEL UP!"
+      : tierKey === "perfect"
+      ? "CRAQUE"
+      : tierKey === "great"
+      ? "EXCELENTE"
+      : tierKey === "good"
+      ? "BEM"
+      : tierKey === "poor"
+      ? "ABAIXO"
+      : "REGULAR";
+
+    xpCards.push({
+      id: p.id,
+      name: p.name,
+      role: slot.role,
+      sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, slot.role) : (p.sprite || ""),
+      xpGained: res.xpGained || gained,
+      levelsGained: res.levelsGained || 0,
+      leveledUp: (res.levelsGained || 0) > 0,
+      levelBefore: res.levelBefore ?? getPlayerLevel(p),
+      levelAfter: res.levelAfter ?? getPlayerLevel(p),
+      xpPctBefore: typeof res.xpPctBefore === "number" ? res.xpPctBefore : 0,
+      xpPctAfter: typeof res.xpPctAfter === "number" ? res.xpPctAfter : 15,
+      rating,
+      tierKey,
+      tierShort,
+      statTags: statTags.slice(0, 3),
+      learnedMoves: res.learnedMoves || []
+    });
+
     if (res.levelsGained > 0) {
       const moveNote = res.learnedMoves?.length ? ` [Aprendeu: ${res.learnedMoves.map((m) => m.move).join(", ")}]` : "";
       leveledNames.push(`${p.name} (Nv.${getPlayerLevel(p)})${moveNote}`);
     }
   });
 
+  xpCards.sort((a, b) => (b.levelsGained - a.levelsGained) || ((b.rating || 0) - (a.rating || 0)) || (b.xpGained - a.xpGained));
   const bonusPct = Math.round((xpMult - 1) * 100);
+  const mvpCard = xpCards.slice().sort((a, b) => (b.rating || 0) - (a.rating || 0))[0];
+  st.postMatchXpReport = {
+    eyebrow: "EXPERIÊNCIA PÓS-JOGO",
+    title: `${st.won ? "Vitória" : st.isDraw ? "Empate" : "Fim de Jogo"} · ${st.userScore || 0}×${st.oppScore || 0} vs ${st.oppTeam?.name || "Rival"}`,
+    subtitle: `${bonusPct > 0 ? `Bônus Espírito +${bonusPct}% · ` : ""}XP total distribuído: +${totalXpGained}${leveledNames.length > 0 ? ` · ${leveledNames.length} subiu de nível!` : ""}`,
+    summaryPills: [
+      { cls: "is-normal", text: `⚡ +${totalXpGained} XP Total` },
+      ...(leveledNames.length > 0 ? [{ cls: "is-perfect", text: `★ ${leveledNames.length} Level Up` }] : []),
+      ...(mvpCard && mvpCard.rating != null ? [{ cls: "is-great", text: `MVP: ${String(mvpCard.name).split(" ").slice(-1)[0]} (${mvpCard.rating.toFixed(1)})` }] : []),
+      ...(cleanSheetBonus > 0 ? [{ cls: "is-good", text: "✓ Sem Sofrer Gol (+6 XP)" }] : [])
+    ],
+    cards: xpCards
+  };
+
   const xpSummaryTxt = minXpGained <= maxXpGained
     ? `+${minXpGained}${minXpGained !== maxXpGained ? ` a +${maxXpGained}` : ""} XP${bonusPct > 0 ? ` (+${bonusPct}% Espírito)` : ""}`
     : "";

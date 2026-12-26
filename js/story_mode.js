@@ -629,7 +629,7 @@ function renderStorySquadRevealScreen() {
       <div class="story-reveal-copy">
         <div class="story-reveal-eyebrow">${boltIco} ELENCO FECHADO (11/11) • SÉRIE A INAZUMA</div>
         <h3>Titulares garantidos e sem clones na liga!</h3>
-        <p>Seu banco começa com <strong>5 vagas abertas</strong>, vença partidas <strong>5x5 no Campinho</strong> durante a temporada para contratar reservas livres.</p>
+        <p>Seu banco começa com <strong>6 vagas abertas</strong>, vença partidas <strong>5x5 no Campinho</strong> durante a temporada para contratar reservas livres.</p>
       </div>
       <div class="story-reveal-cta-col">
         <button class="ie-cmd-btn ie-cmd-green" id="btn-start-story-league">
@@ -5412,51 +5412,8 @@ function buildStoryPlayoffBracketHTML(sr = state.storyRun) {
 // ============================================================================
 // CENTRO DE TREINO DO TÉCNICO ENTRE JOGOS (SEM COMBOS / COM CALENDÁRIO REAL)
 // ============================================================================
-function makeStoryItemSvgDataUri(svgStr) {
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svgStr)}`;
-}
-
-const STORY_ITEM_SVG_ICONS = {
-  svgCapeImperial: makeStoryItemSvgDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b91c1c"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient></defs><path d="M18 14 L46 14 L56 56 Q32 48 8 56 Z" fill="url(#g)" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round"/><path d="M22 14 Q32 22 42 14 L40 24 Q32 28 24 24 Z" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/><circle cx="24" cy="18" r="3" fill="#fbbf24"/><circle cx="40" cy="18" r="3" fill="#fbbf24"/><path d="M24 24 L40 24" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/><path d="M32 28 L35 36 L32 43 L29 36 Z" fill="#fde047" opacity="0.85"/></svg>`
-  ),
-  svgCapeZeus: makeStoryItemSvgDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbeb"/><stop offset="1" stop-color="#fde68a"/></linearGradient></defs><path d="M16 14 L48 14 L58 55 Q32 47 6 55 Z" fill="url(#g)" stroke="#d97706" stroke-width="2.5" stroke-linejoin="round"/><path d="M12 30 Q22 22 32 30 Q42 22 52 30" fill="none" stroke="#f59e0b" stroke-width="2.5"/><path d="M20 14 Q32 24 44 14" fill="none" stroke="#b45309" stroke-width="3"/><circle cx="32" cy="18" r="4.5" fill="#f59e0b" stroke="#fef3c7" stroke-width="1.5"/><path d="M32 32 L36 39 L32 46 L28 39 Z" fill="#f59e0b"/></svg>`
-  ),
-  svgCapeShadow: makeStoryItemSvgDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#312e81"/><stop offset="1" stop-color="#0f172a"/></linearGradient></defs><path d="M17 13 L47 13 L57 56 Q32 49 7 56 Z" fill="url(#g)" stroke="#a78bfa" stroke-width="2.5" stroke-linejoin="round"/><path d="M32 22 L43 27 L41 39 Q32 46 32 46 Q32 46 23 39 L21 27 Z" fill="#1e1b4b" stroke="#c4b5fd" stroke-width="2"/><path d="M32 26 L32 42 M26 33 L38 33" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/></svg>`
-  ),
-  svgShoesFire: makeStoryItemSvgDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#9a3412"/></linearGradient></defs><path d="M12 22 L28 18 L34 32 L54 38 Q58 40 56 47 L10 47 Q8 34 12 22 Z" fill="url(#g)" stroke="#fde047" stroke-width="2.3" stroke-linejoin="round"/><path d="M10 47 L56 47 L54 52 L12 52 Z" fill="#1e293b"/><path d="M18 52 L18 56 M28 52 L28 56 M38 52 L38 56 M48 52 L48 56" stroke="#fde047" stroke-width="3" stroke-linecap="round"/><path d="M14 29 Q24 23 30 34 Q24 38 14 29 Z" fill="#fbbf24"/></svg>`
-  ),
-  svgShoesWind: makeStoryItemSvgDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#06b6d4"/><stop offset="1" stop-color="#0f766e"/></linearGradient></defs><path d="M12 22 L28 18 L34 32 L54 38 Q58 40 56 47 L10 47 Q8 34 12 22 Z" fill="url(#g)" stroke="#cffafe" stroke-width="2.3" stroke-linejoin="round"/><path d="M10 47 L56 47 L54 52 L12 52 Z" fill="#0f172a"/><path d="M18 52 L18 56 M28 52 L28 56 M38 52 L38 56 M48 52 L48 56" stroke="#67e8f9" stroke-width="3" stroke-linecap="round"/><path d="M6 26 Q18 22 28 27 M4 35 Q16 32 24 36" fill="none" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/></svg>`
-  ),
-  svgShoesRoyal: makeStoryItemSvgDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4338ca"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient></defs><path d="M12 22 L28 18 L34 32 L54 38 Q58 40 56 47 L10 47 Q8 34 12 22 Z" fill="url(#g)" stroke="#fbbf24" stroke-width="2.3" stroke-linejoin="round"/><path d="M10 47 L56 47 L54 52 L12 52 Z" fill="#0f172a"/><path d="M18 52 L18 56 M28 52 L28 56 M38 52 L38 56 M48 52 L48 56" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/><path d="M22 33 L44 39 L40 43 L20 39 Z" fill="#fbbf24"/></svg>`
-  ),
-  svgGloveGodHand: makeStoryItemSvgDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fef08a"/><stop offset="1" stop-color="#d97706"/></linearGradient></defs><path d="M18 46 L18 28 Q18 24 22 24 L24 24 L24 14 Q24 10 28 10 Q32 10 32 14 L32 22 L34 22 L34 12 Q34 8 38 8 Q42 8 42 12 L42 22 L44 22 L44 16 Q44 12 48 12 Q52 12 52 16 L52 38 Q52 48 40 50 L40 56 L22 56 L22 48 Z" fill="url(#g)" stroke="#78350f" stroke-width="2.2" stroke-linejoin="round"/><circle cx="36" cy="36" r="7" fill="#fffbeb" opacity="0.9"/><path d="M12 31 Q15 27 18 32" fill="none" stroke="#fef08a" stroke-width="2.5"/></svg>`
-  ),
-  svgGloveIronWall: makeStoryItemSvgDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cbd5e1"/><stop offset="1" stop-color="#334155"/></linearGradient></defs><path d="M18 46 L18 28 Q18 24 22 24 L24 24 L24 14 Q24 10 28 10 Q32 10 32 14 L32 22 L34 22 L34 12 Q34 8 38 8 Q42 8 42 12 L42 22 L44 22 L44 16 Q44 12 48 12 Q52 12 52 16 L52 38 Q52 48 40 50 L40 56 L22 56 L22 48 Z" fill="url(#g)" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round"/><rect x="26" y="30" width="18" height="12" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8"/><path d="M22 50 L40 50" stroke="#38bdf8" stroke-width="3"/></svg>`
-  ),
-  svgGloveFlame: makeStoryItemSvgDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fb923c"/><stop offset="1" stop-color="#b91c1c"/></linearGradient></defs><path d="M18 46 L18 28 Q18 24 22 24 L24 24 L24 14 Q24 10 28 10 Q32 10 32 14 L32 22 L34 22 L34 12 Q34 8 38 8 Q42 8 42 12 L42 22 L44 22 L44 16 Q44 12 48 12 Q52 12 52 16 L52 38 Q52 48 40 50 L40 56 L22 56 L22 48 Z" fill="url(#g)" stroke="#fde047" stroke-width="2.2" stroke-linejoin="round"/><path d="M35 28 Q42 34 38 43 Q33 40 31 43 Q29 35 35 28 Z" fill="#fef08a"/></svg>`
-  ),
-  svgHeadbandFire: makeStoryItemSvgDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M8 30 Q32 18 56 30 L56 41 Q32 29 8 41 Z" fill="#f97316" stroke="#fde047" stroke-width="2.4" stroke-linejoin="round"/><path d="M50 35 L60 44 L55 47 L48 39 Z" fill="#ea580c"/><path d="M47 39 L52 50 L46 51 L43 41 Z" fill="#fb923c"/><path d="M33 24 L29 32 L34 32 L30 39" fill="none" stroke="#fef08a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-  ),
-  svgWristbandGale: makeStoryItemSvgDataUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#0284c7"/></linearGradient></defs><rect x="12" y="18" width="40" height="28" rx="10" fill="url(#g)" stroke="#e0f2fe" stroke-width="2.5"/><path d="M16 28 Q32 22 48 28 M16 36 Q32 42 48 36" fill="none" stroke="#fef08a" stroke-width="2.5" stroke-linecap="round"/><circle cx="32" cy="32" r="4" fill="#fff"/></svg>`
-  )
-};
-
 function getStoryShopItemIcon(itemDef) {
   if (!itemDef) return (typeof UI === "object" && UI?.itemShoesLegend) || "";
-  if (itemDef.svgIconKey && STORY_ITEM_SVG_ICONS[itemDef.svgIconKey]) {
-    return STORY_ITEM_SVG_ICONS[itemDef.svgIconKey];
-  }
   if (itemDef.iconKey && typeof UI === "object" && UI && UI[itemDef.iconKey]) {
     return UI[itemDef.iconKey];
   }
@@ -5468,25 +5425,25 @@ const STORY_MGR_EQUIPMENT = [
   { id: "shoes_legend", slot: "boots", title: "Chuteiras Lendárias", desc: "+1 FOR e +2 VEL permanentes + bônus de impacto em chutes (SH)", roles: ["FW", "MF"], stats: { for: 1, vel: 2 }, iconKey: "itemShoesLegend" },
   { id: "shoes_thunder", slot: "boots", title: "Chuteiras do Trovão", desc: "+2 VEL e +1 TEC permanentes + bônus de drible em campo (OF)", roles: ["FW", "MF", "DF"], stats: { tec: 1, vel: 2 }, iconKey: "itemShoesThunder" },
   { id: "spike_block", slot: "boots", title: "Travas de Bloqueio", desc: "+2 DEF e +1 FIS permanentes + bônus em desarmes e bloqueios (DF)", roles: ["DF"], stats: { def: 2, fis: 1 }, iconKey: "itemSpikeBlock" },
-  { id: "shoes_fire_striker", slot: "boots", title: "Chuteiras Chama Escarlate", desc: "+2 FOR e +1 VEL permanentes + forte impacto em chutes (SH)", roles: ["FW", "MF"], stats: { for: 2, vel: 1 }, svgIconKey: "svgShoesFire", iconKey: "itemShoesLegend" },
-  { id: "shoes_wind_phantom", slot: "boots", title: "Chuteiras Vento Fantasma", desc: "+3 VEL permanentes + bônus em dribles (OF) e -8% desgaste em campo", roles: ["FW", "MF", "DF"], stats: { vel: 3 }, svgIconKey: "svgShoesWind", iconKey: "itemShoesThunder" },
-  { id: "shoes_royal_maestro", slot: "boots", title: "Chuteiras Maestro Imperial", desc: "+2 TEC e +1 FOR permanentes + -10% chance de interceptação nos passes", roles: ["MF", "FW"], stats: { tec: 2, for: 1 }, svgIconKey: "svgShoesRoyal", iconKey: "itemShoesLegend" },
+  { id: "shoes_fire_striker", slot: "boots", title: "Chuteiras Chama Escarlate", desc: "+2 FOR e +1 VEL permanentes + forte impacto em chutes (SH)", roles: ["FW", "MF"], stats: { for: 2, vel: 1 }, iconKey: "itemShoesFire" },
+  { id: "shoes_wind_phantom", slot: "boots", title: "Chuteiras Vento Fantasma", desc: "+3 VEL permanentes + bônus em dribles (OF) e -8% desgaste em campo", roles: ["FW", "MF", "DF"], stats: { vel: 3 }, iconKey: "itemShoesWind" },
+  { id: "shoes_royal_maestro", slot: "boots", title: "Chuteiras Maestro Imperial", desc: "+2 TEC e +1 FOR permanentes + -10% chance de interceptação nos passes", roles: ["MF", "FW"], stats: { tec: 2, for: 1 }, iconKey: "itemShoesRoyal" },
   // Luvas de Goleiro (slot: gloves)
   { id: "glove_legend", slot: "gloves", title: "Luvas Lendárias", desc: "+2 DEF e +1 FIS permanentes + bônus de defesa sob as traves (GK)", roles: ["GK"], stats: { def: 2, fis: 1 }, iconKey: "itemGloveLegend" },
   { id: "raimon_keeper_gloves", slot: "gloves", title: "Luvas Torre de Aço", desc: "+2 DEF e +1 FIS permanentes + 15% menos desgaste de fôlego no gol", roles: ["GK"], stats: { def: 2, fis: 1 }, iconKey: "itemGloveRaimon" },
-  { id: "glove_god_hand", slot: "gloves", title: "Luvas Mão Celestial", desc: "+3 DEF permanentes + alto poder de defesa contra chutes especiais (GK)", roles: ["GK"], stats: { def: 3 }, svgIconKey: "svgGloveGodHand", iconKey: "itemGloveLegend" },
-  { id: "glove_iron_wall", slot: "gloves", title: "Luvas Muralha de Titânio", desc: "+1 DEF e +2 FIS permanentes + 18% menos desgaste de fôlego no gol", roles: ["GK"], stats: { def: 1, fis: 2 }, svgIconKey: "svgGloveIronWall", iconKey: "itemGloveRaimon" },
-  { id: "glove_flame_guard", slot: "gloves", title: "Luvas Punho Flamejante", desc: "+2 DEF e +1 FOR permanentes + bônus de defesa (GK) e -8% custo de técnicas", roles: ["GK"], stats: { def: 2, for: 1 }, svgIconKey: "svgGloveFlame", iconKey: "itemGloveLegend" },
+  { id: "glove_god_hand", slot: "gloves", title: "Luvas Mão Celestial", desc: "+3 DEF permanentes + alto poder de defesa contra chutes especiais (GK)", roles: ["GK"], stats: { def: 3 }, iconKey: "itemGloveGodHand" },
+  { id: "glove_iron_wall", slot: "gloves", title: "Luvas Muralha de Titânio", desc: "+1 DEF e +2 FIS permanentes + 18% menos desgaste de fôlego no gol", roles: ["GK"], stats: { def: 1, fis: 2 }, iconKey: "itemGloveIronWall" },
+  { id: "glove_flame_guard", slot: "gloves", title: "Luvas Punho Flamejante", desc: "+2 DEF e +1 FOR permanentes + bônus de defesa (GK) e -8% custo de técnicas", roles: ["GK"], stats: { def: 2, for: 1 }, iconKey: "itemGloveFlame" },
   // Capas / Mantos (slot: cape)
-  { id: "cape_imperial", slot: "cape", title: "Capa da Academia Imperial", desc: "+2 TEC e +1 VEL permanentes + -14% interceptação nos passes e bônus em dribles", roles: ["MF", "FW", "DF"], stats: { tec: 2, vel: 1 }, svgIconKey: "svgCapeImperial", iconKey: "captain" },
-  { id: "cape_zeus", slot: "cape", title: "Manto Dourado de Zeus", desc: "+2 FOR e +1 TEC permanentes + bônus em chutes (SH) e dribles (OF)", roles: ["FW", "MF"], stats: { for: 2, tec: 1 }, svgIconKey: "svgCapeZeus", iconKey: "captain" },
-  { id: "cape_shadow_guardian", slot: "cape", title: "Capa da Muralha Sombria", desc: "+2 DEF e +1 FIS permanentes + bônus em bloqueios/defesas e -8% desgaste", roles: ["DF", "GK"], stats: { def: 2, fis: 1 }, svgIconKey: "svgCapeShadow", iconKey: "steelTowerIcon" },
+  { id: "cape_imperial", slot: "cape", title: "Capa da Academia Imperial", desc: "+2 TEC e +1 VEL permanentes + -14% interceptação nos passes e bônus em dribles", roles: ["MF", "FW", "DF"], stats: { tec: 2, vel: 1 }, iconKey: "itemCapeImperial" },
+  { id: "cape_zeus", slot: "cape", title: "Manto Dourado de Zeus", desc: "+2 FOR e +1 TEC permanentes + bônus em chutes (SH) e dribles (OF)", roles: ["FW", "MF"], stats: { for: 2, tec: 1 }, iconKey: "itemCapeZeus" },
+  { id: "cape_shadow_guardian", slot: "cape", title: "Capa da Muralha Sombria", desc: "+2 DEF e +1 FIS permanentes + bônus em bloqueios/defesas e -8% desgaste", roles: ["DF", "GK"], stats: { def: 2, fis: 1 }, iconKey: "itemCapeShadow" },
   // Cabeça (slot: head)
-  { id: "tactical_visor", slot: "head", title: "Óculos Táticos", desc: "+2 TEC e +1 DEF permanentes + -16% interceptação nos passes", roles: ["MF", "DF"], stats: { tec: 2, def: 1 }, iconKey: "manualSkill" },
-  { id: "headband_fire_spirit", slot: "head", title: "Faixa do Espírito Inazuma", desc: "+1 DEF e +2 FIS permanentes + -10% gasto de fôlego na partida", roles: ["GK", "DF", "MF", "FW"], stats: { def: 1, fis: 2 }, svgIconKey: "svgHeadbandFire", iconKey: "captain" },
+  { id: "tactical_visor", slot: "head", title: "Óculos Táticos", desc: "+2 TEC e +1 DEF permanentes + -16% interceptação nos passes", roles: ["MF", "DF"], stats: { tec: 2, def: 1 }, iconKey: "itemGogglesTactical" },
+  { id: "headband_fire_spirit", slot: "head", title: "Faixa do Espírito Inazuma", desc: "+1 DEF e +2 FIS permanentes + -10% gasto de fôlego na partida", roles: ["GK", "DF", "MF", "FW"], stats: { def: 1, fis: 2 }, iconKey: "itemHeadbandFire" },
   // Braçadeira / Munhequeira (slot: armband)
   { id: "captain_armband", slot: "armband", title: "Braçadeira do Líder", desc: "+1 TEC/+2 FIS permanentes e +2% Entrosamento do elenco", roles: ["GK", "DF", "MF", "FW"], stats: { tec: 1, fis: 2 }, chemBonus: 2, iconKey: "captain" },
-  { id: "wristband_gale", slot: "armband", title: "Munhequeira do Furacão", desc: "+2 TEC e +1 VEL permanentes + bônus de agilidade em dribles (OF)", roles: ["FW", "MF", "DF"], stats: { tec: 2, vel: 1 }, svgIconKey: "svgWristbandGale", iconKey: "itemBraceletFortune" },
+  { id: "wristband_gale", slot: "armband", title: "Munhequeira do Furacão", desc: "+2 TEC e +1 VEL permanentes + bônus de agilidade em dribles (OF)", roles: ["FW", "MF", "DF"], stats: { tec: 2, vel: 1 }, iconKey: "itemWristbandGale" },
   // Acessórios (slot: accessory)
   { id: "keshin_charm", slot: "accessory", title: "Amuleto da Incorporação", desc: "+1 FOR/+1 TEC/+1 FIS + -20% custo e +45% despertar de Incorporação", roles: ["GK", "DF", "MF", "FW"], stats: { for: 1, tec: 1, fis: 1 }, iconKey: "keshinCoin" },
   { id: "pendant_stamina_core", slot: "accessory", title: "Pingente Fôlego Inabalável", desc: "+2 FIS e +1 VEL permanentes + -12% gasto de energia em campo", roles: ["GK", "DF", "MF", "FW"], stats: { fis: 2, vel: 1 }, iconKey: "itemPendantLightning" },
@@ -11100,11 +11057,17 @@ function executeStoryPreseasonDrill(focusKey = "attack") {
       id: p.id,
       name: p.name,
       role: s.role,
+      sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, s.role) : (p.sprite || ""),
       isFocus: drill.focusRoles.includes(s.role),
       oldLevel,
       newLevel,
+      levelBefore: xpRes.levelBefore ?? oldLevel,
+      levelAfter: xpRes.levelAfter ?? newLevel,
       levelsGained: xpRes.levelsGained || 0,
+      leveledUp: (xpRes.levelsGained || 0) > 0,
       xpGained: xpRes.xpGained || cfg.xp || 0,
+      xpPctBefore: typeof xpRes.xpPctBefore === "number" ? xpRes.xpPctBefore : 0,
+      xpPctAfter: typeof xpRes.xpPctAfter === "number" ? xpRes.xpPctAfter : 20,
       statGains,
       learnedMoves: Array.isArray(xpRes.learnedMoves) ? [...xpRes.learnedMoves] : []
     });
@@ -11419,6 +11382,13 @@ function finalizeStoryFriendlyMatch(st) {
   if (pre && state.tournament) state.tournament.storyNextMatchPrepBonus = null;
   const rawPlayerStats = Object.values(st.pitch?.stats?.playerStats || {});
   const gkSavesFallback = Number(st.pitch?.stats?.userSaves) || 0;
+  const statsByPlayerId = new Map();
+  const statsByPlayerName = new Map();
+  rawPlayerStats.forEach((ps) => {
+    if (!ps) return;
+    if (ps.id != null) statsByPlayerId.set(String(ps.id), ps);
+    if (ps.name) statsByPlayerName.set(String(ps.name).toLowerCase(), ps);
+  });
   const ratings = rawPlayerStats.map((ps) => {
     const role = ps.role || "MF";
     const saves = role === "GK" ? Math.max(ps.saves || 0, gkSavesFallback) : (ps.saves || 0);
@@ -11434,14 +11404,23 @@ function finalizeStoryFriendlyMatch(st) {
       role, rating
     };
   }).sort((a, b) => b.rating - a.rating);
+  const ratingByPlayerId = new Map();
+  const ratingByPlayerName = new Map();
+  ratings.forEach((rt) => {
+    if (rt.id != null) ratingByPlayerId.set(String(rt.id), rt.rating);
+    if (rt.name) ratingByPlayerName.set(String(rt.name).toLowerCase(), rt.rating);
+  });
   st.storyPlayerRatings = ratings;
 
   const bonusXp = st.oppTeam?.xpReward || 85;
+  const benchXpAmt = Math.round(bonusXp * 0.5);
   const energyBefore = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
   const chemBefore = Math.round(typeof calcSquadStats === "function" ? (calcSquadStats()?.chem || 45) : 45);
   const sectorBefore = computeStorySectorAvg(null);
   const playerReports = [];
+  const benchReports = [];
   let levelUpCount = 0;
+  let totalXpDistributed = 0;
 
   if (state.tournament?.prepBonuses) {
     state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 2;
@@ -11454,25 +11433,129 @@ function finalizeStoryFriendlyMatch(st) {
     const statGains = applyStoryTargetedAttrGain(p, deltaMap);
     const xpRes = typeof gainPlayerXp === "function"
       ? gainPlayerXp(p, bonusXp, s.role)
-      : { xpGained: bonusXp, levelsGained: 0, learnedMoves: [] };
+      : { xpGained: bonusXp, levelsGained: 0, learnedMoves: [], levelBefore: oldLevel, levelAfter: oldLevel, xpPctBefore: 0, xpPctAfter: 25 };
     const newLevel = typeof getPlayerLevel === "function" ? getPlayerLevel(p) : oldLevel + (xpRes.levelsGained || 0);
     if ((xpRes.levelsGained || 0) > 0) levelUpCount++;
+    const pXpGained = xpRes.xpGained || bonusXp;
+    totalXpDistributed += pXpGained;
+
+    const ps = st.pitch?.stats?.playerStats?.[`u_${s.id}`]
+      || statsByPlayerId.get(String(p.id))
+      || statsByPlayerName.get(String(p.name || "").toLowerCase())
+      || {};
+    const goals = ps.goals || 0;
+    const assists = ps.assists || 0;
+    const saves = s.role === "GK" ? Math.max(ps.saves || 0, gkSavesFallback) : (ps.saves || 0);
+    const steals = ps.steals || 0;
+    const blocks = ps.blocks || 0;
+    const statTags = [];
+    if (goals > 0) statTags.push(`${goals}G`);
+    if (assists > 0) statTags.push(`${assists}A`);
+    if (saves > 0) statTags.push(`${saves} DEF`);
+    if (steals > 0) statTags.push(`${steals} DES`);
+    if (blocks > 0) statTags.push(`${blocks} BLQ`);
+    const ratingVal = ratingByPlayerId.get(String(p.id))
+      ?? ratingByPlayerName.get(String(p.name || "").toLowerCase())
+      ?? (typeof computePlayerMatchRating === "function"
+        ? computePlayerMatchRating({
+            role: s.role, goals, assists,
+            passesOk: ps.passesOk || 0, passesTry: ps.passesTry || 0,
+            dribblesOk: ps.dribblesOk || 0, steals, blocks, saves,
+            teamGF: st.userScore || 0, teamGA: st.oppScore || 0
+          })
+        : null);
+    const tierKey = (xpRes.levelsGained || 0) > 0 || (ratingVal != null && ratingVal >= 8.4)
+      ? "perfect"
+      : (ratingVal != null && ratingVal >= 7.4)
+      ? "great"
+      : (ratingVal != null && ratingVal >= 6.6)
+      ? "good"
+      : (ratingVal != null && ratingVal < 5.6)
+      ? "poor"
+      : "normal";
+    const tierShort = (xpRes.levelsGained || 0) > 0
+      ? "LEVEL UP!"
+      : tierKey === "perfect"
+      ? "CRAQUE"
+      : tierKey === "great"
+      ? "EXCELENTE"
+      : tierKey === "good"
+      ? "BEM"
+      : tierKey === "poor"
+      ? "ABAIXO"
+      : "REGULAR";
+
     playerReports.push({
       id: p.id,
       name: p.name,
       role: s.role,
+      sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, s.role) : (p.sprite || ""),
       isFocus: true,
       oldLevel,
       newLevel,
+      levelBefore: xpRes.levelBefore ?? oldLevel,
+      levelAfter: xpRes.levelAfter ?? newLevel,
       levelsGained: xpRes.levelsGained || 0,
-      xpGained: xpRes.xpGained || bonusXp,
+      leveledUp: (xpRes.levelsGained || 0) > 0,
+      xpGained: pXpGained,
+      xpPctBefore: typeof xpRes.xpPctBefore === "number" ? xpRes.xpPctBefore : 0,
+      xpPctAfter: typeof xpRes.xpPctAfter === "number" ? xpRes.xpPctAfter : 25,
+      rating: ratingVal,
+      tierKey,
+      tierShort,
+      statTags: statTags.slice(0, 3),
       statGains,
       learnedMoves: Array.isArray(xpRes.learnedMoves) ? [...xpRes.learnedMoves] : []
     });
   });
   (sr?.bench || []).forEach((bp) => {
-    if (bp && typeof gainPlayerXp === "function") gainPlayerXp(bp, Math.round(bonusXp * 0.5), bp.pos || "MF");
+    if (!bp) return;
+    const bRole = bp.pos || "MF";
+    const bOldLvl = typeof getPlayerLevel === "function" ? getPlayerLevel(bp) : (bp.level || 1);
+    const bXp = typeof gainPlayerXp === "function"
+      ? gainPlayerXp(bp, benchXpAmt, bRole)
+      : { xpGained: benchXpAmt, levelsGained: 0, learnedMoves: [], levelBefore: bOldLvl, levelAfter: bOldLvl, xpPctBefore: 0, xpPctAfter: 15 };
+    const bNewLvl = typeof getPlayerLevel === "function" ? getPlayerLevel(bp) : bOldLvl + (bXp.levelsGained || 0);
+    if ((bXp.levelsGained || 0) > 0) levelUpCount++;
+    const bGained = bXp.xpGained || benchXpAmt;
+    totalXpDistributed += bGained;
+    benchReports.push({
+      id: bp.id,
+      name: bp.name,
+      role: bRole,
+      isBench: true,
+      sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(bp, bRole) : (bp.sprite || ""),
+      oldLevel: bOldLvl,
+      newLevel: bNewLvl,
+      levelBefore: bXp.levelBefore ?? bOldLvl,
+      levelAfter: bXp.levelAfter ?? bNewLvl,
+      levelsGained: bXp.levelsGained || 0,
+      leveledUp: (bXp.levelsGained || 0) > 0,
+      xpGained: bGained,
+      xpPctBefore: typeof bXp.xpPctBefore === "number" ? bXp.xpPctBefore : 0,
+      xpPctAfter: typeof bXp.xpPctAfter === "number" ? bXp.xpPctAfter : 15,
+      tierKey: (bXp.levelsGained || 0) > 0 ? "perfect" : "normal",
+      tierShort: (bXp.levelsGained || 0) > 0 ? "LEVEL UP!" : "BANCO",
+      learnedMoves: Array.isArray(bXp.learnedMoves) ? [...bXp.learnedMoves] : []
+    });
   });
+
+  playerReports.sort((a, b) => ((b.levelsGained || 0) - (a.levelsGained || 0)) || ((b.rating || 0) - (a.rating || 0)));
+  const allFriendlyCards = [...playerReports, ...benchReports];
+  const mvpCard = playerReports.slice().sort((a, b) => (b.rating || 0) - (a.rating || 0))[0];
+  st.postMatchXpReport = {
+    eyebrow: "EXPERIÊNCIA · AMISTOSO 11×11",
+    title: `Amistoso ${st.userScore || 0}×${st.oppScore || 0} vs ${st.oppTeam?.name || "Convidado"}`,
+    subtitle: `+1 Status no XI · +2% Entrosamento · +${bonusXp} XP titulares (+${benchXpAmt} XP reservas)`,
+    summaryPills: [
+      { cls: "is-normal", text: `⚡ +${totalXpDistributed} XP Total` },
+      ...(levelUpCount > 0 ? [{ cls: "is-perfect", text: `★ ${levelUpCount} Level Up` }] : []),
+      ...(mvpCard && mvpCard.rating != null ? [{ cls: "is-great", text: `MVP: ${String(mvpCard.name).split(" ").slice(-1)[0]} (${mvpCard.rating.toFixed(1)})` }] : []),
+      { cls: "is-good", text: "✓ +2% Entrosamento" }
+    ],
+    cards: allFriendlyCards
+  };
+
   tickStoryInjuriesAfterMatch(st);
   if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
   const energyAfter = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : energyBefore);
@@ -11489,13 +11572,12 @@ function finalizeStoryFriendlyMatch(st) {
       userScore: st.userScore || 0,
       oppScore: st.oppScore || 0
     };
-    playerReports.sort((a, b) => (b.levelsGained || 0) - (a.levelsGained || 0));
     pre.lastReport = {
       kind: "FRIENDLY",
       day,
       badge: `AMISTOSO · ${st.userScore || 0}×${st.oppScore || 0}`,
       title: `Amistoso vs ${st.oppTeam?.name || "Convidado"} (${st.userScore || 0}×${st.oppScore || 0})`,
-      subtitle: `+1 Status em todo o XI, +2% Química e +${bonusXp} XP (${Math.round(bonusXp * 0.5)} XP para reservas).${levelUpCount > 0 ? ` ${levelUpCount} jogador(es) subiram de nível!` : ""}`,
+      subtitle: `+1 Status em todo o XI, +2% Química e +${bonusXp} XP (${benchXpAmt} XP para reservas).${levelUpCount > 0 ? ` ${levelUpCount} jogador(es) subiram de nível!` : ""}`,
       focusSectorLabel: "Média Geral do XI",
       sectorBefore,
       sectorAfter,
@@ -11507,7 +11589,7 @@ function finalizeStoryFriendlyMatch(st) {
       levelUpCount,
       injuryMsg: "",
       healedNames: [],
-      players: playerReports
+      players: allFriendlyCards
     };
     pre.viewPhase = "REPORT";
     pre.pickingFriendly = false;
@@ -12191,6 +12273,9 @@ function buildStoryPreseasonReportHTML(pre) {
   Object.values(state.squad || {}).forEach((p) => {
     if (p?.id) squadById.set(String(p.id), p);
   });
+  (state.storyRun?.bench || []).forEach((bp) => {
+    if (bp?.id && !squadById.has(String(bp.id))) squadById.set(String(bp.id), bp);
+  });
 
   const sectorDelta = Math.round(((r.sectorAfter || 0) - (r.sectorBefore || 0)) * 10) / 10;
   const energyDelta = (r.energyAfter || 0) - (r.energyBefore || 0);
@@ -12201,53 +12286,31 @@ function buildStoryPreseasonReportHTML(pre) {
     ? "Voltar ao Mapa (Dormitório) ▶"
     : "Continuar no Mapa ▶";
 
-  const playersGridHTML = Array.isArray(r.players) && r.players.length > 0 ? `
-    <div class="story-pre-report-grid">
-      ${r.players.map((pr) => {
-        const liveP = squadById.get(String(pr.id)) || null;
-        const spriteSrc = liveP && typeof getPlayerFormSprite === "function"
-          ? getPlayerFormSprite(liveP, pr.role || liveP.pos || "MF")
-          : (UI.captain || UI.ffLogo || "");
-        const posIco = typeof posIconHTML === "function" ? posIconHTML(pr.role || "MF", true) : `<span>${escapeHtml(pr.role || "MF")}</span>`;
-        const lvlHTML = (pr.levelsGained || 0) > 0
-          ? `<span class="spr-lvl-up-badge">⬆️ Nv. ${pr.oldLevel} → Nv. ${pr.newLevel}</span>`
-          : `<span class="spr-lvl-chip">Nv. ${pr.newLevel}</span>`;
-        const statsHTML = (Array.isArray(pr.statGains) ? pr.statGains : [])
-          .map((sg) => `<span class="spr-stat-chip is-${sg.key}">+${sg.delta} ${sg.label}</span>`)
-          .join("");
-        const movesHTML = (Array.isArray(pr.learnedMoves) ? pr.learnedMoves : [])
-          .map((mv) => {
-            const mvName = typeof mv === "string" ? mv : (mv?.move || mv?.name || "Técnica");
-            const mvCat = typeof mv === "object" && mv?.cat ? mv.cat : "";
-            const mvIco = mvCat && typeof moveIconHTML === "function" ? moveIconHTML(mvCat) : "⚡";
-            return `<span class="spr-move-chip">${mvIco} Nova Técnica: ${escapeHtml(mvName)}${mvCat ? ` (${escapeHtml(mvCat)})` : ""}</span>`;
-          })
-          .join("");
-        return `
-          <div class="spr-player-card ${pr.levelsGained > 0 ? "is-leveled" : ""} ${pr.isFocus ? "is-focus" : ""}">
-            <div class="spr-player-top">
-              ${spriteSrc ? `<img class="spr-player-avatar" src="${spriteSrc}" alt="${escapeHtmlAttr(pr.name)}" />` : ""}
-              <div class="spr-player-id">
-                <div class="spr-player-name-row">
-                  ${posIco}
-                  <strong>${escapeHtml(pr.name)}</strong>
-                </div>
-                <div class="spr-player-sub">
-                  ${lvlHTML}
-                  ${pr.isFocus ? `<span class="spr-focus-tag">FOCO</span>` : ""}
-                </div>
-              </div>
-            </div>
-            <div class="spr-chips-row">
-              ${statsHTML}
-              ${pr.xpGained > 0 ? `<span class="spr-xp-chip">+${pr.xpGained} XP</span>` : ""}
-            </div>
-            ${movesHTML ? `<div class="spr-moves-row">${movesHTML}</div>` : ""}
-          </div>
-        `;
-      }).join("")}
-    </div>
-  ` : "";
+  const normalizedPlayers = (Array.isArray(r.players) ? r.players : []).map((pr) => {
+    const liveP = squadById.get(String(pr.id)) || null;
+    const spriteSrc = pr.sprite
+      || (liveP && typeof getPlayerFormSprite === "function"
+        ? getPlayerFormSprite(liveP, pr.role || liveP.pos || "MF")
+        : (UI.captain || UI.ffLogo || ""));
+    const lvlBefore = pr.levelBefore ?? pr.oldLevel ?? 1;
+    const lvlAfter = pr.levelAfter ?? pr.newLevel ?? lvlBefore;
+    const leveled = Boolean(pr.leveledUp || (pr.levelsGained || 0) > 0);
+    return {
+      ...pr,
+      sprite: spriteSrc,
+      levelBefore: lvlBefore,
+      levelAfter: lvlAfter,
+      leveledUp: leveled,
+      tierKey: pr.tierKey || (leveled ? "perfect" : pr.isFocus ? "great" : pr.isBench ? "normal" : "good"),
+      tierShort: pr.tierShort || (leveled ? "LEVEL UP!" : pr.isFocus ? "FOCO" : pr.isBench ? "BANCO" : "TREINO")
+    };
+  });
+  const playersGridHTML = normalizedPlayers.length > 0 && typeof buildUnifiedXpGainPanelHTML === "function"
+    ? buildUnifiedXpGainPanelHTML(normalizedPlayers, {
+        eyebrow: "EVOLUÇÃO DA SESSÃO",
+        title: r.title || "Progresso dos Jogadores"
+      })
+    : "";
 
   return `
     <div class="story-pre-report-card">
@@ -12502,7 +12565,7 @@ function renderStoryPreseasonScreen() {
   const preDivLabel = getStoryActiveDivisionLabel(sr);
   const preTabs = [
     { key: "preseason", label: `Cidade (Dia ${day}/${pre.maxDays})` },
-    { key: "team", label: benchList.length > 0 ? `Time (${benchList.length}/5)` : "Time" },
+    { key: "team", label: benchList.length > 0 ? `Time (${benchList.length}/${typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6})` : "Time" },
     { key: "tactics", label: "Táticas" },
     { key: "table", label: "Tabela" },
     { key: "calendar", label: "Calendário" },
@@ -13714,16 +13777,18 @@ function recruitFreeAgentToBench(starRecruit, replaceBenchIdx = null) {
 
   let replacedName = "";
   let replacedPlayer = null;
+  const maxBenchCap = typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6;
   if (typeof replaceBenchIdx === "number" && replaceBenchIdx >= 0 && replaceBenchIdx < sr.bench.length) {
     replacedPlayer = sr.bench[replaceBenchIdx] || null;
     replacedName = replacedPlayer?.name || "reserva";
     sr.bench[replaceBenchIdx] = newP;
-  } else if (sr.bench.length < 5) {
+  } else if (sr.bench.length < maxBenchCap) {
     sr.bench.push(newP);
   } else {
-    replacedPlayer = sr.bench[4] || null;
+    const lastIdx = maxBenchCap - 1;
+    replacedPlayer = sr.bench[lastIdx] || null;
     replacedName = replacedPlayer?.name || "reserva";
-    sr.bench[4] = newP;
+    sr.bench[lastIdx] = newP;
   }
 
   const rKey = normalizeStoryPlayerKey(newP);
@@ -13748,9 +13813,9 @@ function recruitFreeAgentToBench(starRecruit, replaceBenchIdx = null) {
   prep.phase = "DONE";
   prep.recruitCandidate = null;
   prep.appliedMsg = replacedName
-    ? `⭐ CONTRATAÇÃO PARA O BANCO! ${newP.name} (OVR ${newP.ovr} • Status ${newAttrAvg}) assumiu a vaga de ${replacedName} (${sr.bench.length}/5)!`
-    : `⭐ CONTRATAÇÃO PARA O BANCO! O agente livre ${newP.name} (OVR ${newP.ovr} • Status ${newAttrAvg}) fechou contrato e ocupa a vaga ${sr.bench.length}/5 do banco!`;
-  if (t.prepBonuses?.log) t.prepBonuses.log.push(`Banco 5x5: ${newP.name} (${sr.bench.length}/5)`);
+    ? `⭐ CONTRATAÇÃO PARA O BANCO! ${newP.name} (OVR ${newP.ovr} • Status ${newAttrAvg}) assumiu a vaga de ${replacedName} (${sr.bench.length}/${maxBenchCap})!`
+    : `⭐ CONTRATAÇÃO PARA O BANCO! O agente livre ${newP.name} (OVR ${newP.ovr} • Status ${newAttrAvg}) fechou contrato e ocupa a vaga ${sr.bench.length}/${maxBenchCap} do banco!`;
+  if (t.prepBonuses?.log) t.prepBonuses.log.push(`Banco 5x5: ${newP.name} (${sr.bench.length}/${maxBenchCap})`);
   if (typeof applyInitialRecruitSquadBond === "function") applyInitialRecruitSquadBond(newP, t);
   if (typeof spawnRosterChangeInaZapChats === "function") {
     spawnRosterChangeInaZapChats(t, {
@@ -13784,13 +13849,14 @@ function swapStarterWithBench(slotId, benchIdx) {
 function buildStoryBenchSectionHTML() {
   if (typeof isStoryMode !== "function" || !isStoryMode() || !state.storyRun) return "";
   const bench = Array.isArray(state.storyRun.bench) ? state.storyRun.bench : [];
+  const maxBenchCap = typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6;
   const slotsCards = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < maxBenchCap; i++) {
     const bp = bench[i];
     if (!bp) {
       slotsCards.push(`
         <div class="story-bench-card is-empty">
-          <div class="story-bench-empty-idx">VAGA ${i + 1}/5</div>
+          <div class="story-bench-empty-idx">VAGA ${i + 1}/${maxBenchCap}</div>
           <span>Vaga livre</span>
         </div>
       `);
@@ -13816,8 +13882,8 @@ function buildStoryBenchSectionHTML() {
   return `
     <div class="story-bench-section" id="story-bench-section">
       <div class="story-bench-head">
-        <span>Banco de Reservas (${bench.length}/5)</span>
-        <small>${bench.length > 0 ? "Clique em um reserva e depois em um titular acima para trocar" : "Vença desafios 5x5 no Campinho para preencher suas 5 vagas"}</small>
+        <span>Banco de Reservas (${bench.length}/${maxBenchCap})</span>
+        <small>${bench.length > 0 ? "Clique em um reserva e depois em um titular acima para trocar" : `Vença desafios 5x5 no Campinho para preencher suas ${maxBenchCap} vagas`}</small>
       </div>
       <div class="story-bench-grid" id="story-bench-grid">
         ${slotsCards.join("")}
@@ -13845,6 +13911,7 @@ function buildStoryLeagueHubBarHTML(t) {
   const rank = getUserStoryRank(league);
   const userRow = (league.teams || []).find((tm) => tm.isUser) || { pts: 0, w: 0, d: 0, l: 0 };
   const benchCount = Array.isArray(sr.bench) ? sr.bench.length : 0;
+  const maxBenchCap = typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6;
   const unreadNews = sr.unreadNews || 0;
   const zoneLabel = isCwcStage
     ? (nextSt?.stageName || "Mundial de Clubes")
@@ -13883,7 +13950,7 @@ function buildStoryLeagueHubBarHTML(t) {
           <span>${formIco} Scout (11)</span>
         </button>
         <button type="button" class="ie-cmd-btn story-hub-btn is-emerald" id="btn-open-story-bench">
-          <span>Banco (${benchCount}/5)</span>
+          <span>Banco (${benchCount}/${maxBenchCap})</span>
         </button>
       </div>
     </div>

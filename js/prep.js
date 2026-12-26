@@ -1382,12 +1382,43 @@ function getXpForNextLevel(lvl) {
 }
 
 function gainPlayerXp(player, amount, slotRole = null) {
-  if (!player || !amount) return { xpGained: 0, levelsGained: 0, currentXp: 0, learnedMoves: [] };
-  if (getPlayerLevel(player) >= 30) {
-    player.xp = 0;
-    return { xpGained: 0, levelsGained: 0, ovrGained: 0, currentXp: 0, learnedMoves: [] };
+  if (!player || !amount) {
+    const curL = player ? getPlayerLevel(player) : 1;
+    const curNeed = getXpForNextLevel(curL);
+    const curPct = curL >= 30 ? 100 : Math.max(0, Math.min(100, Math.round((((player?.xp) || 0) / Math.max(1, curNeed)) * 100)));
+    return {
+      xpGained: 0,
+      levelsGained: 0,
+      ovrGained: 0,
+      currentXp: player?.xp || 0,
+      learnedMoves: [],
+      levelBefore: curL,
+      levelAfter: curL,
+      leveledUp: false,
+      xpPctBefore: curPct,
+      xpPctAfter: curPct
+    };
   }
-  player.xp = (player.xp || 0) + amount;
+  const levelBefore = getPlayerLevel(player);
+  const xpBefore = Number(player.xp) || 0;
+  const needBefore = getXpForNextLevel(levelBefore);
+  const xpPctBefore = levelBefore >= 30 ? 100 : Math.max(0, Math.min(100, Math.round((xpBefore / Math.max(1, needBefore)) * 100)));
+  if (levelBefore >= 30) {
+    player.xp = 0;
+    return {
+      xpGained: 0,
+      levelsGained: 0,
+      ovrGained: 0,
+      currentXp: 0,
+      learnedMoves: [],
+      levelBefore: 30,
+      levelAfter: 30,
+      leveledUp: false,
+      xpPctBefore: 100,
+      xpPctAfter: 100
+    };
+  }
+  player.xp = xpBefore + amount;
   let levelsGained = 0;
   while (getPlayerLevel(player) < 30) {
     const need = getXpForNextLevel(getPlayerLevel(player));
@@ -1396,11 +1427,145 @@ function gainPlayerXp(player, amount, slotRole = null) {
     player.level = getPlayerLevel(player) + 1;
     levelsGained++;
   }
-  if (getPlayerLevel(player) >= 30) {
+  const levelAfter = getPlayerLevel(player);
+  if (levelAfter >= 30) {
     player.xp = 0;
   }
+  const needAfter = getXpForNextLevel(levelAfter);
+  const xpPctAfter = levelAfter >= 30 ? 100 : Math.max(0, Math.min(100, Math.round(((player.xp || 0) / Math.max(1, needAfter)) * 100)));
   const learnedMoves = levelsGained > 0 ? checkAndLearnLevelMoves(player, slotRole || player.pos) : [];
-  return { xpGained: amount, levelsGained, ovrGained: levelsGained, currentXp: player.xp, learnedMoves };
+  return {
+    xpGained: amount,
+    levelsGained,
+    ovrGained: levelsGained,
+    currentXp: player.xp,
+    learnedMoves,
+    levelBefore,
+    levelAfter,
+    leveledUp: levelsGained > 0,
+    xpPctBefore,
+    xpPctAfter
+  };
+}
+
+function buildUnifiedXpGainPanelHTML(report, opts = {}) {
+  const cards = Array.isArray(report) ? report : (Array.isArray(report?.cards) ? report.cards : []);
+  if (cards.length === 0) return "";
+  const compact = Boolean(opts.compact);
+  const eyebrow = opts.eyebrow || report?.eyebrow || "";
+  const title = opts.title || report?.title || "";
+  const subtitle = opts.subtitle || report?.subtitle || "";
+  const summaryPillsList = Array.isArray(opts.summaryPills) ? opts.summaryPills : (Array.isArray(report?.summaryPills) ? report.summaryPills : []);
+
+  const computedSummary = summaryPillsList.length > 0 ? summaryPillsList : (() => {
+    const out = [];
+    const cnt = { perfect: 0, great: 0, good: 0, normal: 0, poor: 0, lvlup: 0 };
+    let totalXp = 0;
+    cards.forEach((c) => {
+      if (c.isInjured) return;
+      const tk = c.tierKey || c.tier?.key || (c.leveledUp || (c.levelsGained || 0) > 0 ? "perfect" : "normal");
+      if (cnt[tk] !== undefined) cnt[tk]++;
+      if (c.leveledUp || (c.levelsGained || 0) > 0) cnt.lvlup++;
+      totalXp += Number(c.xpGained) || 0;
+    });
+    if (totalXp > 0) out.push({ cls: "is-normal", text: `⚡ +${totalXp} XP Total` });
+    if (cnt.lvlup > 0) out.push({ cls: "is-perfect", text: `★ ${cnt.lvlup} Level Up` });
+    if (cnt.perfect > 0 && !cnt.lvlup) out.push({ cls: "is-perfect", text: `★ ${cnt.perfect} Destaque` });
+    if (cnt.great > 0) out.push({ cls: "is-great", text: `🔥 ${cnt.great} Excelente` });
+    if (cnt.good > 0) out.push({ cls: "is-good", text: `✓ ${cnt.good} Bem` });
+    return out;
+  })();
+
+  const summaryHTML = computedSummary.length > 0
+    ? `<div class="str-summary-bar">${computedSummary.map((sp) => (typeof sp === "string" ? sp : `<span class="str-sum-pill ${escapeHtmlAttr(sp.cls || "is-normal")}">${escapeHtml(sp.text || "")}</span>`)).join("")}</div>`
+    : "";
+
+  const headerHTML = (eyebrow || title || subtitle) && !compact
+    ? `
+      <div class="uxp-head">
+        <div class="uxp-head-left">
+          ${eyebrow ? `<span class="uxp-eyebrow">${escapeHtml(eyebrow)}</span>` : ""}
+          ${title ? `<strong class="uxp-title">${escapeHtml(title)}</strong>` : ""}
+        </div>
+        ${subtitle ? `<span class="uxp-sub">${escapeHtml(subtitle)}</span>` : ""}
+      </div>
+    `
+    : "";
+
+  const cardsHTML = cards.map((pc, idx) => {
+    const rawName = String(pc.name || "Atleta");
+    const nameParts = rawName.trim().split(/\s+/);
+    const shortNm = nameParts.length > 1 ? nameParts[nameParts.length - 1] : rawName;
+    const role = pc.role || "MF";
+    const leveled = Boolean(pc.leveledUp || (pc.levelsGained || 0) > 0);
+    const lvlBefore = pc.levelBefore ?? pc.oldLevel ?? pc.prevLevel ?? 1;
+    const lvlAfter = pc.levelAfter ?? pc.newLevel ?? lvlBefore;
+    const tierKey = pc.tierKey || pc.tier?.key || (leveled ? "perfect" : pc.isFocus ? "good" : "normal");
+    const tierShort = pc.tierShort || pc.tier?.short || (leveled ? "LEVEL UP" : pc.rating != null ? `NOTA ${Number(pc.rating).toFixed(1)}` : pc.isScorer ? "GOL!" : pc.isBench ? "BANCO" : "XP");
+    const rightBadge = pc.rightPill || (pc.rating != null ? `★ ${Number(pc.rating).toFixed(1)}` : (pc.pwrGained > 0 ? `+${pc.pwrGained} PWR` : pc.isBench ? "RESERVA" : ""));
+    const xpFrom = leveled ? 0 : (typeof pc.xpPctBefore === "number" ? pc.xpPctBefore : 0);
+    const xpTo = typeof pc.xpPctAfter === "number" ? pc.xpPctAfter : Math.min(100, Math.max(10, xpFrom + 18));
+    const xpDelay = (0.06 + Math.min(idx, 17) * 0.04).toFixed(3);
+
+    const deltaChips = [];
+    if (pc.deltas && typeof pc.deltas === "object") {
+      Object.entries(pc.deltas).forEach(([k, v]) => {
+        if (v > 0) deltaChips.push(`<span class="sdr-stat-chip">+${v} ${escapeHtml(String(k).toUpperCase())}</span>`);
+      });
+    } else if (Array.isArray(pc.statGains)) {
+      pc.statGains.forEach((sg) => {
+        if (sg && sg.delta > 0) deltaChips.push(`<span class="sdr-stat-chip">+${sg.delta} ${escapeHtml(String(sg.label || sg.key || "").toUpperCase())}</span>`);
+      });
+    }
+    if (Array.isArray(pc.statTags)) {
+      pc.statTags.forEach((tg) => {
+        if (tg) deltaChips.push(`<span class="sdr-stat-chip is-perf">${escapeHtml(tg)}</span>`);
+      });
+    }
+    if (pc.extraBadge) {
+      deltaChips.push(`<span class="sdr-stat-chip is-extra">${escapeHtml(pc.extraBadge)}</span>`);
+    }
+
+    const moveChips = (Array.isArray(pc.learnedMoves) ? pc.learnedMoves : [])
+      .map((mv) => `<span class="str-move-chip">⚡ ${escapeHtml(typeof mv === "string" ? mv : (mv?.move || mv?.name || "Técnica"))}</span>`)
+      .join("");
+
+    const tip = `${rawName} · ${role} · Nv.${lvlBefore}→${lvlAfter} · +${Number(pc.xpGained) || 0} XP`;
+    return `
+      <div class="sdr-pcard is-tier-${escapeHtmlAttr(tierKey)} ${leveled ? "is-lvlup" : ""}" data-tip="${escapeHtmlAttr(tip)}">
+        <div class="str-tier-row">
+          <span class="str-tier-badge is-${escapeHtmlAttr(tierKey)}">${escapeHtml(tierShort)}</span>
+          ${rightBadge ? `<span class="str-energy-pill">${escapeHtml(rightBadge)}</span>` : ""}
+        </div>
+        <div class="sdr-pcard-top">
+          ${pc.sprite ? `<img src="${pc.sprite}" alt="${escapeHtmlAttr(rawName)}" />` : ""}
+          <div class="sdr-pcard-meta">
+            <strong>${pc.isBench ? "[R] " : ""}${escapeHtml(shortNm)}</strong>
+            <small>${escapeHtml(role)} · Nv.${lvlAfter}${leveled ? ` <b class="sdr-lvl-up">↑ Nv.+</b>` : ""}</small>
+          </div>
+        </div>
+        <div class="sdr-pcard-xpbar"><span style="--xp-from:${xpFrom}%; --xp-to:${xpTo}%; width:${xpTo}%; animation-delay:${xpDelay}s;"></span></div>
+        <div class="sdr-pcard-foot">
+          <span class="sdr-xp-txt">+${Number(pc.xpGained) || 0} XP</span>
+          ${deltaChips.length > 0 ? `<div class="sdr-chips-row">${deltaChips.join("")}</div>` : ""}
+        </div>
+        ${moveChips ? `<div class="str-moves-row">${moveChips}</div>` : ""}
+      </div>
+    `;
+  }).join("");
+
+  return `
+    <div class="story-train-result-card is-unified-xp-card ${compact ? "is-uxp-compact" : ""}">
+      ${headerHTML}
+      ${summaryHTML}
+      <div class="sdr-players-grid is-train-result-grid ${compact ? "is-uxp-grid-5" : ""}">
+        ${cardsHTML}
+      </div>
+    </div>
+  `;
+}
+if (typeof window !== "undefined") {
+  window.buildUnifiedXpGainPanelHTML = buildUnifiedXpGainPanelHTML;
 }
 
 function buildStreet5v5Matchup() {
@@ -2890,7 +3055,8 @@ function handleRecruitStarPlayer(starRecruit, replaceSlotId) {
       renderAll();
       return;
     }
-    if (sr.bench.length >= 5) {
+    const maxBench = typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6;
+    if (sr.bench.length >= maxBench) {
       prep.pendingStarterSwap = { slotId: replaceSlotId };
       prep.phase = "RECRUIT_OFFER";
       if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
@@ -2945,7 +3111,7 @@ function handleRecruitStarPlayer(starRecruit, replaceSlotId) {
     prep.recruitCandidate = null;
     prep.phase = "DONE";
     prep.appliedMsg = oldPlayer
-      ? `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu o XI inicial e ${oldPlayer.name} foi para o Banco (${sr.bench.length}/5)!`
+      ? `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu o XI inicial e ${oldPlayer.name} foi para o Banco (${sr.bench.length}/${maxBench})!`
       : `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu vaga no XI inicial!`;
     t.prepBonuses.log.push(`Recrutou ${newP.name} (Nv.${recruitLvl})`);
     if (typeof applyInitialRecruitSquadBond === "function") applyInitialRecruitSquadBond(newP, t);
@@ -3131,8 +3297,8 @@ function completeStoryStarterRecruitWithBenchCut(cutBenchIdx) {
   prep.recruitCandidate = null;
   prep.phase = "DONE";
   prep.appliedMsg = cutBenchIdx === -1
-    ? `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu a vaga titular e ${oldPlayer?.name || "o titular anterior"} foi dispensado (5 reservas mantidos)!`
-    : `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) entrou no XI inicial, ${oldPlayer?.name || "o titular anterior"} foi para o Banco (${sr.bench.length}/5) e ${cutPlayerName} foi dispensado!`;
+    ? `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu a vaga titular e ${oldPlayer?.name || "o titular anterior"} foi dispensado (${typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6} reservas mantidos)!`
+    : `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) entrou no XI inicial, ${oldPlayer?.name || "o titular anterior"} foi para o Banco (${sr.bench.length}/${typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6}) e ${cutPlayerName} foi dispensado!`;
   t.prepBonuses.log.push(`Recrutou ${newP.name} (Nv.${recruitLvl})`);
   spawnRosterChangeInaZapChats(t, {
     joinedPlayer: newP,
@@ -3166,11 +3332,18 @@ function applyPrepCollectiveEvent(event) {
     if (!event.applyRoles || event.applyRoles.includes(slot.role)) {
       const prevLvl = getPlayerLevel(p);
       const beforePwr = calcIndividualPlayerPower(p, slot.role, prevLvl);
+      const curNeedBefore = getXpForNextLevel(prevLvl);
+      let xpPctBefore = prevLvl >= 30 ? 100 : Math.max(0, Math.min(100, Math.round(((Number(p.xp) || 0) / Math.max(1, curNeedBefore)) * 100)));
+      let xpPctAfter = xpPctBefore;
+      let xpGainedAmt = 0;
       let learnedMoves = [];
       if (lvlGain > 0) {
         // Em vez de pular direto de nível em bloco de 11 atletas, concede grande pacote de XP com progressão natural
         const xpAmount = isTeamWide ? Math.max(105, event.xpGain || 105) : Math.max(135, event.xpGain || 135);
         const xpRes = gainPlayerXp(p, xpAmount, slot.role);
+        xpGainedAmt = xpRes.xpGained || 0;
+        xpPctBefore = typeof xpRes.xpPctBefore === "number" ? xpRes.xpPctBefore : xpPctBefore;
+        xpPctAfter = typeof xpRes.xpPctAfter === "number" ? xpRes.xpPctAfter : xpPctAfter;
         learnedMoves = xpRes.learnedMoves || [];
       }
       const isStoryColl = typeof isStoryMode === "function" && isStoryMode();
@@ -3194,7 +3367,13 @@ function applyPrepCollectiveEvent(event) {
         sprite: getPlayerFormSprite(p, slot.role),
         prevLevel: prevLvl,
         newLevel: newLvl,
+        levelBefore: prevLvl,
+        levelAfter: newLvl,
         levelsGained: Math.max(0, newLvl - prevLvl),
+        leveledUp: newLvl > prevLvl,
+        xpGained: xpGainedAmt,
+        xpPctBefore,
+        xpPctAfter,
         pwrGained,
         newPwr: afterPwr,
         learnedMoves
@@ -3305,7 +3484,13 @@ function applyPrepPlayerReward(slotId) {
           sprite: getPlayerFormSprite(mate, s.role),
           prevLevel: mPrevLvl,
           newLevel: mNewLvl,
+          levelBefore: xpRes.levelBefore ?? mPrevLvl,
+          levelAfter: xpRes.levelAfter ?? mNewLvl,
           levelsGained: Math.max(0, mNewLvl - mPrevLvl),
+          leveledUp: mNewLvl > mPrevLvl,
+          xpGained: xpRes.xpGained || 0,
+          xpPctBefore: typeof xpRes.xpPctBefore === "number" ? xpRes.xpPctBefore : 0,
+          xpPctAfter: typeof xpRes.xpPctAfter === "number" ? xpRes.xpPctAfter : 100,
           pwrGained: mDelta,
           newPwr: aPwr,
           learnedMoves
@@ -3384,7 +3569,12 @@ function applyPrepPlayerReward(slotId) {
       sprite: getPlayerFormSprite(player, slot.role),
       prevLevel: prevLvl,
       newLevel: newLvl,
+      levelBefore: prevLvl,
+      levelAfter: newLvl,
       levelsGained: Math.max(0, newLvl - prevLvl),
+      leveledUp: newLvl > prevLvl,
+      xpPctBefore: 0,
+      xpPctAfter: newLvl > prevLvl ? 100 : Math.min(100, Math.round(((player.xp || 0) / Math.max(1, getXpForNextLevel(newLvl))) * 100)),
       pwrGained: pwrDelta,
       newPwr: afterPwr,
       learnedMoves
@@ -3416,7 +3606,12 @@ function applyPrepPlayerReward(slotId) {
         sprite: getPlayerFormSprite(player, slot.role),
         prevLevel: prevLvl,
         newLevel: newLvl,
+        levelBefore: prevLvl,
+        levelAfter: newLvl,
         levelsGained: Math.max(0, newLvl - prevLvl),
+        leveledUp: newLvl > prevLvl,
+        xpPctBefore: 0,
+        xpPctAfter: newLvl > prevLvl ? 100 : Math.min(100, Math.round(((player.xp || 0) / Math.max(1, getXpForNextLevel(newLvl))) * 100)),
         pwrGained: pwrDelta,
         newPwr: afterPwr,
         extraBadge: `Keshin: ${chosenK.name}${moveSuffix}`,
@@ -3451,7 +3646,12 @@ function applyPrepPlayerReward(slotId) {
       sprite: getPlayerFormSprite(player, slot.role),
       prevLevel: prevLvl,
       newLevel: newLvl,
+      levelBefore: prevLvl,
+      levelAfter: newLvl,
       levelsGained: Math.max(0, newLvl - prevLvl),
+      leveledUp: newLvl > prevLvl,
+      xpPctBefore: 0,
+      xpPctAfter: newLvl > prevLvl ? 100 : Math.min(100, Math.round(((player.xp || 0) / Math.max(1, getXpForNextLevel(newLvl))) * 100)),
       pwrGained: pwrDelta,
       newPwr: afterPwr,
       extraBadge: techBadge,
@@ -3478,7 +3678,13 @@ function applyPrepPlayerReward(slotId) {
           sprite: getPlayerFormSprite(mate, s.role),
           prevLevel: mPrevLvl,
           newLevel: mNewLvl,
+          levelBefore: mXp.levelBefore ?? mPrevLvl,
+          levelAfter: mXp.levelAfter ?? mNewLvl,
           levelsGained: Math.max(0, mNewLvl - mPrevLvl),
+          leveledUp: mNewLvl > mPrevLvl,
+          xpGained: mXp.xpGained || 65,
+          xpPctBefore: typeof mXp.xpPctBefore === "number" ? mXp.xpPctBefore : 0,
+          xpPctAfter: typeof mXp.xpPctAfter === "number" ? mXp.xpPctAfter : 100,
           pwrGained: Math.max(0, mAfterPwr - mBeforePwr),
           newPwr: mAfterPwr,
           extraBadge: "+65 XP Coletivo",
@@ -9467,7 +9673,7 @@ const CHAT_FINDABLE_ITEMS = [
   { id: "glove_legend", title: "Luvas Lendárias", roles: ["GK"], bonusPower: 28, spdBoost: 0, bonusStats: { def: 6, fis: 4 }, iconKey: "itemGloveLegend" },
   { id: "raimon_keeper_gloves", title: "Luvas da Torre de Aço", roles: ["GK"], bonusPower: 25, spdBoost: 0, bonusStats: { def: 5, fis: 4 }, iconKey: "itemGloveRaimon" },
   { id: "spike_block", title: "Travas de Bloqueio", roles: ["DF"], bonusPower: 24, spdBoost: 0, bonusStats: { def: 5, fis: 5 }, iconKey: "itemSpikeBlock" },
-  { id: "tactical_visor", title: "Óculos Táticos do Estrategista", roles: ["MF", "DF"], bonusPower: 22, spdBoost: 2, bonusStats: { tec: 6, vel: 2 }, iconKey: "manualSkill" },
+  { id: "tactical_visor", title: "Óculos Táticos do Estrategista", roles: ["MF", "DF"], bonusPower: 22, spdBoost: 2, bonusStats: { tec: 6, vel: 2 }, iconKey: "itemGogglesTactical" },
   { id: "misanga_friend", title: "Pulseira da Amizade", roles: ["MF", "FW", "DF", "GK"], bonusPower: 20, spdBoost: 2, bonusStats: { tec: 4, fis: 4, vel: 2 }, iconKey: "itemMisangaFriend" },
   { id: "captain_armband", title: "Braçadeira Dourada do Capitão", roles: ["MF", "DF", "GK", "FW"], bonusPower: 24, spdBoost: 0, bonusStats: { for: 4, tec: 3, fis: 3 }, iconKey: "captain" },
   { id: "keshin_charm", title: "Amuleto da Incorporação", roles: ["GK", "DF", "MF", "FW"], bonusPower: 24, spdBoost: 0, bonusStats: { for: 3, def: 3, fis: 3 }, iconKey: "keshinCoin" },
@@ -11927,6 +12133,7 @@ function runStreet5v5Challenge() {
       const pwr = won ? 22 : -20;
       let totalXpGiven = 0;
 
+      const isStory5v5Done = typeof isStoryMode === "function" && isStoryMode();
       c5.xpSummary = c5.userQuintet.map((entry) => {
         const p = entry.player;
         const role = entry.slot?.role || entry.role;
@@ -11938,14 +12145,23 @@ function runStreet5v5Challenge() {
         const res = gainPlayerXp(p, xpAmt, role);
         const newLvl = getPlayerLevel(p);
         const afterPwr = calcIndividualPlayerPower(p, role, newLvl);
+        const leveled = (res.levelsGained || 0) > 0;
         return {
           name: p.name,
           role,
           sprite: getPlayerFormSprite(p, role),
           xpGained: res.xpGained,
           levelsGained: res.levelsGained,
+          leveledUp: leveled,
           prevLevel: prevLvl,
           newLevel: newLvl,
+          levelBefore: res.levelBefore ?? prevLvl,
+          levelAfter: res.levelAfter ?? newLvl,
+          xpPctBefore: typeof res.xpPctBefore === "number" ? res.xpPctBefore : 0,
+          xpPctAfter: typeof res.xpPctAfter === "number" ? res.xpPctAfter : 25,
+          tierKey: (leveled || isScorer) ? "perfect" : won ? "great" : "normal",
+          tierShort: leveled ? "LEVEL UP!" : isScorer ? "GOL DE OURO" : won ? "VITÓRIA" : "5×5",
+          extraBadge: won && isStory5v5Done ? "+1 Status" : "",
           pwrGained: Math.max(0, afterPwr - beforePwr),
           newPwr: afterPwr,
           curXp: res.currentXp,
@@ -11954,7 +12170,6 @@ function runStreet5v5Challenge() {
         };
       });
 
-      const isStory5v5Done = typeof isStoryMode === "function" && isStoryMode();
       t.prepBonuses.xp += totalXpGiven;
       if (isStory5v5Done) {
         if (won && typeof applyStorySquadAttrGain === "function") {
@@ -13138,6 +13353,8 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
   const userTeamDisp = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team";
   const userLvl = stats?.avgLevel || 1;
   const oppLvl = oppStats?.oppLevel || oppStats?.avgLevel || 1;
+  const userOvr = stats?.ovr || 0;
+  const oppOvr = oppStats?.ovr || 0;
   const isStory = Boolean(opts.isStory);
   let matchDayPillText = "DIA DE JOGO • SEM AÇÕES HOJE";
   if (isStory && typeof getStoryCurrentCalendarDay === "function") {
@@ -13156,14 +13373,47 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
   const oppEmblemHTML = oppTeam?.emblem
     ? `<img class="pmd-emblem" src="${oppTeam.emblem}" alt="${escapeHtml(oppTeam.name)}" />`
     : `<span class="pmd-emblem-fallback">🛡️</span>`;
-  const userStatLine = isStory
-    ? `OVR ${stats?.ovr || 0} • ATQ ${stats?.atk || 0} · MEI ${stats?.mid || 0} · DEF ${stats?.def || 0} • Entros. ${stats?.chem || 0}%`
-    : `Poder ${(stats?.power || 0).toLocaleString("pt-BR")} • OVR ${stats?.ovr || 0} • Quím ${stats?.chem || 0}%`;
-  const oppStatLine = oppStats
-    ? isStory
-      ? `OVR ${oppStats.ovr || 0} • ATQ ${oppStats.atk || 0} · MEI ${oppStats.mid || 0} · DEF ${oppStats.def || 0} • Entros. ${oppStats.chem || 0}%`
-      : `Poder ${(oppStats.power || 0).toLocaleString("pt-BR")} • OVR ${oppStats.ovr || 0} • Quím ${oppStats.chem || 0}%`
+
+  const uAtk = Number(stats?.atk) || 0;
+  const uMid = Number(stats?.mid) || 0;
+  const uDef = Number(stats?.def) || 0;
+  const uChem = Number(stats?.chem) || 0;
+  const oAtk = Number(oppStats?.atk) || 0;
+  const oMid = Number(oppStats?.mid) || 0;
+  const oDef = Number(oppStats?.def) || 0;
+  const oChem = Number(oppStats?.chem) || 0;
+  const chemLbl = isStory ? "ENTR" : "QUÍM";
+
+  const cmpRowHTML = (label, uVal, oVal) => {
+    const sum = Math.max(1, uVal + oVal);
+    const uPct = Math.max(12, Math.min(88, Math.round((uVal / sum) * 100)));
+    const oPct = 100 - uPct;
+    return `
+      <div class="pmd-cmp-row">
+        <span class="pmd-cmp-lbl">${label}</span>
+        <div class="pmd-cmp-track" aria-label="${label} ${uVal} vs ${oVal}">
+          <span class="pmd-cmp-fill is-user" style="width:${uPct}%;"></span>
+          <span class="pmd-cmp-fill is-rival" style="width:${oPct}%;"></span>
+        </div>
+      </div>
+    `;
+  };
+
+  const userPowerTagHTML = !isStory
+    ? `<div class="pmd-power-tag">PODER ${(Number(stats?.power) || 0).toLocaleString("pt-BR")}</div>`
     : "";
+  const oppPowerTagHTML = !isStory && oppStats
+    ? `<div class="pmd-power-tag">PODER ${(Number(oppStats.power) || 0).toLocaleString("pt-BR")}</div>`
+    : "";
+
+  const formName = (typeof state !== "undefined" && state?.formation) ? state.formation : "4-4-2";
+  const energyVal = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
+  const energyCls = energyVal >= 70 ? "is-good" : energyVal >= 45 ? "is-warn" : "is-low";
+  const tac = typeof getTactics === "function" ? getTactics() : {};
+  const highlights = Array.isArray(oppStats?.highlights) ? oppStats.highlights : [];
+  const markedObj = tac?.markedOppId ? highlights.find((h) => h.role !== "GK" && h.player?.id === tac.markedOppId) : null;
+  const markedLabel = markedObj?.player?.name ? String(markedObj.player.name).split(" ").slice(-1)[0] : "Zona Livre";
+
   const chatBtnHTML = opts.showBetaChatFab
     ? `<button type="button" class="ie-cmd-btn ie-cmd-blue pmd-chat-btn ${opts.unreadBetaChats > 0 ? "has-unread" : ""}" id="btn-open-map-chats">
         <span class="btn-inline-flex">${typeof buildInazumaChatSVG === "function" ? buildInazumaChatSVG("inline-svg-icon") : `<svg class="inline-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`} ${opts.unreadBetaChats > 0 ? `<span class="chat-unread-dot" aria-hidden="true"></span>` : ""}InaZap${opts.unreadBetaChats > 0 ? ` <span class="pmd-chat-count">(${opts.unreadBetaChats})</span>` : ""}</span>
@@ -13178,18 +13428,48 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
       </div>
       <div class="pmd-versus">
         <div class="pmd-club is-user">
-          <div class="pmd-emblem-ring">${userEmblemHTML}</div>
+          <div class="pmd-emblem-frame">${userEmblemHTML}</div>
           <div class="pmd-club-name">${escapeHtml(userTeamDisp)}</div>
-          <span class="pmd-lvl-pill">Nv. ${userLvl}</span>
-          <div class="pmd-stats-line">${userStatLine}</div>
+          <div class="pmd-club-meta-row">
+            <span class="pmd-lvl-pill">Nv. ${userLvl}</span>
+            <span class="pmd-ovr-pill">OVR ${userOvr}</span>
+          </div>
+          <div class="pmd-telemetry-grid">
+            <div class="pmd-tel-cell"><small>ATQ</small><strong>${uAtk}</strong></div>
+            <div class="pmd-tel-cell"><small>MEI</small><strong>${uMid}</strong></div>
+            <div class="pmd-tel-cell"><small>DEF</small><strong>${uDef}</strong></div>
+            <div class="pmd-tel-cell"><small>${chemLbl}</small><strong>${uChem}%</strong></div>
+          </div>
+          ${userPowerTagHTML}
         </div>
-        <div class="pmd-vs-badge" aria-hidden="true"><span>VS</span></div>
+        <div class="pmd-center-col">
+          <div class="pmd-vs-badge" aria-hidden="true"><span>VS</span></div>
+          <div class="pmd-cmp-bars">
+            ${cmpRowHTML("ATQ", uAtk, oAtk)}
+            ${cmpRowHTML("MEI", uMid, oMid)}
+            ${cmpRowHTML("DEF", uDef, oDef)}
+          </div>
+        </div>
         <div class="pmd-club is-rival">
-          <div class="pmd-emblem-ring is-rival">${oppEmblemHTML}</div>
+          <div class="pmd-emblem-frame is-rival">${oppEmblemHTML}</div>
           <div class="pmd-club-name">${escapeHtml(oppTeam?.name || "Adversário")}</div>
-          <span class="pmd-lvl-pill is-rival">⚡ Nv. ${oppLvl}</span>
-          ${oppStatLine ? `<div class="pmd-stats-line">${oppStatLine}</div>` : ""}
+          <div class="pmd-club-meta-row">
+            <span class="pmd-lvl-pill is-rival">⚡ Nv. ${oppLvl}</span>
+            <span class="pmd-ovr-pill">OVR ${oppOvr}</span>
+          </div>
+          <div class="pmd-telemetry-grid">
+            <div class="pmd-tel-cell"><small>ATQ</small><strong>${oAtk}</strong></div>
+            <div class="pmd-tel-cell"><small>MEI</small><strong>${oMid}</strong></div>
+            <div class="pmd-tel-cell"><small>DEF</small><strong>${oDef}</strong></div>
+            <div class="pmd-tel-cell"><small>${chemLbl}</small><strong>${oChem}%</strong></div>
+          </div>
+          ${oppPowerTagHTML}
         </div>
+      </div>
+      <div class="pmd-readiness-strip">
+        <span class="pmd-ready-pill">Formação: <strong>${escapeHtml(formName)}</strong></span>
+        <span class="pmd-ready-pill ${energyCls}">Energia: <strong>${energyVal}%</strong></span>
+        <span class="pmd-ready-pill ${markedObj ? "is-mark" : ""}">Marcação: <strong>${escapeHtml(markedLabel)}</strong></span>
       </div>
       <div class="pmd-cta-row">
         <button type="button" class="ie-cmd-btn ie-cmd-green pmd-start-btn" data-prep-proceed="1">
@@ -13292,11 +13572,12 @@ function buildBetweenMatchPrepHTML(t, stats) {
     const betaChatsList = isBeta && Array.isArray(prep.teamChats) ? prep.teamChats : [];
     const unreadBetaChats = isBeta ? betaChatsList.filter((c) => !c.resolved).length : 0;
 
+    const maxBenchTab = typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6;
     const isStoryBeta = typeof isStoryBetaMode === "function" && isStoryBetaMode();
     const prepTabs = isStoryBeta
       ? [
           { key: "city", label: isMatchDay ? "Dia de Jogo" : "Cidade" },
-          { key: "squad_hub", label: `Elenco (${(sr?.bench || []).length}/5)` },
+          { key: "squad_hub", label: `Elenco (${(sr?.bench || []).length}/${maxBenchTab})` },
           { key: "market", label: "Mercado" },
           { key: "comp_hub", label: isCwcStage ? "Mundial" : isCupStage ? "Copa & Liga" : isPlayoffStage ? "Playoffs" : "Competições" },
           { key: "news", label: "InaNews", badge: unreadNews > 0 ? unreadNews : null }
@@ -13304,7 +13585,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
       : isStory
       ? [
           { key: "city", label: isMatchDay ? "Dia de Jogo" : "Centro Técnico" },
-          { key: "squad_hub", label: `Time (${(sr?.bench || []).length}/5)` },
+          { key: "squad_hub", label: `Time (${(sr?.bench || []).length}/${maxBenchTab})` },
           { key: "scout", label: "Adversário" }
         ]
       : [
@@ -13741,6 +14022,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
       : `<div class="prep-recruit-keshin-pill" style="opacity:0.78; border-color:rgba(148,163,184,0.35); background:rgba(15,23,42,0.55); color:#cbd5e1;"><span>Incorporação: Nenhuma (pode despertar depois)</span></div>`;
     const isStoryFreeAgent = typeof isStoryMode === "function" && isStoryMode() && state.storyRun;
     const curBench = isStoryFreeAgent && Array.isArray(state.storyRun.bench) ? state.storyRun.bench : [];
+    const maxBenchCap = typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6;
     const pendingSwapSlotId = isStoryFreeAgent && prep.pendingStarterSwap?.slotId ? prep.pendingStarterSwap.slotId : null;
     const pendingSwapOldPlayer = pendingSwapSlotId ? state.squad?.[pendingSwapSlotId] : null;
     const pendingSwapSlot = pendingSwapSlotId ? getSlots().find((s) => s.id === pendingSwapSlotId) : null;
@@ -13753,16 +14035,8 @@ function buildBetweenMatchPrepHTML(t, stats) {
     const offerPriceLabel = isBetaEconOffer
       ? (typeof formatBetaYen === "function" ? formatBetaYen(offerPrice) : `¥ ${offerPrice}`)
       : "";
-    const offerXpStripHTML = isMarketChallengeOffer && Array.isArray(prep.clash5v5?.xpSummary) && prep.clash5v5.xpSummary.length > 0
-      ? `
-        <div class="beta-offer-xp-strip">
-          ${prep.clash5v5.xpSummary.map((xp) => `
-            <span class="beta-offer-xp-chip">
-              <strong>${escapeHtml(String(xp.name || "").split(" ").slice(-1)[0])}</strong> +${xp.xpGained} XP${xp.levelsGained > 0 ? ` <b>↑Nv.${xp.newLevel}</b>` : ""}
-            </span>
-          `).join("")}
-        </div>
-      `
+    const offerXpStripHTML = (isMarketChallengeOffer || !isCityScoutOffer) && prep.clash5v5?.status === "DONE" && Array.isArray(prep.clash5v5?.xpSummary) && prep.clash5v5.xpSummary.length > 0 && typeof buildUnifiedXpGainPanelHTML === "function"
+      ? buildUnifiedXpGainPanelHTML(prep.clash5v5.xpSummary, { compact: true })
       : "";
     const offerPriceBannerHTML = isBetaEconOffer
       ? `<div class="beta-offer-price-pill ${canAffordOffer ? "is-ok" : "is-short"}">
@@ -13779,12 +14053,12 @@ function buildBetweenMatchPrepHTML(t, stats) {
       bodyHTML = `
         <div class="prep-recruit-container">
           <div class="prep-recruit-hero">
-            <div class="prep-recruit-badge">⭐ BANCO COMPLETO (5/5) • ESCOLHA DE ELENCO ⭐</div>
+            <div class="prep-recruit-badge">⭐ BANCO COMPLETO (${maxBenchCap}/${maxBenchCap}) • ESCOLHA DE ELENCO ⭐</div>
             <div style="font-size:1.1rem; font-weight:900; color:#fff; margin-top:6px;">
               ${escapeHtml(recPlayer.name)} assumirá a vaga de ${escapeHtml(pendingSwapOldPlayer.name)} no XI inicial!
             </div>
             <div style="font-size:0.78rem; color:#cbd5e1; max-width:620px; margin:4px auto 0;">
-              ${escapeHtml(pendingSwapOldPlayer.name)} (Nv.${oldLvl} • Status ${oldStatus}) sairá dos 11 titulares e o Banco já está com 5/5 reservas. Escolha qual reserva dispensar para abrir vaga no Banco, ou dispense ${escapeHtml(pendingSwapOldPlayer.name)} diretamente:
+              ${escapeHtml(pendingSwapOldPlayer.name)} (Nv.${oldLvl} • Status ${oldStatus}) sairá dos 11 titulares e o Banco já está com ${maxBenchCap}/${maxBenchCap} reservas. Escolha qual reserva dispensar para abrir vaga no Banco, ou dispense ${escapeHtml(pendingSwapOldPlayer.name)} diretamente:
             </div>
             ${offerPriceBannerHTML}
           </div>
@@ -13800,7 +14074,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
 
           <div class="story-recruit-bench-full">
             <div style="font-size:0.78rem; font-weight:800; color:#facc15; margin-bottom:6px;">
-              Clique em 1 dos 5 reservas abaixo para dispensá-lo e mover ${escapeHtml(pendingSwapOldPlayer.name)} para o Banco:
+              Clique em 1 dos ${maxBenchCap} reservas abaixo para dispensá-lo e mover ${escapeHtml(pendingSwapOldPlayer.name)} para o Banco:
             </div>
             <div class="story-bench-grid">
               ${curBench
@@ -13823,7 +14097,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
 
           <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:16px;">
             <button type="button" class="ie-cmd-btn ie-cmd-red" id="btn-recruit-release-starter" ${!canAffordOffer ? "disabled" : ""}>
-              <span>Dispensar ${escapeHtml(pendingSwapOldPlayer.name)} e manter os 5 reservas</span>
+              <span>Dispensar ${escapeHtml(pendingSwapOldPlayer.name)} e manter os ${maxBenchCap} reservas</span>
             </button>
             <button type="button" class="ie-cmd-btn" id="btn-cancel-starter-swap" style="background:#334155;">
               <span>← Escolher outro titular</span>
@@ -13833,22 +14107,22 @@ function buildBetweenMatchPrepHTML(t, stats) {
       `;
     } else {
       const benchRecruitBlockHTML = isStoryFreeAgent
-        ? curBench.length < 5
+        ? curBench.length < maxBenchCap
           ? `
             <div class="story-recruit-bench-box">
               <div>
-                <strong>Vaga Aberta no Banco de Reservas (${curBench.length}/5)</strong>
+                <strong>Vaga Aberta no Banco de Reservas (${curBench.length}/${maxBenchCap})</strong>
                 <span>Contrate ${isMarketChallengeOffer ? escapeHtml(recPlayer.name) : `o agente livre ${escapeHtml(recPlayer.name)}`} direto para o banco sem precisar tirar ninguém dos 11 titulares!${isBetaEconOffer ? ` (${offerPriceLabel})` : ""}</span>
               </div>
               <button type="button" class="ie-cmd-btn ie-cmd-green" id="btn-recruit-to-bench" ${!canAffordOffer ? "disabled" : ""}>
-                <span>Contratar para o Banco (${curBench.length + 1}/5) ▶</span>
+                <span>Contratar para o Banco (${curBench.length + 1}/${maxBenchCap}) ▶</span>
               </button>
             </div>
           `
           : `
             <div class="story-recruit-bench-full">
               <div style="font-size:0.78rem; font-weight:800; color:#facc15; margin-bottom:6px;">
-                Banco Completo (5/5), clique em um reserva para substituí-lo por ${escapeHtml(recPlayer.name)}:
+                Banco Completo (${maxBenchCap}/${maxBenchCap}), clique em um reserva para substituí-lo por ${escapeHtml(recPlayer.name)}:
               </div>
               <div class="story-bench-grid">
                 ${curBench
@@ -13882,11 +14156,11 @@ function buildBetweenMatchPrepHTML(t, stats) {
             <div style="font-size:0.78rem; color:#cbd5e1; max-width:620px; margin:4px auto 0;">
               ${
                 isMarketChallengeOffer
-                  ? `${prep.appliedMsg || `Você venceu o ${rec.challengeTitle || "desafio"}!`} Contrate para o banco (${curBench.length}/5) ou escale direto como titular.`
+                  ? `${prep.appliedMsg || `Você venceu o ${rec.challengeTitle || "desafio"}!`} Contrate para o banco (${curBench.length}/${maxBenchCap}) ou escale direto como titular.`
                   : isCityScoutOffer
-                  ? `${prep.appliedMsg || "3 titulares evoluíram na cidade!"} Escolha uma vaga no banco (${curBench.length}/5) ou entre os titulares.`
+                  ? `${prep.appliedMsg || "3 titulares evoluíram na cidade!"} Escolha uma vaga no banco (${curBench.length}/${maxBenchCap}) ou entre os titulares.`
                   : isStoryFreeAgent
-                  ? `Contrate para o banco (${curBench.length}/5) ou escale direto como titular.`
+                  ? `Contrate para o banco (${curBench.length}/${maxBenchCap}) ou escale direto como titular.`
                   : `Selecione o titular que sairá para dar lugar a ${escapeHtml(recPlayer.name)}:`
               }
             </div>
@@ -13910,9 +14184,9 @@ function buildBetweenMatchPrepHTML(t, stats) {
 
           <div style="font-size:0.78rem; font-weight:800; color:#facc15; margin:14px 0 6px;">
             ${isStoryFreeAgent
-              ? (curBench.length < 5
-                ? `Ou clique em um titular para colocar ${escapeHtml(recPlayer.name)} direto no XI inicial (o titular substituído vai para o Banco ${curBench.length + 1}/5):`
-                : `Ou clique em um titular para colocar ${escapeHtml(recPlayer.name)} direto no XI inicial (Banco 5/5, você escolherá qual reserva dispensar):`)
+              ? (curBench.length < maxBenchCap
+                ? `Ou clique em um titular para colocar ${escapeHtml(recPlayer.name)} direto no XI inicial (o titular substituído vai para o Banco ${curBench.length + 1}/${maxBenchCap}):`
+                : `Ou clique em um titular para colocar ${escapeHtml(recPlayer.name)} direto no XI inicial (Banco ${maxBenchCap}/${maxBenchCap}, você escolherá qual reserva dispensar):`)
               : `Clique no titular que sairá para dar lugar a ${escapeHtml(recPlayer.name)}:`}
           </div>
           <div class="prep-pick-grid">
@@ -14157,48 +14431,12 @@ function buildBetweenMatchPrepHTML(t, stats) {
         ? prep.affectedPlayers
         : (prep.clash5v5?.xpSummary || []);
       const affectedCardsHTML =
-        rawAffected.length > 0
-          ? `
-            <div class="prep-5v5-xp-grid">
-              ${rawAffected
-                .map(
-                  (px) => {
-                    const leveled = (px.levelsGained || 0) > 0;
-                    const lvlText = leveled
-                      ? `<span class="b-lvl">Nv.${px.prevLevel || Math.max(1, px.newLevel - px.levelsGained)} → Nv.${px.newLevel}</span>`
-                      : `<span>Nv.${px.newLevel}</span>`;
-                    const xpText = px.xpGained ? `<span class="b-chem">+${px.xpGained} XP</span> • ` : "";
-                    const pwrText = px.pwrGained > 0 ? ` • <span class="b-pwr">+${px.pwrGained} Poder</span>` : "";
-                    const newMoveBadges = (px.learnedMoves || [])
-                      .map((m) => `<div class="new-move-pill">Nova Técnica: ${m?.move || m}</div>`)
-                      .join("");
-                    const extraBadge = px.extraBadge
-                      ? `<div class="new-move-pill">${px.extraBadge}</div>`
-                      : "";
-                    return `
-                      <div class="prep-xp-player-card ${leveled ? "is-level-up" : ""}">
-                        <img src="${px.sprite}" alt="${px.name}" />
-                        <div style="min-width:0; flex:1;">
-                          <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap;">
-                            <div style="display:flex; align-items:center; gap:4px; min-width:0; flex:1; font-size:0.76rem; font-weight:900; color:#fff;">
-                              ${posIconHTML(px.role, true)}
-                              <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${px.name}</span>
-                            </div>
-                            ${leveled ? `<span class="level-up-pill" style="margin-left:0; flex-shrink:0;">LEVEL UP</span>` : ""}
-                          </div>
-                          <div style="font-size:0.69rem; font-weight:800; color:#cbd5e1; margin-top:2px;">
-                            ${xpText}${lvlText}${pwrText}
-                          </div>
-                          ${extraBadge}
-                          ${newMoveBadges}
-                        </div>
-                      </div>
-                    `;
-                  }
-                )
-                .join("")}
-            </div>
-          `
+        rawAffected.length > 0 && typeof buildUnifiedXpGainPanelHTML === "function"
+          ? buildUnifiedXpGainPanelHTML(rawAffected, {
+              eyebrow: prep.clash5v5 ? "EXPERIÊNCIA 5×5" : "EVOLUÇÃO DO ELENCO",
+              title: prep.event?.title || (prep.clash5v5 ? "Desafio no Campinho" : "Treino & Preparação"),
+              compact: rawAffected.length <= 5
+            })
           : "";
 
       outcomeHTML = `

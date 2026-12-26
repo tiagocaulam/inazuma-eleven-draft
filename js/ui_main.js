@@ -1977,6 +1977,7 @@ function renderTournamentScreen() {
 
       ${postMatchBarHTML}
       ${st.finished && typeof buildStoryBetaPostMatchFinanceHTML === "function" ? buildStoryBetaPostMatchFinanceHTML(st) : ""}
+      ${st.finished && st.postMatchXpReport && typeof buildUnifiedXpGainPanelHTML === "function" ? buildUnifiedXpGainPanelHTML(st.postMatchXpReport) : ""}
 
       ${
         st.penaltiesText
@@ -2836,6 +2837,20 @@ function init() {
     if (buffChip) {
       e.stopPropagation();
       showActiveBuffTooltip(buffChip);
+      return;
+    }
+    const synToggle = e.target.closest("[data-toggle-synergies]");
+    if (synToggle) {
+      e.stopPropagation();
+      state.synergiesExpanded = !state.synergiesExpanded;
+      const hdr = synToggle.closest("#pitch-synergies-header");
+      if (hdr) {
+        hdr.classList.toggle("is-expanded", Boolean(state.synergiesExpanded));
+        hdr.classList.toggle("is-collapsed", !state.synergiesExpanded);
+      }
+      synToggle.setAttribute("aria-expanded", state.synergiesExpanded ? "true" : "false");
+      const chev = synToggle.querySelector(".pitch-syn-chev");
+      if (chev) chev.textContent = state.synergiesExpanded ? "▴" : "▾";
       return;
     }
     const chip = e.target.closest("[data-bond-players]");

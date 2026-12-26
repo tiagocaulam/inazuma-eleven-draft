@@ -455,9 +455,42 @@ function buildPitchHTML(isComplete = false, liveStaminaByPlayerId = null, liveMe
     Montanha: "#f59e0b"
   };
 
-  // Barra de Vantagens e Porcentagens no Canto Superior da Escalação
-  const synergiesChips = squadStats.activeBonds && squadStats.activeBonds.length > 0
-    ? squadStats.activeBonds.map((b) => {
+  // Barra de Vantagens e Porcentagens (compacta com ícones + colapsável)
+  const stripSynText = (html) => String(html || "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  const extractSynBadgeInfo = (b) => {
+    const raw = String(b.label || "");
+    const plain = stripSynText(raw);
+    const imgMatch = raw.match(/<img\b[^>]*>/i);
+    let iconHtml = imgMatch ? imgMatch[0] : "";
+    if (!iconHtml) {
+      if (b.type === "warn-pos") iconHtml = "⚠️";
+      else if (b.type === "element") iconHtml = "⚡";
+      else if (b.type === "team") iconHtml = "🛡️";
+      else if (/Laço/.test(plain)) iconHtml = "💛";
+      else if (/Reconciliados/.test(plain)) iconHtml = "✨";
+      else if (/Sintonia/.test(plain)) iconHtml = "🔗";
+      else if (/Treino/.test(plain)) iconHtml = "🏋️";
+      else iconHtml = "🤝";
+    }
+    const multMatch = plain.match(/(\d+x)/i);
+    const pctMatch = plain.match(/([+-]\d+%)/);
+    const miniTxt = multMatch ? multMatch[1].replace(/x/i, "×") : pctMatch ? pctMatch[1] : "";
+    return { iconHtml, miniTxt, plain };
+  };
+  const activeBondsList = Array.isArray(squadStats.activeBonds) ? squadStats.activeBonds : [];
+  const synExpanded = Boolean(state.synergiesExpanded);
+  const compactSynergyIconsHTML = activeBondsList.length > 0
+    ? activeBondsList.map((b) => {
+        const playersList = Array.isArray(b.players) && b.players.length > 0 ? b.players.join("||") : "";
+        const safeAttr = playersList ? ` data-bond-players="${playersList.replace(/"/g, "&quot;")}"` : "";
+        const clickCls = playersList ? " is-clickable" : "";
+        const info = extractSynBadgeInfo(b);
+        const tipAttr = info.plain ? ` title="${info.plain.replace(/"/g, "&quot;")}" data-tip="${info.plain.replace(/"/g, "&quot;")}"` : "";
+        return `<span class="pitch-syn-icon-pill chip-${b.type}${clickCls}"${safeAttr}${tipAttr}>${info.iconHtml}${info.miniTxt ? `<span class="pitch-syn-mini">${info.miniTxt}</span>` : ""}</span>`;
+      }).join("")
+    : `<span class="pitch-syn-empty-mini">Sem sinergias</span>`;
+  const synergiesChips = activeBondsList.length > 0
+    ? activeBondsList.map((b) => {
         const playersList = Array.isArray(b.players) && b.players.length > 0 ? b.players.join("||") : "";
         const safeAttr = playersList ? ` data-bond-players="${playersList.replace(/"/g, "&quot;")}"` : "";
         const clickCls = playersList ? " is-clickable" : "";
@@ -591,10 +624,20 @@ function buildPitchHTML(isComplete = false, liveStaminaByPlayerId = null, liveMe
 
   return `
     <div class="pitch-formation-wrapper">
-      <div class="pitch-synergies-header" id="pitch-synergies-header">
-        <div class="pitch-synergies-title">
-          <span class="pitch-synergies-icon">${uiAssetIconHTML("itemMisangaFriend", "", "inline-ui-icon")}</span>
-          <span>VANTAGENS &amp; SINERGIAS DA ESCALAÇÃO</span>
+      <div class="pitch-synergies-header ${synExpanded ? "is-expanded" : "is-collapsed"}" id="pitch-synergies-header">
+        <div class="pitch-synergies-bar">
+          <div class="pitch-synergies-title">
+            <span class="pitch-synergies-icon">${uiAssetIconHTML("itemMisangaFriend", "", "inline-ui-icon")}</span>
+            <span>SINERGIAS</span>
+            <span class="pitch-syn-count">${activeBondsList.length}</span>
+          </div>
+          <div class="pitch-syn-icons-strip">
+            ${compactSynergyIconsHTML}
+          </div>
+          <button type="button" class="pitch-syn-toggle-btn" data-toggle-synergies="1" aria-expanded="${synExpanded ? "true" : "false"}">
+            <span>Detalhes</span>
+            <span class="pitch-syn-chev" aria-hidden="true">${synExpanded ? "▴" : "▾"}</span>
+          </button>
         </div>
         <div class="pitch-synergies-list">
           ${synergiesChips}

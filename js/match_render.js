@@ -2198,7 +2198,7 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
         const repulse = Math.pow((14.5 - dist) / 14.5, 1.35) * 1.75 * dodgeSharpness;
         let repX = (dx / dist) * repulse * 0.36;
         let repY = (dy / dist) * repulse * 1.15;
-        if (inAttThird && interiorClear && repX * dir < 0) repX *= 0.25;
+        if (inAttThird && repX * dir < 0) repX *= (interiorClear ? 0.18 : 0.28);
         if (inShootingPocket && repX * dir > 0) repX *= 0.25;
         if (inAttThird && isWideCarrier && interiorClear && (50 - node.y) * repY < 0) {
           repY *= 0.35;
@@ -2207,6 +2207,10 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
         steerY += repY;
       }
     });
+
+    if (inAttThird && tr !== "CB" && (!oppGk || gkVisDist >= gkAvoidThresh) && steerX * dir < -0.06) {
+      steerX = -dir * 0.06;
+    }
 
     if (node.y < 14) steerY += 0.80;
     if (node.y > 86) steerY -= 0.80;
@@ -5107,18 +5111,20 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
   const groundSafe = variants[0].safetyScore;
   const groundBestSafety = Math.max(...variants.map((v) => v.safetyScore));
 
-  // Chip variant over blockers only when ground lanes are genuinely blocked
+  // Chip variant over blockers (also enabled on preferChip / tight 1-2 returns)
+  const preferChipOpt = Boolean(opts.preferChip);
+  const preferGroundOpt = Boolean(opts.preferGround);
   if (
-    !isOneTwoPass &&
-    !isReturnOneTwo &&
+    !preferGroundOpt &&
     !isCutback &&
     !isKickoffPass &&
-    dist >= 14 &&
-    dist < 28 &&
-    groundBestSafety < 0.44 &&
-    ((carrier.attrs?.tec || 75) >= 82 || prof.archetype === "ESTRATEGISTA" || isRouteOfSky)
+    dist >= 11 &&
+    dist <= 34 &&
+    (preferChipOpt || groundBestSafety < 0.48 || (isReturnOneTwo && groundBestSafety < 0.36)) &&
+    (preferChipOpt || isReturnOneTwo || (carrier.attrs?.tec || 75) >= 68 || prof.archetype === "ESTRATEGISTA" || isRouteOfSky)
   ) {
-    pushVariant("CHIP", "CHIP", 0.68, midX, midY, false, 0);
+    const chipPeak = isReturnOneTwo ? 0.62 : Math.min(0.84, Math.max(0.68, 0.56 + dist * 0.01));
+    pushVariant("CHIP", "CHIP", Number(chipPeak.toFixed(2)), midX, midY, false, 0);
   }
 
   // Lob / Cross / GK Clear aerial variant
@@ -5132,7 +5138,7 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
     const cArc = Math.min(6.2, Math.max(2.2, dist * 0.15));
     pushVariant("CROSS", "CROSS", cZ, midX, midY, false, 0);
     pushVariant("CROSS_CURVE", "CROSS", cZ, Math.max(5, Math.min(95, midX + nx * cArc * crossSign)), Math.max(7, Math.min(93, midY + ny * cArc * crossSign)), true, crossSign);
-  } else if (!isOneTwoPass && !isCutback && !isKickoffPass && (dist >= 32 || isWingSwitch || groundBestSafety < 0.32)) {
+  } else if (!preferGroundOpt && !isOneTwoPass && !isCutback && !isKickoffPass && (dist >= 32 || isWingSwitch || groundBestSafety < 0.32)) {
     const lobZ = Number(Math.min(1.22, 0.80 + Math.max(0, dist - 18) * 0.015).toFixed(2));
     pushVariant("LOB", "LOB", lobZ, midX, midY, false, 0);
   }
@@ -5141,14 +5147,17 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
     if (forceClearance && v.passType === "GK_CLEAR") return v.safetyScore + 0.50;
     if (isGkOutlet && dist >= 22 && v.passType === "GK_CLEAR") return v.safetyScore + 0.25;
     if (isCross && v.passType === "CROSS") return v.safetyScore + (v.isCurvedPass ? 0.03 : 0.02) + 0.35;
+    if (preferChipOpt && v.passType === "CHIP") return v.safetyScore + 0.32;
     let sc = v.safetyScore;
     if (v.kind === "GROUND") {
       if (v.safetyScore >= 0.48) sc += 0.24;
-      else if (v.safetyScore >= 0.32) sc += 0.16;
+      else if (v.safetyScore >= 0.32) sc += 0.14;
     } else if (v.isCurvedPass) {
       if (v.safetyScore >= 0.46 && v.safetyScore > groundSafe + 0.05) sc += 0.20;
     } else if (v.passType === "CHIP") {
-      if (groundBestSafety >= 0.36) sc -= 0.08;
+      if (isReturnOneTwo && groundBestSafety < 0.36) sc += 0.26;
+      else if (groundBestSafety < 0.38) sc += 0.18;
+      else if (groundBestSafety >= 0.46) sc -= 0.06;
     } else if (v.passType === "LOB") {
       if (groundBestSafety >= 0.50 && !isWingSwitch && dist < 36) sc -= 0.22;
       else if (!(dist >= 32 || isWingSwitch || groundBestSafety < 0.30)) sc -= 0.14;
@@ -5160,14 +5169,25 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
 
   // Tactical value scoring for receiver selection
   const inFinalThird = attIsUser ? carrier.x >= 58 : carrier.x <= 42;
+  const deepAttZone = attIsUser ? carrier.x >= 70 : carrier.x <= 30;
   const carrierTr = carrier.tacticalRole || carrier.role;
   const recTr = receiver.tacticalRole || receiver.role;
   const leadGain = attIsUser ? (leadX - fromX) : (fromX - leadX);
+  if (
+    inFinalThird &&
+    deepAttZone &&
+    !isCutback &&
+    !isGkOutlet &&
+    !isKickoffPass &&
+    (leadGain < -12 || receiver.role === "GK" || (recTr === "CB" && leadGain < -8))
+  ) {
+    return null;
+  }
   const forwardFactor =
-    leadGain >= 5 ? 2.25
-    : leadGain >= 0 ? 1.75
-    : leadGain >= -5 ? (inFinalThird ? 0.48 : 0.90)
-    : (inFinalThird ? (leadGain < -12 ? 0.03 : 0.10) : 0.28);
+    leadGain >= 5 ? 2.35
+    : leadGain >= 0 ? 1.80
+    : leadGain >= -5 ? (inFinalThird ? 0.52 : 0.90)
+    : (inFinalThird ? (leadGain < -10 ? 0.02 : 0.08) : 0.28);
 
   const idealMaxDist =
     carrierTr === "CB" ? (prof.archetype === "ESTRATEGISTA" ? 32 : 24)
@@ -5242,8 +5262,11 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
   if (openForwardGrass >= 5 && (recProf.archetype === "VELOZ" || recTr === "WING" || recTr === "ST") && (receiver.attrs?.vel || 75) >= 84) skillFitW *= 1.22;
 
   const backToGkPenalty = receiver.role === "GK" ? 0.36 : 1.0;
+  const backPenAdd = inFinalThird && !isCutback && !isGkOutlet && leadGain < -6
+    ? Math.max(0.05, 1 / (1 + (Math.abs(leadGain + 6) * 0.45)))
+    : 1.0;
   const tacticalScore =
-    forwardFactor * distFactor * staminaW * antiPingPongW * wingSwitchW * skillW *
+    forwardFactor * backPenAdd * distFactor * staminaW * antiPingPongW * wingSwitchW * skillW *
     elemSynergyW * spaceRunBonus * tapInBonus * tacticLaneW * aceW * styleW *
     pairAffinityW * cbSafeBuildupW * gkDistW * skillFitW * backToGkPenalty;
 
@@ -5317,17 +5340,21 @@ function findBestPassPlan(carrier, attNodes, defNodes, pitch, opts = {}) {
     allPlans = evalList(outfieldCandidates.filter((n) => !Number.isFinite(opts.maxDist) || Math.hypot(n.x - carrier.x, n.y - carrier.y) <= opts.maxDist + 8));
   }
 
+  const inAttThird = attIsUser ? carrier.x >= 58 : carrier.x <= 42;
+  const deepAttZone = attIsUser ? carrier.x >= 70 : carrier.x <= 30;
+  const minFallbackFwd = deepAttZone ? -8 : inAttThird ? -14 : -999;
+
   let pool = [];
   if (opts.strictForward) {
     pool = allPlans.filter((p) => p.forwardGain >= -3 && p.safetyScore >= minSafety);
     if (pool.length === 0 && opts.allowSafeFallback !== false) {
-      pool = allPlans.filter((p) => p.forwardGain >= -18 && p.safetyScore >= minSafety);
+      pool = allPlans.filter((p) => p.forwardGain >= Math.max(-18, minFallbackFwd) && p.safetyScore >= minSafety);
     }
     if (pool.length === 0 && opts.allowSafeFallback !== false) {
-      pool = allPlans.filter((p) => p.safetyScore >= minSafety);
+      pool = allPlans.filter((p) => p.forwardGain >= minFallbackFwd && p.safetyScore >= minSafety);
     }
   } else {
-    pool = allPlans.filter((p) => p.safetyScore >= minSafety);
+    pool = allPlans.filter((p) => p.safetyScore >= minSafety && (!deepAttZone || opts.isCutback || p.forwardGain >= -12));
   }
 
   // Safe back-pass to own GK only if DF under heavy pressure in own third and no outfield pass is safe

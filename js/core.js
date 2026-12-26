@@ -1,5 +1,6 @@
 const DB = window.INAZUMA_DB;
 const UI = window.INAZUMA_UI || {};
+const STORY_MAX_BENCH = 6;
 
 function posIconHTML(role, small = false) {
   const src = UI["pos" + role];
@@ -529,17 +530,9 @@ function resolvePlayerChibiProfile(player, role, side, oppTeam) {
   const teamKey = `${oppTeam?.id || ""} ${oppTeam?.name || ""}`.toLowerCase();
   const isGk = role === "GK";
 
-  let build = "normal";
-  if (
-    /kabeyama|hijikata|sangoku|amagi|genda|someoka|poseidon|teres|daiden|banjou|kurosaki|saginuma|desarm|goujin|iwato|torb|bigman|terumi/.test(nameKey) ||
-    (role === "DF" && player?.element === "Montanha")
-  ) {
-    build = "heavy";
-  } else if (/shourin|kurimatsu|\bmax\b|matsuno|kogure|tachimukai|toramaru|shinsuke|tenma|kageno|fei|kinako|asuto/.test(nameKey)) {
-    build = "small";
-  } else if (/gouenji|kazemaru|fubuki|kidou|jude|aphrodi|hiroto|tsurugi|hakuryuu|shuu|fidio|edgar|roniejo|rococo|zanark|ozrock|nosaka|haizaki|ichihoshi/.test(nameKey)) {
-    build = "tall";
-  }
+  const build = typeof resolveCanonicalChibiBuild === "function"
+    ? resolveCanonicalChibiBuild(player)
+    : "normal";
 
   let skin = "#fcd8bf";
   let skinShade = "#dda889";
