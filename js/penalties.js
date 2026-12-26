@@ -65,20 +65,47 @@ function awardPostMatchExperience(st) {
   const xpMult = [1, 1.12, 1.24, 1.36][xpSpiritLvl] || 1;
 
   const pStats = st.pitch?.stats?.playerStats || {};
+  const gkSavesFallback = Number(st.pitch?.stats?.userSaves) || 0;
+  const rosterById = new Map();
+  const rosterByName = new Map();
+  const registerPlayer = (pl) => {
+    if (!pl) return;
+    if (pl.id != null) rosterById.set(String(pl.id), pl);
+    if (pl.name) rosterByName.set(String(pl.name).toLowerCase(), pl);
+  };
+  Object.values(state.squad || {}).forEach(registerPlayer);
+  (state.storyRun?.bench || []).forEach(registerPlayer);
+  (st.storySubbedOut || []).forEach((e) => registerPlayer(e?.player));
+
   const leveledNames = [];
   let minXpGained = Infinity;
   let maxXpGained = 0;
   let totalXpGained = 0;
   const xpCards = [];
+  const seenPlayerIds = new Set();
 
-  getSlots().forEach((slot) => {
-    const p = state.squad[slot.id];
+  const statEntries = Object.values(pStats).filter(Boolean);
+  const participants = statEntries.length > 0
+    ? statEntries
+    : getSlots().map((slot) => {
+        const p = state.squad?.[slot.id];
+        if (!p) return null;
+        return { slotId: slot.id, role: slot.role, id: p.id, name: p.name, sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, slot.role) : (p.sprite || "") };
+      }).filter(Boolean);
+
+  participants.forEach((ps) => {
+    const dedupKey = ps.id != null ? String(ps.id) : `${ps.slotId || ""}:${ps.name || ""}`;
+    if (seenPlayerIds.has(dedupKey)) return;
+    const p = (ps.id != null && rosterById.get(String(ps.id)))
+      || (ps.name && rosterByName.get(String(ps.name).toLowerCase()))
+      || (ps.slotId ? state.squad?.[ps.slotId] : null);
     if (!p) return;
-    const uid = `u_${slot.id}`;
-    const ps = pStats[uid] || {};
+    seenPlayerIds.add(dedupKey);
+
+    const role = ps.role || p.pos || "MF";
     const goals = ps.goals || 0;
     const assists = ps.assists || 0;
-    const saves = ps.saves || 0;
+    const saves = role === "GK" ? Math.max(ps.saves || 0, gkSavesFallback) : (ps.saves || 0);
     const steals = ps.steals || 0;
     const blocks = ps.blocks || 0;
     const passesOk = ps.passesOk || 0;
@@ -100,7 +127,7 @@ function awardPostMatchExperience(st) {
 
     const rating = typeof computePlayerMatchRating === "function"
       ? computePlayerMatchRating({
-          role: slot.role,
+          role,
           goals,
           assists,
           passesOk,
@@ -121,7 +148,16 @@ function awardPostMatchExperience(st) {
     if (steals > 0) statTags.push(`${steals} DES`);
     if (blocks > 0) statTags.push(`${blocks} BLQ`);
 
-    const res = gainPlayerXp(p, gained, slot.role);
+    let extraBadge = "";
+    if (ps.isSubIn && ps.subbedOutMinute != null) {
+      extraBadge = `▲${ps.subbedInMinute ?? 0}' ▼${ps.subbedOutMinute}'`;
+    } else if (ps.isSubIn) {
+      extraBadge = `▲ Entrou ${ps.subbedInMinute ?? 0}'`;
+    } else if (ps.subbedOutMinute != null) {
+      extraBadge = `▼ Saiu ${ps.subbedOutMinute}'`;
+    }
+
+    const res = gainPlayerXp(p, gained, role);
     const tierKey = res.levelsGained > 0 || (rating != null && rating >= 8.4)
       ? "perfect"
       : (rating != null && rating >= 7.4)
@@ -146,8 +182,9 @@ function awardPostMatchExperience(st) {
     xpCards.push({
       id: p.id,
       name: p.name,
-      role: slot.role,
-      sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, slot.role) : (p.sprite || ""),
+      role,
+      isSubIn: Boolean(ps.isSubIn),
+      sprite: ps.sprite || (typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, role) : (p.sprite || "")),
       xpGained: res.xpGained || gained,
       levelsGained: res.levelsGained || 0,
       leveledUp: (res.levelsGained || 0) > 0,
@@ -159,6 +196,7 @@ function awardPostMatchExperience(st) {
       tierKey,
       tierShort,
       statTags: statTags.slice(0, 3),
+      extraBadge,
       learnedMoves: res.learnedMoves || []
     });
 
@@ -168,11 +206,20 @@ function awardPostMatchExperience(st) {
     }
   });
 
-  xpCards.sort((a, b) => (b.levelsGained - a.levelsGained) || ((b.rating || 0) - (a.rating || 0)) || (b.xpGained - a.xpGained));
+  xpCards.sort((a, b) => ((b.rating || 0) - (a.rating || 0)) || (b.levelsGained - a.levelsGained) || (b.xpGained - a.xpGained));
+  if (!Array.isArray(st.storyPlayerRatings) || st.storyPlayerRatings.length === 0) {
+    st.storyPlayerRatings = xpCards.map((c) => ({
+      id: c.id,
+      name: c.name,
+      sprite: c.sprite,
+      role: c.role,
+      rating: c.rating ?? 6.5
+    }));
+  }
   const bonusPct = Math.round((xpMult - 1) * 100);
-  const mvpCard = xpCards.slice().sort((a, b) => (b.rating || 0) - (a.rating || 0))[0];
+  const mvpCard = xpCards[0];
   st.postMatchXpReport = {
-    eyebrow: "EXPERIÊNCIA PÓS-JOGO",
+    eyebrow: "NOTAS & EXPERIÊNCIA PÓS-JOGO",
     title: `${st.won ? "Vitória" : st.isDraw ? "Empate" : "Fim de Jogo"} · ${st.userScore || 0}×${st.oppScore || 0} vs ${st.oppTeam?.name || "Rival"}`,
     subtitle: `${bonusPct > 0 ? `Bônus Espírito +${bonusPct}% · ` : ""}XP total distribuído: +${totalXpGained}${leveledNames.length > 0 ? ` · ${leveledNames.length} subiu de nível!` : ""}`,
     summaryPills: [

@@ -2185,6 +2185,8 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
     }
 
     // Steering avoidance ao redor de marcadores próximos sem empurrar o ponta livre de volta para a lateral
+    const isKeshinCarrier = node.keshinState === "ACTIVE";
+    const inAttHalfSteer = isUser ? node.x >= 44 : node.x <= 56;
     const inShootingPocket = isUser ? node.x >= pocketX - 1.5 : node.x <= pocketX + 1.5;
     const dodgeSharpness = prof.archetype === "INDIVIDUALISTA" || prof.archetype === "VELOZ" ? 1.32 : 1.05;
     defNodes.forEach((d) => {
@@ -2198,7 +2200,8 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
         const repulse = Math.pow((14.5 - dist) / 14.5, 1.35) * 1.75 * dodgeSharpness;
         let repX = (dx / dist) * repulse * 0.36;
         let repY = (dy / dist) * repulse * 1.15;
-        if (inAttThird && repX * dir < 0) repX *= (interiorClear ? 0.18 : 0.28);
+        if (isKeshinCarrier && repX * dir < 0) repX *= 0.10;
+        else if (inAttThird && repX * dir < 0) repX *= (interiorClear ? 0.18 : 0.28);
         if (inShootingPocket && repX * dir > 0) repX *= 0.25;
         if (inAttThird && isWideCarrier && interiorClear && (50 - node.y) * repY < 0) {
           repY *= 0.35;
@@ -2208,8 +2211,12 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
       }
     });
 
-    if (inAttThird && tr !== "CB" && (!oppGk || gkVisDist >= gkAvoidThresh) && steerX * dir < -0.06) {
+    if (isKeshinCarrier && tr !== "CB" && (!oppGk || gkVisDist >= gkAvoidThresh) && steerX * dir < 0.14) {
+      steerX = dir * 0.14;
+    } else if (inAttThird && tr !== "CB" && (!oppGk || gkVisDist >= gkAvoidThresh) && steerX * dir < -0.06) {
       steerX = -dir * 0.06;
+    } else if (inAttHalfSteer && tr !== "CB" && (!oppGk || gkVisDist >= gkAvoidThresh) && steerX * dir < -0.08) {
+      steerX = -dir * 0.08;
     }
 
     if (node.y < 14) steerY += 0.80;
@@ -2223,6 +2230,8 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
 
     const carrierSprint = node.staggerTimer > 0
       ? 0.55
+      : isKeshinCarrier
+      ? 1.16
       : prof.archetype === "VELOZ"
       ? 1.12
       : prof.archetype === "INDIVIDUALISTA"
@@ -3781,7 +3790,8 @@ function renderPitchDOMFrame(pitch, st, now) {
           node.jumpDurationMs = 0;
           node.jumpPeak = 0;
         } else {
-          jZ = Math.max(0, Math.min(0.9, 4 * jp * (1 - jp) * (node.jumpPeak || 0.78)));
+          const arcVal = 4 * jp * (1 - jp) * (node.jumpPeak || 0.85);
+          jZ = Math.max(0, Math.min(1.0, jp < 0.08 ? Math.max(0.14, arcVal) : arcVal));
           node.jumpZ = jZ;
         }
       } else {
@@ -3789,19 +3799,23 @@ function renderPitchDOMFrame(pitch, st, now) {
       }
       const visNodeX = mapPitchX(pitch, node.x);
       const visNodeY = mapPitchY(pitch, node.y);
-      const liftedNodeY = Math.max(2, visNodeY - jZ * 3.0);
+      const liftedNodeY = visNodeY;
       el.style.left = `${visNodeX.toFixed(2)}%`;
       el.style.top = `${liftedNodeY.toFixed(2)}%`;
       el.classList.toggle("is-jumping", jZ > 0.04);
       if (jZ > 0.04) {
         if (typeof el.style.setProperty === "function") {
-          el.style.setProperty("--jump-scale", (1 + jZ * 0.14).toFixed(2));
-          el.style.setProperty("--jump-z", `${(4 + jZ * 9).toFixed(1)}px`);
+          el.style.setProperty("--jump-lift", `-${(jZ * 34).toFixed(1)}px`);
+          el.style.setProperty("--jump-scale", (1 + jZ * 0.12).toFixed(2));
+          el.style.setProperty("--jump-shadow-scale", Math.max(0.54, 1 - jZ * 0.42).toFixed(2));
+          el.style.setProperty("--jump-shadow-op", Math.max(0.24, 0.62 - jZ * 0.34).toFixed(2));
         }
       } else {
         if (typeof el.style.removeProperty === "function") {
+          el.style.removeProperty("--jump-lift");
           el.style.removeProperty("--jump-scale");
-          el.style.removeProperty("--jump-z");
+          el.style.removeProperty("--jump-shadow-scale");
+          el.style.removeProperty("--jump-shadow-op");
         }
       }
       el.classList.toggle("is-coop-star", Boolean(coopStarSet && coopStarSet.has(node.uid)));
@@ -3875,6 +3889,7 @@ function renderPitchDOMFrame(pitch, st, now) {
         activeAnim === "clash" ? "clash" :
         activeAnim === "flip" ? "flip" :
         activeAnim === "dive" ? "dive" :
+        (activeAnim === "jump" || jZ > 0.06) ? "jump" :
         (node._slidingActive || activeAnim === "slide") ? "slide" :
         activeAnim === "tackle" ? "tackle" :
         activeAnim === "steal_stand" ? "steal_stand" :
@@ -3898,6 +3913,7 @@ function renderPitchDOMFrame(pitch, st, now) {
         el.classList.toggle("chibi-pose-dribble", pose === "dribble");
         el.classList.toggle("chibi-pose-kick", pose === "kick");
         el.classList.toggle("chibi-pose-flip", pose === "flip");
+        el.classList.toggle("chibi-pose-jump", pose === "jump");
         el.classList.toggle("chibi-pose-slide", pose === "slide");
         el.classList.toggle("chibi-pose-tackle", pose === "tackle");
         el.classList.toggle("chibi-pose-steal-stand", pose === "steal_stand");
@@ -4236,18 +4252,22 @@ function renderPitchDOMFrame(pitch, st, now) {
   }
 
   const ballZVis = !betaOn || isShotBall ? 0 : Math.max(0, Math.min(2.4, Number(pitch.ballZ) || 0));
+  const carrierForZ = pitch.carrierUid ? findPitchNode(pitch, pitch.carrierUid) : null;
+  const effBallZ = (pitch.ballMode === "CARRIED" && carrierForZ && (carrierForZ.jumpZ || 0) > 0.04)
+    ? Math.max(ballZVis, carrierForZ.jumpZ * 0.85)
+    : ballZVis;
   const visBallX = mapPitchX(pitch, pitch.ballX);
   const visBallY = mapPitchY(pitch, pitch.ballY);
   const ballShadowEl = document.getElementById("live-pitch-ball-shadow");
   if (ballShadowEl) {
     ballShadowEl.style.left = `${visBallX.toFixed(2)}%`;
     ballShadowEl.style.top = `${(visBallY + 0.6).toFixed(2)}%`;
-    if (ballZVis > 0.02) {
-      const shScale = Math.max(0.36, 1 - ballZVis * 0.26);
-      const shAlpha = Math.max(0.16, 0.72 - ballZVis * 0.24);
+    if (effBallZ > 0.02) {
+      const shScale = Math.max(0.36, 1 - effBallZ * 0.26);
+      const shAlpha = Math.max(0.16, 0.72 - effBallZ * 0.24);
       ballShadowEl.style.opacity = shAlpha.toFixed(2);
       ballShadowEl.style.transform = `translate(-50%, -50%) translateZ(1px) scale(${shScale.toFixed(2)})`;
-      ballShadowEl.style.filter = `blur(${(0.6 + ballZVis * 1.4).toFixed(1)}px)`;
+      ballShadowEl.style.filter = `blur(${(0.6 + effBallZ * 1.4).toFixed(1)}px)`;
     } else {
       ballShadowEl.style.opacity = isShotBall ? "0.48" : "0.52";
       ballShadowEl.style.transform = `translate(-50%, -50%) translateZ(1px) scale(${isShotBall ? "0.82" : "0.95"})`;
@@ -4256,15 +4276,14 @@ function renderPitchDOMFrame(pitch, st, now) {
   }
 
   const ballEl = document.getElementById("live-pitch-ball");
-  const liftedY = Math.max(1.5, visBallY - ballZVis * BETA_BALL_LIFT_MULT);
+  const liftedY = Math.max(1.5, visBallY - effBallZ * BETA_BALL_LIFT_MULT);
   if (ballEl) {
     ballEl.style.left = `${visBallX.toFixed(2)}%`;
     ballEl.style.top = `${liftedY.toFixed(2)}%`;
-    const carrierForZ = pitch.carrierUid ? findPitchNode(pitch, pitch.carrierUid) : null;
-    const minBallZPx = carrierForZ ? 18 + (carrierForZ.jumpZ || 0) * 12 : 18;
+    const minBallZPx = carrierForZ ? 18 + (carrierForZ.jumpZ || 0) * 14 : 18;
     const ballZPx = isShotBall
       ? Math.max(20, 20 + (pitch.ballFlight ? Math.sin(Math.min(1, Math.max(0, (now - pitch.ballFlight.start) / pitch.ballFlight.duration)) * Math.PI) : 0.5) * 14)
-      : Math.max(minBallZPx, 18 + ballZVis * 34);
+      : Math.max(minBallZPx, 18 + effBallZ * 34);
     ballEl.style.transform = `translate(-50%, -50%) translateZ(${ballZPx.toFixed(1)}px) rotateX(-22deg)${ballLocalTransform ? " " + ballLocalTransform : ""}`;
     ballEl.style.zIndex = "260";
 
@@ -5174,6 +5193,15 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
   const recTr = receiver.tacticalRole || receiver.role;
   const leadGain = attIsUser ? (leadX - fromX) : (fromX - leadX);
   if (
+    carrier.keshinState === "ACTIVE" &&
+    !isGkOutlet &&
+    !isKickoffPass &&
+    !opts.allowKeshinRecycle &&
+    leadGain < -1
+  ) {
+    return null;
+  }
+  if (
     inFinalThird &&
     deepAttZone &&
     !isCutback &&
@@ -5187,7 +5215,7 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
     leadGain >= 5 ? 2.35
     : leadGain >= 0 ? 1.80
     : leadGain >= -5 ? (inFinalThird ? 0.52 : 0.90)
-    : (inFinalThird ? (leadGain < -10 ? 0.02 : 0.08) : 0.28);
+    : (inFinalThird ? (leadGain < -10 ? 0.02 : 0.08) : (leadGain < -12 ? 0.08 : leadGain < -6 ? 0.18 : 0.28));
 
   const idealMaxDist =
     carrierTr === "CB" ? (prof.archetype === "ESTRATEGISTA" ? 32 : 24)
@@ -5257,7 +5285,9 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
   }
   let skillFitW = 1.0;
   const recInFinalThird = attIsUser ? rx >= 66 : rx <= 34;
-  if (recInFinalThird) skillFitW *= (recProf.hasShMove ? 1.25 : receiver.role === "DF" ? 0.80 : 1.0) * (receiver.keshinState === "ACTIVE" ? 1.35 : 1.0);
+  const recInAttHalf = attIsUser ? rx >= 44 : rx <= 56;
+  if (recInFinalThird) skillFitW *= (recProf.hasShMove ? 1.25 : receiver.role === "DF" ? 0.80 : 1.0);
+  if (receiver.keshinState === "ACTIVE" && recInAttHalf) skillFitW *= (recInFinalThird ? 2.15 : 1.85);
   if ((carrierTr === "CB" || carrierTr === "DM" || carrierTr === "CM") && !inFinalThird && (recTr === "AM" || recProf.archetype === "ESTRATEGISTA") && minDefDist >= 4.5) skillFitW *= 1.26;
   if (openForwardGrass >= 5 && (recProf.archetype === "VELOZ" || recTr === "WING" || recTr === "ST") && (receiver.attrs?.vel || 75) >= 84) skillFitW *= 1.22;
 
@@ -5343,9 +5373,12 @@ function findBestPassPlan(carrier, attNodes, defNodes, pitch, opts = {}) {
   const inAttThird = attIsUser ? carrier.x >= 58 : carrier.x <= 42;
   const deepAttZone = attIsUser ? carrier.x >= 70 : carrier.x <= 30;
   const minFallbackFwd = deepAttZone ? -8 : inAttThird ? -14 : -999;
+  const hasMinFwdOpt = Number.isFinite(opts.minForwardGain);
 
   let pool = [];
-  if (opts.strictForward) {
+  if (hasMinFwdOpt) {
+    pool = allPlans.filter((p) => p.forwardGain >= opts.minForwardGain && p.safetyScore >= minSafety);
+  } else if (opts.strictForward) {
     pool = allPlans.filter((p) => p.forwardGain >= -3 && p.safetyScore >= minSafety);
     if (pool.length === 0 && opts.allowSafeFallback !== false) {
       pool = allPlans.filter((p) => p.forwardGain >= Math.max(-18, minFallbackFwd) && p.safetyScore >= minSafety);
@@ -5359,7 +5392,7 @@ function findBestPassPlan(carrier, attNodes, defNodes, pitch, opts = {}) {
 
   // Safe back-pass to own GK only if DF under heavy pressure in own third and no outfield pass is safe
   const inOwnThird = attIsUser ? carrier.x < 30 : carrier.x > 70;
-  if (pool.length === 0 && carrier.role === "DF" && inOwnThird && nearestPress < 7.0 && !opts.strictForward) {
+  if (pool.length === 0 && !hasMinFwdOpt && carrier.role === "DF" && inOwnThird && nearestPress < 7.0 && !opts.strictForward) {
     const ownGk = attNodes.find((n) => n && n.role === "GK" && !n.sentOff);
     if (ownGk) {
       const gkPlan = evaluatePassPlan(carrier, ownGk, defNodes, pitch, { ...opts, isThroughBall: false });

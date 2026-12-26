@@ -1452,6 +1452,7 @@ function buildUnifiedXpGainPanelHTML(report, opts = {}) {
   const cards = Array.isArray(report) ? report : (Array.isArray(report?.cards) ? report.cards : []);
   if (cards.length === 0) return "";
   const compact = Boolean(opts.compact);
+  const grid5 = Boolean(opts.grid5 || compact);
   const eyebrow = opts.eyebrow || report?.eyebrow || "";
   const title = opts.title || report?.title || "";
   const subtitle = opts.subtitle || report?.subtitle || "";
@@ -1502,7 +1503,7 @@ function buildUnifiedXpGainPanelHTML(report, opts = {}) {
     const lvlAfter = pc.levelAfter ?? pc.newLevel ?? lvlBefore;
     const tierKey = pc.tierKey || pc.tier?.key || (leveled ? "perfect" : pc.isFocus ? "good" : "normal");
     const tierShort = pc.tierShort || pc.tier?.short || (leveled ? "LEVEL UP" : pc.rating != null ? `NOTA ${Number(pc.rating).toFixed(1)}` : pc.isScorer ? "GOL!" : pc.isBench ? "BANCO" : "XP");
-    const rightBadge = pc.rightPill || (pc.rating != null ? `★ ${Number(pc.rating).toFixed(1)}` : (pc.pwrGained > 0 ? `+${pc.pwrGained} PWR` : pc.isBench ? "RESERVA" : ""));
+    const rightBadge = pc.rightPill || (pc.rating != null ? `★ ${Number(pc.rating).toFixed(1)}` : (pc.pwrGained > 0 ? `+${pc.pwrGained} PWR` : pc.isBench && !pc.isSubIn ? "RESERVA" : ""));
     const xpFrom = leveled ? 0 : (typeof pc.xpPctBefore === "number" ? pc.xpPctBefore : 0);
     const xpTo = typeof pc.xpPctAfter === "number" ? pc.xpPctAfter : Math.min(100, Math.max(10, xpFrom + 18));
     const xpDelay = (0.06 + Math.min(idx, 17) * 0.04).toFixed(3);
@@ -1540,7 +1541,7 @@ function buildUnifiedXpGainPanelHTML(report, opts = {}) {
         <div class="sdr-pcard-top">
           ${pc.sprite ? `<img src="${pc.sprite}" alt="${escapeHtmlAttr(rawName)}" />` : ""}
           <div class="sdr-pcard-meta">
-            <strong>${pc.isBench ? "[R] " : ""}${escapeHtml(shortNm)}</strong>
+            <strong>${pc.isBench && !pc.isSubIn ? "[R] " : ""}${escapeHtml(shortNm)}</strong>
             <small>${escapeHtml(role)} · Nv.${lvlAfter}${leveled ? ` <b class="sdr-lvl-up">↑ Nv.+</b>` : ""}</small>
           </div>
         </div>
@@ -1558,7 +1559,7 @@ function buildUnifiedXpGainPanelHTML(report, opts = {}) {
     <div class="story-train-result-card is-unified-xp-card ${compact ? "is-uxp-compact" : ""}">
       ${headerHTML}
       ${summaryHTML}
-      <div class="sdr-players-grid is-train-result-grid ${compact ? "is-uxp-grid-5" : ""}">
+      <div class="sdr-players-grid is-train-result-grid ${grid5 ? "is-uxp-grid-5" : ""}">
         ${cardsHTML}
       </div>
     </div>
@@ -12128,6 +12129,7 @@ function runStreet5v5Challenge() {
     pitch: null,
     onGoldenGoalDone: (finishedSt, scorerName, forcedWon = null) => {
       if (!state.tournament.prep || state.tournament.prep.clash5v5 !== c5) return;
+      state.tournament.prep.affectedPlayers = [];
       c5.status = "DONE";
       const won = typeof forcedWon === "boolean" ? forcedWon : (finishedSt.userScore > finishedSt.oppScore);
       const pwr = won ? 22 : -20;
@@ -14433,14 +14435,14 @@ function buildBetweenMatchPrepHTML(t, stats) {
       const affectedCardsHTML =
         rawAffected.length > 0 && typeof buildUnifiedXpGainPanelHTML === "function"
           ? buildUnifiedXpGainPanelHTML(rawAffected, {
-              eyebrow: prep.clash5v5 ? "EXPERIÊNCIA 5×5" : "EVOLUÇÃO DO ELENCO",
-              title: prep.event?.title || (prep.clash5v5 ? "Desafio no Campinho" : "Treino & Preparação"),
-              compact: rawAffected.length <= 5
+              eyebrow: prep.clash5v5 ? "EXPERIÊNCIA · CAMPINHO 5×5" : "EVOLUÇÃO DO ELENCO",
+              title: prep.event?.title || (prep.clash5v5 ? "Desafio 5×5 no Campinho" : "Treino & Preparação"),
+              grid5: rawAffected.length <= 5
             })
           : "";
 
       outcomeHTML = `
-        <div class="prep-reward-box">
+        <div class="prep-reward-box ${affectedCardsHTML ? "is-xp-unified" : ""}">
           <div class="prep-reward-hero">
             <div class="prep-reward-icon-frame">
               ${prep.event?.icon ? `<img src="${prep.event.icon}" alt="" />` : ""}

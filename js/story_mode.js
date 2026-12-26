@@ -3446,6 +3446,10 @@ function performStoryInMatchSub(st, slotId, benchIdx, opts = {}) {
   node.subbedInMinute = st.minute || 0;
 
   // Garante histórico separado nas notas 0 a 10 para quem saiu e quem entrou!
+  const prevStatKey = node.statKey || node.uid;
+  if (pitch.stats?.playerStats?.[prevStatKey]) {
+    pitch.stats.playerStats[prevStatKey].subbedOutMinute = st.minute || 0;
+  }
   const nextStatKey = `${node.uid}__sub${st.storySubsUsed}`;
   node.statKey = nextStatKey;
   if (pitch.stats?.playerStats) {
@@ -3462,6 +3466,8 @@ function performStoryInMatchSub(st, slotId, benchIdx, opts = {}) {
       teamEmblem: benchP.teamEmblem,
       teamName: benchP.teamName,
       ovr: node.effOvr,
+      isSubIn: true,
+      subbedInMinute: st.minute || 0,
       goals: 0, assists: 0, passesOk: 0, passesTry: 0, gkReleases: 0,
       dribblesOk: 0, dribblesTry: 0, steals: 0, blocks: 0, shots: 0, saves: 0
     };
@@ -3954,11 +3960,12 @@ function analyzeStorySquadNarrativeContext(sr = state.storyRun) {
       }
     }
   }
+  const effSr = (sr && (sr.seasonNumber || sr.league || sr.division)) ? sr : (typeof state !== "undefined" ? state.storyRun : sr);
   const domElemEntry = Object.entries(elemCounts).sort((a, b) => b[1] - a[1])[0] || ["Vento", 0];
-  const divLabel = getStoryActiveDivisionLabel(sr);
-  const yearNum = Math.max(1, Number(sr?.seasonNumber) || 1);
-  const lastHistory = Array.isArray(sr?.careerHistory) && sr.careerHistory.length > 0
-    ? sr.careerHistory[sr.careerHistory.length - 1]
+  const divLabel = getStoryActiveDivisionLabel(effSr);
+  const yearNum = Math.max(1, Number(effSr?.seasonNumber) || 1);
+  const lastHistory = Array.isArray(effSr?.careerHistory) && effSr.careerHistory.length > 0
+    ? effSr.careerHistory[effSr.careerHistory.length - 1]
     : null;
   const stats = typeof calcSquadStats === "function" ? calcSquadStats() : { ovr: 82, chem: 45 };
   return {
@@ -3990,7 +3997,7 @@ function generateStoryIntroInaNews(sr) {
     : slots.map((s) => (state.squad?.[s.id] ? { player: state.squad[s.id], role: s.role } : null)).find(Boolean) || null;
   const spotlight = firstEntry
     ? {
-        label: "Craque da Estreia",
+        label: ctx.yearNum > 1 ? `Referência do Ano ${ctx.yearNum}` : "Craque da Estreia",
         playerId: String(firstEntry.player.id || ""),
         name: firstEntry.player.name || "Capitão",
         role: firstEntry.role || "MF",
@@ -4001,7 +4008,9 @@ function generateStoryIntroInaNews(sr) {
       }
     : null;
 
-  let narrativeAngle = `Novo projeto aposta em Status Puros e núcleo de ${ctx.domElem} (${ctx.domElemCount} atletas) na ${ctx.divLabel}.`;
+  let narrativeAngle = ctx.yearNum > 1
+    ? `No Ano ${ctx.yearNum}, ${teamName} retorna à ${ctx.divLabel} com núcleo experiente de ${ctx.domElem} (${ctx.domElemCount} atletas).`
+    : `Novo projeto aposta em Status Puros e núcleo de ${ctx.domElem} (${ctx.domElemCount} atletas) na ${ctx.divLabel}.`;
   if (ctx.lastHistory?.promoted) {
     narrativeAngle = `Recém-promovido à elite, ${teamName} chega embalado no Ano ${ctx.yearNum} após subir da ${ctx.lastHistory.divisionLabel}!`;
   } else if (ctx.lastHistory?.cupWon) {
@@ -8944,12 +8953,14 @@ function executeStoryManagerAction(actionKey, subKey = null) {
       const baseXp = e.isBench ? 125 : sideWin ? 100 : 80;
       const xpAdd = baseXp + (isMvp ? 25 : 0);
       const condBefore = typeof getPlayerCondition === "function" ? getPlayerCondition(e.player) : 100;
-      let levelsGained = 0;
+      const oldLvl = typeof getPlayerLevel === "function" ? getPlayerLevel(e.player) : (e.player?.level || 1);
+      let xpRes = { xpGained: xpAdd, levelsGained: 0, levelBefore: oldLvl, levelAfter: oldLvl, xpPctBefore: 0, xpPctAfter: 25, learnedMoves: [] };
       if (typeof gainPlayerXp === "function") {
-        const r = gainPlayerXp(e.player, xpAdd, e.role);
-        levelsGained = r?.levelsGained || 0;
-        lvlUps += levelsGained;
+        xpRes = gainPlayerXp(e.player, xpAdd, e.role) || xpRes;
+        lvlUps += xpRes.levelsGained || 0;
       }
+      const newLvl = typeof getPlayerLevel === "function" ? getPlayerLevel(e.player) : (xpRes.levelAfter ?? oldLvl);
+      const leveledUp = (xpRes.levelsGained || 0) > 0;
       if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(e.player, -10);
       const condAfter = typeof getPlayerCondition === "function" ? getPlayerCondition(e.player) : condBefore;
       const gCnt = scorersMap.get(e.refKey) || 0;
@@ -8958,11 +8969,24 @@ function executeStoryManagerAction(actionKey, subKey = null) {
         role: e.scrimPosLabel || e.role,
         natRole: e.role,
         scrimPos: e.scrimPosLabel || e.role,
-        isBench: e.isBench,
+        isBench: Boolean(e.isBench),
+        isSubIn: false,
         isMvp,
         goals: gCnt,
         sprite: getPlayerFormSprite(e.player, e.role),
-        badge: `+${xpAdd} XP${levelsGained > 0 ? ` · Nv.${getPlayerLevel(e.player)}!` : ""}`,
+        xpGained: xpRes.xpGained ?? xpAdd,
+        levelsGained: xpRes.levelsGained || 0,
+        leveledUp,
+        levelBefore: xpRes.levelBefore ?? oldLvl,
+        levelAfter: xpRes.levelAfter ?? newLvl,
+        xpPctBefore: typeof xpRes.xpPctBefore === "number" ? xpRes.xpPctBefore : 0,
+        xpPctAfter: typeof xpRes.xpPctAfter === "number" ? xpRes.xpPctAfter : 25,
+        tierKey: (isMvp || leveledUp) ? "perfect" : sideWin ? "great" : "good",
+        tierShort: leveledUp ? "LEVEL UP!" : isMvp ? "MVP 5×5" : sideWin ? "VENCEU" : "5×5",
+        statTags: gCnt > 0 ? [`⚽ ${gCnt}G`] : [],
+        rightPill: `⚡${condAfter}%`,
+        learnedMoves: Array.isArray(xpRes.learnedMoves) ? xpRes.learnedMoves : [],
+        badge: `+${xpAdd} XP${leveledUp ? ` · Nv.${newLvl}!` : ""}`,
         sub: `${e.isBench ? "[RES] " : ""}Energia ${condBefore}% → ${condAfter}%${gCnt > 0 ? ` · ⚽${gCnt}` : ""}`
       };
     });
@@ -9612,12 +9636,14 @@ function buildStoryManagerPickHTML(t = state.tournament) {
             </div>
             <div class="sar-scrim-teams">
               <div class="sar-scrim-col is-blue">
-                <div class="ssc-col-head">🔵 ${escapeHtml(scrim.teamAName)} (${scrim.teamA.length})</div>
-                <div class="sar-col-list">${scrim.teamA.map(renderPlayerRow).join("")}</div>
+                ${typeof buildUnifiedXpGainPanelHTML === "function"
+                  ? buildUnifiedXpGainPanelHTML(scrim.teamA, { eyebrow: "🔵 TIME AZUL", title: `${scrim.teamAName} (${scrim.scoreA})`, grid5: true })
+                  : `<div class="ssc-col-head">🔵 ${escapeHtml(scrim.teamAName)} (${scrim.teamA.length})</div><div class="sar-col-list">${scrim.teamA.map(renderPlayerRow).join("")}</div>`}
               </div>
               <div class="sar-scrim-col is-gold">
-                <div class="ssc-col-head">🟡 ${escapeHtml(scrim.teamBName)} (${scrim.teamB.length})</div>
-                <div class="sar-col-list">${scrim.teamB.map(renderPlayerRow).join("")}</div>
+                ${typeof buildUnifiedXpGainPanelHTML === "function"
+                  ? buildUnifiedXpGainPanelHTML(scrim.teamB, { eyebrow: "🟡 TIME DOURADO", title: `${scrim.teamBName} (${scrim.scoreB})`, grid5: true })
+                  : `<div class="ssc-col-head">🟡 ${escapeHtml(scrim.teamBName)} (${scrim.teamB.length})</div><div class="sar-col-list">${scrim.teamB.map(renderPlayerRow).join("")}</div>`}
               </div>
             </div>
           ` : Array.isArray(res.players) && res.players.length > 0 ? `
@@ -11425,27 +11451,53 @@ function finalizeStoryFriendlyMatch(st) {
   if (state.tournament?.prepBonuses) {
     state.tournament.prepBonuses.chem = (state.tournament.prepBonuses.chem || 0) + 2;
   }
-  (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
-    const p = state.squad?.[s.id];
+  const rosterById = new Map();
+  const rosterByName = new Map();
+  const registerFriendlyPlayer = (pl) => {
+    if (!pl) return;
+    if (pl.id != null) rosterById.set(String(pl.id), pl);
+    if (pl.name) rosterByName.set(String(pl.name).toLowerCase(), pl);
+  };
+  Object.values(state.squad || {}).forEach(registerFriendlyPlayer);
+  (sr?.bench || []).forEach(registerFriendlyPlayer);
+  (st.storySubbedOut || []).forEach((e) => registerFriendlyPlayer(e?.player));
+
+  const playedIds = new Set();
+  const seenFriendlyKeys = new Set();
+  const statEntries = rawPlayerStats.filter(Boolean);
+  const friendlyParticipants = statEntries.length > 0
+    ? statEntries
+    : (typeof getSlots === "function" ? getSlots() : []).map((s) => {
+        const p = state.squad?.[s.id];
+        if (!p) return null;
+        return { slotId: s.id, role: s.role, id: p.id, name: p.name, sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, s.role) : (p.sprite || "") };
+      }).filter(Boolean);
+
+  friendlyParticipants.forEach((ps) => {
+    const dedupKey = ps.id != null ? String(ps.id) : `${ps.slotId || ""}:${ps.name || ""}`;
+    if (seenFriendlyKeys.has(dedupKey)) return;
+    const p = (ps.id != null && rosterById.get(String(ps.id)))
+      || (ps.name && rosterByName.get(String(ps.name).toLowerCase()))
+      || (ps.slotId ? state.squad?.[ps.slotId] : null);
     if (!p) return;
+    seenFriendlyKeys.add(dedupKey);
+    if (p.id != null) playedIds.add(String(p.id));
+
+    const role = ps.role || p.pos || "MF";
     const oldLevel = typeof getPlayerLevel === "function" ? getPlayerLevel(p) : (p.level || 1);
-    const deltaMap = s.role === "FW" ? { for: 1, vel: 1 } : s.role === "MF" ? { tec: 1, vel: 1 } : { def: 1, fis: 1 };
+    const deltaMap = role === "FW" ? { for: 1, vel: 1 } : role === "MF" ? { tec: 1, vel: 1 } : { def: 1, fis: 1 };
     const statGains = applyStoryTargetedAttrGain(p, deltaMap);
     const xpRes = typeof gainPlayerXp === "function"
-      ? gainPlayerXp(p, bonusXp, s.role)
+      ? gainPlayerXp(p, bonusXp, role)
       : { xpGained: bonusXp, levelsGained: 0, learnedMoves: [], levelBefore: oldLevel, levelAfter: oldLevel, xpPctBefore: 0, xpPctAfter: 25 };
     const newLevel = typeof getPlayerLevel === "function" ? getPlayerLevel(p) : oldLevel + (xpRes.levelsGained || 0);
     if ((xpRes.levelsGained || 0) > 0) levelUpCount++;
     const pXpGained = xpRes.xpGained || bonusXp;
     totalXpDistributed += pXpGained;
 
-    const ps = st.pitch?.stats?.playerStats?.[`u_${s.id}`]
-      || statsByPlayerId.get(String(p.id))
-      || statsByPlayerName.get(String(p.name || "").toLowerCase())
-      || {};
     const goals = ps.goals || 0;
     const assists = ps.assists || 0;
-    const saves = s.role === "GK" ? Math.max(ps.saves || 0, gkSavesFallback) : (ps.saves || 0);
+    const saves = role === "GK" ? Math.max(ps.saves || 0, gkSavesFallback) : (ps.saves || 0);
     const steals = ps.steals || 0;
     const blocks = ps.blocks || 0;
     const statTags = [];
@@ -11454,11 +11506,19 @@ function finalizeStoryFriendlyMatch(st) {
     if (saves > 0) statTags.push(`${saves} DEF`);
     if (steals > 0) statTags.push(`${steals} DES`);
     if (blocks > 0) statTags.push(`${blocks} BLQ`);
+    let extraBadge = "";
+    if (ps.isSubIn && ps.subbedOutMinute != null) {
+      extraBadge = `▲${ps.subbedInMinute ?? 0}' ▼${ps.subbedOutMinute}'`;
+    } else if (ps.isSubIn) {
+      extraBadge = `▲ Entrou ${ps.subbedInMinute ?? 0}'`;
+    } else if (ps.subbedOutMinute != null) {
+      extraBadge = `▼ Saiu ${ps.subbedOutMinute}'`;
+    }
     const ratingVal = ratingByPlayerId.get(String(p.id))
       ?? ratingByPlayerName.get(String(p.name || "").toLowerCase())
       ?? (typeof computePlayerMatchRating === "function"
         ? computePlayerMatchRating({
-            role: s.role, goals, assists,
+            role, goals, assists,
             passesOk: ps.passesOk || 0, passesTry: ps.passesTry || 0,
             dribblesOk: ps.dribblesOk || 0, steals, blocks, saves,
             teamGF: st.userScore || 0, teamGA: st.oppScore || 0
@@ -11488,8 +11548,9 @@ function finalizeStoryFriendlyMatch(st) {
     playerReports.push({
       id: p.id,
       name: p.name,
-      role: s.role,
-      sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, s.role) : (p.sprite || ""),
+      role,
+      isSubIn: Boolean(ps.isSubIn),
+      sprite: ps.sprite || (typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, role) : (p.sprite || "")),
       isFocus: true,
       oldLevel,
       newLevel,
@@ -11504,12 +11565,14 @@ function finalizeStoryFriendlyMatch(st) {
       tierKey,
       tierShort,
       statTags: statTags.slice(0, 3),
+      extraBadge,
       statGains,
       learnedMoves: Array.isArray(xpRes.learnedMoves) ? [...xpRes.learnedMoves] : []
     });
   });
   (sr?.bench || []).forEach((bp) => {
     if (!bp) return;
+    if (bp.id != null && playedIds.has(String(bp.id))) return;
     const bRole = bp.pos || "MF";
     const bOldLvl = typeof getPlayerLevel === "function" ? getPlayerLevel(bp) : (bp.level || 1);
     const bXp = typeof gainPlayerXp === "function"
@@ -11540,11 +11603,11 @@ function finalizeStoryFriendlyMatch(st) {
     });
   });
 
-  playerReports.sort((a, b) => ((b.levelsGained || 0) - (a.levelsGained || 0)) || ((b.rating || 0) - (a.rating || 0)));
+  playerReports.sort((a, b) => ((b.rating || 0) - (a.rating || 0)) || ((b.levelsGained || 0) - (a.levelsGained || 0)));
   const allFriendlyCards = [...playerReports, ...benchReports];
-  const mvpCard = playerReports.slice().sort((a, b) => (b.rating || 0) - (a.rating || 0))[0];
+  const mvpCard = playerReports[0];
   st.postMatchXpReport = {
-    eyebrow: "EXPERIÊNCIA · AMISTOSO 11×11",
+    eyebrow: "NOTAS & EXPERIÊNCIA · AMISTOSO 11×11",
     title: `Amistoso ${st.userScore || 0}×${st.oppScore || 0} vs ${st.oppTeam?.name || "Convidado"}`,
     subtitle: `+1 Status no XI · +2% Entrosamento · +${bonusXp} XP titulares (+${benchXpAmt} XP reservas)`,
     summaryPills: [
@@ -11679,11 +11742,20 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
   const s1 = mkSpeaker(fw);
   const s2 = mkSpeaker(mf);
 
+  const isFirstSeason = ctx.yearNum <= 1;
   if (day === 1) {
-    const capIntro = ctx.yearNum > 1
-      ? (ctx.lastHistory?.promoted
+    const capIntro = !isFirstSeason
+      ? (ctx.lastHistory?.cwcWon
+          ? `Ano ${ctx.yearNum} e somos os campeões do mundo! Todo rival vai entrar mordido contra ${teamName} na ${ctx.divLabel}, então foco máximo desde o Dia 1!`
+          : ctx.lastHistory?.cupWon
+          ? `Ano ${ctx.yearNum}, galera! Depois da taça da Copa no ano passado, ${teamName} volta ainda mais cobrado para dominar a ${ctx.divLabel}!`
+          : ctx.lastHistory?.promoted
           ? `Ano ${ctx.yearNum}, galera! Subimos para a ${ctx.divLabel} e ninguém aqui vai passear: hora de ajustar o ritmo de ${teamName}!`
-          : `Mais uma temporada de ${teamName} na ${ctx.divLabel}! Todo mundo já conhece o peso dessa camisa.`)
+          : ctx.lastHistory?.relegated
+          ? `Novo ciclo no Ano ${ctx.yearNum}! O elenco conhece bem a camisa de ${teamName}: cabeça erguida pra levar o clube de volta ao topo pela ${ctx.divLabel}!`
+          : ctx.lastHistory?.titleWon
+          ? `Ano ${ctx.yearNum}, campeões! Defender o título de ${teamName} na ${ctx.divLabel} é ainda mais difícil — vamos trabalhar dobrado desde hoje!`
+          : `Ano ${ctx.yearNum} de ${teamName} na ${ctx.divLabel}! O núcleo já se conhece bem e sabe o peso dessa camisa — bora subir o nível!`)
       : personaLine(cap.player, {
           COLD_ACE: `${teamName} acabou de sair do papel. Não importa de qual escola cada um veio, em campo respondemos com futebol.`,
           TACTICIAN: `Analisando nosso onze inicial em ${teamName}: estilos distintos, núcleo de ${ctx.domElem} forte. Precisamos sincronizar as linhas rápido.`,
@@ -11704,12 +11776,20 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
           SPEED_SPARK: `Com espaço nas costas da zaga eu acelero fácil e fecho com ${fwMove}!`,
           default: `Se a tabela entrar limpa perto da área pra encaixar ${fwMove}, ninguém segura nosso ataque!`
         });
-    const thirdLine = `Ainda estamos calibrando ${mfMove} na transição (${ctx.stats.chem}% Entrosamento). Um Amistoso ou treino setorial já vai mostrar o caminho!`;
+    const thirdLine = !isFirstSeason
+      ? `Mantivemos a base do Ano ${ctx.yearNum - 1} e estamos afinando ${mfMove} na transição (${ctx.stats.chem}% Entrosamento). Hora de mostrar evolução logo na rodada 1!`
+      : `Ainda estamos calibrando ${mfMove} na transição (${ctx.stats.chem}% Entrosamento). Um Amistoso ou treino setorial já vai mostrar o caminho!`;
     return {
-      topicTag: ctx.yearNum > 1 ? `Ano ${ctx.yearNum} · CT` : "Entrosamento",
-      topicTitle: ctx.bond ? `Dia 1 • Conexão no Vestiário (${ctx.divLabel})` : `Dia 1 • Primeiro Encontro no CT (${ctx.divLabel})`,
-      title: `Dia 1 • Abertura da ${ctx.divLabel}`,
-      subtitle: ctx.reunion ? `Reencontro de ${ctx.reunion.clubName} e adaptação do grupo` : "Jogadores de clubes distintos formando entrosamento",
+      topicTag: !isFirstSeason ? `Ano ${ctx.yearNum} · CT` : "Entrosamento",
+      topicTitle: !isFirstSeason
+        ? `Dia 1 • Reapresentação · Ano ${ctx.yearNum} (${ctx.divLabel})`
+        : (ctx.bond ? `Dia 1 • Conexão no Vestiário (${ctx.divLabel})` : `Dia 1 • Primeiro Encontro no CT (${ctx.divLabel})`),
+      title: !isFirstSeason
+        ? `Ano ${ctx.yearNum} · Dia 1 • Reapresentação (${ctx.divLabel})`
+        : `Dia 1 • Abertura da ${ctx.divLabel}`,
+      subtitle: !isFirstSeason
+        ? `Elenco veterano se reapresenta para o Ano ${ctx.yearNum} na ${ctx.divLabel}`
+        : (ctx.reunion ? `Reencontro de ${ctx.reunion.clubName} e adaptação do grupo` : "Jogadores de clubes distintos formando entrosamento"),
       categoryIcon: "⚡",
       badgeClass: "is-hype",
       oppName: nextRival,
@@ -11722,8 +11802,10 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
       ],
       choices: [
         {
-          label: "Vamos entrosar rápido e testar num Amistoso!",
-          coachLine: "Bora fechar a linha de passe desde hoje e testar o entrosamento num Amistoso!",
+          label: !isFirstSeason ? "Manter a química e acelerar já num Amistoso!" : "Vamos entrosar rápido e testar num Amistoso!",
+          coachLine: !isFirstSeason
+            ? `Vamos aproveitar a base do Ano ${ctx.yearNum - 1} e afiar o ritmo já num Amistoso!`
+            : "Bora fechar a linha de passe desde hoje e testar o entrosamento num Amistoso!",
           approachTag: "+4% Entros. · +20 XP",
           configTag: "+4% Entros. · +Sintonia · +20 XP",
           quality: "GREAT",
@@ -11733,7 +11815,9 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
             { senderIdx: 0, ...s0, tone: "hype", text: `Fechado, professor! Vamos conversar em campo e acertar o tempo das jogadas!` },
             { senderIdx: 1, ...s1, tone: "hype", text: `É isso! Já tô aquecendo pra soltar ${fwMove} na primeira oportunidade!` }
           ],
-          reaction: "+4% Entrosamento, +Sintonia e +20 XP, Elenco animado para o 1º teste!"
+          reaction: !isFirstSeason
+            ? `+4% Entrosamento, +Sintonia e +20 XP, Grupo cascudo pronto para o Ano ${ctx.yearNum}!`
+            : "+4% Entrosamento, +Sintonia e +20 XP, Elenco animado para o 1º teste!"
         },
         {
           label: "Hoje é dia de puxar treino e ritmo forte.",
@@ -11774,17 +11858,24 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
       : ctx.domElemCount >= 4
       ? `Nosso núcleo de ${ctx.domElem} (${ctx.domElemCount} jogadores) já começa a ditar a velocidade do meio! Só falta testar contra adversário real.`
       : `Dia 1 rendeu bem no CT, agora falta calibrar o passe final pra enfrentar ${nextRival} na ${ctx.divLabel}!`;
-    const fwMsg = personaLine(fw.player, {
-      TACTICIAN: `Se encurtarmos a distância entre os setores, ${nextRival} não consegue fechar nossa infiltração.`,
-      CHILL_JOKER: `Pessoal já até zoa na mesa do Rairaiken haha! Mais um treino firme e ${nextRival} vai suar.`,
-      COLD_ACE: `O tempo da enfiada já melhorou bastante. Mais um acerto hoje e entro pronto contra ${nextRival}.`,
-      default: `Começando a entender o timing das jogadas! Mais um ajuste hoje e damos trabalho para ${nextRival}!`
-    });
+    const fwMsg = !isFirstSeason
+      ? personaLine(fw.player, {
+          TACTICIAN: `Nosso entrosamento já é conhecido na liga. Precisamos variar os movimentos pra surpreender ${nextRival} neste Ano ${ctx.yearNum}.`,
+          CHILL_JOKER: `O clima no vestiário segue leve igual sempre, mas no campo o nível do Ano ${ctx.yearNum} vai fazer ${nextRival} suar.`,
+          COLD_ACE: `O time está bem mais maduro que no Ano ${ctx.yearNum - 1}. Mais um ajuste fino hoje e chego pronto contra ${nextRival}.`,
+          default: `Com a base entrosada, o foco agora é subir ainda mais o sarrafo para dar trabalho a ${nextRival} no Ano ${ctx.yearNum}!`
+        })
+      : personaLine(fw.player, {
+          TACTICIAN: `Se encurtarmos a distância entre os setores, ${nextRival} não consegue fechar nossa infiltração.`,
+          CHILL_JOKER: `Pessoal já até zoa na mesa do Rairaiken haha! Mais um treino firme e ${nextRival} vai suar.`,
+          COLD_ACE: `O tempo da enfiada já melhorou bastante. Mais um acerto hoje e entro pronto contra ${nextRival}.`,
+          default: `Começando a entender o timing das jogadas! Mais um ajuste hoje e damos trabalho para ${nextRival}!`
+        });
     return {
-      topicTag: lastFr ? "Pós-Amistoso" : "Engrenagem",
-      topicTitle: "Dia 2 • Ajustando a Engrenagem",
-      title: "Dia 2 • Ajustando a Engrenagem",
-      subtitle: lastFr ? `Pós-Amistoso vs ${lastFr.oppName}` : `Segundo dia de preparação para a ${ctx.divLabel}`,
+      topicTag: lastFr ? "Pós-Amistoso" : (!isFirstSeason ? `Ano ${ctx.yearNum} · Ajuste` : "Engrenagem"),
+      topicTitle: !isFirstSeason ? `Dia 2 • Elevando o Nível (Ano ${ctx.yearNum})` : "Dia 2 • Ajustando a Engrenagem",
+      title: !isFirstSeason ? `Ano ${ctx.yearNum} · Dia 2 • Elevando o Nível` : "Dia 2 • Ajustando a Engrenagem",
+      subtitle: lastFr ? `Pós-Amistoso vs ${lastFr.oppName}` : (!isFirstSeason ? `Ajustes finais para o Ano ${ctx.yearNum} na ${ctx.divLabel}` : `Segundo dia de preparação para a ${ctx.divLabel}`),
       categoryIcon: "⚽",
       badgeClass: "is-idea",
       oppName: nextRival,
@@ -11838,16 +11929,28 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
       ]
     };
   }
-  const capDay3 = personaLine(cap.player, {
-    COLD_ACE: `Véspera de estreia na ${ctx.divLabel} contra ${nextRival}. Chegamos sem desculpas, hora de impor respeito em campo.`,
-    REBEL_TROLL: `Quem diria que esse bando de estranhos do Dia 1 ia fechar um time desses pra pegar ${nextRival} amanhã!`,
-    default: `Último dia da pré-temporada! ${ctx.bond ? `Liderados pela conexão de ${ctx.bond.label}, ` : ""}já viramos um time de verdade pra estrear na ${ctx.divLabel} contra ${nextRival}.`
-  });
+  const capDay3 = !isFirstSeason
+    ? personaLine(cap.player, {
+        COLD_ACE: `Véspera de mais uma abertura na ${ctx.divLabel}, agora no Ano ${ctx.yearNum} contra ${nextRival}. A experiência pesa: hora de impor respeito.`,
+        REBEL_TROLL: `Ano ${ctx.yearNum} já batendo na porta haha! O vestiário sabe exatamente o que fazer contra ${nextRival} amanhã!`,
+        default: `Último dia antes de abrir o Ano ${ctx.yearNum} na ${ctx.divLabel}! ${ctx.bond ? `Com a força de ${ctx.bond.label}, ` : ""}nosso grupo maduro está pronto pra encarar ${nextRival}!`
+      })
+    : personaLine(cap.player, {
+        COLD_ACE: `Véspera de estreia na ${ctx.divLabel} contra ${nextRival}. Chegamos sem desculpas, hora de impor respeito em campo.`,
+        REBEL_TROLL: `Quem diria que esse bando de estranhos do Dia 1 ia fechar um time desses pra pegar ${nextRival} amanhã!`,
+        default: `Último dia da pré-temporada! ${ctx.bond ? `Liderados pela conexão de ${ctx.bond.label}, ` : ""}já viramos um time de verdade pra estrear na ${ctx.divLabel} contra ${nextRival}.`
+      });
   return {
-    topicTag: "Véspera da Liga",
-    topicTitle: `Dia 3 • Véspera da ${ctx.divLabel} vs ${nextRival}`,
-    title: `Dia 3 • Véspera da ${ctx.divLabel} vs ${nextRival}`,
-    subtitle: "Últimos acertos antes da estreia oficial",
+    topicTag: !isFirstSeason ? `Ano ${ctx.yearNum} · Véspera` : "Véspera da Liga",
+    topicTitle: !isFirstSeason
+      ? `Ano ${ctx.yearNum} · Dia 3 • Véspera vs ${nextRival}`
+      : `Dia 3 • Véspera da ${ctx.divLabel} vs ${nextRival}`,
+    title: !isFirstSeason
+      ? `Ano ${ctx.yearNum} · Dia 3 • Véspera da ${ctx.divLabel} vs ${nextRival}`
+      : `Dia 3 • Véspera da ${ctx.divLabel} vs ${nextRival}`,
+    subtitle: !isFirstSeason
+      ? `Últimos acertos para o Ano ${ctx.yearNum} na ${ctx.divLabel}`
+      : "Últimos acertos antes da estreia oficial",
     categoryIcon: "🏆",
     badgeClass: "is-hype",
     oppName: nextRival,
@@ -15025,11 +15128,15 @@ function bindStoryModalEvents(t) {
 // NOTAS PÓS-JOGO NO RECAP & RESUMO FINAL DA SÉRIE A / MUNDIAL DE CLUBES
 // ============================================================================
 function buildStoryRecapRatingsHTML(st) {
-  if (!st || !Array.isArray(st.storyPlayerRatings) || st.storyPlayerRatings.length === 0) return "";
-  const mvpId = st.storyPlayerRatings[0]?.id;
+  if (!st) return "";
   const injLogs = Array.isArray(st.storyInjuryLog) && st.storyInjuryLog.length > 0
     ? `<div class="story-post-inj-log">${st.storyInjuryLog.map((line) => `<div>${escapeHtml(line)}</div>`).join("")}</div>`
     : "";
+  if (st.postMatchXpReport && typeof buildUnifiedXpGainPanelHTML === "function") {
+    return injLogs;
+  }
+  if (!Array.isArray(st.storyPlayerRatings) || st.storyPlayerRatings.length === 0) return injLogs;
+  const mvpId = st.storyPlayerRatings[0]?.id;
   return `
     ${injLogs}
     <div class="recap-ratings-block">
@@ -15214,7 +15321,7 @@ function startNextStorySeason(sr = state.storyRun) {
     if (state.tournament?.prep) state.tournament.prep.restUsedThisRound = false;
   }
   if (typeof buildStoryPreseasonDayDialogue === "function" && state.tournament?.prep) {
-    const yDlg = buildStoryPreseasonDayDialogue(1, state.tournament, sr);
+    const yDlg = buildStoryPreseasonDayDialogue(1, sr, state.tournament);
     if (yDlg) {
       if (!Array.isArray(state.tournament.prep.teamChats)) state.tournament.prep.teamChats = [];
       state.tournament.prep.teamChats.unshift({

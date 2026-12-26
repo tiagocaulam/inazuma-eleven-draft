@@ -2275,7 +2275,9 @@ function renderTournamentScreen() {
             element: p.element,
             teamEmblem: p.teamEmblem,
             teamName: p.teamName,
-            ovr: n.effOvr
+            ovr: n.effOvr,
+            ...(prevStat?.isSubIn ? { isSubIn: true, subbedInMinute: prevStat.subbedInMinute } : {}),
+            ...(prevStat?.subbedOutMinute != null ? { subbedOutMinute: prevStat.subbedOutMinute } : {})
           };
         }
         if (typeof refreshPitchTokenChibiDOM === "function") {
