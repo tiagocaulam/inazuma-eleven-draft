@@ -2101,24 +2101,24 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
     if (prof.archetype === "INDIVIDUALISTA") {
       carrierLaneY = Math.abs(oppGoalX - node.x) < 34 ? (50 + (node.y < 50 ? -7 : 7)) : (node.y * 0.65 + 50 * 0.35);
     } else if (prof.archetype === "VELOZ") {
-      carrierLaneY = Math.abs(oppGoalX - node.x) > 30 ? (node.y < 50 ? 18 : 82) : (node.y < 50 ? 36 : 64);
+      carrierLaneY = Math.abs(oppGoalX - node.x) > 30 ? (node.y < 50 ? 21 : 79) : (node.y < 50 ? 36 : 64);
     } else if (prof.archetype === "ESTRATEGISTA") {
       carrierLaneY = 50 + Math.sin(t * 0.9 + node.wanderPhase) * 14;
     }
 
     const isWideFbCarry = (tr === "FB" || tr === "WB") && Math.abs(node.y - 50) >= 18;
     if (isWideFbCarry) {
-      carrierLaneY = node.y < 50 ? 16 : 84;
+      carrierLaneY = node.y < 50 ? 19 : 81;
     } else if (tr === "WING") {
       if (prof.archetype === "INDIVIDUALISTA") {
         carrierLaneY = Math.abs(oppGoalX - node.x) < 38 ? (node.y < 50 ? 33 : 67) : (node.y < 50 ? 22 : 78);
       } else if (prof.archetype === "VELOZ" || prof.archetype === "COLETIVISTA") {
-        carrierLaneY = node.y < 50 ? 18 : 82;
+        carrierLaneY = node.y < 50 ? 20 : 80;
       }
     }
 
     if (laneAim === "wings") {
-      const wingCorridorY = node.y < 50 ? 19 : 81;
+      const wingCorridorY = node.y < 50 ? 21 : 79;
       carrierLaneY = Math.abs(oppGoalX - node.x) > 26 ? wingCorridorY : (node.y < 50 ? 34 : 66);
     } else if (laneAim === "center") {
       carrierLaneY = 50 + Math.sin(t * 1.1 + node.wanderPhase) * 7;
@@ -2139,7 +2139,7 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
           carrierLaneY = targetBoxY;
         }
       } else {
-        carrierLaneY = node.y < 50 ? 18 : 82;
+        carrierLaneY = node.y < 50 ? 21 : 79;
       }
       if (laneAim === "wings" && distToGoalX <= 26) {
         const wCut = node.y < 50 ? 34 : 66;
@@ -2157,7 +2157,11 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
       : 13.0;
     let pocketX = oppGoalX - dir * stopBeforeGoal;
     if (tr === "CB") {
-      pocketX = isUser ? Math.min(53, pocketX) : Math.max(47, pocketX);
+      pocketX = isUser ? Math.min(58, pocketX) : Math.max(42, pocketX);
+      const cbNearPocket = isUser ? node.x >= pocketX - 3.5 : node.x <= pocketX + 3.5;
+      if (cbNearPocket) {
+        carrierLaneY = carrierLaneY * 0.5 + 50 * 0.5;
+      }
     }
 
     // Se já passou da linha do bolso de chute, continua diagonalizando em direção ao eixo do gol (nunca recua!)
@@ -2184,10 +2188,11 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
       steerY += avoidGkY * (1.1 + gkPressure * 0.9);
     }
 
-    // Steering avoidance ao redor de marcadores próximos sem empurrar o ponta livre de volta para a lateral
+    // Steering avoidance ao redor de marcadores próximos sem empurrar o portador para a lateral
     const isKeshinCarrier = node.keshinState === "ACTIVE";
-    const inAttHalfSteer = isUser ? node.x >= 44 : node.x <= 56;
     const inShootingPocket = isUser ? node.x >= pocketX - 1.5 : node.x <= pocketX + 1.5;
+    const nearTopLine = node.y < 22;
+    const nearBotLine = node.y > 78;
     const dodgeSharpness = prof.archetype === "INDIVIDUALISTA" || prof.archetype === "VELOZ" ? 1.32 : 1.05;
     defNodes.forEach((d) => {
       if (d.role === "GK" || d.sentOff) return;
@@ -2206,26 +2211,35 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
         if (inAttThird && isWideCarrier && interiorClear && (50 - node.y) * repY < 0) {
           repY *= 0.35;
         }
+        if ((nearTopLine && repY < 0) || (nearBotLine && repY > 0)) {
+          repY = (nearTopLine ? 1 : -1) * Math.abs(repY) * 0.45;
+        }
         steerX += repX;
         steerY += repY;
       }
     });
 
-    if (isKeshinCarrier && tr !== "CB" && (!oppGk || gkVisDist >= gkAvoidThresh) && steerX * dir < 0.14) {
-      steerX = dir * 0.14;
-    } else if (inAttThird && tr !== "CB" && (!oppGk || gkVisDist >= gkAvoidThresh) && steerX * dir < -0.06) {
-      steerX = -dir * 0.06;
-    } else if (inAttHalfSteer && tr !== "CB" && (!oppGk || gkVisDist >= gkAvoidThresh) && steerX * dir < -0.08) {
-      steerX = -dir * 0.08;
+    if (!oppGk || gkVisDist >= gkAvoidThresh) {
+      if (isKeshinCarrier && tr !== "CB") {
+        if (steerX * dir < 0.24) steerX = dir * 0.24;
+      } else if (tr !== "CB") {
+        if (steerX * dir < 0.18) steerX = dir * 0.18;
+        if (yOff >= 29) steerY += (node.y < 50 ? 0.36 : -0.36);
+      } else if (!pastPocketX && steerX * dir < 0.12) {
+        steerX = dir * 0.12;
+      }
     }
 
-    if (node.y < 14) steerY += 0.80;
-    if (node.y > 86) steerY -= 0.80;
+    if (node.y < 18) steerY += ((18 - node.y) / 6.5) * 1.35;
+    if (node.y > 82) steerY -= ((node.y - 82) / 6.5) * 1.35;
 
     const steerMag = Math.hypot(steerX, steerY) || 1;
     if (steerMag > 1.25) {
       steerX = (steerX / steerMag) * 1.25;
       steerY = (steerY / steerMag) * 1.25;
+    } else if (steerMag < 0.65) {
+      steerX = (steerX / steerMag) * 0.65;
+      steerY = (steerY / steerMag) * 0.65;
     }
 
     const carrierSprint = node.staggerTimer > 0
@@ -2239,16 +2253,26 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
       : 1.03;
 
     const stepDist = Math.max(7.0, Math.min(14, distGoal));
-    const attCapX = tr === "CB" ? (isUser ? 53 : 47) : (isUser ? 86.5 : 13.5);
+    const attCapX = tr === "CB" ? (isUser ? 58 : 42) : (isUser ? 86.5 : 13.5);
     const nearGkY = oppGk ? Math.abs(node.y - oppGk.y) <= 15 : false;
     const maxUserTx = oppGk && nearGkY ? Math.max(Math.min(node.x, attCapX), Math.min(attCapX, oppGk.x - 6.5)) : attCapX;
     const minOppTx = oppGk && nearGkY ? Math.min(Math.max(node.x, attCapX), Math.max(attCapX, oppGk.x + 6.5)) : attCapX;
     const rawTx = node.x + steerX * stepDist;
     const rawTy = node.y + steerY * stepDist;
 
+    const clampedTx = isUser ? Math.max(8, Math.min(maxUserTx, rawTx)) : Math.min(92, Math.max(minOppTx, rawTx));
+    let clampedTy = Math.max(11, Math.min(89, rawTy));
+    if (Math.hypot(clampedTx - node.x, clampedTy - node.y) < 3.5) {
+      if (tr === "CB") {
+        clampedTy = Math.max(14, Math.min(86, node.y < 50 ? node.y + 7.5 : node.y - 7.5));
+      } else {
+        clampedTy = node.y < 50 ? Math.min(44, node.y + 8.5) : Math.max(56, node.y - 8.5);
+      }
+    }
+
     return {
-      tx: isUser ? Math.max(8, Math.min(maxUserTx, rawTx)) : Math.min(92, Math.max(minOppTx, rawTx)),
-      ty: Math.max(11, Math.min(89, rawTy)),
+      tx: clampedTx,
+      ty: clampedTy,
       sprint: carrierSprint
     };
   }
@@ -2380,9 +2404,17 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
 
     const targetAnchorX = carrier ? carrier.x + (carrier.vx || 0) * 0.22 : ballX;
     const targetAnchorY = carrier ? carrier.y + (carrier.vy || 0) * 0.22 : ballY;
-    const dangerousZone = isUser ? ballX <= 42 : ballX >= 58;
+    const defMarking = isUser && !pitch.is5v5
+      ? (getTactics().marking || "medium")
+      : (!isUser && !pitch.is5v5
+        ? (getOpponentDynamicPosture() === "offensive" ? "high" : getOpponentDynamicPosture() === "defensive" ? "low" : "medium")
+        : "medium");
+    const dangerousZone = defMarking === "high"
+      ? (isUser ? ballX <= 50 : ballX >= 50)
+      : (isUser ? ballX <= 42 : ballX >= 58);
     const isPressingMarked = Boolean(isUser && markedNode && carrier && carrier.uid === markedNode.uid);
-    const pressSprint = 1.04 + prof.combativeness * 0.16 + (isPressingMarked ? 0.08 : 0);
+    const markSprintMod = defMarking === "high" ? 0.06 : defMarking === "low" ? -0.05 : 0;
+    const pressSprint = 1.04 + prof.combativeness * 0.16 + markSprintMod + (isPressingMarked ? 0.08 : 0);
 
     // Previsão de alvo de passe: ranqueia atacantes rivais por ameaça real (espaço, distância de passe e proximidade do gol)
     const dangerOpp = oppNodes
@@ -2405,9 +2437,19 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
       .sort((a, b) => Math.hypot(a.x - ownGoalX, a.y - 50) - Math.hypot(b.x - ownGoalX, b.y - 50))[0] || null;
 
     if (!isGkHolding && chaserUid === node.uid && node.staggerTimer <= 0) {
+      if ((node.duelCooldown || 0) > 0 && carrier) {
+        const containX = carrier.x + (isUser ? -4.2 : 4.2);
+        const containY = carrier.y * 0.85 + 50 * 0.15;
+        return {
+          tx: Math.max(8, Math.min(92, containX)),
+          ty: Math.max(10, Math.min(90, containY)),
+          sprint: Math.max(0.92, pressSprint * 0.90)
+        };
+      }
       const distToCarrier = carrier ? Math.hypot(node.x - carrier.x, node.y - carrier.y) : 99;
       const inDefHalf = isUser ? targetAnchorX <= 52 : targetAnchorX >= 48;
-      if (carrier && inDefHalf && distToCarrier > 6.5) {
+      const shadeDist = defMarking === "low" ? 5.0 : 6.5;
+      if (carrier && inDefHalf && distToCarrier > shadeDist) {
         const shadeX = targetAnchorX * 0.86 + ownGoalX * 0.14;
         const shadeY = targetAnchorY * 0.88 + 50 * 0.12;
         return {
@@ -2441,7 +2483,8 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
         };
       }
       if (dangerousZone || isPressingMarked) {
-        const flankOffset = carrier && carrier.y < 50 ? (isPressingMarked ? 2.6 : 3.5) : (isPressingMarked ? -2.6 : -3.5);
+        const baseFlank = defMarking === "high" ? 2.8 : 3.5;
+        const flankOffset = carrier && carrier.y < 50 ? (isPressingMarked ? 2.6 : baseFlank) : (isPressingMarked ? -2.6 : -baseFlank);
         return {
           tx: Math.max(8, Math.min(92, targetAnchorX + (isUser ? -1.8 : 1.8))),
           ty: Math.max(12, Math.min(88, targetAnchorY + flankOffset)),
@@ -2486,6 +2529,36 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
         ty: Math.max(12, Math.min(88, refY)),
         sprint: 0.99 + prof.combativeness * 0.12 + ant * 0.04
       };
+    }
+    // Defensores/volantes/meias em campo próprio fecham linha de passe para receptor próximo em seu corredor
+    if (!isGkHolding && carrier && node.staggerTimer <= 0 && (tr === "FB" || tr === "CM" || tr === "DM")) {
+      const nodeInOwnHalf = isUser ? node.x <= 54 : node.x >= 46;
+      if (nodeInOwnHalf) {
+        let flankRec = null;
+        let flankRecDist = 14;
+        for (let i = 0; i < oppNodes.length; i++) {
+          const o = oppNodes[i];
+          if (o.role === "GK" || o.sentOff || o.uid === carrier.uid) continue;
+          const sameSide = (node.baseY < 50 && o.y < 54) || (node.baseY >= 50 && o.y >= 46);
+          if (!sameSide) continue;
+          const d = Math.hypot(o.x - node.x, o.y - node.y);
+          if (d < flankRecDist) {
+            flankRecDist = d;
+            flankRec = o;
+          }
+        }
+        if (flankRec) {
+          const laneMidX = carrier.x * 0.35 + flankRec.x * 0.65;
+          const laneMidY = carrier.y * 0.35 + flankRec.y * 0.65;
+          const anchorX = isUser ? Math.max(12, Math.min(node.baseX + 6, ballX - 4)) : Math.min(88, Math.max(node.baseX - 6, ballX + 4));
+          const anchorY = node.baseY * 0.78 + ballY * 0.22;
+          return {
+            tx: Math.max(10, Math.min(90, anchorX * 0.78 + laneMidX * 0.22)),
+            ty: Math.max(12, Math.min(88, anchorY * 0.78 + laneMidY * 0.22)),
+            sprint: 0.92 + prof.combativeness * 0.10 + markSprintMod
+          };
+        }
+      }
     }
   }
 
@@ -2568,8 +2641,13 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
     });
     if (closestMark && closestMarkDist < 9.5 && closestMarkDist > 0.1) {
       const peelStrength = ((9.5 - closestMarkDist) / 9.5) * (4.5 + prof.roaming * 5.5);
-      tx += ((node.x - closestMark.x) / closestMarkDist) * peelStrength * 0.65;
-      ty += ((node.y - closestMark.y) / closestMarkDist) * peelStrength * 1.15;
+      const peelX = ((node.x - closestMark.x) / closestMarkDist) * peelStrength * 0.65;
+      let peelY = ((node.y - closestMark.y) / closestMarkDist) * peelStrength * 1.15;
+      if ((node.y < 18 && peelY < 0) || (node.y > 82 && peelY > 0)) {
+        peelY = (node.y < 50 ? 1 : -1) * Math.abs(peelY) * 0.65;
+      }
+      tx += peelX;
+      ty += peelY;
     }
 
     // 2b. Saída da sombra de cobertura (cover-shadow escape) e apoio diagonal quando o portador está pressionado!
@@ -2601,8 +2679,23 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
           }
         }
         if (worstBlocker) {
-          const escapeSign = worstSignedPerp >= 0 ? -1 : 1;
           const iqEscape = 3.2 + (prof.offBallIQ || 0.55) * 6.0;
+          const candScore = (sign) => {
+            const cx = Math.max(10, Math.min(90, tx + nxC * sign * iqEscape * 0.72));
+            const cy = ty + nyC * sign * iqEscape * 1.12;
+            const inSafeBand = cy >= 15 && cy <= 85;
+            const clampedCy = Math.max(15, Math.min(85, cy));
+            let minOppD = 99;
+            for (let i = 0; i < oppNodes.length; i++) {
+              const d = oppNodes[i];
+              if (d.role === "GK" || d.sentOff || (d.staggerTimer || 0) > 0) continue;
+              const dd = pitchVisDist(d.x, d.y, cx, clampedCy);
+              if (dd < minOppD) minOppD = dd;
+            }
+            const prefSign = worstSignedPerp >= 0 ? -1 : 1;
+            return (inSafeBand ? 2.5 : -2.0) + minOppD + (sign === prefSign ? 0.4 : 0);
+          };
+          const escapeSign = candScore(1) >= candScore(-1) ? 1 : -1;
           tx += nxC * escapeSign * iqEscape * 0.72;
           ty += nyC * escapeSign * iqEscape * 1.12;
           sp += 0.05;
@@ -2614,13 +2707,40 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
         prof.archetype === "ESTRATEGISTA" ||
         tr === "CM" ||
         tr === "DM" ||
-        tr === "FB";
-      if (carrierNearestDef < 7.5 && isSupportRole && distFromCarrierNow >= 10 && distFromCarrierNow <= 26) {
-        const supX = carrier.x + dir * (node.role === "DF" ? -5 : 7);
-        const supY = carrier.y + (node.y >= carrier.y ? 10 : -10);
-        tx = tx * 0.72 + supX * 0.28;
-        ty = ty * 0.72 + supY * 0.28;
-        sp += 0.06;
+        tr === "AM" ||
+        tr === "FB" ||
+        tr === "WB" ||
+        tr === "WM" ||
+        tr === "WING";
+      if (carrierNearestDef < 8.0 && isSupportRole && distFromCarrierNow >= 8 && distFromCarrierNow <= 28) {
+        const supX = carrier.x + dir * (node.role === "DF" ? -6 : 7);
+        let supY = carrier.y < 24
+          ? carrier.y + 14
+          : carrier.y > 76
+          ? carrier.y - 14
+          : carrier.y + (node.y >= carrier.y ? 10 : -10);
+        if (node.role === "DF") {
+          let nearSupDef = null;
+          let nearSupDist = 99;
+          for (let i = 0; i < oppNodes.length; i++) {
+            const d = oppNodes[i];
+            if (d.role === "GK" || d.sentOff || (d.staggerTimer || 0) > 0) continue;
+            const dd = pitchVisDist(d.x, d.y, supX, supY);
+            if (dd < nearSupDist) {
+              nearSupDist = dd;
+              nearSupDef = d;
+            }
+          }
+          if (nearSupDef && nearSupDist < 7.5) {
+            const altA = Math.max(16, Math.min(84, supY + 9));
+            const altB = Math.max(16, Math.min(84, supY - 9));
+            supY = pitchVisDist(nearSupDef.x, nearSupDef.y, supX, altA) >= pitchVisDist(nearSupDef.x, nearSupDef.y, supX, altB) ? altA : altB;
+          }
+        }
+        supY = Math.max(14, Math.min(86, supY));
+        tx = tx * 0.55 + supX * 0.45;
+        ty = ty * 0.55 + supY * 0.45;
+        sp += 0.08;
       }
     }
 
@@ -2662,11 +2782,21 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
   if (tr === "FB" || tr === "WB") {
     const sameFlankAsBall = (node.baseY < 50 && ballY < 54) || (node.baseY >= 50 && ballY >= 46);
     if (inPossession) {
-      const overlapBoost = sameFlankAsBall ? (tr === "WB" || prof.archetype === "VELOZ" ? 32 : 28) : tr === "WB" ? 20 : 14;
+      const carrierWideSameFlank = Boolean(
+        carrier &&
+        carrier.uid !== node.uid &&
+        ((node.baseY < 50 && carrier.y < 50) || (node.baseY >= 50 && carrier.y >= 50)) &&
+        Math.abs(carrier.y - 50) >= 22
+      );
+      const overlapBoost = carrierWideSameFlank
+        ? (tr === "WB" ? 16 : 10)
+        : sameFlankAsBall ? (tr === "WB" || prof.archetype === "VELOZ" ? 32 : 28) : tr === "WB" ? 20 : 14;
       const rawX = node.baseX + dir * overlapBoost + ballShift * 0.48;
       const fbCapX = isUser ? Math.min(82, rawX) : Math.max(18, rawX);
-      const wideY = node.baseY < 50 ? 13 : 87;
-      return applyPersonalityAttackFreedom(Math.max(14, Math.min(86, fbCapX)), wideY, sameFlankAsBall ? 1.03 : 0.88, true);
+      const wideY = carrierWideSameFlank
+        ? (node.baseY < 50 ? 28 : 72)
+        : (node.baseY < 50 ? 15 : 85);
+      return applyPersonalityAttackFreedom(Math.max(14, Math.min(86, fbCapX)), wideY, sameFlankAsBall ? 1.03 : 0.88, !carrierWideSameFlank);
     } else {
       const holdX = isUser
         ? Math.max(13, Math.min(node.baseX + 4, ballX - 5))
@@ -2678,23 +2808,28 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
 
   if (tr === "DM") {
     if (inPossession) {
-      const pivotX = Math.max(18, Math.min(82, ballX - dir * 11));
-      let closeBlocker = null;
-      let closeBlockerDist = 14;
-      oppNodes.forEach((d) => {
-        if (d.role === "GK") return;
-        const dd = Math.hypot(node.x - d.x, node.y - d.y);
-        if (dd < closeBlockerDist) {
-          closeBlockerDist = dd;
-          closeBlocker = d;
+      const inOwnHalfBall = isUser ? ballX < 50 : ballX > 50;
+      const pivotX = Math.max(18, Math.min(82, ballX - dir * (inOwnHalfBall ? 5.5 : 9.5)));
+      const optA = Math.max(18, Math.min(82, ballY + 13));
+      const optB = Math.max(18, Math.min(82, ballY - 13));
+      const minOppToY = (py) => {
+        let mn = 99;
+        for (let i = 0; i < oppNodes.length; i++) {
+          const d = oppNodes[i];
+          if (d.role === "GK" || d.sentOff || (d.staggerTimer || 0) > 0) continue;
+          const dd = pitchVisDist(d.x, d.y, pivotX, py);
+          if (dd < mn) mn = dd;
         }
-      });
-      const oppSideY = ballY < 50 ? 58 : 42;
-      let pivotY = node.baseY * 0.52 + oppSideY * 0.48;
-      if (closeBlocker) {
-        pivotY += (node.y >= closeBlocker.y ? 1 : -1) * Math.min(11, (14 - closeBlockerDist) * 1.05);
+        return mn;
+      };
+      const distA = minOppToY(optA);
+      const distB = minOppToY(optB);
+      let pivotY = distA >= distB ? optA : optB;
+      if (Math.abs(distA - distB) < 1.2) {
+        const oppSideY = ballY < 50 ? 58 : 42;
+        pivotY = Math.max(18, Math.min(82, node.baseY * 0.48 + oppSideY * 0.52));
       }
-      return applyPersonalityAttackFreedom(pivotX, Math.max(18, Math.min(82, pivotY)), 0.88, false);
+      return applyPersonalityAttackFreedom(pivotX, Math.max(18, Math.min(82, pivotY)), 0.92, false);
     } else {
       const shieldX = isUser ? deepestOwnDefX + 10 : deepestOwnDefX - 10;
       let defTx = Math.max(18, Math.min(82, shieldX * 0.56 + ballX * 0.44));
@@ -2731,11 +2866,18 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
     if (inPossession) {
       const adv = tr === "WM" ? 17 : 12;
       const wobble = Math.sin(t * 1.15 + node.wanderPhase) * 7;
+      const carrierWideSameFlank = Boolean(
+        tr === "WM" &&
+        carrier &&
+        carrier.uid !== node.uid &&
+        ((node.baseY < 50 && carrier.y < 50) || (node.baseY >= 50 && carrier.y >= 50)) &&
+        Math.abs(carrier.y - 50) >= 22
+      );
       const wideY =
         tr === "WM"
-          ? node.baseY < 50
-            ? 17
-            : 83
+          ? carrierWideSameFlank
+            ? (node.baseY < 50 ? 30 : 70)
+            : (node.baseY < 50 ? 18 : 82)
           : Math.max(18, Math.min(82, node.baseY + latPull * 0.5 + wobble));
       return applyPersonalityAttackFreedom(Math.max(18, Math.min(84, node.baseX + dir * adv + ballShift * 0.55)), wideY, 0.9, true);
     } else {
@@ -2786,6 +2928,12 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
     const ballOnOppositeFlank = (node.baseY < 50 && ballY > 56) || (node.baseY >= 50 && ballY < 44);
     const ballInOppHalfWide = isUser ? ballX >= 56 : ballX <= 44;
     if (inPossession) {
+      const carrierWideSameFlank = Boolean(
+        carrier &&
+        carrier.uid !== node.uid &&
+        ((node.baseY < 50 && carrier.y < 50) || (node.baseY >= 50 && carrier.y >= 50)) &&
+        Math.abs(carrier.y - 50) >= 22
+      );
       const maxLegalPushX = pitch.is5v5
         ? (isUser ? 89 : 11)
         : (isUser ? Math.min(88, Math.max(52, deepestOppDefX - 0.5)) : Math.max(12, Math.min(48, deepestOppDefX + 0.5)));
@@ -2795,13 +2943,15 @@ function computeNodeRoleTarget(node, pitch, carrier, chaserUid, coverUid, deepes
         : (isUser ? Math.min(maxLegalPushX, Math.max(66, deepestOppDefX - 0.5)) : Math.max(maxLegalPushX, Math.min(34, deepestOppDefX + 0.5)));
       const targetY = (ballOnOppositeFlank && ballInOppHalfWide)
         ? (node.baseY < 50 ? 32 : 68)
+        : carrierWideSameFlank
+        ? (node.baseY < 50 ? 29 : 71)
         : prof.archetype === "INDIVIDUALISTA"
         ? (node.baseY < 50 ? 29 : 71)
         : (prof.archetype === "VELOZ" || prof.archetype === "COLETIVISTA")
-        ? (node.baseY < 50 ? 14 : 86)
+        ? (node.baseY < 50 ? 17 : 83)
         : node.baseY < 50
-        ? 16
-        : 84;
+        ? 18
+        : 82;
       return applyPersonalityAttackFreedom(pushX, targetY, (ballOnOppositeFlank && ballInOppHalfWide) ? 1.04 : 0.99, true);
     } else {
       return {
@@ -2995,22 +3145,24 @@ function recomputePitchTargets(pitch) {
       const refX = carrier ? carrier.x : ballRefX;
       const refY = carrier ? carrier.y : ballRefY;
       const rankedDefs = defNodes
-        .filter((d) => d.role !== "GK" && (d.staggerTimer || 0) <= 0)
+        .filter((d) => d.role !== "GK" && !d.sentOff && (d.staggerTimer || 0) <= 0)
         .map((d) => {
           const prof = getNodePersonality(d);
           const dTr = d.tacticalRole || d.role;
-          const rawDist = Math.hypot(d.x - refX, (d.y - refY) * 1.1);
-          const combBias = prof.combativeness * 3.2;
+          const rawDist = pitchVisDist(d.x, d.y, refX, refY);
+          const cdPenalty = (d.duelCooldown || 0) > 0 ? 9.5 : 0;
+          const combBias = prof.combativeness * 1.8;
           const dmHuntBias =
             dTr === "DM" && refX >= 18 && refX <= 82
-              ? 4.0
+              ? 2.0
               : dTr === "CB" && (attIsUser ? refX >= 60 : refX <= 40)
-              ? 1.8
+              ? 1.1
               : 0;
+          const closeBonus = rawDist <= 6.5 ? 2.4 : 0;
           return {
             uid: d.uid,
             dist: rawDist,
-            effDist: rawDist - combBias - dmHuntBias
+            effDist: rawDist + cdPenalty - combBias - dmHuntBias - closeBonus
           };
         })
         .sort((a, b) => a.effDist - b.effDist);
@@ -3029,10 +3181,10 @@ function recomputePitchTargets(pitch) {
   if (!isGkHolding && !pitch.is5v5 && pitch.ballSide === "opp") {
     const markedId = getTactics().markedOppId;
     if (markedId) {
-      markedNode = (pitch.oppNodes || []).find((n) => n.role !== "GK" && n.player?.id === markedId) || null;
+      markedNode = (pitch.oppNodes || []).find((n) => n.role !== "GK" && !n.sentOff && n.player?.id === markedId) || null;
       if (markedNode && carrier?.uid !== markedNode.uid && markedNode.x <= 58) {
         const shadowCand = (pitch.userNodes || [])
-          .filter((d) => d.role !== "GK" && d.uid !== chaserUid && (d.staggerTimer || 0) <= 0)
+          .filter((d) => d.role !== "GK" && !d.sentOff && d.uid !== chaserUid && (d.staggerTimer || 0) <= 0)
           .sort((a, b) => {
             const rolePriA = a.role === "DF" || a.tacticalRole === "DM" ? 0 : 1;
             const rolePriB = b.role === "DF" || b.tacticalRole === "DM" ? 0 : 1;
@@ -3051,13 +3203,13 @@ function recomputePitchTargets(pitch) {
     const recNode = findPitchNode(pitch, pitch.looseState.receiverUid);
     const rankLoose = (list) =>
       list
-        .filter((n) => n.role !== "GK" && (n.staggerTimer || 0) <= 0)
+        .filter((n) => n.role !== "GK" && !n.sentOff && (n.staggerTimer || 0) <= 0)
         .sort((a, b) => {
           const da = Math.hypot(a.x - ballRefX, a.y - ballRefY) - getNodePersonality(a).combativeness * 2.4;
           const db = Math.hypot(b.x - ballRefX, b.y - ballRefY) - getNodePersonality(b).combativeness * 2.4;
           return da - db;
         })[0];
-    const bestAtt = (recNode && recNode.role !== "GK" && (recNode.staggerTimer || 0) <= 0)
+    const bestAtt = (recNode && recNode.role !== "GK" && !recNode.sentOff && (recNode.staggerTimer || 0) <= 0)
       ? recNode
       : rankLoose(attTeamNodes);
     const bestDef = rankLoose(defTeamNodes);
@@ -3107,8 +3259,17 @@ function recomputePitchTargets(pitch) {
         }
         if (tac.lane === "wings" && (node.role === "MF" || node.role === "FW")) {
           const sideBias = node.baseY < 48 ? -1 : node.baseY > 52 ? 1 : node.y <= 50 ? -1 : 1;
-          const wingFactor = Math.abs(node.targetY - 50) < 6 ? 0.5 : 1;
-          node.targetY = Math.max(10, Math.min(90, node.targetY + sideBias * 6 * wingFactor));
+          const carrierWideSameFlank = Boolean(
+            pitch.ballSide === "user" &&
+            carrier &&
+            carrier.uid !== node.uid &&
+            Math.abs(carrier.y - 50) >= 24 &&
+            (carrier.y < 50) === (sideBias < 0)
+          );
+          if (!carrierWideSameFlank) {
+            const wingFactor = Math.abs(node.targetY - 50) < 6 ? 0.5 : 1;
+            node.targetY = Math.max(10, Math.min(90, node.targetY + sideBias * 6 * wingFactor));
+          }
         } else if (tac.lane === "center" && (node.role === "MF" || node.role === "FW")) {
           node.targetY = node.targetY * 0.72 + 50 * 0.28;
         }
@@ -4735,7 +4896,7 @@ function pickWeightedNode(candidates) {
 }
 
 function pitchVisDist(ax, ay, bx, by) {
-  return Math.hypot(bx - ax, (by - ay) * 0.56);
+  return Math.hypot(bx - ax, (by - ay) * 0.52);
 }
 
 function estimateDefenderInterceptTime(defNode, targetX, targetY, ballTime, reach = 2.15, speedScale = 1.0) {
@@ -4815,7 +4976,7 @@ function evaluateTrajectorySafety(fromX, fromY, ctrlX, ctrlY, toX, toY, duration
   const samples = [0.18, 0.32, 0.46, 0.60, 0.74, 0.88];
   const isRouteOfSky = Boolean(opts.isRouteOfSky);
   const passerReadFactor = Number.isFinite(opts.passerReadFactor) ? opts.passerReadFactor : 0.70;
-  const defSpeedScale = 0.47 + passerReadFactor * 0.50;
+  const defSpeedScale = 0.54 + passerReadFactor * 0.48;
 
   let minLaneMargin = 9.0;
   let gkMargin = 9.0;
@@ -4832,10 +4993,10 @@ function evaluateTrajectorySafety(fromX, fromY, ctrlX, ctrlY, toX, toY, duration
     if (z <= 0.42) {
       for (let j = 0; j < activeDefs.length; j++) {
         const d = activeDefs[j];
-        if (pitchVisDist(d.x, d.y, pos.x, pos.y) <= 2.25) {
+        if (pitchVisDist(d.x, d.y, pos.x, pos.y) <= 2.40) {
           directBlocker = true;
         }
-        const margin = estimateDefenderInterceptTime(d, pos.x, pos.y, tBall, 2.15, defSpeedScale) - tBall;
+        const margin = estimateDefenderInterceptTime(d, pos.x, pos.y, tBall, 2.25, defSpeedScale) - tBall;
         if (margin < minLaneMargin) minLaneMargin = margin;
         if (margin < 0.14) contestedCount++;
       }
@@ -4860,16 +5021,28 @@ function evaluateTrajectorySafety(fromX, fromY, ctrlX, ctrlY, toX, toY, duration
 
   let tDefEnd = 9.0;
   let closestEndDef = null;
+  let endMinDefDist = 99;
+  let recNowMinDefDist = 99;
+  const recCurX = receiver?.x ?? toX;
+  const recCurY = receiver?.y ?? toY;
   for (let j = 0; j < activeDefs.length; j++) {
     const d = activeDefs[j];
-    if (pitchVisDist(d.x, d.y, toX, toY) <= 2.65) {
+    const dToEnd = pitchVisDist(d.x, d.y, toX, toY);
+    if (dToEnd < endMinDefDist) endMinDefDist = dToEnd;
+    if (dToEnd <= 3.10) {
       directBlocker = true;
     }
-    const tD = estimateDefenderInterceptTime(d, toX, toY, safeDur, 1.95, defSpeedScale);
+    const dToRecNow = pitchVisDist(d.x, d.y, recCurX, recCurY);
+    if (dToRecNow < recNowMinDefDist) recNowMinDefDist = dToRecNow;
+    const tD = estimateDefenderInterceptTime(d, toX, toY, safeDur, 2.05, defSpeedScale);
     if (tD < tDefEnd) {
       tDefEnd = tD;
       closestEndDef = d;
     }
+  }
+  const receiverMarkDist = Math.min(endMinDefDist, opts.isThroughBall || opts.isCross ? 99 : recNowMinDefDist);
+  if (!opts.isThroughBall && !opts.isCross && recNowMinDefDist <= 3.00) {
+    directBlocker = true;
   }
   const endInGkBox = oppGk && (attIsUser ? toX >= 79.5 : toX <= 20.5) && Math.abs(toY - 50) <= 20.5;
   if (endInGkBox) {
@@ -4880,6 +5053,10 @@ function evaluateTrajectorySafety(fromX, fromY, ctrlX, ctrlY, toX, toY, duration
   }
 
   let endpointMargin = tDefEnd - Math.max(tRec, safeDur * 0.92);
+  if (opts.underPressure) {
+    minLaneMargin -= 0.025;
+    endpointMargin -= 0.025;
+  }
   if (peakZ >= 0.62 && closestEndDef && Math.abs(tDefEnd - tRec) <= 0.15) {
     endpointMargin += (((receiver?.attrs?.fis || 75) - (closestEndDef.attrs?.fis || 75)) * 0.008);
   }
@@ -4909,6 +5086,7 @@ function evaluateTrajectorySafety(fromX, fromY, ctrlX, ctrlY, toX, toY, duration
     minLaneMargin,
     endpointMargin,
     gkMargin,
+    receiverMarkDist,
     safetyScore: Math.max(0.02, Math.min(1.0, safetyScore)),
     contestedCount
   };
@@ -4942,6 +5120,7 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
   );
 
   const oppOutfieldDefs = (defNodes || []).filter((d) => d && d.role !== "GK" && !d.sentOff);
+  const carrierUnderPress = oppOutfieldDefs.some((d) => (d.staggerTimer || 0) <= 0 && pitchVisDist(d.x, d.y, carrier.x, carrier.y) < 4.8);
   const oppGk = (defNodes || []).find((d) => d && d.role === "GK" && !d.sentOff) || null;
   const oppDefLineX = oppOutfieldDefs.length > 0
     ? (attIsUser ? Math.max(...oppOutfieldDefs.map((d) => d.x)) : Math.min(...oppOutfieldDefs.map((d) => d.x)))
@@ -4968,7 +5147,7 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
     const d = Math.hypot(cx - fromX, cy - fromY) || 0.1;
     const estSpd = 34 + Math.max(0, ((carrier.attrs?.tec || 75) - 70) * 0.08);
     const estDur = Math.max(0.32, Math.min(1.08, d / estSpd));
-    const ev = evaluateTrajectorySafety(fromX, fromY, (fromX + cx) * 0.5, (fromY + cy) * 0.5, cx, cy, estDur, 0, receiver, defNodes, attIsUser, { isThroughBall: true, isRouteOfSky, passerReadFactor });
+    const ev = evaluateTrajectorySafety(fromX, fromY, (fromX + cx) * 0.5, (fromY + cy) * 0.5, cx, cy, estDur, 0, receiver, defNodes, attIsUser, { isThroughBall: true, isRouteOfSky, passerReadFactor, underPressure: carrierUnderPress });
     return { x: cx, y: cy, ...ev };
   };
 
@@ -4997,27 +5176,36 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
     let fy = ry + Math.max(-4.2, Math.min(4.2, (receiver.vy || 0) * estT * velFactor));
     if (!isGkOutlet && !safeRestart) {
       let nearestDef = null;
-      let nearestDD = 8.5;
+      let nearestDD = 8.0;
+      let secondDef = null;
       for (let i = 0; i < oppOutfieldDefs.length; i++) {
         const d = oppOutfieldDefs[i];
         if ((d.staggerTimer || 0) > 0) continue;
         const dd = Math.hypot(d.x - fx, d.y - fy);
         if (dd < nearestDD) {
+          secondDef = nearestDef;
           nearestDD = dd;
           nearestDef = d;
+        } else if (!secondDef || dd < Math.hypot(secondDef.x - fx, secondDef.y - fy)) {
+          secondDef = d;
         }
       }
       if (nearestDef && nearestDD > 0.15) {
-        const awayMag = (1.2 + (prof.passPrecision || 0.55) * 1.0) * Math.min(1, (8.5 - nearestDD) / 4.2);
-        fx += ((fx - nearestDef.x) / nearestDD) * awayMag;
-        fy += ((fy - nearestDef.y) / nearestDD) * awayMag;
+        const awayMag = (0.75 + (prof.passPrecision || 0.55) * 0.65) * Math.min(1, (8.0 - nearestDD) / 4.2);
+        const candFx = fx + ((fx - nearestDef.x) / nearestDD) * awayMag;
+        const candFy = fy + ((fy - nearestDef.y) / nearestDD) * awayMag;
+        const secondOk = !secondDef || Math.hypot(secondDef.x - candFx, secondDef.y - candFy) >= 4.5;
+        if (secondOk) {
+          fx = candFx;
+          fy = candFy;
+        }
       }
     }
     const fMinX = receiver.role === "GK" ? 5 : minSafeX;
     const fMaxX = receiver.role === "GK" ? 95 : maxSafeX;
     return {
       x: Math.max(fMinX, Math.min(fMaxX, fx)),
-      y: Math.max(10, Math.min(90, fy))
+      y: Math.max(13, Math.min(87, fy))
     };
   };
 
@@ -5052,9 +5240,13 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
 
     let pockets;
     if (isReturnOneTwo) {
+      const aheadDashX = attIsUser
+        ? Math.max(rx + 6.5, fromX + 3.5)
+        : Math.min(rx - 6.5, fromX - 3.5);
       pockets = [
-        evalSpaceLead(rx + fwdDir * 3.5, ry + (receiver.vy || 0) * 0.16),
-        evalSpaceLead(rx + fwdDir * 5.8, ry + awayYSign * 2.2)
+        evalSpaceLead(rx + fwdDir * 4.5, ry + (receiver.vy || 0) * 0.16),
+        evalSpaceLead(rx + fwdDir * 7.5, ry + awayYSign * 2.4),
+        evalSpaceLead(aheadDashX, ry + awayYSign * 2.8)
       ].sort((a, b) => (b.safetyScore + b.endpointMargin * 0.8) - (a.safetyScore + a.endpointMargin * 0.8));
     } else {
       const shortMag = 5.2 + (prof.passPrecision || 0.55) * 1.6;
@@ -5067,7 +5259,12 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
     }
 
     const bestPocket = pockets[0];
-    if (bestPocket && ((bestPocket.endpointMargin >= 0.04 && bestPocket.safetyScore >= 0.38) || (opts.forceSpacePass && !isReturnOneTwo))) {
+    if (
+      bestPocket &&
+      ((bestPocket.endpointMargin >= 0.04 && bestPocket.safetyScore >= 0.38) ||
+        (isReturnOneTwo && bestPocket.safetyScore >= 0.26 && bestPocket.endpointMargin >= -0.02) ||
+        (opts.forceSpacePass && !isReturnOneTwo))
+    ) {
       leadX = bestPocket.x;
       leadY = bestPocket.y;
       isThroughBall = true;
@@ -5113,7 +5310,7 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
   const variants = [];
   const pushVariant = (kind, passType, peakZ, cX, cY, curved, spinSign) => {
     const { spd, dur } = computeDurFor(passType, peakZ);
-    const ev = evaluateTrajectorySafety(fromX, fromY, cX, cY, leadX, leadY, dur, peakZ, receiver, defNodes, attIsUser, { isThroughBall, isRouteOfSky, passerReadFactor });
+    const ev = evaluateTrajectorySafety(fromX, fromY, cX, cY, leadX, leadY, dur, peakZ, receiver, defNodes, attIsUser, { isThroughBall, isCross, isRouteOfSky, passerReadFactor, underPressure: carrierUnderPress });
     variants.push({ kind, passType, peakZ, ctrlX: cX, ctrlY: cY, isCurvedPass: curved, curveSpinSign: spinSign, passSpeed: spd, duration: dur, ...ev });
   };
 
@@ -5212,10 +5409,11 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
     return null;
   }
   const forwardFactor =
-    leadGain >= 5 ? 2.35
-    : leadGain >= 0 ? 1.80
-    : leadGain >= -5 ? (inFinalThird ? 0.52 : 0.90)
-    : (inFinalThird ? (leadGain < -10 ? 0.02 : 0.08) : (leadGain < -12 ? 0.08 : leadGain < -6 ? 0.18 : 0.28));
+    leadGain >= 5 ? 2.50
+    : leadGain >= 0 ? 1.95
+    : leadGain >= -2 ? (inFinalThird ? 1.05 : 1.25)
+    : leadGain >= -5 ? (inFinalThird ? 0.30 : 0.48)
+    : (inFinalThird ? (leadGain < -10 ? 0.02 : 0.06) : (leadGain < -12 ? 0.05 : leadGain < -6 ? 0.12 : 0.20));
 
   const idealMaxDist =
     carrierTr === "CB" ? (prof.archetype === "ESTRATEGISTA" ? 32 : 24)
@@ -5229,6 +5427,18 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
     const dd = pitchVisDist(d.x, d.y, leadX, leadY);
     if (dd < minDefDist) minDefDist = dd;
   });
+  const recMarkDist = Number.isFinite(best.receiverMarkDist) ? best.receiverMarkDist : minDefDist;
+  if (
+    !safeRestart &&
+    !isGkOutlet &&
+    !isKickoffPass &&
+    !isCutback &&
+    !isReturnOneTwo &&
+    leadGain < -2 &&
+    recMarkDist < 5.0
+  ) {
+    return null;
+  }
   const stamRedPass = typeof getStaminaBandThresholds === "function" ? getStaminaBandThresholds().red : 45;
   const staminaW = (receiver.stamina ?? 100) >= stamRedPass ? 1.15 : 0.58;
   const antiPingPongW = pitch && pitch.lastPasserUid === receiver.uid ? 0.42 : 1.0;
@@ -5291,6 +5501,18 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
   if ((carrierTr === "CB" || carrierTr === "DM" || carrierTr === "CM") && !inFinalThird && (recTr === "AM" || recProf.archetype === "ESTRATEGISTA") && minDefDist >= 4.5) skillFitW *= 1.26;
   if (openForwardGrass >= 5 && (recProf.archetype === "VELOZ" || recTr === "WING" || recTr === "ST") && (receiver.attrs?.vel || 75) >= 84) skillFitW *= 1.22;
 
+  let receiverMarkW = 1.0;
+  if (leadGain < -2 && !isCutback && !isGkOutlet && !isKickoffPass) {
+    if (recMarkDist < 6.5) {
+      receiverMarkW = 0.26 + Math.max(0, (recMarkDist - 4.8) / 1.7) * 0.44;
+    }
+    if (best.safetyScore < 0.56) {
+      receiverMarkW *= 0.45;
+    }
+  } else if (leadGain >= -2 && !isCross && !isCutback && !isGkOutlet && !isKickoffPass) {
+    receiverMarkW = recMarkDist < 3.4 ? 0.50 : recMarkDist < 4.6 ? 0.78 : recMarkDist >= 6.0 ? 1.15 : 1.0;
+  }
+
   const backToGkPenalty = receiver.role === "GK" ? 0.36 : 1.0;
   const backPenAdd = inFinalThird && !isCutback && !isGkOutlet && leadGain < -6
     ? Math.max(0.05, 1 / (1 + (Math.abs(leadGain + 6) * 0.45)))
@@ -5298,7 +5520,7 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
   const tacticalScore =
     forwardFactor * backPenAdd * distFactor * staminaW * antiPingPongW * wingSwitchW * skillW *
     elemSynergyW * spaceRunBonus * tapInBonus * tacticLaneW * aceW * styleW *
-    pairAffinityW * cbSafeBuildupW * gkDistW * skillFitW * backToGkPenalty;
+    pairAffinityW * cbSafeBuildupW * gkDistW * skillFitW * receiverMarkW * backToGkPenalty;
 
   const safetyExp =
     prof.archetype === "COLETIVISTA" || (prof.composure || 0.55) >= 0.72 ? 2.2
@@ -5334,6 +5556,7 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
     minLaneMargin: best.minLaneMargin,
     endpointMargin: best.endpointMargin,
     gkMargin: best.gkMargin,
+    receiverMarkDist: recMarkDist,
     safetyScore: best.safetyScore,
     tacticalScore,
     totalScore
@@ -5346,6 +5569,12 @@ function findBestPassPlan(carrier, attNodes, defNodes, pitch, opts = {}) {
   const prof = getNodePersonality(carrier);
   const safeRestart = Boolean(opts.safeRestart || opts.isGkOutlet || opts.isKickoffPass || opts.forceClearance);
   const minSafety = Number.isFinite(opts.minSafety) ? opts.minSafety : (safeRestart ? 0.0 : 0.38);
+  const backMinSafety = Math.max(minSafety + 0.16, 0.58);
+  const isPlanSafe = (p) => (
+    p.forwardGain >= -2
+      ? p.safetyScore >= minSafety
+      : p.safetyScore >= backMinSafety && (p.receiverMarkDist ?? 99) >= 5.2
+  );
 
   const oppOutfield = (defNodes || []).filter((d) => d && d.role !== "GK" && !d.sentOff);
   const nearestPress = oppOutfield.reduce((mn, d) => Math.min(mn, pitchVisDist(d.x, d.y, carrier.x, carrier.y)), 99);
@@ -5377,17 +5606,17 @@ function findBestPassPlan(carrier, attNodes, defNodes, pitch, opts = {}) {
 
   let pool = [];
   if (hasMinFwdOpt) {
-    pool = allPlans.filter((p) => p.forwardGain >= opts.minForwardGain && p.safetyScore >= minSafety);
+    pool = allPlans.filter((p) => p.forwardGain >= opts.minForwardGain && (safeRestart ? p.safetyScore >= minSafety : isPlanSafe(p)));
   } else if (opts.strictForward) {
-    pool = allPlans.filter((p) => p.forwardGain >= -3 && p.safetyScore >= minSafety);
+    pool = allPlans.filter((p) => p.forwardGain >= -3 && (safeRestart ? p.safetyScore >= minSafety : isPlanSafe(p)));
     if (pool.length === 0 && opts.allowSafeFallback !== false) {
-      pool = allPlans.filter((p) => p.forwardGain >= Math.max(-18, minFallbackFwd) && p.safetyScore >= minSafety);
+      pool = allPlans.filter((p) => p.forwardGain >= Math.max(-18, minFallbackFwd) && (safeRestart ? p.safetyScore >= minSafety : isPlanSafe(p)));
     }
     if (pool.length === 0 && opts.allowSafeFallback !== false) {
-      pool = allPlans.filter((p) => p.forwardGain >= minFallbackFwd && p.safetyScore >= minSafety);
+      pool = allPlans.filter((p) => p.forwardGain >= minFallbackFwd && (safeRestart ? p.safetyScore >= minSafety : isPlanSafe(p)));
     }
   } else {
-    pool = allPlans.filter((p) => p.safetyScore >= minSafety && (!deepAttZone || opts.isCutback || p.forwardGain >= -12));
+    pool = allPlans.filter((p) => (safeRestart ? p.safetyScore >= minSafety : isPlanSafe(p)) && (!deepAttZone || opts.isCutback || p.forwardGain >= -12));
   }
 
   // Safe back-pass to own GK only if DF under heavy pressure in own third and no outfield pass is safe
@@ -5396,7 +5625,7 @@ function findBestPassPlan(carrier, attNodes, defNodes, pitch, opts = {}) {
     const ownGk = attNodes.find((n) => n && n.role === "GK" && !n.sentOff);
     if (ownGk) {
       const gkPlan = evaluatePassPlan(carrier, ownGk, defNodes, pitch, { ...opts, isThroughBall: false });
-      if (gkPlan && gkPlan.safetyScore >= 0.48) {
+      if (gkPlan && gkPlan.safetyScore >= 0.62 && gkPlan.minLaneMargin >= 0.12) {
         pool = [gkPlan];
       }
     }
