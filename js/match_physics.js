@@ -793,13 +793,15 @@ function ensureMatchSupport(st, pitch) {
   pitch.userTeamChem = userStats?.chem ?? 50;
   if (typeof isStoryMode === "function" && isStoryMode()) {
     const attrDiff = (userStats.avgAttr || userStats.ovr || 80) - (oppStats.avgAttr || oppStats.ovr || 80);
-    const relAttrDiff = attrDiff / 100;
+    const ovrGap = (userStats.ovr || 80) - (oppStats.ovr || 80);
+    const userOvrEdge = ovrGap > 0 ? Math.min(3.2, ovrGap * 0.22) : 0;
+    const oppOvrEdge = ovrGap < 0 ? Math.min(3.2, Math.abs(ovrGap) * 0.22) : 0;
     pitch.matchSupport = {
-      userTeamSupport: (userStats.chem / 100) * 3.4,
-      oppTeamSupport: (oppStats.chem / 100) * 3.4,
+      userTeamSupport: (userStats.chem / 100) * 3.4 + userOvrEdge,
+      oppTeamSupport: (oppStats.chem / 100) * 3.4 + oppOvrEdge,
       powerDiff: attrDiff,
-      relPwrDiff: relAttrDiff,
-      ovrDiff: userStats.ovr - oppStats.ovr
+      relPwrDiff: ovrGap / 40,
+      ovrDiff: ovrGap
     };
     pitch.matchSupportInitialized = true;
     return;
@@ -2203,7 +2205,8 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
 
   const tecSpdBonus = Math.max(0, Math.min(3.5, ((carrier.attrs?.tec || 75) - 70) * 0.11));
   const tiredPressPen = ((carrier.stamina ?? 100) < 40 || underPressure) ? Math.min(2.5, ((carrier.stamina ?? 100) < 40 ? 1.4 : 0) + (underPressure ? 1.1 : 0)) : 0;
-  const crossWhipBonus = (betaAerial && passOptions.isCross && peakZ < 0.9 ? 2 : 0) + (isOneTouch ? 4 : 0);
+  const isFastOneTwo = Boolean(isOneTwoPass || passOptions.isReturnOneTwo);
+  const crossWhipBonus = (betaAerial && passOptions.isCross && peakZ < 0.9 ? 2 : 0) + (isOneTouch ? 4 : 0) + (isFastOneTwo ? 5 : 0);
   const passSpeed = Math.max(
     24,
     (plan?.passSpeed || (isCutback ? 40 : (peakZ >= 0.9 ? 37 : peakZ > 0 ? 38 : dist > 30 ? 35 : isThroughBall ? 34 : 32))) +
@@ -2213,6 +2216,8 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
   );
   const duration = isKickoffPass
     ? Math.max(0.28, Math.min(0.45, dist / 26))
+    : isFastOneTwo && !passOptions.isAerialLayoff
+    ? Math.max(0.24, Math.min(0.54, dist / passSpeed))
     : isCutback
     ? Math.max(0.25, Math.min(0.62, dist / passSpeed))
     : peakZ >= 0.9
@@ -2264,7 +2269,7 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
   if (isOneTwoPass) {
     pitch.stats.oneTwoCount = (pitch.stats.oneTwoCount || 0) + 1;
     const cutSign = carrier.y < 50 ? 6 : -6;
-    carrier.oneTwoRunUntil = (pitch.simTime || 0) + 1.55;
+    carrier.oneTwoRunUntil = (pitch.simTime || 0) + 1.85;
     carrier.oneTwoTargetX = Math.max(10, Math.min(90, carrier.x + fwdDir * 17));
     carrier.oneTwoTargetY = Math.max(13, Math.min(87, carrier.y + cutSign));
     carrier.targetX = carrier.oneTwoTargetX;
@@ -2285,7 +2290,7 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
     pitch.stats.aerialLayoffs = (pitch.stats.aerialLayoffs || 0) + 1;
     if (typeof triggerNodeAnim === "function") triggerNodeAnim(carrier, "kick", 280);
     if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "dust", carrier.x, carrier.y);
-    showNodeBadge(pitch, carrier.uid, "⚡ Toque no Ar!", "badge-dribble", 1300);
+    showNodeBadge(pitch, carrier.uid, passOptions.isReturnOneTwo ? "⚡ Tabela no Ar!" : "⚡ Toque no Ar!", "badge-dribble", 1300);
     prependNarrationLine(
       st,
       "nar-pass",
@@ -2359,6 +2364,14 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
       ? Math.min(0.92, Math.max(0.84, 0.85 + ((carrier.attrs?.tec || 75) - 70) * 0.0025))
       : null;
   pitch.ballSpinVel = 0;
+
+  const passerInOwnHalf = attIsUser ? fromX < 50 : fromX > 50;
+  const receiverInOwnHalf = attIsUser ? leadX < 50 : leadX > 50;
+  if (!isKickoffPass && passerInOwnHalf && receiverInOwnHalf && forwardGainPass < 10) {
+    pitch.ownHalfPassStreak = (pitch.ownHalfPassStreak || 0) + 1;
+  } else if (forwardGainPass >= 10 || !receiverInOwnHalf) {
+    pitch.ownHalfPassStreak = 0;
+  }
 
   pitch.ballMode = "PASS_FLIGHT";
   pitch.carrierUid = null;
@@ -2722,12 +2735,26 @@ function selectShotBlockerEntry(pathEnemies) {
   };
 }
 
-function triggerNodeJump(node, peak = 0.85, duration = 0.56) {
+function triggerNodeJump(node, peak = 0.88, duration = 0.62) {
   if (!node) return;
-  node.jumpPeak = Math.max(0.28, Math.min(1.0, Number(peak) || 0.85));
-  node.jumpDurationMs = Math.max(260, Math.min(720, Math.round((Number(duration) || 0.56) * 1000)));
-  node.jumpStartMs = performance.now();
-  node.jumpZ = Math.min(0.22, node.jumpPeak * 0.25);
+  const nowMs = performance.now();
+  const newPeak = Math.max(0.32, Math.min(1.0, Number(peak) || 0.88));
+  if (
+    (node.jumpZ || 0) > 0.45 &&
+    (node.jumpStartMs || 0) > 0 &&
+    (node.jumpDurationMs || 0) > 0 &&
+    nowMs - node.jumpStartMs < node.jumpDurationMs * 0.85 &&
+    newPeak <= (node.jumpPeak || 0)
+  ) {
+    return;
+  }
+  const simSpd = typeof state !== "undefined" && state ? Number(state.simSpeed) || 1 : 1;
+  const speedScale = simSpd >= 4 ? 1.75 : simSpd >= 2 ? 1.25 : 1;
+  const rawMs = Math.round(((Number(duration) || 0.62) * 1000) / speedScale);
+  node.jumpPeak = newPeak;
+  node.jumpDurationMs = Math.max(340, Math.min(780, rawMs));
+  node.jumpStartMs = nowMs;
+  node.jumpZ = Math.max(node.jumpZ || 0, Math.min(0.18, newPeak * 0.20));
 }
 
 function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defSupport, ovrDiff, attNodesArg = null, opts = {}) {
@@ -2815,14 +2842,18 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
     (coopShot.bonusScore || 0);
 
   applyCoopStaminaCost(shooterNode, shotInfo.cost, coopShot.partners);
-  pitch.ballZ = 0;
-  pitch.ballVz = 0;
+  pitch.ownHalfPassStreak = 0;
 
   const betaShotFx = true;
   const isAerialMove =
     isCrossVolley ||
     (shotInfo.isHissatsu &&
       /Furacão|Fênix|Dragão|Pássaro|Estrela|Meteoro|Trovão|Aéreo|Celestial|Tempestade/i.test(shotInfo.label || ""));
+  const fromAirZVal = Math.max(0, Number(opts.fromAirZ) || 0);
+  const isAirLaunch = fromAirZVal > 0 || isCrossVolley || (shooterNode.jumpZ || 0) > 0.08 || isAerialMove;
+  pitch.ballZ = isAirLaunch ? Math.max(0.32, Math.min(0.95, fromAirZVal || shooterNode.jumpZ || 0.56)) : 0;
+  pitch.ballVz = 0;
+
   const hasCoopGather = Boolean(betaShotFx && shotInfo.isHissatsu && coopShot.partners.length >= 1 && !pitch.is5v5);
   const partnerTargets = [];
   if (hasCoopGather) {
@@ -2837,8 +2868,8 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       const ty = Math.max(8, Math.min(92, shotOriginY + off.dy));
       partnerTargets.push({ node: pt.node, tx, ty });
     });
-  } else if (betaShotFx && isAerialMove) {
-    triggerNodeJump(shooterNode, 0.92, 0.56);
+  } else if (betaShotFx && isAirLaunch) {
+    triggerNodeJump(shooterNode, 0.94, 0.64);
   }
 
   const shotAssistCandidate =
@@ -4300,6 +4331,13 @@ function stepContinuousPhysics(st, pitch, dt) {
 
   pitch.simTime += dt;
   pitch.minuteFloat += dt * 1.45;
+  pitch.matchMinute = st.minute || 0;
+  pitch.userScore = st.userScore || 0;
+  pitch.oppScore = st.oppScore || 0;
+  if (pitch._prevBallSide !== pitch.ballSide) {
+    pitch.ownHalfPassStreak = 0;
+    pitch._prevBallSide = pitch.ballSide;
+  }
   if ((pitch.foulCooldown || 0) > 0) pitch.foulCooldown = Math.max(0, pitch.foulCooldown - dt);
 
   const allNodes = [...pitch.userNodes, ...pitch.oppNodes];
@@ -4476,14 +4514,8 @@ function stepContinuousPhysics(st, pitch, dt) {
           n.player.keshin = kObj;
           const squadPlayer = Object.values(state.squad || {}).find((sp) => sp && sp.id === q.playerId);
           if (squadPlayer) squadPlayer.keshin = { ...kObj };
-          const qPidKey = String(n.player.id || n.player.name);
-          if (state.storyRun?.trainingProgress?.keshin && qPidKey in state.storyRun.trainingProgress.keshin) {
-            delete state.storyRun.trainingProgress.keshin[qPidKey];
-          }
-          if (Array.isArray(state.storyRun?.dailyRoutine?.secretSlots)) {
-            state.storyRun.dailyRoutine.secretSlots = state.storyRun.dailyRoutine.secretSlots.filter(
-              (sl) => String(sl?.playerId || sl?.key || "") !== qPidKey
-            );
+          if (typeof purgeCompletedKeshinProgress === "function") {
+            purgeCompletedKeshinProgress(state.storyRun);
           }
           n.keshinUsed = true;
           n.keshinState = "ACTIVE";
@@ -4567,13 +4599,8 @@ function stepContinuousPhysics(st, pitch, dt) {
           n.player.keshin = { ...kObj };
           const squadPlayer = Object.values(state.squad || {}).find((sp) => sp && sp.id === n.player.id);
           if (squadPlayer) squadPlayer.keshin = { ...kObj };
-          if (state.storyRun?.trainingProgress?.keshin && pid in state.storyRun.trainingProgress.keshin) {
-            delete state.storyRun.trainingProgress.keshin[pid];
-          }
-          if (Array.isArray(state.storyRun?.dailyRoutine?.secretSlots)) {
-            state.storyRun.dailyRoutine.secretSlots = state.storyRun.dailyRoutine.secretSlots.filter(
-              (sl) => String(sl?.playerId || sl?.key || "") !== pid
-            );
+          if (typeof purgeCompletedKeshinProgress === "function") {
+            purgeCompletedKeshinProgress(state.storyRun);
           }
           n.keshinUsed = true;
           n.keshinState = "ACTIVE";
@@ -5328,7 +5355,12 @@ function stepContinuousPhysics(st, pitch, dt) {
 
             if (!(distGoalCheck <= 22 && defIsBehind) || isStPivotWall) {
               const isKeshinWall = carrier.keshinState === "ACTIVE";
-              const allowBackwardLayoff = !isKeshinWall && (isStPivotWall || cTr === "CB" || cTr === "DM");
+              const sideUrgencyProx = typeof getMatchSideUrgency === "function" ? getMatchSideUrgency(pitch, attIsUser ? "user" : "opp") : 0;
+              const ownHalfStreakProx = pitch.ownHalfPassStreak || 0;
+              const allowBackwardLayoff = !isKeshinWall && (
+                isStPivotWall ||
+                ((cTr === "CB" || cTr === "DM") && sideUrgencyProx < 0.35 && ownHalfStreakProx < 2)
+              );
               const maxWallDist = isStPivotWall ? 22 : 32;
               const doOneTwo = !(cTr === "CB" || (cTr === "DM" && !carrierHasOf));
               const wallPlan = typeof findBestPassPlan === "function"
@@ -5341,7 +5373,7 @@ function stepContinuousPhysics(st, pitch, dt) {
                     minSafety: doOneTwo ? 0.32 : 0.42
                   })
                 : null;
-              const baseTabela = carrier.effOvr >= 80 ? 0.46 : 0.34;
+              const baseTabela = carrier.effOvr >= 80 ? 0.56 : 0.44;
               const persMod =
                 cProf.archetype === "COLETIVISTA"
                   ? 0.16
@@ -5417,9 +5449,11 @@ function stepContinuousPhysics(st, pitch, dt) {
       const rawRelDiff = pitch.matchSupport?.relPwrDiff || 0;
       const sideRelDiff = attIsUser ? rawRelDiff : -rawRelDiff;
       const tempoFactor = sideRelDiff >= 0.14 ? 0.82 : sideRelDiff <= -0.14 ? 1.12 : 1.0;
+      const sideUrgency = typeof getMatchSideUrgency === "function" ? getMatchSideUrgency(pitch, attIsUser ? "user" : "opp") : 0;
+      const ownHalfStreak = pitch.ownHalfPassStreak || 0;
       // Estrategistas, instintivos e estilo Vertical decidem mais rápido
       const mindSpeed = (cProf.archetype === "ESTRATEGISTA" ? 0.88 : cProf.archetype === "INDIVIDUALISTA" ? 0.92 : 1.0) * (userStyle === "vertical" ? 0.90 : 1.0);
-      carrier.decisionTimer = (0.21 + Math.random() * 0.12) * tempoFactor * mindSpeed;
+      carrier.decisionTimer = (0.21 + Math.random() * 0.12) * tempoFactor * mindSpeed * (1 - sideUrgency * 0.24);
 
       if (pitch.justKickedOff) {
         pitch.justKickedOff = false;
@@ -5999,7 +6033,9 @@ function stepContinuousPhysics(st, pitch, dt) {
         return;
       }
 
-      const hasOpenRunAhead = blockingDefs === 0 && nearestAheadDefDist >= 8.2 && carrier.role !== "DF";
+      const inAttHalfNow = attIsUser ? carrier.x >= 50 : carrier.x <= 50;
+      const hasOpenRunAhead = blockingDefs === 0 && nearestAheadDefDist >= 8.2 && (carrier.role !== "DF" || isKeshinNow || inAttHalfNow || sideUrgency >= 0.45);
+      const dfUrgentForward = carrier.role === "DF" && !inAttHalfNow && (sideUrgency >= 0.35 || ownHalfStreak >= 2);
 
       // Se está com Incorporação ativa, JAMAIS recua a bola! Busca combate, chute ou passe estritamente pra frente.
       if (isKeshinNow) {
@@ -6090,12 +6126,13 @@ function stepContinuousPhysics(st, pitch, dt) {
       const baseHoldLimit = cProf.archetype === "INDIVIDUALISTA" ? 3.2 : cProf.archetype === "COLETIVISTA" ? 1.85 : 2.5;
       const holdLimit = userStyle === "possession" ? baseHoldLimit * 0.85 : baseHoldLimit;
       const flowPass =
-        !inFinalThird &&
-        !fastCarrierSpace &&
-        carrier.carryTime >= (cProf.archetype === "COLETIVISTA" || userStyle === "possession" ? 0.68 : 1.05) &&
-        roll <
-          ((carrier.role === "DF" ? 0.64 : 0.34 + cProf.vision * 0.22 - cProf.ego * 0.18) +
-            (userStyle === "possession" ? 0.14 : 0));
+        (dfUrgentForward && carrier.carryTime >= 0.35) ||
+        (!inFinalThird &&
+          !fastCarrierSpace &&
+          carrier.carryTime >= (cProf.archetype === "COLETIVISTA" || userStyle === "possession" ? 0.68 : 1.05) &&
+          roll <
+            ((carrier.role === "DF" ? 0.64 : 0.34 + cProf.vision * 0.22 - cProf.ego * 0.18) +
+              (userStyle === "possession" ? 0.14 : 0)));
       const isFreeWideAdvance = inFinalThird && Math.abs(carrier.y - 50) >= 18 && interiorBlockers === 0;
       const forceRecycle =
         !hasOpenRunAhead &&
@@ -6121,8 +6158,8 @@ function stepContinuousPhysics(st, pitch, dt) {
         }
       }
 
-      if (tiredPass || pressPass || crowdedRecycle || flowPass || forceRecycle) {
-        const strictFwd = hasOpenRunAhead || carrier.role === "DF" || userStyle === "vertical" || (inFinalThird && !boxedInFinalThird);
+      if (tiredPass || pressPass || crowdedRecycle || flowPass || forceRecycle || (dfUrgentForward && carrier.carryTime >= 0.35)) {
+        const strictFwd = dfUrgentForward || hasOpenRunAhead || carrier.role === "DF" || userStyle === "vertical" || (inFinalThird && !boxedInFinalThird);
         const inOwnThirdCarrier = attIsUser ? carrier.x < 38 : carrier.x > 62;
         const inOneTwoZone = attIsUser ? (carrier.x >= 36 && carrier.x <= 83) : (carrier.x <= 64 && carrier.x >= 17);
         const oneTwoRoleOk = ["AM", "CM", "WM", "WING", "ST", "WB", "FB"].includes(cTr);
@@ -6131,7 +6168,7 @@ function stepContinuousPhysics(st, pitch, dt) {
           inOneTwoZone &&
           (oneTwoRoleOk || cProf.archetype === "COLETIVISTA" || cProf.archetype === "ESTRATEGISTA") &&
           Math.random() < (
-            (cTr === "AM" || cProf.archetype === "COLETIVISTA" ? 0.62 : cProf.archetype === "ESTRATEGISTA" ? 0.54 : 0.44) +
+            (cTr === "AM" || cProf.archetype === "COLETIVISTA" ? 0.68 : cProf.archetype === "ESTRATEGISTA" ? 0.58 : 0.50) +
             ((attIsUser && (pitch.userTeamChem || 50) >= 65) ? 0.08 : 0) -
             (cProf.archetype === "INDIVIDUALISTA" ? 0.14 : 0)
           );
@@ -6141,8 +6178,8 @@ function stepContinuousPhysics(st, pitch, dt) {
           ? findBestPassPlan(carrier, attNodes, defNodes, pitch, {
               strictForward: strictFwd,
               isOneTwoPass: canPressOneTwo,
-              allowSafeFallback: hasOpenRunAhead ? false : true,
-              minForwardGain: hasOpenRunAhead ? 2 : undefined,
+              allowSafeFallback: (hasOpenRunAhead || dfUrgentForward) ? false : true,
+              minForwardGain: dfUrgentForward ? 5 : (hasOpenRunAhead ? 2 : undefined),
               minSafety: flowMinSafety,
               maxDist: flowMaxDist
             })
@@ -6152,6 +6189,26 @@ function stepContinuousPhysics(st, pitch, dt) {
             targetReceiver: flowPlan.receiver,
             passPlan: flowPlan
           });
+          return;
+        }
+        if (dfUrgentForward && typeof findBestPassPlan === "function") {
+          const urgentChipPlan = findBestPassPlan(carrier, attNodes, defNodes, pitch, {
+            preferChip: true,
+            strictForward: true,
+            minForwardGain: 8,
+            maxDist: 44,
+            minSafety: 0.24,
+            allowSafeFallback: false
+          });
+          if (urgentChipPlan) {
+            launchContinuousPass(st, pitch, carrier, attNodes, defNodes, true, false, false, {
+              targetReceiver: urgentChipPlan.receiver,
+              passPlan: urgentChipPlan
+            });
+            return;
+          }
+          carrier.vx = (carrier.vx || 0) + dir * 6.0;
+          carrier.decisionTimer = 0.24;
           return;
         }
         // Sem passe seguro quando livre à frente: segue avançando com a bola!
@@ -6411,12 +6468,12 @@ function stepContinuousPhysics(st, pitch, dt) {
       }
     }
     catcher.crossVolleyTimer = (playMeta.isCross || playMeta.isCutback) ? 1.6 : 0;
-    const isHighAirCatch = isBetaCatch && (playMeta.isCross || caughtHeightZ >= 0.24 || (Number(playMeta.peakZ) || 0) >= 0.50);
+    const isHighAirCatch = isBetaCatch && (playMeta.isCross || caughtHeightZ >= 0.18 || (Number(playMeta.peakZ) || 0) >= 0.42 || (catcher.jumpZ || 0) > 0.12);
     let jumpPeakAir = 0;
     if (isHighAirCatch) {
       jumpPeakAir = Math.max(0.82, Math.min(0.96, caughtHeightZ + 0.22));
-      triggerNodeJump(catcher, jumpPeakAir, 0.54);
-      if (typeof triggerNodeAnim === "function") triggerNodeAnim(catcher, "jump", 540);
+      triggerNodeJump(catcher, jumpPeakAir, 0.60);
+      if (typeof triggerNodeAnim === "function") triggerNodeAnim(catcher, "jump", 600);
       if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "dust", catcher.x, catcher.y + 1.0);
     }
     catcher.receiveDashUntil = 0;
@@ -6425,6 +6482,24 @@ function stepContinuousPhysics(st, pitch, dt) {
     catcher._proxCheckTimer = 0;
     catcher.duelCooldown = playMeta.isGkOutlet ? 0.65 : 0.25;
     catcher.decisionTimer = playMeta.isGkOutlet ? 0.14 : (playMeta.isOneTwoPass || playMeta.isCross || playMeta.isCutback) ? 0.06 : 0.30;
+
+    // Finalização direta no ar (voleio / cabeçada) dentro da zona de chute
+    if (
+      isHighAirCatch &&
+      catcher.role !== "GK" &&
+      !playMeta.isSafeProtectedPass &&
+      typeof launchContinuousShot === "function" &&
+      typeof calcGoalPitchDist === "function"
+    ) {
+      const airGoalDist = calcGoalPitchDist(catcher.x, catcher.y, attIsUser);
+      if (airGoalDist <= 24.5 && Math.abs(catcher.y - 50) <= 26 && Math.random() < (playMeta.isCross ? 0.72 : 0.48)) {
+        showNodeBadge(pitch, catcher.uid, playMeta.isCross ? "⚡ Cabeçada!" : "⚡ Voleio no Ar!", "badge-shot", 1300, "SH");
+        launchContinuousShot(st, pitch, catcher, defNodes, attSupport, defSupport, ovrDiff, attNodes, {
+          fromAirZ: Math.max(0.55, caughtHeightZ, catcher.jumpZ || 0.65)
+        });
+        return;
+      }
+    }
 
     // Jogada 3D de anime: salta no ar para dominar e já devolve de primeira no chão para um colega livre!
     if (
@@ -6527,9 +6602,12 @@ function stepContinuousPhysics(st, pitch, dt) {
       const runnerFwd = attIsUser ? runner.x >= catcher.x - 10 : runner.x <= catcher.x + 10;
       const runnerOnside =
         pitch.is5v5 || !isNodeOffside(runner, catcher, attIsUser, defNodes);
-      if (runnerFwd && runnerOnside && Math.hypot(runner.x - catcher.x, runner.y - catcher.y) <= 36) {
+      const distToRunner = Math.hypot(runner.x - catcher.x, runner.y - catcher.y);
+      let didReturnOneTwo = false;
+      if (runnerFwd && runnerOnside && distToRunner <= 36) {
+        const tryChipEarly = distToRunner >= 10 && Math.random() < 0.28;
         let retPlan = typeof evaluatePassPlan === "function"
-          ? evaluatePassPlan(catcher, runner, defNodes, pitch, { forceSpacePass: true, isReturnOneTwo: true })
+          ? evaluatePassPlan(catcher, runner, defNodes, pitch, { forceSpacePass: true, isReturnOneTwo: true, preferChip: tryChipEarly })
           : null;
         if ((!retPlan || retPlan.safetyScore < 0.34) && typeof evaluatePassPlan === "function") {
           const chipRet = evaluatePassPlan(catcher, runner, defNodes, pitch, { forceSpacePass: true, isReturnOneTwo: true, preferChip: true });
@@ -6551,6 +6629,29 @@ function stepContinuousPhysics(st, pitch, dt) {
             runnerUid: runner.uid,
             expiresAt: (pitch.simTime || 0) + 0.70
           };
+          didReturnOneTwo = true;
+        }
+      }
+      // Fallback de terceiro homem (Tabela Tripla) se o passador original estiver marcado ou impedido
+      if (!didReturnOneTwo && typeof findBestPassPlan === "function") {
+        const thirdCandidates = attNodes.filter((n) => n && n.uid !== playMeta.passerUid);
+        const thirdPlan = findBestPassPlan(catcher, thirdCandidates, defNodes, pitch, {
+          strictForward: true,
+          minForwardGain: 3,
+          maxDist: 28,
+          minSafety: 0.30,
+          allowSafeFallback: false
+        });
+        if (thirdPlan && thirdPlan.receiver && thirdPlan.receiver.uid !== catcher.uid && thirdPlan.receiver.uid !== playMeta.passerUid) {
+          catcher.duelCooldown = 0.65;
+          showNodeBadge(pitch, catcher.uid, "⚡ Tabela Tripla!", "badge-dribble", 1300);
+          launchContinuousPass(st, pitch, catcher, attNodes, defNodes, true, false, false, {
+            targetReceiver: thirdPlan.receiver,
+            forceSpacePass: true,
+            isReturnOneTwo: true,
+            passPlan: thirdPlan
+          });
+          return;
         }
       }
     }
@@ -6580,7 +6681,7 @@ function stepContinuousPhysics(st, pitch, dt) {
     }
 
     // 1) Goleiro sai para abafar cruzamento/lançamento alto dentro da pequena área
-    if (!ps.isSafeProtectedPass && peakZ >= 0.65 && ps.progress >= 0.58 && pitch.ballZ <= 0.88) {
+    if (!ps.isSafeProtectedPass && peakZ >= 0.50 && ps.progress >= 0.58 && pitch.ballZ <= 0.88) {
       const oppGk = defNodes.find((d) => d.role === "GK" && !d.sentOff && d.staggerTimer <= 0 && d.duelCooldown <= 0);
       const gkClaimDepth = oppGk?.aiProfile?.archetype === "GOLEIRO_LIBERO" ? 20.5 : 18.5;
       const gkClaimHalfW = oppGk?.aiProfile?.archetype === "GOLEIRO_LIBERO" ? 21 : 19;
@@ -6611,7 +6712,8 @@ function stepContinuousPhysics(st, pitch, dt) {
           if (typeof startBallControlRoll === "function") {
             startBallControlRoll(pitch, oppGk, 140);
           }
-          if (typeof triggerNodeAnim === "function") triggerNodeAnim(oppGk, "dive", 460);
+          triggerNodeJump(oppGk, 0.88, 0.60);
+          if (typeof triggerNodeAnim === "function") triggerNodeAnim(oppGk, "jump", 600);
           if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "save", oppGk.x, oppGk.y);
           if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
           showNodeBadge(pitch, oppGk.uid, "Saída pelo Alto!", "badge-save", 1450, "GK");
@@ -6870,6 +6972,29 @@ function stepContinuousPhysics(st, pitch, dt) {
         } else {
           showNodeBadge(pitch, interceptor.uid, "Passe Forte!", "badge-lost", 1000);
         }
+      }
+    }
+
+    // 2b) Antecipação de salto na descida da bola aérea (deixa o pulo visível antes mesmo do toque!)
+    if (peakZ >= 0.40 && ps.progress >= 0.56 && ps.progress <= 0.94 && pitch.ballZ >= 0.16) {
+      if (receiver && !receiver.sentOff && (receiver.jumpDurationMs || 0) <= 0 && visualPitchDist(receiver.x, receiver.y, pitch.ballX, pitch.ballY) <= 5.8) {
+        triggerNodeJump(receiver, Math.max(0.76, Math.min(0.96, peakZ * 0.95)), 0.62);
+        if (typeof triggerNodeAnim === "function") triggerNodeAnim(receiver, "jump", 620);
+      }
+      let jumpDef = null;
+      let jumpDefDist = 4.5;
+      for (let i = 0; i < defNodes.length; i++) {
+        const d = defNodes[i];
+        if (!d || d.role === "GK" || d.sentOff || d.staggerTimer > 0 || (d.jumpDurationMs || 0) > 0) continue;
+        const dd = visualPitchDist(d.x, d.y, pitch.ballX, pitch.ballY);
+        if (dd <= jumpDefDist) {
+          jumpDefDist = dd;
+          jumpDef = d;
+        }
+      }
+      if (jumpDef) {
+        triggerNodeJump(jumpDef, Math.max(0.68, Math.min(0.90, peakZ * 0.86)), 0.56);
+        if (typeof triggerNodeAnim === "function") triggerNodeAnim(jumpDef, "jump", 560);
       }
     }
 

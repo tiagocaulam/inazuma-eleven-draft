@@ -19614,7 +19614,7 @@ body.phase-menu .screen-card,
   animation: none;
   transform: translate(-50%, -50%) translateZ(-1px) scale(var(--jump-shadow-scale, 0.72));
   opacity: var(--jump-shadow-op, 0.36);
-  background: radial-gradient(ellipse, rgba(2, 6, 23, 0.62) 0%, rgba(2, 6, 23, 0.22) 55%, transparent 78%);
+  background: radial-gradient(ellipse, rgba(2, 6, 23, 0.78) 0%, rgba(2, 6, 23, 0.34) 55%, transparent 80%);
 }
 
 @keyframes groundRingPulse {
@@ -19644,6 +19644,11 @@ body.phase-menu .screen-card,
   display: block;
 }
 
+.pitch-player-token.is-jumping .pitch-carrier-cursor {
+  transform: translate(-50%, var(--jump-lift, 0px)) translateZ(1px);
+  animation: none;
+}
+
 @keyframes carrierCursorBounce {
   0% { transform: translate(-50%, 0) translateZ(1px); }
   100% { transform: translate(-50%, -3.5px) translateZ(1px); }
@@ -19658,6 +19663,7 @@ body.phase-menu .screen-card,
   flex-direction: column;
   align-items: center;
   transform-origin: 50% 82%;
+  will-change: transform;
 }
 
 .pitch-player-token.is-facing-left .pitch-chibi-rig {
@@ -19665,12 +19671,12 @@ body.phase-menu .screen-card,
 }
 
 .pitch-player-token.is-jumping .pitch-chibi-rig {
-  transform: translateY(var(--jump-lift, -24px)) scale(var(--jump-scale, 1.09));
+  transform: translateY(var(--jump-lift, 0px)) scale(var(--jump-scale, 1));
   transition: none;
 }
 
 .pitch-player-token.is-facing-left.is-jumping .pitch-chibi-rig {
-  transform: translateY(var(--jump-lift, -24px)) scaleX(-1) scale(var(--jump-scale, 1.09));
+  transform: translateY(var(--jump-lift, 0px)) scaleX(-1) scale(var(--jump-scale, 1));
   transition: none;
 }
 
@@ -20039,7 +20045,7 @@ body.phase-menu .screen-card,
 
 /* 6b. JUMP: salto vertical 3D para corte, domínio e roubo no ar */
 .pitch-player-token.chibi-pose-jump .pitch-chibi-body-group {
-  animation: cbJumpBody 0.48s cubic-bezier(0.22, 0.8, 0.28, 1);
+  animation: cbJumpBody 0.60s cubic-bezier(0.22, 0.8, 0.28, 1);
 }
 .pitch-player-token.chibi-pose-jump .cb-leg-front {
   transform: rotate(-38deg) translateY(-1.5px);

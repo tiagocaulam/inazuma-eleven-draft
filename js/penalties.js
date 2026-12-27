@@ -93,6 +93,7 @@ function awardPostMatchExperience(st) {
         return { slotId: slot.id, role: slot.role, id: p.id, name: p.name, sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, slot.role) : (p.sprite || "") };
       }).filter(Boolean);
 
+  const isStoryOvr = typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode();
   participants.forEach((ps) => {
     const dedupKey = ps.id != null ? String(ps.id) : `${ps.slotId || ""}:${ps.name || ""}`;
     if (seenPlayerIds.has(dedupKey)) return;
@@ -121,9 +122,6 @@ function awardPostMatchExperience(st) {
     const perfXp = Math.min(38, rawPerfXp);
     const luckyMul = typeof hasPlayerEquippedItem === "function" && hasPlayerEquippedItem(p, "lucky_amulet") ? 1.20 : 1.0;
     const gained = Math.round((baseXp + cleanSheetBonus + marginBonus + perfXp) * xpMult * luckyMul);
-    minXpGained = Math.min(minXpGained, gained);
-    maxXpGained = Math.max(maxXpGained, gained);
-    totalXpGained += gained;
 
     const rating = typeof computePlayerMatchRating === "function"
       ? computePlayerMatchRating({
@@ -158,6 +156,11 @@ function awardPostMatchExperience(st) {
     }
 
     const res = gainPlayerXp(p, gained, role);
+    const effectiveGained = res.xpGained || gained;
+    minXpGained = Math.min(minXpGained, effectiveGained);
+    maxXpGained = Math.max(maxXpGained, effectiveGained);
+    totalXpGained += effectiveGained;
+
     const tierKey = res.levelsGained > 0 || (rating != null && rating >= 8.4)
       ? "perfect"
       : (rating != null && rating >= 7.4)
@@ -168,7 +171,7 @@ function awardPostMatchExperience(st) {
       ? "poor"
       : "normal";
     const tierShort = res.levelsGained > 0
-      ? "LEVEL UP!"
+      ? (isStoryOvr ? "OVR +1!" : "LEVEL UP!")
       : tierKey === "perfect"
       ? "CRAQUE"
       : tierKey === "great"
@@ -185,13 +188,16 @@ function awardPostMatchExperience(st) {
       role,
       isSubIn: Boolean(ps.isSubIn),
       sprite: ps.sprite || (typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(p, role) : (p.sprite || "")),
-      xpGained: res.xpGained || gained,
+      xpGained: effectiveGained,
       levelsGained: res.levelsGained || 0,
       leveledUp: (res.levelsGained || 0) > 0,
+      ovrBefore: res.ovrBefore ?? (typeof getEffectiveOvr === "function" ? getEffectiveOvr(p, role) : p.ovr),
+      ovrAfter: res.ovrAfter ?? (typeof getEffectiveOvr === "function" ? getEffectiveOvr(p, role) : p.ovr),
       levelBefore: res.levelBefore ?? getPlayerLevel(p),
       levelAfter: res.levelAfter ?? getPlayerLevel(p),
       xpPctBefore: typeof res.xpPctBefore === "number" ? res.xpPctBefore : 0,
       xpPctAfter: typeof res.xpPctAfter === "number" ? res.xpPctAfter : 15,
+      deltas: res.statUps || null,
       rating,
       tierKey,
       tierShort,
@@ -202,7 +208,7 @@ function awardPostMatchExperience(st) {
 
     if (res.levelsGained > 0) {
       const moveNote = res.learnedMoves?.length ? ` [Aprendeu: ${res.learnedMoves.map((m) => m.move).join(", ")}]` : "";
-      leveledNames.push(`${p.name} (Nv.${getPlayerLevel(p)})${moveNote}`);
+      leveledNames.push(isStoryOvr ? `${p.name} (OVR ${res.ovrAfter ?? getEffectiveOvr(p, role)})${moveNote}` : `${p.name} (Nv.${getPlayerLevel(p)})${moveNote}`);
     }
   });
 
@@ -219,14 +225,16 @@ function awardPostMatchExperience(st) {
   const bonusPct = Math.round((xpMult - 1) * 100);
   const mvpCard = xpCards[0];
   st.postMatchXpReport = {
-    eyebrow: "NOTAS & EXPERIÊNCIA PÓS-JOGO",
+    eyebrow: isStoryOvr ? "NOTAS & EVOLUÇÃO PÓS-JOGO" : "NOTAS & EXPERIÊNCIA PÓS-JOGO",
     title: `${st.won ? "Vitória" : st.isDraw ? "Empate" : "Fim de Jogo"} · ${st.userScore || 0}×${st.oppScore || 0} vs ${st.oppTeam?.name || "Rival"}`,
-    subtitle: `${bonusPct > 0 ? `Bônus Espírito +${bonusPct}% · ` : ""}XP total distribuído: +${totalXpGained}${leveledNames.length > 0 ? ` · ${leveledNames.length} subiu de nível!` : ""}`,
+    subtitle: isStoryOvr
+      ? `Evolução distribuída: +${totalXpGained}${leveledNames.length > 0 ? ` · ${leveledNames.length} subiu OVR!` : ""}`
+      : `${bonusPct > 0 ? `Bônus Espírito +${bonusPct}% · ` : ""}XP total distribuído: +${totalXpGained}${leveledNames.length > 0 ? ` · ${leveledNames.length} subiu de nível!` : ""}`,
     summaryPills: [
-      { cls: "is-normal", text: `⚡ +${totalXpGained} XP Total` },
-      ...(leveledNames.length > 0 ? [{ cls: "is-perfect", text: `★ ${leveledNames.length} Level Up` }] : []),
+      { cls: "is-normal", text: isStoryOvr ? `⚡ +${totalXpGained} Evolução` : `⚡ +${totalXpGained} XP Total` },
+      ...(leveledNames.length > 0 ? [{ cls: "is-perfect", text: isStoryOvr ? `★ ${leveledNames.length} OVR+` : `★ ${leveledNames.length} Level Up` }] : []),
       ...(mvpCard && mvpCard.rating != null ? [{ cls: "is-great", text: `MVP: ${String(mvpCard.name).split(" ").slice(-1)[0]} (${mvpCard.rating.toFixed(1)})` }] : []),
-      ...(cleanSheetBonus > 0 ? [{ cls: "is-good", text: "✓ Sem Sofrer Gol (+6 XP)" }] : [])
+      ...(cleanSheetBonus > 0 ? [{ cls: "is-good", text: isStoryOvr ? "✓ Sem Sofrer Gol (+EVOL)" : "✓ Sem Sofrer Gol (+6 XP)" }] : [])
     ],
     cards: xpCards
   };

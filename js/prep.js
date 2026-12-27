@@ -1289,6 +1289,8 @@ function checkAndLearnLevelMoves(player, slotRole = null) {
       player.canonicalMoveTree = buildPlayerCanonicalMoveTree(player, role);
     }
     const milestones = [3, 6, 10, 14, 18, 22];
+    const devThresholds = { 3: 180, 6: 440, 10: 800, 14: 1250, 18: 1800, 22: 2450 };
+    const devPts = Number(player.storyDevPoints) || 0;
     const squadOwned = new Set();
     if (!player._isOpponent) {
       Object.values(state.squad || {}).forEach((sp) => {
@@ -1298,7 +1300,8 @@ function checkAndLearnLevelMoves(player, slotRole = null) {
     }
     const gIdx = typeof buildGlobalElementalMoveIndex === "function" ? buildGlobalElementalMoveIndex() : null;
     milestones.forEach((mLvl) => {
-      if (curLvl < mLvl || player.learnedLvlMilestones.includes(mLvl)) return;
+      const unlockedByDev = devPts >= (devThresholds[mLvl] || 999999);
+      if ((curLvl < mLvl && !unlockedByDev) || player.learnedLvlMilestones.includes(mLvl)) return;
       player.learnedLvlMilestones.push(mLvl);
       const allowHeavy = mLvl >= 6;
       let picked = null;
@@ -1382,6 +1385,54 @@ function getXpForNextLevel(lvl) {
 }
 
 function gainPlayerXp(player, amount, slotRole = null) {
+  const storyOvrOn =
+    typeof isStoryStatOvrMode === "function" &&
+    isStoryStatOvrMode() &&
+    typeof applyStoryStatDevelopment === "function" &&
+    typeof distributeStoryXpAsDevPoints === "function";
+
+  if (storyOvrOn) {
+    const role = slotRole || player?.pos || "MF";
+    if (!player || !amount) {
+      const curOvr = player ? getEffectiveOvr(player, role, Boolean(player._isOpponent)) : 75;
+      const curPct = player && typeof getStoryPlayerDevProgressPct === "function" ? getStoryPlayerDevProgressPct(player, role) : 0;
+      return {
+        xpGained: 0,
+        levelsGained: 0,
+        ovrGained: 0,
+        ovrBefore: curOvr,
+        ovrAfter: curOvr,
+        levelBefore: curOvr,
+        levelAfter: curOvr,
+        leveledUp: false,
+        statUps: {},
+        currentXp: curPct,
+        learnedMoves: [],
+        xpPctBefore: curPct,
+        xpPctAfter: curPct,
+        isStoryOvrMode: true
+      };
+    }
+    const rawMap = distributeStoryXpAsDevPoints(role, amount);
+    const res = applyStoryStatDevelopment(player, role, rawMap);
+    return {
+      xpGained: res.devPointsGained,
+      levelsGained: res.ovrGained,
+      ovrGained: res.ovrGained,
+      ovrBefore: res.ovrBefore,
+      ovrAfter: res.ovrAfter,
+      levelBefore: res.ovrBefore,
+      levelAfter: res.ovrAfter,
+      leveledUp: res.ovrGained > 0,
+      statUps: res.statUps,
+      currentXp: res.progAfter,
+      learnedMoves: res.learnedMoves || [],
+      xpPctBefore: res.progBefore,
+      xpPctAfter: res.progAfter,
+      isStoryOvrMode: true
+    };
+  }
+
   if (!player || !amount) {
     const curL = player ? getPlayerLevel(player) : 1;
     const curNeed = getXpForNextLevel(curL);
@@ -1451,6 +1502,7 @@ function gainPlayerXp(player, amount, slotRole = null) {
 function buildUnifiedXpGainPanelHTML(report, opts = {}) {
   const cards = Array.isArray(report) ? report : (Array.isArray(report?.cards) ? report.cards : []);
   if (cards.length === 0) return "";
+  const isStoryOvr = typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode();
   const compact = Boolean(opts.compact);
   const grid5 = Boolean(opts.grid5 || compact);
   const eyebrow = opts.eyebrow || report?.eyebrow || "";
@@ -1464,13 +1516,13 @@ function buildUnifiedXpGainPanelHTML(report, opts = {}) {
     let totalXp = 0;
     cards.forEach((c) => {
       if (c.isInjured) return;
-      const tk = c.tierKey || c.tier?.key || (c.leveledUp || (c.levelsGained || 0) > 0 ? "perfect" : "normal");
+      const tk = c.tierKey || c.tier?.key || (c.leveledUp || (c.levelsGained || 0) > 0 || (c.ovrGained || 0) > 0 ? "perfect" : "normal");
       if (cnt[tk] !== undefined) cnt[tk]++;
-      if (c.leveledUp || (c.levelsGained || 0) > 0) cnt.lvlup++;
+      if (c.leveledUp || (c.levelsGained || 0) > 0 || (c.ovrGained || 0) > 0) cnt.lvlup++;
       totalXp += Number(c.xpGained) || 0;
     });
-    if (totalXp > 0) out.push({ cls: "is-normal", text: `⚡ +${totalXp} XP Total` });
-    if (cnt.lvlup > 0) out.push({ cls: "is-perfect", text: `★ ${cnt.lvlup} Level Up` });
+    if (totalXp > 0) out.push({ cls: "is-normal", text: isStoryOvr ? `⚡ +${totalXp} Evolução` : `⚡ +${totalXp} XP Total` });
+    if (cnt.lvlup > 0) out.push({ cls: "is-perfect", text: isStoryOvr ? `★ ${cnt.lvlup} OVR+` : `★ ${cnt.lvlup} Level Up` });
     if (cnt.perfect > 0 && !cnt.lvlup) out.push({ cls: "is-perfect", text: `★ ${cnt.perfect} Destaque` });
     if (cnt.great > 0) out.push({ cls: "is-great", text: `🔥 ${cnt.great} Excelente` });
     if (cnt.good > 0) out.push({ cls: "is-good", text: `✓ ${cnt.good} Bem` });
@@ -1498,11 +1550,13 @@ function buildUnifiedXpGainPanelHTML(report, opts = {}) {
     const nameParts = rawName.trim().split(/\s+/);
     const shortNm = nameParts.length > 1 ? nameParts[nameParts.length - 1] : rawName;
     const role = pc.role || "MF";
-    const leveled = Boolean(pc.leveledUp || (pc.levelsGained || 0) > 0);
+    const ovrBefore = pc.ovrBefore ?? pc.levelBefore ?? pc.oldLevel ?? pc.prevLevel ?? 75;
+    const ovrAfter = pc.ovrAfter ?? pc.levelAfter ?? pc.newLevel ?? ovrBefore;
+    const leveled = Boolean(pc.leveledUp || (pc.levelsGained || 0) > 0 || (isStoryOvr && ovrAfter > ovrBefore));
     const lvlBefore = pc.levelBefore ?? pc.oldLevel ?? pc.prevLevel ?? 1;
     const lvlAfter = pc.levelAfter ?? pc.newLevel ?? lvlBefore;
     const tierKey = pc.tierKey || pc.tier?.key || (leveled ? "perfect" : pc.isFocus ? "good" : "normal");
-    const tierShort = pc.tierShort || pc.tier?.short || (leveled ? "LEVEL UP" : pc.rating != null ? `NOTA ${Number(pc.rating).toFixed(1)}` : pc.isScorer ? "GOL!" : pc.isBench ? "BANCO" : "XP");
+    const tierShort = pc.tierShort || pc.tier?.short || (leveled ? (isStoryOvr ? "OVR +1" : "LEVEL UP") : pc.rating != null ? `NOTA ${Number(pc.rating).toFixed(1)}` : pc.isScorer ? "GOL!" : pc.isBench ? "BANCO" : (isStoryOvr ? "EVOL" : "XP"));
     const rightBadge = pc.rightPill || (pc.rating != null ? `★ ${Number(pc.rating).toFixed(1)}` : (pc.pwrGained > 0 ? `+${pc.pwrGained} PWR` : pc.isBench && !pc.isSubIn ? "RESERVA" : ""));
     const xpFrom = leveled ? 0 : (typeof pc.xpPctBefore === "number" ? pc.xpPctBefore : 0);
     const xpTo = typeof pc.xpPctAfter === "number" ? pc.xpPctAfter : Math.min(100, Math.max(10, xpFrom + 18));
@@ -1511,6 +1565,10 @@ function buildUnifiedXpGainPanelHTML(report, opts = {}) {
     const deltaChips = [];
     if (pc.deltas && typeof pc.deltas === "object") {
       Object.entries(pc.deltas).forEach(([k, v]) => {
+        if (v > 0) deltaChips.push(`<span class="sdr-stat-chip">+${v} ${escapeHtml(String(k).toUpperCase())}</span>`);
+      });
+    } else if (pc.statUps && typeof pc.statUps === "object") {
+      Object.entries(pc.statUps).forEach(([k, v]) => {
         if (v > 0) deltaChips.push(`<span class="sdr-stat-chip">+${v} ${escapeHtml(String(k).toUpperCase())}</span>`);
       });
     } else if (Array.isArray(pc.statGains)) {
@@ -1531,7 +1589,15 @@ function buildUnifiedXpGainPanelHTML(report, opts = {}) {
       .map((mv) => `<span class="str-move-chip">⚡ ${escapeHtml(typeof mv === "string" ? mv : (mv?.move || mv?.name || "Técnica"))}</span>`)
       .join("");
 
-    const tip = `${rawName} · ${role} · Nv.${lvlBefore}→${lvlAfter} · +${Number(pc.xpGained) || 0} XP`;
+    const tip = isStoryOvr
+      ? `${rawName} · ${role} · OVR ${ovrBefore}→${ovrAfter} · +${Number(pc.xpGained) || 0} Evolução`
+      : `${rawName} · ${role} · Nv.${lvlBefore}→${lvlAfter} · +${Number(pc.xpGained) || 0} XP`;
+    const metaLabel = isStoryOvr
+      ? `${escapeHtml(role)} · OVR ${ovrAfter}${leveled ? ` <b class="sdr-lvl-up">↑ OVR+</b>` : ""}`
+      : `${escapeHtml(role)} · Nv.${lvlAfter}${leveled ? ` <b class="sdr-lvl-up">↑ Nv.+</b>` : ""}`;
+    const footLabel = isStoryOvr
+      ? (leveled ? `OVR ${ovrBefore}→${ovrAfter}` : `+${Number(pc.xpGained) || 0} EVOL`)
+      : `+${Number(pc.xpGained) || 0} XP`;
     return `
       <div class="sdr-pcard is-tier-${escapeHtmlAttr(tierKey)} ${leveled ? "is-lvlup" : ""}" data-tip="${escapeHtmlAttr(tip)}">
         <div class="str-tier-row">
@@ -1542,12 +1608,12 @@ function buildUnifiedXpGainPanelHTML(report, opts = {}) {
           ${pc.sprite ? `<img src="${pc.sprite}" alt="${escapeHtmlAttr(rawName)}" />` : ""}
           <div class="sdr-pcard-meta">
             <strong>${pc.isBench && !pc.isSubIn ? "[R] " : ""}${escapeHtml(shortNm)}</strong>
-            <small>${escapeHtml(role)} · Nv.${lvlAfter}${leveled ? ` <b class="sdr-lvl-up">↑ Nv.+</b>` : ""}</small>
+            <small>${metaLabel}</small>
           </div>
         </div>
         <div class="sdr-pcard-xpbar"><span style="--xp-from:${xpFrom}%; --xp-to:${xpTo}%; width:${xpTo}%; animation-delay:${xpDelay}s;"></span></div>
         <div class="sdr-pcard-foot">
-          <span class="sdr-xp-txt">+${Number(pc.xpGained) || 0} XP</span>
+          <span class="sdr-xp-txt">${escapeHtml(footLabel)}</span>
           ${deltaChips.length > 0 ? `<div class="sdr-chips-row">${deltaChips.join("")}</div>` : ""}
         </div>
         ${moveChips ? `<div class="str-moves-row">${moveChips}</div>` : ""}
@@ -3111,10 +3177,14 @@ function handleRecruitStarPlayer(starRecruit, replaceSlotId) {
     prep.pendingStarterSwap = null;
     prep.recruitCandidate = null;
     prep.phase = "DONE";
+    const recIsStory = typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode();
+    const recStatBadge = recIsStory
+      ? `OVR ${getEffectiveOvr(newP, targetRole)} • Status ${newStatus}`
+      : `OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}`;
     prep.appliedMsg = oldPlayer
-      ? `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu o XI inicial e ${oldPlayer.name} foi para o Banco (${sr.bench.length}/${maxBench})!`
-      : `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu vaga no XI inicial!`;
-    t.prepBonuses.log.push(`Recrutou ${newP.name} (Nv.${recruitLvl})`);
+      ? `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (${recStatBadge}) assumiu o XI inicial e ${oldPlayer.name} foi para o Banco (${sr.bench.length}/${maxBench})!`
+      : `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (${recStatBadge}) assumiu vaga no XI inicial!`;
+    t.prepBonuses.log.push(recIsStory ? `Recrutou ${newP.name} (OVR ${getEffectiveOvr(newP, targetRole)})` : `Recrutou ${newP.name} (Nv.${recruitLvl})`);
     if (typeof applyInitialRecruitSquadBond === "function") applyInitialRecruitSquadBond(newP, t);
     spawnRosterChangeInaZapChats(t, {
       joinedPlayer: newP,
@@ -3297,10 +3367,14 @@ function completeStoryStarterRecruitWithBenchCut(cutBenchIdx) {
   prep.pendingStarterSwap = null;
   prep.recruitCandidate = null;
   prep.phase = "DONE";
+  const recSwapIsStory = typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode();
+  const recSwapBadge = recSwapIsStory
+    ? `OVR ${getEffectiveOvr(newP, targetRole)} • Status ${newStatus}`
+    : `OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}`;
   prep.appliedMsg = cutBenchIdx === -1
-    ? `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) assumiu a vaga titular e ${oldPlayer?.name || "o titular anterior"} foi dispensado (${typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6} reservas mantidos)!`
-    : `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (OVR ${newP.ovr} • Nv. ${recruitLvl} • Status ${newStatus}) entrou no XI inicial, ${oldPlayer?.name || "o titular anterior"} foi para o Banco (${sr.bench.length}/${typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6}) e ${cutPlayerName} foi dispensado!`;
-  t.prepBonuses.log.push(`Recrutou ${newP.name} (Nv.${recruitLvl})`);
+    ? `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (${recSwapBadge}) assumiu a vaga titular e ${oldPlayer?.name || "o titular anterior"} foi dispensado (${typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6} reservas mantidos)!`
+    : `⭐ RECRUTAMENTO OFICIAL! ${newP.name} (${recSwapBadge}) entrou no XI inicial, ${oldPlayer?.name || "o titular anterior"} foi para o Banco (${sr.bench.length}/${typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6}) e ${cutPlayerName} foi dispensado!`;
+  t.prepBonuses.log.push(recSwapIsStory ? `Recrutou ${newP.name} (OVR ${getEffectiveOvr(newP, targetRole)})` : `Recrutou ${newP.name} (Nv.${recruitLvl})`);
   spawnRosterChangeInaZapChats(t, {
     joinedPlayer: newP,
     joinedRole: targetRole,
@@ -3590,6 +3664,7 @@ function applyPrepPlayerReward(slotId) {
       );
       const chosenK = pickCanonicalKeshinForPlayer(player, slot.role, usedKeshins, null);
       player.keshin = chosenK;
+      if (typeof purgeCompletedKeshinProgress === "function") purgeCompletedKeshinProgress(state.storyRun);
       player.level = prevLvl + lvlGain;
       if (typeof isStoryMode === "function" && isStoryMode() && typeof applyStoryAttrGain === "function") {
         applyStoryAttrGain(player, slot.role, 3);
@@ -11626,22 +11701,21 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
       if (bucket && typeof bucket === "object") {
         const curV = Number(bucket[ce.trainingBoost.key]) || 0;
         const rawNext = curV + Number(ce.trainingBoost.amt);
-        if (ce.trainingBoost.kind === "keshin" && rawNext >= 100) {
+        if (ce.trainingBoost.kind === "keshin") {
           const allRo = [
             ...Object.values(state.squad || {}).filter(Boolean),
             ...(state.storyRun?.bench || []).filter(Boolean)
           ];
           const tp = allRo.find((pl) => String(pl.id || pl.name) === String(ce.trainingBoost.key));
-          if (tp && !tp.keshin && typeof pickCanonicalKeshinForPlayer === "function") {
+          if (!tp || tp.keshin) {
+            delete bucket[ce.trainingBoost.key];
+            if (typeof purgeCompletedKeshinProgress === "function") purgeCompletedKeshinProgress(state.storyRun);
+          } else if (rawNext >= 100 && typeof pickCanonicalKeshinForPlayer === "function") {
             const usedK = new Set(allRo.map((pl) => pl?.keshin?.name).filter(Boolean));
             const kObj = pickCanonicalKeshinForPlayer(tp, tp.pos || "MF", usedK, null);
             tp.keshin = kObj;
             delete bucket[ce.trainingBoost.key];
-            if (Array.isArray(state.storyRun?.dailyRoutine?.secretSlots)) {
-              state.storyRun.dailyRoutine.secretSlots = state.storyRun.dailyRoutine.secretSlots.filter(
-                (sl) => String(sl?.playerId || sl?.key || "") !== String(tp.id || tp.name) && String(sl?.playerId || sl?.key || "") !== String(ce.trainingBoost.key)
-              );
-            }
+            if (typeof purgeCompletedKeshinProgress === "function") purgeCompletedKeshinProgress(state.storyRun);
             chat.messages.push({
               senderIdx: -2,
               speakerRole: "SYSTEM",
@@ -11655,7 +11729,7 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
             statChips.push(`<span class="b-tech">🔥 Incorporação: ${escapeHtml(kObj.name)}</span>`);
             detailRows.push(`🔥 <strong>${escapeHtml(tp.name)}</strong> despertou <strong>${escapeHtml(kObj.name)}</strong>!`);
           } else {
-            bucket[ce.trainingBoost.key] = 95;
+            bucket[ce.trainingBoost.key] = Math.min(95, rawNext);
             statChips.push(`<span class="b-tech">⚡ +${Number(ce.trainingBoost.amt)}% Progresso</span>`);
           }
         } else {
@@ -11680,11 +11754,7 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
         if (state.storyRun?.trainingProgress?.keshin && pidKey in state.storyRun.trainingProgress.keshin) {
           delete state.storyRun.trainingProgress.keshin[pidKey];
         }
-        if (Array.isArray(state.storyRun?.dailyRoutine?.secretSlots)) {
-          state.storyRun.dailyRoutine.secretSlots = state.storyRun.dailyRoutine.secretSlots.filter(
-            (sl) => String(sl?.playerId || sl?.key || "") !== pidKey
-          );
-        }
+        if (typeof purgeCompletedKeshinProgress === "function") purgeCompletedKeshinProgress(state.storyRun);
         chat.messages.push({
           senderIdx: -2,
           speakerRole: "SYSTEM",
@@ -11697,6 +11767,8 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
         });
         statChips.push(`<span class="b-tech">🔥 Incorporação: ${escapeHtml(kObj.name)}</span>`);
         detailRows.push(`🔥 Incorporação despertada: <strong>${escapeHtml(kObj.name)}</strong>`);
+      } else if (targetP && targetP.keshin && typeof purgeCompletedKeshinProgress === "function") {
+        purgeCompletedKeshinProgress(state.storyRun);
       }
     }
     if (Number.isInteger(ce.benchIdx) && Number(ce.benchXp) > 0 && state.storyRun?.bench?.[ce.benchIdx]) {
@@ -12942,7 +13014,7 @@ function buildOpponentScoutCardHTML(nextStage, stageIdx, opts = {}) {
         <div class="opp-scout-team-info">
           ${oppTeam.emblem ? `<img src="${oppTeam.emblem}" alt="" class="opp-scout-emblem" />` : ""}
           <div>
-            <div class="opp-scout-eyebrow">Scout do Adversário • Nv. ${oppStats.oppLevel || 1}</div>
+            <div class="opp-scout-eyebrow">${isStory ? `Scout do Adversário • OVR ${oppStats.ovr || 80}` : `Scout do Adversário • Nv. ${oppStats.oppLevel || 1}`}</div>
             <div class="opp-scout-team-name">${oppTeam.name}</div>
             ${rivBadgeHTML}
           </div>
@@ -13433,7 +13505,7 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
           <div class="pmd-emblem-frame">${userEmblemHTML}</div>
           <div class="pmd-club-name">${escapeHtml(userTeamDisp)}</div>
           <div class="pmd-club-meta-row">
-            <span class="pmd-lvl-pill">Nv. ${userLvl}</span>
+            ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "" : `<span class="pmd-lvl-pill">Nv. ${userLvl}</span>`}
             <span class="pmd-ovr-pill">OVR ${userOvr}</span>
           </div>
           <div class="pmd-telemetry-grid">
@@ -13456,7 +13528,7 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
           <div class="pmd-emblem-frame is-rival">${oppEmblemHTML}</div>
           <div class="pmd-club-name">${escapeHtml(oppTeam?.name || "Adversário")}</div>
           <div class="pmd-club-meta-row">
-            <span class="pmd-lvl-pill is-rival">⚡ Nv. ${oppLvl}</span>
+            ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "" : `<span class="pmd-lvl-pill is-rival">⚡ Nv. ${oppLvl}</span>`}
             <span class="pmd-ovr-pill">OVR ${oppOvr}</span>
           </div>
           <div class="pmd-telemetry-grid">
@@ -14060,7 +14132,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
               ${escapeHtml(recPlayer.name)} assumirá a vaga de ${escapeHtml(pendingSwapOldPlayer.name)} no XI inicial!
             </div>
             <div style="font-size:0.78rem; color:#cbd5e1; max-width:620px; margin:4px auto 0;">
-              ${escapeHtml(pendingSwapOldPlayer.name)} (Nv.${oldLvl} • Status ${oldStatus}) sairá dos 11 titulares e o Banco já está com ${maxBenchCap}/${maxBenchCap} reservas. Escolha qual reserva dispensar para abrir vaga no Banco, ou dispense ${escapeHtml(pendingSwapOldPlayer.name)} diretamente:
+              ${escapeHtml(pendingSwapOldPlayer.name)} (OVR ${getEffectiveOvr(pendingSwapOldPlayer, pendingSwapSlot?.role || pendingSwapOldPlayer.pos || "MF")} • Status ${oldStatus}) sairá dos 11 titulares e o Banco já está com ${maxBenchCap}/${maxBenchCap} reservas. Escolha qual reserva dispensar para abrir vaga no Banco, ou dispense ${escapeHtml(pendingSwapOldPlayer.name)} diretamente:
             </div>
             ${offerPriceBannerHTML}
           </div>
@@ -14070,7 +14142,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
             <div>
               <div style="font-size:0.7rem; font-weight:900; color:#facc15; text-transform:uppercase;">Titular indo para o Banco</div>
               <div style="font-size:1.02rem; font-weight:900; color:#fff;">${escapeHtml(pendingSwapOldPlayer.name)}</div>
-              <div style="font-size:0.78rem; font-weight:800; color:#93c5fd;">${posIconHTML(pendingSwapSlot?.role || pendingSwapOldPlayer.pos || "MF", true)} OVR ${getEffectiveOvr(pendingSwapOldPlayer, pendingSwapSlot?.role || pendingSwapOldPlayer.pos || "MF")} • Nv.${oldLvl} • Status ${oldStatus}</div>
+              <div style="font-size:0.78rem; font-weight:800; color:#93c5fd;">${posIconHTML(pendingSwapSlot?.role || pendingSwapOldPlayer.pos || "MF", true)} OVR ${getEffectiveOvr(pendingSwapOldPlayer, pendingSwapSlot?.role || pendingSwapOldPlayer.pos || "MF")} • Status ${oldStatus}</div>
             </div>
           </div>
 
@@ -14081,14 +14153,13 @@ function buildBetweenMatchPrepHTML(t, stats) {
             <div class="story-bench-grid">
               ${curBench
                 .map((bp, bIdx) => {
-                  const bpLvl = getPlayerLevel(bp);
-                  const bpStatus = typeof getPlayerAttrAvg === "function" ? getPlayerAttrAvg(bp, bp.pos || "MF") : bp.ovr;
+                  const bpStatus = typeof getPlayerAttrAvg === "function" ? getPlayerAttrAvg(bp, bp.pos || "MF") : getEffectiveOvr(bp, bp.pos || "MF");
                   return `
                 <button type="button" class="story-bench-card is-swap-target ${!canAffordOffer ? "is-disabled" : ""}" ${!canAffordOffer ? "disabled" : ""} data-recruit-cut-bench="${bIdx}">
                   <img class="story-bench-avatar" src="${getPlayerFormSprite(bp, bp.pos || "MF")}" alt="${escapeHtml(bp.name)}" />
                   <div class="story-bench-info">
                     <div class="story-bench-name">${posIconHTML(bp.pos || "MF", true)} <span>${escapeHtml(bp.name)}</span></div>
-                    <div class="story-bench-meta">OVR ${bp.ovr} • Nv.${bpLvl} • Status ${bpStatus} • Dispensar</div>
+                    <div class="story-bench-meta">OVR ${getEffectiveOvr(bp, bp.pos || "MF")} • Status ${bpStatus} • Dispensar</div>
                   </div>
                 </button>
               `;
@@ -14216,13 +14287,13 @@ function buildBetweenMatchPrepHTML(t, stats) {
                   <img class="prep-pick-sprite" src="${getPlayerFormSprite(p, slot.role)}" alt="${p.name}" />
                   <div style="min-width:0; flex:1;">
                     <div style="font-size:0.78rem; font-weight:900; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                      ${posIconHTML(slot.role, true)} ${p.name} <span style="color:#86efac;">(Nv.${curLvl})</span>
+                      ${posIconHTML(slot.role, true)} ${p.name} ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "" : `<span style="color:#86efac;">(Nv.${curLvl})</span>`}
                     </div>
                     <div style="font-size:0.68rem; font-weight:800; color:#94a3b8;">
                       OVR ${curOvr} • ${curStatTxt}
                     </div>
                     <div style="font-size:0.64rem; color:#fde047; font-weight:700;">
-                      Entra ${recPlayer.name} (OVR ${recEffOvr}${!recFitsPos ? " · Fora de pos." : ""} • Nv.${recLvl} • ${recStatTxt})
+                      Entra ${recPlayer.name} (OVR ${recEffOvr}${!recFitsPos ? " · Fora de pos." : ""}${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "" : ` • Nv.${recLvl}`} • ${recStatTxt})
                     </div>
                   </div>
                 </div>
@@ -14451,7 +14522,7 @@ function buildBetweenMatchPrepHTML(t, stats) {
               <div style="font-size:0.68rem; font-weight:900; color:#4ade80; text-transform:uppercase; letter-spacing:0.4px;">Preparação Concluída</div>
               <div style="font-size:0.92rem; font-weight:800; color:#fff; margin-top:2px;">${prep.appliedMsg || "Bônus aplicado."}</div>
               <div class="prep-summary-pills-row">
-                <span class="prep-summary-stat-pill">Nível Médio <span class="b-lvl">${stats.avgLevel || 1}</span></span>
+                ${typeof isStoryMode === "function" && isStoryMode() ? "" : `<span class="prep-summary-stat-pill">Nível Médio <span class="b-lvl">${stats.avgLevel || 1}</span></span>`}
                 ${typeof isStoryMode === "function" && isStoryMode() ? "" : `<span class="prep-summary-stat-pill">Poder <span class="b-pwr">${stats.power.toLocaleString("pt-BR")}</span></span>`}
                 <span class="prep-summary-stat-pill">OVR ${stats.ovr}</span>
                 <span class="prep-summary-stat-pill">${typeof isStoryMode === "function" && isStoryMode() ? "Entrosamento" : "Química"} <span class="b-chem">${stats.chem}%</span></span>

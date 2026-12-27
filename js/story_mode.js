@@ -157,30 +157,225 @@ function getPlayerAttrAvg(player, role = null) {
   return Math.round(((st.for || 75) + (st.tec || 75) + (st.def || 75) + (st.vel || 75) + (st.fis || 75)) / 5);
 }
 
-function applyStoryAttrGain(player, role = null, amount = 2) {
-  if (!player || amount <= 0) return;
-  if (!player.bonusStats) player.bonusStats = { for: 0, tec: 0, def: 0, vel: 0, fis: 0 };
+function applyStoryAttrGain(player, role = null, amount = 2, opts = {}) {
+  if (!player || amount <= 0) return {};
+  if (!player.bonusStats || typeof player.bonusStats !== "object") {
+    player.bonusStats = { for: 0, tec: 0, def: 0, vel: 0, fis: 0 };
+  }
   const r = role || player.pos || "MF";
   const mainGain = Math.max(1, Math.round(amount));
   const secGain = amount >= 2 ? Math.floor(amount * 0.6) : 0;
-  if (r === "FW") {
-    player.bonusStats.for = (player.bonusStats.for || 0) + mainGain;
-    if (secGain > 0) player.bonusStats.vel = (player.bonusStats.vel || 0) + secGain;
-  } else if (r === "MF") {
-    player.bonusStats.tec = (player.bonusStats.tec || 0) + mainGain;
-    if (secGain > 0) player.bonusStats.vel = (player.bonusStats.vel || 0) + secGain;
-  } else {
-    player.bonusStats.def = (player.bonusStats.def || 0) + mainGain;
-    if (secGain > 0) player.bonusStats.fis = (player.bonusStats.fis || 0) + secGain;
+
+  if (opts.direct === true || typeof applyStoryStatDevelopment !== "function" || !(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode())) {
+    const baseMap = typeof calcPlayerBaseStatMap === "function" ? calcPlayerBaseStatMap(player, r) : { for: 75, tec: 75, def: 75, vel: 75, fis: 75 };
+    const addClamped = (k, d) => {
+      if (d <= 0) return;
+      const cur = Number(player.bonusStats[k]) || 0;
+      const maxAllowed = Math.max(0, 99 - (Number(baseMap[k]) || 75));
+      player.bonusStats[k] = Math.min(maxAllowed, cur + d);
+    };
+    if (r === "FW") {
+      addClamped("for", mainGain);
+      if (secGain > 0) addClamped("vel", secGain);
+    } else if (r === "MF") {
+      addClamped("tec", mainGain);
+      if (secGain > 0) addClamped("vel", secGain);
+    } else {
+      addClamped("def", mainGain);
+      if (secGain > 0) addClamped("fis", secGain);
+    }
+    return {};
   }
+
+  const rawPts = {};
+  if (r === "FW") {
+    rawPts.for = amount * 48;
+    rawPts.vel = Math.max(0, amount * 24);
+  } else if (r === "MF") {
+    rawPts.tec = amount * 48;
+    rawPts.vel = Math.max(0, amount * 24);
+  } else {
+    rawPts.def = amount * 48;
+    rawPts.fis = Math.max(0, amount * 24);
+  }
+  const devRes = applyStoryStatDevelopment(player, r, rawPts, opts);
+  return devRes.statUps || {};
 }
 
-function applyStorySquadAttrGain(amount = 1) {
+function applyStorySquadAttrGain(amount = 1, opts = {}) {
   const slots = typeof getSlots === "function" ? getSlots() : [];
   slots.forEach((slot) => {
     const p = state.squad?.[slot.id];
-    if (p) applyStoryAttrGain(p, slot.role, amount);
+    if (p) applyStoryAttrGain(p, slot.role, amount, opts);
   });
+}
+
+function getStoryClubOvrCeiling(tm) {
+  if (!tm || typeof tm !== "object") return 84;
+  const tier = String(tm.tier || "").toUpperCase();
+  const div = String(tm.division || "").toUpperCase();
+  if (tier === "CWC_ELITE") return 95;
+  if (tier === "CWC_CONTENDER") return 91;
+  if (div === "SERIE_A") {
+    if (tier === "TITLE") return 93;
+    if (tier === "CONTENDER") return 89;
+    return 86;
+  }
+  if (div === "SERIE_B") {
+    if (tier === "TITLE") return 85;
+    if (tier === "CONTENDER") return 82;
+    return 79;
+  }
+  if (tier === "FRIENDLY_FORTE") return 93;
+  if (tier === "FRIENDLY_EQ") return 89;
+  return 85;
+}
+
+function purgeCompletedKeshinProgress(sr = state.storyRun) {
+  if (!sr || typeof sr !== "object") return;
+  const entries = typeof getAllStoryRosterEntries === "function" ? getAllStoryRosterEntries(sr) : [];
+  const validKeys = new Set();
+  const keshinOwnedKeys = new Set();
+  const keshinOwnedIds = new Set();
+  entries.forEach((e) => {
+    const p = e?.player;
+    if (!p) return;
+    const pid = String(p.id || p.name || "");
+    const pName = String(p.name || "");
+    if (pid) validKeys.add(pid);
+    if (pName) validKeys.add(pName);
+    if (p.keshin) {
+      if (pid) keshinOwnedKeys.add(pid);
+      if (pName) keshinOwnedKeys.add(pName);
+      if (p.id != null) keshinOwnedIds.add(String(p.id));
+    }
+  });
+
+  if (sr.trainingProgress?.keshin && typeof sr.trainingProgress.keshin === "object") {
+    Object.keys(sr.trainingProgress.keshin).forEach((k) => {
+      if (!validKeys.has(k) || keshinOwnedKeys.has(k)) {
+        delete sr.trainingProgress.keshin[k];
+      }
+    });
+  }
+
+  if (Array.isArray(sr.dailyRoutine?.secretSlots)) {
+    sr.dailyRoutine.secretSlots = sr.dailyRoutine.secretSlots.filter((sl) => {
+      if (!sl || typeof sl !== "object") return false;
+      if (sl.kind !== "keshin") return true;
+      const resolved = sl.playerRef && typeof resolveStoryRosterRef === "function"
+        ? resolveStoryRosterRef(sl.playerRef, sr)
+        : null;
+      if (resolved?.player) {
+        return !resolved.player.keshin;
+      }
+      const fallbackKey = String(sl.playerId || sl.key || "");
+      if (fallbackKey && validKeys.has(fallbackKey) && !keshinOwnedKeys.has(fallbackKey)) {
+        return true;
+      }
+      return false;
+    });
+  }
+
+  if (Array.isArray(state.tournament?.pendingMatchQuests)) {
+    state.tournament.pendingMatchQuests.forEach((q) => {
+      if (!q || q.completed || q.kind !== "AWAKEN_KESHIN") return;
+      const qid = q.playerId != null ? String(q.playerId) : "";
+      const qName = String(q.playerName || "");
+      if ((qid && (keshinOwnedIds.has(qid) || keshinOwnedKeys.has(qid))) || (qName && keshinOwnedKeys.has(qName))) {
+        q.completed = true;
+      }
+    });
+  }
+}
+
+function normalizeStoryProgressionSave(sr = state.storyRun) {
+  if (!sr || typeof sr !== "object") return sr;
+  purgeCompletedKeshinProgress(sr);
+  if (sr.progressionModel === "STAT_OVR_V1") return sr;
+
+  const statKeys = ["for", "tec", "def", "vel", "fis"];
+  const softCapUserBonus = (val) => {
+    const n = Math.max(0, Math.round(Number(val) || 0));
+    return n <= 6 ? n : Math.round(6 + Math.sqrt((n - 6) * 4));
+  };
+  const clampPlayerStatsTo99 = (pl, role, transformFn) => {
+    if (!pl || typeof pl !== "object") return;
+    if (!pl.bonusStats || typeof pl.bonusStats !== "object") {
+      pl.bonusStats = { for: 0, tec: 0, def: 0, vel: 0, fis: 0 };
+    }
+    if (!pl.statProg || typeof pl.statProg !== "object") {
+      pl.statProg = { for: 0, tec: 0, def: 0, vel: 0, fis: 0 };
+    }
+    const baseMap = typeof calcPlayerBaseStatMap === "function" ? calcPlayerBaseStatMap(pl, role || pl.pos || "MF") : { for: 75, tec: 75, def: 75, vel: 75, fis: 75 };
+    statKeys.forEach((k) => {
+      const nextB = transformFn(pl.bonusStats[k]);
+      const maxAllowed = Math.max(0, 99 - (Number(baseMap[k]) || 75));
+      pl.bonusStats[k] = Math.max(0, Math.min(maxAllowed, nextB));
+      pl.statProg[k] = Math.max(0, Math.min(99, Math.round(Number(pl.statProg[k]) || 0)));
+    });
+  };
+
+  // Usuário (titulares + banco): preserva progresso conquistado com soft-cap e semente de storyDevPoints
+  const userList = [
+    ...Object.values(state.squad || {}).filter(Boolean),
+    ...(Array.isArray(sr.bench) ? sr.bench.filter(Boolean) : [])
+  ];
+  userList.forEach((p) => {
+    const prevLvl = Math.max(1, Number(p.level) || 1);
+    p.storyDevPoints = Math.max(Number(p.storyDevPoints) || 0, (prevLvl - 1) * 140);
+    clampPlayerStatsTo99(p, p.pos || "MF", softCapUserBonus);
+    p.level = 1;
+    p.xp = 0;
+  });
+
+  // Clubes da IA: zera inflação de Nv.30 e limita bonusStats por divisão/tier
+  const seenTeams = new Set();
+  const normalizeAiTeam = (tm) => {
+    if (!tm || tm.isUser || seenTeams.has(tm) || !Array.isArray(tm.players)) return;
+    seenTeams.add(tm);
+    const tier = String(tm.tier || "").toUpperCase();
+    const div = String(tm.division || "").toUpperCase();
+    let maxBonus = 6;
+    if (tier === "CWC_ELITE" || tier === "CWC_CONTENDER") maxBonus = 10;
+    else if (div === "SERIE_A") maxBonus = tier === "TITLE" ? 8 : tier === "CONTENDER" ? 6 : 4;
+    else if (div === "SERIE_B") maxBonus = tier === "TITLE" ? 4 : tier === "CONTENDER" ? 3 : 2;
+    tm.players.forEach((p) => {
+      if (!p) return;
+      p._storyLiving = true;
+      const prevLvl = Math.max(1, Number(p.level) || 1);
+      p.storyDevPoints = Math.max(Number(p.storyDevPoints) || 0, (prevLvl - 1) * 100);
+      p.level = 1;
+      clampPlayerStatsTo99(p, p.pos || "MF", (v) => Math.min(maxBonus, Math.max(0, Math.round(Number(v) || 0))));
+    });
+  };
+
+  (sr.league?.teams || []).forEach(normalizeAiTeam);
+  (sr.divisions?.serieA?.teams || []).forEach(normalizeAiTeam);
+  (sr.divisions?.serieB?.teams || []).forEach(normalizeAiTeam);
+  (sr.friendlyClubs || []).forEach(normalizeAiTeam);
+  (sr.preseason?.friendlyClubs || []).forEach(normalizeAiTeam);
+  if (sr.cwc) {
+    if (sr.cwc.playInOpp) normalizeAiTeam(sr.cwc.playInOpp);
+    (sr.cwc.groups || []).forEach((g) => (g?.teams || []).forEach(normalizeAiTeam));
+    if (sr.cwc.bracket) {
+      (sr.cwc.bracket.qf || []).forEach((tie) => { normalizeAiTeam(tie?.a); normalizeAiTeam(tie?.b); });
+      (sr.cwc.bracket.sf || []).forEach((tie) => { normalizeAiTeam(tie?.a); normalizeAiTeam(tie?.b); });
+      if (sr.cwc.bracket.final) {
+        normalizeAiTeam(sr.cwc.bracket.final.a);
+        normalizeAiTeam(sr.cwc.bracket.final.b);
+      }
+    }
+  }
+
+  sr.progressionModel = "STAT_OVR_V1";
+  return sr;
+}
+
+if (typeof window !== "undefined") {
+  window.getStoryClubOvrCeiling = getStoryClubOvrCeiling;
+  window.purgeCompletedKeshinProgress = purgeCompletedKeshinProgress;
+  window.normalizeStoryProgressionSave = normalizeStoryProgressionSave;
 }
 
 function wrapStoryClipboardHTML(innerHTML, clipTitle = "PRANCHETA TÁTICA • MODO HISTÓRIA") {
@@ -820,6 +1015,8 @@ function createLivingStoryRivalPlayer(rawPlayer, role = "MF") {
     fatigueLoad: Number(rawPlayer.fatigueLoad) || 0,
     canonicalMoveTree: Array.isArray(rawPlayer.canonicalMoveTree) ? rawPlayer.canonicalMoveTree.map((x) => ({ ...x })) : null,
     bonusStats: { for: 0, tec: 0, def: 0, vel: 0, fis: 0, ...(rawPlayer.bonusStats || {}) },
+    statProg: { for: 0, tec: 0, def: 0, vel: 0, fis: 0, ...(rawPlayer.statProg || {}) },
+    storyDevPoints: Number(rawPlayer.storyDevPoints) || 0,
     bonusPower: 0,
     moveEvoCount: Number(rawPlayer.moveEvoCount) || 0,
     keshin: rawPlayer.keshin ? { ...rawPlayer.keshin } : null,
@@ -1053,19 +1250,16 @@ function buildStoryFriendlyClubs(buckets, baseUsedKeys, freeAgentKeys, usedClubI
     const boostedTarget = Math.min(97, def.baseCenter);
     roster.forEach((pl, pIdx) => {
       if (!pl) return;
-      pl.level = Math.max(pl.level || 1, def.targetLvl);
-      if (typeof checkAndLearnLevelMoves === "function") {
-        checkAndLearnLevelMoves(pl, pl.pos || "MF");
-      }
+      pl.level = 1;
       if (def.attrBoost > 0 && typeof applyStoryAttrGain === "function") {
         const shouldBoost = def.difficulty === "ELITE" ? pIdx < 7 : pIdx < 5;
-        if (shouldBoost) applyStoryAttrGain(pl, pl.pos || "MF", def.attrBoost);
+        if (shouldBoost) applyStoryAttrGain(pl, pl.pos || "MF", def.attrBoost, { direct: true });
       }
       if (pl.ovr < boostedTarget - 4 && typeof applyStoryAttrGain === "function") {
-        applyStoryAttrGain(pl, pl.pos || "MF", Math.min(4, Math.ceil((boostedTarget - pl.ovr) / 2)));
+        applyStoryAttrGain(pl, pl.pos || "MF", Math.min(4, Math.ceil((boostedTarget - pl.ovr) / 2)), { direct: true });
       }
     });
-    if (def.difficulty === "ELITE" && (userAvgLvl >= 4 || seasonNum >= 2) && typeof pickCanonicalKeshinForPlayer === "function") {
+    if (def.difficulty === "ELITE" && (userAvgOvr >= 88 || seasonNum >= 2) && typeof pickCanonicalKeshinForPlayer === "function") {
       const kCand = roster.slice().sort((a, b) => (b.ovr || 75) - (a.ovr || 75)).find((p) => p && !p.keshin);
       if (kCand) {
         kCand.keshin = pickCanonicalKeshinForPlayer(kCand, kCand.pos || "MF", new Set(), seasonNum * 31 + idx * 7);
@@ -1295,7 +1489,7 @@ function startStorySerieACampaign() {
     if (isDivA) {
       const divABoost = tier === "TITLE" ? 2 : tier === "CONTENDER" ? 1 : 0;
       if (divABoost > 0) {
-        roster.forEach((rp) => applyStoryAttrGain(rp, rp.pos || "MF", divABoost));
+        roster.forEach((rp) => applyStoryAttrGain(rp, rp.pos || "MF", divABoost, { direct: true }));
       }
     }
     const avgOvr = roster.length > 0
@@ -1417,6 +1611,7 @@ function startStorySerieACampaign() {
 
   if (!state.storyRun) initFreshStoryIntroState();
   state.storyRun.schemaVersion = 2;
+  state.storyRun.progressionModel = "STAT_OVR_V1";
   state.storyRun.phase = "SERIE_A";
   state.storyRun.seasonNumber = 1;
   state.storyRun.division = "SERIE_B";
@@ -1731,10 +1926,12 @@ function computeStoryAiTeamStrength(team) {
     for (let i = 0; i < team.players.length; i++) {
       const p = team.players[i];
       if (!p) continue;
-      const avg = typeof getPlayerAttrAvg === "function"
-        ? getPlayerAttrAvg(p, p.pos || "MF")
-        : ((Number(p.ovr) || 82) + ((Number(p.level) || 1) - 1) * 1.2);
-      total += avg;
+      const ovrVal = typeof getEffectiveOvr === "function"
+        ? getEffectiveOvr(p, p.pos || "MF", true)
+        : (typeof calcStoryPermanentStats === "function"
+          ? calcStoryPermanentStats(p, p.pos || "MF").naturalOvr
+          : (Number(p.ovr) || 82));
+      total += ovrVal;
       if (p.keshin) keshinCount++;
     }
     return total / team.players.length + Math.min(2.4, keshinCount * 0.6);
@@ -3719,32 +3916,26 @@ function evolveStoryLivingLeagueRivals(league, rIdx) {
     const isTop = tm.tier === "TITLE" || tm.tier === "CWC_ELITE";
     const isMid = tm.tier === "CONTENDER" || tm.tier === "CWC_CONTENDER";
     const isSerieA = tm.division === "SERIE_A" || tm.tier === "CWC_ELITE" || tm.tier === "CWC_CONTENDER";
-    const statCount = Math.min(tm.players.length, (isTop ? 7 : isMid ? 6 : 4) + (isSerieA ? 2 : 0));
+    const ceiling = typeof getStoryClubOvrCeiling === "function" ? getStoryClubOvrCeiling(tm) : 85;
+    const teamAvgOvr = tm.players.length > 0
+      ? tm.players.reduce((acc, pl) => acc + (typeof getEffectiveOvr === "function" ? getEffectiveOvr(pl, pl.pos || "MF", true) : (Number(pl.ovr) || 80)), 0) / tm.players.length
+      : 80;
     const shuffled = shuffleStoryCopy(tm.players);
-
-    tm.players.forEach((p, idx) => {
+    tm.players.forEach((p) => {
       p._storyLiving = true;
-      p.level = Math.min(30, (Number(p.level) || 1) + 1);
-      if (typeof checkAndLearnLevelMoves === "function") {
-        checkAndLearnLevelMoves(p, p.pos || "MF");
-      }
-      if (idx < statCount) {
-        const heavySlots = isSerieA ? (isTop ? 4 : isMid ? 3 : 2) : (isTop ? 3 : isMid ? 2 : 1);
-        applyStoryAttrGain(p, p.pos || "MF", idx < heavySlots ? 2 : 1);
-      }
+      p.level = 1;
     });
 
-    if (rIdx % 3 === 2 && (isTop || (isSerieA && isMid))) {
-      tm.players
-        .slice()
-        .sort((a, b) => (b.ovr || 75) - (a.ovr || 75))
-        .slice(0, 3)
-        .forEach((p) => {
-          p.level = Math.min(30, (Number(p.level) || 1) + 1);
-          if (typeof checkAndLearnLevelMoves === "function") {
-            checkAndLearnLevelMoves(p, p.pos || "MF");
-          }
-        });
+    if (teamAvgOvr < ceiling) {
+      const growCount = Math.min(tm.players.length, isTop ? 4 : isMid ? 3 : 2);
+      const growAmt = isTop ? 1.0 : 0.7;
+      shuffled.slice(0, growCount).forEach((p) => {
+        if (!p) return;
+        const pOvr = typeof getEffectiveOvr === "function" ? getEffectiveOvr(p, p.pos || "MF", true) : (Number(p.ovr) || 80);
+        if (pOvr < ceiling + 2) {
+          applyStoryAttrGain(p, p.pos || "MF", growAmt);
+        }
+      });
     }
 
     // Evolução de técnica assinatura nos destaques
@@ -5636,7 +5827,7 @@ function applyStoryEquipmentItem(player, itemDef) {
       if (!player.hissatsu) player.hissatsu = def.teachMove;
     }
     if (def.stats && typeof applyStoryTargetedAttrGain === "function") {
-      applyStoryTargetedAttrGain(player, def.stats);
+      applyStoryTargetedAttrGain(player, def.stats, { direct: true });
     }
     return true;
   }
@@ -5651,19 +5842,19 @@ function applyStoryEquipmentItem(player, itemDef) {
   });
 
   if (def.stats && typeof applyStoryTargetedAttrGain === "function") {
-    applyStoryTargetedAttrGain(player, def.stats);
+    applyStoryTargetedAttrGain(player, def.stats, { direct: true });
   } else if (def.id === "shoes_legend") {
-    applyStoryTargetedAttrGain(player, { for: 1, vel: 2 });
+    applyStoryTargetedAttrGain(player, { for: 1, vel: 2 }, { direct: true });
   } else if (def.id === "shoes_thunder") {
-    applyStoryTargetedAttrGain(player, { tec: 1, vel: 2 });
+    applyStoryTargetedAttrGain(player, { tec: 1, vel: 2 }, { direct: true });
   } else if (def.id === "tactical_visor") {
-    applyStoryTargetedAttrGain(player, { tec: 2, def: 1 });
+    applyStoryTargetedAttrGain(player, { tec: 2, def: 1 }, { direct: true });
   } else if (def.id === "spike_block" || def.id === "glove_legend" || def.id === "raimon_keeper_gloves") {
-    applyStoryTargetedAttrGain(player, { def: 2, fis: 1 });
+    applyStoryTargetedAttrGain(player, { def: 2, fis: 1 }, { direct: true });
   } else if (def.id === "captain_armband") {
-    applyStoryTargetedAttrGain(player, { tec: 1, fis: 2 });
+    applyStoryTargetedAttrGain(player, { tec: 1, fis: 2 }, { direct: true });
   } else {
-    applyStoryTargetedAttrGain(player, { for: 1, tec: 1, fis: 1 });
+    applyStoryTargetedAttrGain(player, { for: 1, tec: 1, fis: 1 }, { direct: true });
   }
 
   if (def.chemBonus && state.tournament?.prepBonuses) {
@@ -6985,7 +7176,12 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
     }
 
     // C) Treino em Progresso real (Inabikari >= 25% ou CT carga pesada)
-    const activeKeshEntries = Object.entries(sr.trainingProgress?.keshin || {}).filter(([, v]) => v >= 25 && v < 100);
+    if (typeof purgeCompletedKeshinProgress === "function") purgeCompletedKeshinProgress(sr);
+    const activeKeshEntries = Object.entries(sr.trainingProgress?.keshin || {}).filter(([pid, v]) => {
+      if (!(v >= 25 && v < 100)) return false;
+      const ent = allEntries.find((e) => String(e.player.id || e.player.name) === pid);
+      return Boolean(ent?.player && !ent.player.keshin);
+    });
     const activeMoveEntries = Object.entries(sr.trainingProgress?.move || {}).filter(([, v]) => v >= 25 && v < 100);
     const activeCoopEntries = Object.entries(sr.trainingProgress?.coop || {}).filter(([, v]) => v >= 25 && v < 100);
     if ((activeKeshEntries.length || activeMoveEntries.length || activeCoopEntries.length || rt.teamIntensity === "heavy") && !firedCycle.has("TRAIN_GRIND") && !recent.has("train_grind")) {
@@ -7801,11 +7997,15 @@ function executeStoryActiveTraining(typeKey = "geral") {
     const isFocus = tCfg.focusRoles.includes(e.role);
     const baseXp = isFocus ? tCfg.focusXp : tCfg.baseXp;
     const xpGain = Math.max(10, Math.round(baseXp * intCfg.xpMul * outcome.xpMul));
+    const isStoryOvr = typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode();
 
-    const levelBefore = typeof getPlayerLevel === "function" ? getPlayerLevel(p) : (Number(p.level) || 1);
+    const ovrBefore = typeof getEffectiveOvr === "function" ? getEffectiveOvr(p, e.role) : (p.ovr || 75);
+    const levelBefore = isStoryOvr ? ovrBefore : (typeof getPlayerLevel === "function" ? getPlayerLevel(p) : (Number(p.level) || 1));
     const xpBefore = Number(p.xp) || 0;
     const xpNeedBefore = typeof getXpForNextLevel === "function" ? Math.max(1, getXpForNextLevel(levelBefore)) : 185;
-    const xpPctBefore = levelBefore >= 30 ? 100 : Math.max(2, Math.min(99, Math.round((xpBefore / xpNeedBefore) * 100)));
+    const xpPctBefore = isStoryOvr && typeof getStoryPlayerDevProgressPct === "function"
+      ? getStoryPlayerDevProgressPct(p, e.role)
+      : (levelBefore >= 30 ? 100 : Math.max(2, Math.min(99, Math.round((xpBefore / xpNeedBefore) * 100))));
 
     const primKey = tCfg.primary || (tCfg.byRole?.[e.role]?.[0] || "tec");
     const secKey = tCfg.secondary || (tCfg.byRole?.[e.role]?.[1] || "vel");
@@ -7815,8 +8015,16 @@ function executeStoryActiveTraining(typeKey = "geral") {
     const secGain = outcome.sec;
     if (primGain > 0) appliedDeltas[primKey] = (appliedDeltas[primKey] || 0) + primGain;
     if (secGain > 0) appliedDeltas[secKey] = (appliedDeltas[secKey] || 0) + secGain;
+    let actualDeltas = {};
     if (Object.keys(appliedDeltas).length > 0) {
-      applyStoryTargetedAttrGain(p, appliedDeltas);
+      const gainedList = applyStoryTargetedAttrGain(p, appliedDeltas, { role: e.role });
+      if (isStoryOvr) {
+        (Array.isArray(gainedList) ? gainedList : []).forEach((g) => {
+          if (g && g.delta > 0) actualDeltas[g.key] = (actualDeltas[g.key] || 0) + g.delta;
+        });
+      } else {
+        actualDeltas = { ...appliedDeltas };
+      }
     }
 
     const condBefore = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100;
@@ -7826,17 +8034,29 @@ function executeStoryActiveTraining(typeKey = "geral") {
     const condAfter = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : condBefore;
 
     let xpRes = null;
+    const effXpCall = isStoryOvr ? Math.max(8, Math.round(xpGain * 0.5)) : xpGain;
     if (typeof gainPlayerXp === "function") {
-      xpRes = gainPlayerXp(p, xpGain, e.role);
+      xpRes = gainPlayerXp(p, effXpCall, e.role);
+      if (isStoryOvr && xpRes?.statUps) {
+        Object.entries(xpRes.statUps).forEach(([k, v]) => {
+          if (v > 0) actualDeltas[k] = (actualDeltas[k] || 0) + v;
+        });
+      }
       if ((xpRes?.levelsGained || 0) > 0) {
-        levelUps.push({ name: p.name, toLvl: getPlayerLevel(p) });
+        levelUps.push({ name: p.name, toLvl: isStoryOvr ? getEffectiveOvr(p, e.role) : getPlayerLevel(p) });
       }
     }
-    const levelAfter = typeof getPlayerLevel === "function" ? getPlayerLevel(p) : levelBefore;
+    const ovrAfter = typeof getEffectiveOvr === "function" ? getEffectiveOvr(p, e.role) : ovrBefore;
+    const levelAfter = isStoryOvr ? ovrAfter : (typeof getPlayerLevel === "function" ? getPlayerLevel(p) : levelBefore);
     const curXp = Number(xpRes?.currentXp ?? p.xp ?? 0);
     const xpNeedAfter = typeof getXpForNextLevel === "function" ? Math.max(1, getXpForNextLevel(levelAfter)) : 185;
-    const xpPctAfter = levelAfter >= 30 ? 100 : Math.max(6, Math.min(100, Math.round((curXp / xpNeedAfter) * 100)));
+    const xpPctAfter = isStoryOvr && typeof getStoryPlayerDevProgressPct === "function"
+      ? getStoryPlayerDevProgressPct(p, e.role)
+      : (levelAfter >= 30 ? 100 : Math.max(6, Math.min(100, Math.round((curXp / xpNeedAfter) * 100))));
     const learnedMoves = Array.isArray(xpRes?.learnedMoves) ? [...xpRes.learnedMoves] : [];
+    const totalDevShown = isStoryOvr
+      ? Math.max(xpRes?.xpGained || 0, Math.round(effXpCall * 0.55) + (primGain + secGain) * 12)
+      : (xpRes?.xpGained || xpGain);
 
     cards.push({
       isInjured: false,
@@ -7844,13 +8064,15 @@ function executeStoryActiveTraining(typeKey = "geral") {
       role: e.role,
       isBench: Boolean(e.isBench),
       sprite,
+      ovrBefore,
+      ovrAfter,
       levelBefore,
       levelAfter,
-      leveledUp: levelAfter > levelBefore,
-      xpGained: xpRes?.xpGained || xpGain,
+      leveledUp: isStoryOvr ? ovrAfter > ovrBefore : levelAfter > levelBefore,
+      xpGained: totalDevShown,
       xpPctBefore,
       xpPctAfter,
-      deltas: appliedDeltas,
+      deltas: actualDeltas,
       tier: { key: outcome.key, label: outcome.label, short: outcome.short, rank: outcome.rank },
       condBefore,
       condAfter,
@@ -7955,6 +8177,13 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
     if (typeof adjustPlayerCondition === "function") adjustPlayerCondition(pl, -17);
     pl.fatigueLoad = (Number(pl.fatigueLoad) || 0) + 14;
 
+    if (slot.kind === "keshin" && pl.keshin) {
+      if (sr.trainingProgress?.keshin && pid in sr.trainingProgress.keshin) {
+        delete sr.trainingProgress.keshin[pid];
+      }
+      return;
+    }
+
     if (slot.kind === "keshin" && !pl.keshin) {
       const gain = cond >= 65 ? (36 + Math.floor(Math.random() * 13)) : cond >= 45 ? (24 + Math.floor(Math.random() * 11)) : (10 + Math.floor(Math.random() * 9));
       const curProg = Number(sr.trainingProgress.keshin[pid]) || 0;
@@ -7967,6 +8196,7 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
           pl.keshin = kesh;
           existingKeshinSet.add(kesh.name);
           delete sr.trainingProgress.keshin[pid];
+          if (typeof purgeCompletedKeshinProgress === "function") purgeCompletedKeshinProgress(sr);
           secretOutcomes.push({ name: pl.name, playerRef: slot.playerRef, kind: "keshin", status: "CONCLUIDO", keshinName: kesh.name, detail: `Despertou Incorporação: ${kesh.name}!` });
         } else {
           sr.trainingProgress.keshin[pid] = 100;
@@ -9699,12 +9929,12 @@ function buildStoryManagerPickHTML(t = state.tournament) {
                           <img src="${pc.sprite || ""}" alt="${escapeHtmlAttr(pc.name)}" />
                           <div class="sdr-pcard-meta">
                             <strong>${escapeHtml(shortNm)}</strong>
-                            <small>${escapeHtml(pc.role)} · Nv.${pc.levelAfter}${pc.leveledUp ? ` <b class="sdr-lvl-up">↑</b>` : ""}</small>
+                            <small>${escapeHtml(pc.role)} · ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? `OVR ${pc.ovrAfter ?? pc.levelAfter}${pc.leveledUp ? ` <b class="sdr-lvl-up">↑ OVR+</b>` : ""}` : `Nv.${pc.levelAfter}${pc.leveledUp ? ` <b class="sdr-lvl-up">↑</b>` : ""}`}</small>
                           </div>
                         </div>
                         <div class="sdr-pcard-xpbar"><span style="--xp-from:${xpFrom}%; --xp-to:${xpTo}%; width:${xpTo}%; animation-delay:${xpDelay}s;"></span></div>
                         <div class="sdr-pcard-foot">
-                          <span class="sdr-xp-txt">+${pc.xpGained} XP</span>
+                          <span class="sdr-xp-txt">+${pc.xpGained} ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "EVOL" : "XP"}</span>
                           <div class="sdr-chips-row">${chips}</div>
                         </div>
                       </div>
@@ -9837,12 +10067,12 @@ function buildStoryManagerPickHTML(t = state.tournament) {
                     <img src="${pc.sprite || ""}" alt="${escapeHtmlAttr(pc.name)}" />
                     <div class="sdr-pcard-meta">
                       <strong>${pc.isBench ? "[R] " : ""}${escapeHtml(shortNm)}</strong>
-                      <small>${escapeHtml(pc.role)} · Nv.${pc.levelAfter}${pc.leveledUp ? ` <b class="sdr-lvl-up">↑ Nv.+</b>` : ""}</small>
+                      <small>${escapeHtml(pc.role)} · ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? `OVR ${pc.ovrAfter ?? pc.levelAfter}${pc.leveledUp ? ` <b class="sdr-lvl-up">↑ OVR+</b>` : ""}` : `Nv.${pc.levelAfter}${pc.leveledUp ? ` <b class="sdr-lvl-up">↑ Nv.+</b>` : ""}`}</small>
                     </div>
                   </div>
                   <div class="sdr-pcard-xpbar"><span style="--xp-from:${xpFrom}%; --xp-to:${xpTo}%; width:${xpTo}%; animation-delay:${xpDelay}s;"></span></div>
                   <div class="sdr-pcard-foot">
-                    <span class="sdr-xp-txt">+${pc.xpGained} XP</span>
+                    <span class="sdr-xp-txt">+${pc.xpGained} ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "EVOL" : "XP"}</span>
                     <div class="sdr-chips-row">${chips}</div>
                   </div>
                   ${moveChips ? `<div class="str-moves-row">${moveChips}</div>` : ""}
@@ -10887,19 +11117,21 @@ function simulateStoryRivalsPreseasonDay(sr = state.storyRun) {
     tm._storyLivingRoster = true;
     const isTop = tm.tier === "TITLE";
     const isMid = tm.tier === "CONTENDER";
-    const gainCount = isTop ? 7 : isMid ? 5 : 4;
-    const lvlTarget = isTop ? 3 : 2;
+    const ceiling = typeof getStoryClubOvrCeiling === "function" ? getStoryClubOvrCeiling(tm) : 85;
+    const teamAvgOvr = tm.players.length > 0
+      ? tm.players.reduce((acc, pl) => acc + (typeof getEffectiveOvr === "function" ? getEffectiveOvr(pl, pl.pos || "MF", true) : (Number(pl.ovr) || 80)), 0) / tm.players.length
+      : 80;
+    const gainCount = isTop ? 4 : isMid ? 3 : 2;
     const shuffled = shuffleStoryCopy(tm.players);
     tm.players.forEach((p) => {
       p._storyLiving = true;
-      if ((Number(p.level) || 1) < lvlTarget && Math.random() < (isTop ? 0.65 : 0.45)) {
-        p.level = (Number(p.level) || 1) + 1;
-        if (typeof checkAndLearnLevelMoves === "function") checkAndLearnLevelMoves(p, p.pos || "MF");
-      }
+      p.level = 1;
     });
-    shuffled.slice(0, gainCount).forEach((p) => {
-      applyStoryAttrGain(p, p.pos || "MF", isTop && Math.random() < 0.35 ? 2 : 1);
-    });
+    if (teamAvgOvr < ceiling) {
+      shuffled.slice(0, gainCount).forEach((p) => {
+        applyStoryAttrGain(p, p.pos || "MF", isTop ? 0.9 : 0.65);
+      });
+    }
   });
   if (sr.preseason) {
     sr.preseason.rivalsSimulatedDays = (Number(sr.preseason.rivalsSimulatedDays) || 0) + 1;
@@ -10951,15 +11183,42 @@ const STORY_PRESEASON_ATTR_META = {
   fis: "FIS"
 };
 
-function applyStoryTargetedAttrGain(player, deltas = {}) {
+function applyStoryTargetedAttrGain(player, deltas = {}, opts = {}) {
   if (!player || !deltas || typeof deltas !== "object") return [];
-  if (!player.bonusStats) player.bonusStats = { for: 0, tec: 0, def: 0, vel: 0, fis: 0 };
+  if (!player.bonusStats || typeof player.bonusStats !== "object") {
+    player.bonusStats = { for: 0, tec: 0, def: 0, vel: 0, fis: 0 };
+  }
+  const role = opts.role || player.pos || "MF";
   const applied = [];
+
+  if (opts.direct === true || typeof applyStoryStatDevelopment !== "function" || !(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode())) {
+    const baseMap = typeof calcPlayerBaseStatMap === "function" ? calcPlayerBaseStatMap(player, role) : { for: 75, tec: 75, def: 75, vel: 75, fis: 75 };
+    ["for", "tec", "def", "vel", "fis"].forEach((k) => {
+      const val = Math.round(Number(deltas[k]) || 0);
+      if (val > 0) {
+        const cur = Number(player.bonusStats[k]) || 0;
+        const maxAllowed = Math.max(0, 99 - (Number(baseMap[k]) || 75));
+        const actual = Math.min(val, Math.max(0, maxAllowed - cur));
+        if (actual > 0) {
+          player.bonusStats[k] = cur + actual;
+          applied.push({ key: k, label: STORY_PRESEASON_ATTR_META[k], delta: actual });
+        }
+      }
+    });
+    return applied;
+  }
+
+  const rawPts = {};
   ["for", "tec", "def", "vel", "fis"].forEach((k) => {
-    const val = Math.round(Number(deltas[k]) || 0);
-    if (val > 0) {
-      player.bonusStats[k] = (player.bonusStats[k] || 0) + val;
-      applied.push({ key: k, label: STORY_PRESEASON_ATTR_META[k], delta: val });
+    const val = Number(deltas[k]) || 0;
+    if (val > 0) rawPts[k] = val * 48;
+  });
+  if (Object.keys(rawPts).length === 0) return applied;
+  const devRes = applyStoryStatDevelopment(player, role, rawPts, opts);
+  ["for", "tec", "def", "vel", "fis"].forEach((k) => {
+    const up = Number(devRes?.statUps?.[k]) || 0;
+    if (up > 0) {
+      applied.push({ key: k, label: STORY_PRESEASON_ATTR_META[k], delta: up });
     }
   });
   return applied;
@@ -11570,15 +11829,20 @@ function finalizeStoryFriendlyMatch(st) {
       learnedMoves: Array.isArray(xpRes.learnedMoves) ? [...xpRes.learnedMoves] : []
     });
   });
+  const friendlyStoryOvr = typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode();
   (sr?.bench || []).forEach((bp) => {
     if (!bp) return;
     if (bp.id != null && playedIds.has(String(bp.id))) return;
     const bRole = bp.pos || "MF";
-    const bOldLvl = typeof getPlayerLevel === "function" ? getPlayerLevel(bp) : (bp.level || 1);
+    const bOldLvl = friendlyStoryOvr && typeof getEffectiveOvr === "function"
+      ? getEffectiveOvr(bp, bRole)
+      : (typeof getPlayerLevel === "function" ? getPlayerLevel(bp) : (bp.level || 1));
     const bXp = typeof gainPlayerXp === "function"
       ? gainPlayerXp(bp, benchXpAmt, bRole)
       : { xpGained: benchXpAmt, levelsGained: 0, learnedMoves: [], levelBefore: bOldLvl, levelAfter: bOldLvl, xpPctBefore: 0, xpPctAfter: 15 };
-    const bNewLvl = typeof getPlayerLevel === "function" ? getPlayerLevel(bp) : bOldLvl + (bXp.levelsGained || 0);
+    const bNewLvl = friendlyStoryOvr && typeof getEffectiveOvr === "function"
+      ? getEffectiveOvr(bp, bRole)
+      : (typeof getPlayerLevel === "function" ? getPlayerLevel(bp) : bOldLvl + (bXp.levelsGained || 0));
     if ((bXp.levelsGained || 0) > 0) levelUpCount++;
     const bGained = bXp.xpGained || benchXpAmt;
     totalXpDistributed += bGained;
@@ -11590,15 +11854,18 @@ function finalizeStoryFriendlyMatch(st) {
       sprite: typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(bp, bRole) : (bp.sprite || ""),
       oldLevel: bOldLvl,
       newLevel: bNewLvl,
+      ovrBefore: bXp.ovrBefore ?? bOldLvl,
+      ovrAfter: bXp.ovrAfter ?? bNewLvl,
       levelBefore: bXp.levelBefore ?? bOldLvl,
       levelAfter: bXp.levelAfter ?? bNewLvl,
       levelsGained: bXp.levelsGained || 0,
       leveledUp: (bXp.levelsGained || 0) > 0,
       xpGained: bGained,
+      deltas: bXp.statUps || null,
       xpPctBefore: typeof bXp.xpPctBefore === "number" ? bXp.xpPctBefore : 0,
       xpPctAfter: typeof bXp.xpPctAfter === "number" ? bXp.xpPctAfter : 15,
       tierKey: (bXp.levelsGained || 0) > 0 ? "perfect" : "normal",
-      tierShort: (bXp.levelsGained || 0) > 0 ? "LEVEL UP!" : "BANCO",
+      tierShort: (bXp.levelsGained || 0) > 0 ? (friendlyStoryOvr ? "OVR +1!" : "LEVEL UP!") : "BANCO",
       learnedMoves: Array.isArray(bXp.learnedMoves) ? [...bXp.learnedMoves] : []
     });
   });
@@ -11607,12 +11874,14 @@ function finalizeStoryFriendlyMatch(st) {
   const allFriendlyCards = [...playerReports, ...benchReports];
   const mvpCard = playerReports[0];
   st.postMatchXpReport = {
-    eyebrow: "NOTAS & EXPERIÊNCIA · AMISTOSO 11×11",
+    eyebrow: friendlyStoryOvr ? "NOTAS & EVOLUÇÃO · AMISTOSO 11×11" : "NOTAS & EXPERIÊNCIA · AMISTOSO 11×11",
     title: `Amistoso ${st.userScore || 0}×${st.oppScore || 0} vs ${st.oppTeam?.name || "Convidado"}`,
-    subtitle: `+1 Status no XI · +2% Entrosamento · +${bonusXp} XP titulares (+${benchXpAmt} XP reservas)`,
+    subtitle: friendlyStoryOvr
+      ? `Evolução de status no XI · +2% Entrosamento · +${bonusXp} base titulares (+${benchXpAmt} reservas)`
+      : `+1 Status no XI · +2% Entrosamento · +${bonusXp} XP titulares (+${benchXpAmt} XP reservas)`,
     summaryPills: [
-      { cls: "is-normal", text: `⚡ +${totalXpDistributed} XP Total` },
-      ...(levelUpCount > 0 ? [{ cls: "is-perfect", text: `★ ${levelUpCount} Level Up` }] : []),
+      { cls: "is-normal", text: friendlyStoryOvr ? `⚡ +${totalXpDistributed} Evolução` : `⚡ +${totalXpDistributed} XP Total` },
+      ...(levelUpCount > 0 ? [{ cls: "is-perfect", text: friendlyStoryOvr ? `★ ${levelUpCount} OVR+` : `★ ${levelUpCount} Level Up` }] : []),
       ...(mvpCard && mvpCard.rating != null ? [{ cls: "is-great", text: `MVP: ${String(mvpCard.name).split(" ").slice(-1)[0]} (${mvpCard.rating.toFixed(1)})` }] : []),
       { cls: "is-good", text: "✓ +2% Entrosamento" }
     ],
@@ -13102,10 +13371,9 @@ function buildStoryCwcPoolTeams(sr, countNeeded = 16, extraExcludeClubs = []) {
     const tier = idx < 5 ? "CWC_ELITE" : "CWC_CONTENDER";
     const formKey = formKeys[idx % formKeys.length];
     const roster = pickTieredUniquePlayersForClub(buckets, formKey, cwcUsed, tier, userBaseOvr + 1);
-    const startLvl = idx < 5 ? 9 : 8;
     roster.forEach((p, rIdx) => {
-      p.level = startLvl;
-      applyStoryAttrGain(p, p.pos || "MF", idx < 5 ? 4 : 3);
+      p.level = 1;
+      applyStoryAttrGain(p, p.pos || "MF", idx < 5 ? 3 : 2, { direct: true });
       if (rIdx < (idx < 5 ? 3 : 2) && typeof pickCanonicalKeshinForPlayer === "function") {
         const usedK = new Set(roster.map((x) => x.keshin?.name).filter(Boolean));
         p.keshin = pickCanonicalKeshinForPlayer(p, p.pos || "MF", usedK, idx * 31 + rIdx);
@@ -13975,7 +14243,7 @@ function buildStoryBenchSectionHTML() {
           <img class="story-bench-avatar" src="${getPlayerFormSprite(bp, bp.pos || "MF")}" alt="${escapeHtml(bp.name)}" />
           <div class="story-bench-info">
             <div class="story-bench-name">${posIconHTML(bp.pos || "MF", true)} <span>${escapeHtml(bp.name)}</span></div>
-            <div class="story-bench-meta">OVR ${bp.ovr} • Nv.${pLvl} • <span style="color:${condColor}; font-weight:900;">⚡${cond}%</span>${bp.keshin ? ` • ${escapeHtml(bp.keshin.name)}` : ""}${injTag}</div>
+            <div class="story-bench-meta">OVR ${typeof getEffectiveOvr === "function" ? getEffectiveOvr(bp, bp.pos || "MF") : bp.ovr} • <span style="color:${condColor}; font-weight:900;">⚡${cond}%</span>${bp.keshin ? ` • ${escapeHtml(bp.keshin.name)}` : ""}${injTag}</div>
             ${moveName ? `<div class="story-bench-move">${escapeHtml(moveName)}</div>` : ""}
           </div>
         </button>
@@ -14915,7 +15183,7 @@ function buildStoryFullScoutBodyHTML(t) {
     <div class="story-scout-modal-head">
       ${oppTeam.emblem ? `<img src="${oppTeam.emblem}" alt="" />` : ""}
       <div class="story-scout-head-info">
-        <div class="story-scout-head-meta">${escapeHtml(nextStage.stageName)} • Nv.${oppStats.oppLevel || 1} • Formação ${escapeHtml(oppTeam.formation || "4-3-3")}</div>
+        <div class="story-scout-head-meta">${escapeHtml(nextStage.stageName)} • OVR ${oppStats.ovr || oppStats.avgAttr || 80} • Formação ${escapeHtml(oppTeam.formation || "4-3-3")}</div>
         <strong class="story-scout-head-name">${escapeHtml(oppTeam.name)}</strong>
         ${rivScoutBadge}
         <div class="story-scout-head-stats">ATQ ${oppStats.atk} · MEI ${oppStats.mid} · DEF ${oppStats.def} · Status ${oppStats.avgAttr || oppStats.ovr}</div>
@@ -15207,12 +15475,19 @@ function startNextStorySeason(sr = state.storyRun) {
     const resetClubSeasonRow = (tm, divKey) => {
       if (!tm) return tm;
       if (!tm.isUser && Array.isArray(tm.players)) {
+        const nextCeiling = typeof getStoryClubOvrCeiling === "function"
+          ? getStoryClubOvrCeiling({ ...tm, division: divKey })
+          : (divKey === "SERIE_A" ? 90 : 82);
+        const curAvg = tm.players.length > 0
+          ? tm.players.reduce((acc, pl) => acc + (typeof getEffectiveOvr === "function" ? getEffectiveOvr(pl, pl.pos || "MF", true) : (Number(pl.ovr) || 80)), 0) / tm.players.length
+          : 80;
         tm.players.forEach((p) => {
           p._storyLiving = true;
           p.condition = 100;
-          p.level = Math.min(30, (Number(p.level) || 1) + 2);
-          applyStoryAttrGain(p, p.pos || "MF", divKey === "SERIE_A" ? 3 : 2);
-          if (typeof checkAndLearnLevelMoves === "function") checkAndLearnLevelMoves(p, p.pos || "MF");
+          p.level = 1;
+          if (curAvg < nextCeiling) {
+            applyStoryAttrGain(p, p.pos || "MF", divKey === "SERIE_A" ? 1.2 : 0.9);
+          }
         });
       }
       return {
@@ -15541,6 +15816,8 @@ function serializeLivingTeamForSave(tm) {
           _storyLiving: Boolean(pl._storyLiving),
           level: Number(pl.level) || 1,
           bonusStats: pl.bonusStats ? { ...pl.bonusStats } : null,
+          statProg: pl.statProg ? { ...pl.statProg } : null,
+          storyDevPoints: Number(pl.storyDevPoints) || 0,
           moveEvoCount: Number(pl.moveEvoCount) || 0,
           keshin: pl.keshin ? { name: pl.keshin.name, iconKey: pl.keshin.iconKey, move: pl.keshin.move, moveCat: pl.keshin.moveCat } : null,
           learnedSecretManual: Boolean(pl.learnedSecretManual),
@@ -15568,6 +15845,8 @@ function deserializeLivingTeamFromSave(tm, idxMap) {
         hydrated.canonicalMoveTree = sp.canonicalMoveTree.map((x) => ({ ...x }));
       }
       hydrated.bonusStats = sp.bonusStats ? { ...hydrated.bonusStats, ...sp.bonusStats } : hydrated.bonusStats;
+      hydrated.statProg = sp.statProg ? { ...hydrated.statProg, ...sp.statProg } : (hydrated.statProg || { for: 0, tec: 0, def: 0, vel: 0, fis: 0 });
+      hydrated.storyDevPoints = Number(sp.storyDevPoints) || 0;
       hydrated.moveEvoCount = Number(sp.moveEvoCount) || 0;
       hydrated.learnedSecretManual = Boolean(sp.learnedSecretManual);
       hydrated.learnedLvlMilestones = Array.isArray(sp.learnedLvlMilestones) ? [...sp.learnedLvlMilestones] : [];
@@ -15657,6 +15936,7 @@ function serializeStoryRunForSave(sr) {
   const serializeTie = (m) => m ? { ...m, a: serializeTeamRef(m.a), b: serializeTeamRef(m.b), winner: serializeTeamRef(m.winner) } : null;
   return {
     schemaVersion: 2,
+    progressionModel: sr.progressionModel || "STAT_OVR_V1",
     active: Boolean(sr.active),
     wip: true,
     userEmblemId: sr.userEmblemId || (typeof getActiveUserEmblemId === "function" ? getActiveUserEmblemId() : "raimon"),
@@ -16075,6 +16355,7 @@ function deserializeStoryRunFromSave(raw) {
   const calDay = Number.isFinite(Number(raw.calendarDay)) && Number(raw.calendarDay) >= 1 ? Math.round(Number(raw.calendarDay)) : fallbackCalDay;
   const out = {
     schemaVersion: 2,
+    progressionModel: raw.progressionModel || null,
     active: Boolean(raw.active),
     wip: true,
     phase: restoredPhase,
@@ -16139,6 +16420,11 @@ function deserializeStoryRunFromSave(raw) {
   if (!out.calendar) {
     out.calendar = buildStorySeasonCalendarSchedule(out);
     setStoryCalendarAbsDay(calDay, out);
+  }
+  if (typeof normalizeStoryProgressionSave === "function") {
+    normalizeStoryProgressionSave(out);
+  } else if (typeof purgeCompletedKeshinProgress === "function") {
+    purgeCompletedKeshinProgress(out);
   }
   return out;
 }

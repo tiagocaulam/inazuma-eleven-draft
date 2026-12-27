@@ -1795,6 +1795,10 @@ function resolveStoryBetaDilemmaChoice(choiceIdx) {
       const entry = allEnts.find((e) => e.refKey === sl.playerRef);
       const pid = String(entry?.player?.id || entry?.player?.name || sl.playerId || "");
       if (!pid) return;
+      if (sl.kind === "keshin" && (!entry?.player || entry.player.keshin)) {
+        delete sr.trainingProgress.keshin[pid];
+        return;
+      }
       const bucket = sl.kind === "keshin" ? sr.trainingProgress.keshin : sr.trainingProgress.move;
       bucket[pid] = Math.min(95, (Number(bucket[pid]) || 0) + fx.secretBoost);
     });

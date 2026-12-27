@@ -115,6 +115,8 @@ function renderHeaderAndBonds() {
       : stats.power.toLocaleString("pt-BR");
   }
   const lvlEl = document.getElementById("val-lvl");
+  const lvlPill = lvlEl && typeof lvlEl.closest === "function" ? lvlEl.closest(".ovr-pill") : null;
+  if (lvlPill) lvlPill.style.display = isStory ? "none" : "";
   if (lvlEl) lvlEl.textContent = `Nv. ${stats.avgLevel || 1}`;
   document.getElementById("val-ovr").textContent = stats.ovr;
   document.getElementById("val-atk").textContent = stats.atk;
@@ -1294,6 +1296,8 @@ function serializeSquadForSave(squadObj) {
       fatigueLoad: Number(p.fatigueLoad) || 0,
       canonicalMoveTree: Array.isArray(p.canonicalMoveTree) ? p.canonicalMoveTree.map((x) => ({ ...x })) : null,
       bonusStats: p.bonusStats ? { ...p.bonusStats } : { for: 0, tec: 0, def: 0, vel: 0, fis: 0 },
+      statProg: p.statProg ? { ...p.statProg } : { for: 0, tec: 0, def: 0, vel: 0, fis: 0 },
+      storyDevPoints: Number(p.storyDevPoints) || 0,
       bonusPower: p.bonusPower || 0,
       bonusSpd: p.bonusSpd || 0,
       equippedItems: Array.isArray(p.equippedItems)
@@ -1336,6 +1340,14 @@ function deserializeSquadFromSave(rawSquad) {
       vel: Number(rawP.bonusStats?.vel) || 0,
       fis: Number(rawP.bonusStats?.fis) || 0
     };
+    p.statProg = {
+      for: Number(rawP.statProg?.for) || 0,
+      tec: Number(rawP.statProg?.tec) || 0,
+      def: Number(rawP.statProg?.def) || 0,
+      vel: Number(rawP.statProg?.vel) || 0,
+      fis: Number(rawP.statProg?.fis) || 0
+    };
+    p.storyDevPoints = Number(rawP.storyDevPoints) || 0;
     p.bonusPower = Number(rawP.bonusPower) || 0;
     p.bonusSpd = Number(rawP.bonusSpd) || 0;
     p.equippedItems = Array.isArray(rawP.equippedItems)
@@ -2227,6 +2239,9 @@ function resumeSavedRunProgress(mode = null) {
     state.tournament = restoredT;
     restoredT.prep = deserializePrepFromSave(rt.prep, restoredT);
     restoredT._savedPrepBeforeFriendly = rt._savedPrepBeforeFriendly ? deserializePrepFromSave(rt._savedPrepBeforeFriendly, restoredT) : null;
+    if (state.storyRun && typeof purgeCompletedKeshinProgress === "function") {
+      purgeCompletedKeshinProgress(state.storyRun);
+    }
 
     let curSt = restoredT.stages[restoredT.stageIndex];
     if (curSt && curSt.isStoryFriendly && !curSt.finished && !state.storyRun?.preseason) {

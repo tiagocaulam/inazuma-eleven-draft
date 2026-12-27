@@ -1961,8 +1961,8 @@ function renderTournamentScreen() {
               ${compHeaderLabel} • ${st.stageName}
             </span>
             <h3 style="font-size:0.96rem; color:#fff; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <span>${escapeHtml(typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team")} (Nv. ${stats.avgLevel || 1}) vs ${st.oppTeam.name}</span>
-              <span class="stage-opp-buff-badge"><span class="btn-inline-flex">${typeof buildInazumaBoltSVG === "function" ? buildInazumaBoltSVG("inline-svg-icon") : ""} Nv. ${oppStats.oppLevel || 1}</span></span>
+              <span>${escapeHtml(typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team")} (${(typeof isStoryMode === "function" && isStoryMode()) ? `OVR ${stats.ovr || 80}` : `Nv. ${stats.avgLevel || 1}`}) vs ${st.oppTeam.name}</span>
+              <span class="stage-opp-buff-badge"><span class="btn-inline-flex">${typeof buildInazumaBoltSVG === "function" ? buildInazumaBoltSVG("inline-svg-icon") : ""} ${(typeof isStoryMode === "function" && isStoryMode()) ? `OVR ${oppStats.ovr || 80}` : `Nv. ${oppStats.oppLevel || 1}`}</span></span>
             </h3>
           </div>
         </div>
@@ -2098,12 +2098,12 @@ function renderTournamentScreen() {
           <div class="live-tac-matchup-strip">
             <div class="live-tac-team-box is-user">
               <div class="live-tac-team-name">${escapeHtml(typeof getActiveTeamName === "function" ? getActiveTeamName() : "Dream Team")}</div>
-              <div class="live-tac-team-meta" id="live-tac-user-meta">${isStoryLive ? `Nv. ${stats.avgLevel || 1} • Status <strong>${stats.avgAttr || stats.ovr}</strong> • Quím ${stats.chem}%` : `Nv. ${stats.avgLevel || 1} • Poder <strong>${stats.power.toLocaleString("pt-BR")}</strong> • Quím ${stats.chem}%`}</div>
+              <div class="live-tac-team-meta" id="live-tac-user-meta">${isStoryLive ? `OVR <strong>${stats.ovr || stats.avgAttr || 80}</strong> • Entros. ${stats.chem}%` : `Nv. ${stats.avgLevel || 1} • Poder <strong>${stats.power.toLocaleString("pt-BR")}</strong> • Quím ${stats.chem}%`}</div>
             </div>
             <div class="live-tac-vs-sep">VS</div>
             <div class="live-tac-team-box is-opp">
               <div class="live-tac-team-name">${st.oppTeam.name}</div>
-              <div class="live-tac-team-meta">${isStoryLive ? `Nv. ${oppStats.oppLevel || 1} • Status <strong>${oppStats.avgAttr || oppStats.ovr}</strong> • Quím ${oppStats.chem}%` : `Nv. ${oppStats.oppLevel || 1} • Poder <strong>${oppStats.power.toLocaleString("pt-BR")}</strong> • Quím ${oppStats.chem}%`}</div>
+              <div class="live-tac-team-meta">${isStoryLive ? `OVR <strong>${oppStats.ovr || oppStats.avgAttr || 80}</strong> • Entros. ${oppStats.chem}%` : `Nv. ${oppStats.oppLevel || 1} • Poder <strong>${oppStats.power.toLocaleString("pt-BR")}</strong> • Quím ${oppStats.chem}%`}</div>
             </div>
           </div>
           ${buildTeamEnergyBarHTML(true, st.minute, "live-modal")}
@@ -2141,7 +2141,7 @@ function renderTournamentScreen() {
       if (!uMeta) return;
       uMeta.innerHTML =
         typeof isStoryMode === "function" && isStoryMode()
-          ? `Nv. ${curSt.avgLevel || 1} • Status <strong>${curSt.avgAttr || curSt.ovr}</strong> • Quím ${curSt.chem}%`
+          ? `OVR <strong>${curSt.ovr || curSt.avgAttr || 80}</strong> • Entros. ${curSt.chem}%`
           : `Nv. ${curSt.avgLevel || 1} • Poder <strong>${curSt.power.toLocaleString("pt-BR")}</strong> • Quím ${curSt.chem}%`;
     };
 

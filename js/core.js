@@ -3553,11 +3553,226 @@ function hasHalfOutOfPosPenalty(player, isOpponent = false) {
   return Object.values(state.squad || {}).some((sp) => sp && sp.id === player.id);
 }
 
-function getEffectiveOvr(player, slotRole, isOpponent = false) {
+function isStoryStatOvrMode() {
+  return typeof isStoryMode === "function" && isStoryMode();
+}
+
+function calcPlayerBaseStatMap(player, role = null) {
+  const natPos = player?.pos || role || "MF";
+  const baseOvr = Math.max(45, Math.min(99, Math.round(Number(player?.ovr) || 75)));
+  const fullNameStr = `${player?.name || ""} ${player?.fullName || ""}`;
+
+  let dFor = 0, dTec = 0, dDef = 0, dVel = 0, dFis = 0;
+  const matchedArch = CANONICAL_PLAYER_ARCHETYPES.find((a) => a.rx.test(fullNameStr));
+  if (matchedArch) {
+    [dFor, dTec, dDef, dVel, dFis] = matchedArch.d;
+  } else {
+    if (natPos === "FW") {
+      dFor = 6; dTec = 1; dDef = -8; dVel = 2; dFis = -1;
+    } else if (natPos === "MF") {
+      dFor = 0; dTec = 5; dDef = -2; dVel = 2; dFis = -5;
+    } else if (natPos === "DF") {
+      dFor = -5; dTec = -2; dDef = 6; dVel = -1; dFis = 2;
+    } else {
+      dFor = -4; dTec = -2; dDef = 7; dVel = -4; dFis = 3;
+    }
+
+    const elem = player?.element || "";
+    if (elem === "Fogo") { dFor += 2; dDef -= 1; dTec -= 1; }
+    else if (elem === "Vento") { dVel += 3; dFis -= 2; dFor -= 1; }
+    else if (elem === "Floresta") { dTec += 2; dVel += 1; dFor -= 2; dFis -= 1; }
+    else if (elem === "Montanha") { dDef += 2; dFis += 2; dVel -= 3; dTec -= 1; }
+
+    const idStr = String(player?.id || player?.name || "p");
+    let hash = 0;
+    for (let i = 0; i < idStr.length; i++) hash = (hash * 31 + idStr.charCodeAt(i)) & 0xffff;
+    if (hash % 3 === 0) { dFor += 1; dFis -= 1; }
+    else if (hash % 3 === 1) { dTec += 1; dDef -= 1; }
+  }
+
+  const baseMap = {
+    for: Math.max(40, Math.min(99, baseOvr + dFor)),
+    tec: Math.max(40, Math.min(99, baseOvr + dTec)),
+    def: Math.max(40, Math.min(99, baseOvr + dDef)),
+    vel: Math.max(40, Math.min(99, baseOvr + dVel)),
+    fis: Math.max(40, Math.min(99, baseOvr + dFis))
+  };
+
+  const targetSum = baseOvr * 5;
+  let curSum = baseMap.for + baseMap.tec + baseMap.def + baseMap.vel + baseMap.fis;
+  let diff = targetSum - curSum;
+  const adjustOrder =
+    natPos === "FW"
+      ? ["fis", "tec", "vel", "for", "def"]
+      : natPos === "MF"
+      ? ["for", "fis", "def", "vel", "tec"]
+      : ["tec", "for", "vel", "fis", "def"];
+  let guard = 0;
+  while (diff !== 0 && guard < 25) {
+    guard++;
+    for (const k of adjustOrder) {
+      if (diff === 0) break;
+      if (diff > 0 && baseMap[k] < 99) { baseMap[k]++; diff--; }
+      else if (diff < 0 && baseMap[k] > 40) { baseMap[k]--; diff++; }
+    }
+  }
+  return baseMap;
+}
+
+function calcStoryPermanentStats(player, slotRole = null) {
+  if (!player) {
+    return { for: 75, tec: 75, def: 75, vel: 75, fis: 75, naturalOvr: 75 };
+  }
+  const baseMap = calcPlayerBaseStatMap(player, slotRole || player.pos || "MF");
+  const bStats = player.bonusStats || {};
+  const clampStat = (v) => Math.max(40, Math.min(99, Math.round(v)));
+  const sFor = clampStat(baseMap.for + (Number(bStats.for) || 0));
+  const sTec = clampStat(baseMap.tec + (Number(bStats.tec) || 0));
+  const sDef = clampStat(baseMap.def + (Number(bStats.def) || 0));
+  const sVel = clampStat(baseMap.vel + (Number(bStats.vel) || 0));
+  const sFis = clampStat(baseMap.fis + (Number(bStats.fis) || 0));
+  const naturalOvr = Math.max(45, Math.min(99, Math.round((sFor + sTec + sDef + sVel + sFis) / 5)));
+  return { for: sFor, tec: sTec, def: sDef, vel: sVel, fis: sFis, naturalOvr };
+}
+
+function getStoryOvrGrowthFactor(currentOvr, currentStatVal) {
+  const ovr = Math.max(45, Math.min(99, Number(currentOvr) || 75));
+  const statV = Math.max(40, Math.min(99, Number(currentStatVal) || 75));
+  if (ovr >= 99 || statV >= 99) return 0;
+  let ovrMul = 1.45;
+  if (ovr >= 97) ovrMul = 0.06;
+  else if (ovr >= 95) ovrMul = 0.11;
+  else if (ovr >= 93) ovrMul = 0.18;
+  else if (ovr >= 91) ovrMul = 0.28;
+  else if (ovr >= 88) ovrMul = 0.42;
+  else if (ovr >= 85) ovrMul = 0.62;
+  else if (ovr >= 81) ovrMul = 0.85;
+  else if (ovr >= 76) ovrMul = 1.15;
+  const statMul = statV >= 97 ? 0.45 : statV >= 94 ? 0.68 : statV >= 90 ? 0.84 : 1.0;
+  return ovrMul * statMul;
+}
+
+function getStoryPlayerDevProgressPct(player, role = null) {
   if (!player) return 0;
-  // OVR é a média dos status base do jogador no Nv. 1 (fixo).
-  // Apenas improvisar fora da posição reduz o OVR tático naquela vaga (metade do debuff na formação sugerida pelo elenco).
-  if (!slotRole || playerMatchesRole(player, slotRole)) return player.ovr;
+  const r = role || player.pos || "MF";
+  const primKey = r === "FW" ? "for" : r === "MF" ? "tec" : "def";
+  const prog = player.statProg || {};
+  const perm = calcStoryPermanentStats(player, r);
+  if (perm.naturalOvr >= 99) return 100;
+  if (perm[primKey] < 99) {
+    return Math.max(0, Math.min(99, Math.round(Number(prog[primKey]) || 0)));
+  }
+  const openKeys = ["for", "tec", "def", "vel", "fis"].filter((k) => perm[k] < 99);
+  if (openKeys.length === 0) return 100;
+  const avgP = openKeys.reduce((acc, k) => acc + (Number(prog[k]) || 0), 0) / openKeys.length;
+  return Math.max(0, Math.min(99, Math.round(avgP)));
+}
+
+function distributeStoryXpAsDevPoints(role = "MF", amount = 0) {
+  const scaled = Math.max(0, Number(amount) || 0) * 0.55;
+  if (scaled <= 0) return {};
+  const r = role || "MF";
+  if (r === "FW") {
+    return { for: scaled * 0.46, vel: scaled * 0.24, tec: scaled * 0.18, fis: scaled * 0.12 };
+  }
+  if (r === "MF") {
+    return { tec: scaled * 0.46, vel: scaled * 0.24, for: scaled * 0.16, def: scaled * 0.14 };
+  }
+  if (r === "DF") {
+    return { def: scaled * 0.46, fis: scaled * 0.26, vel: scaled * 0.16, tec: scaled * 0.12 };
+  }
+  return { def: scaled * 0.52, fis: scaled * 0.26, tec: scaled * 0.14, vel: scaled * 0.08 };
+}
+
+function applyStoryStatDevelopment(player, role = null, rawPointsByStat = {}, opts = {}) {
+  const r = role || player?.pos || "MF";
+  if (!player) {
+    return { ovrBefore: 75, ovrAfter: 75, ovrGained: 0, statUps: {}, devPointsGained: 0, progBefore: 0, progAfter: 0, learnedMoves: [] };
+  }
+  if (!player.bonusStats || typeof player.bonusStats !== "object") {
+    player.bonusStats = { for: 0, tec: 0, def: 0, vel: 0, fis: 0 };
+  }
+  if (!player.statProg || typeof player.statProg !== "object") {
+    player.statProg = { for: 0, tec: 0, def: 0, vel: 0, fis: 0 };
+  }
+  const statKeys = ["for", "tec", "def", "vel", "fis"];
+  const prioOrder =
+    r === "FW" ? ["for", "vel", "tec", "fis", "def"]
+    : r === "MF" ? ["tec", "vel", "for", "def", "fis"]
+    : r === "DF" ? ["def", "fis", "vel", "tec", "for"]
+    : ["def", "fis", "tec", "vel", "for"];
+
+  const ovrBefore = getEffectiveOvr(player, r, Boolean(player._isOpponent));
+  const progBefore = getStoryPlayerDevProgressPct(player, r);
+  const statUps = {};
+  let totalEffPts = 0;
+
+  statKeys.forEach((origK) => {
+    const raw = Number(rawPointsByStat?.[origK]) || 0;
+    if (raw <= 0) return;
+    let perm = calcStoryPermanentStats(player, r);
+    let targetK = origK;
+    let effRaw = raw;
+    if (perm[origK] >= 99) {
+      const altK = prioOrder.find((cand) => perm[cand] < 99);
+      if (!altK) {
+        player.statProg[origK] = 0;
+        return;
+      }
+      targetK = altK;
+      effRaw = raw * 0.5;
+    }
+    const curVal = perm[targetK];
+    const curOvr = perm.naturalOvr;
+    const factor = getStoryOvrGrowthFactor(curOvr, curVal);
+    if (factor <= 0) return;
+    const effPts = Math.max(1, Math.round(effRaw * factor));
+    totalEffPts += effPts;
+    player.statProg[targetK] = (Number(player.statProg[targetK]) || 0) + effPts;
+
+    let guard = 0;
+    while (player.statProg[targetK] >= 100 && guard < 15) {
+      guard++;
+      perm = calcStoryPermanentStats(player, r);
+      if (perm[targetK] >= 99) {
+        player.statProg[targetK] = 0;
+        break;
+      }
+      player.statProg[targetK] -= 100;
+      player.bonusStats[targetK] = (Number(player.bonusStats[targetK]) || 0) + 1;
+      statUps[targetK] = (statUps[targetK] || 0) + 1;
+      const afterPerm = calcStoryPermanentStats(player, r);
+      if (afterPerm[targetK] >= 99) {
+        player.statProg[targetK] = 0;
+        break;
+      }
+    }
+  });
+
+  if (totalEffPts > 0) {
+    player.storyDevPoints = (Number(player.storyDevPoints) || 0) + totalEffPts;
+  }
+  const ovrAfter = getEffectiveOvr(player, r, Boolean(player._isOpponent));
+  const progAfter = getStoryPlayerDevProgressPct(player, r);
+  const learnedMoves =
+    !opts.skipMoveCheck && totalEffPts > 0 && typeof checkAndLearnLevelMoves === "function"
+      ? checkAndLearnLevelMoves(player, r)
+      : [];
+
+  return {
+    ovrBefore,
+    ovrAfter,
+    ovrGained: Math.max(0, ovrAfter - ovrBefore),
+    statUps,
+    devPointsGained: totalEffPts,
+    progBefore,
+    progAfter,
+    learnedMoves
+  };
+}
+
+function getEffectiveOvrPenalty(player, slotRole, isOpponent = false) {
+  if (!player || !slotRole || playerMatchesRole(player, slotRole)) return 0;
   const validPos = getPlayerPositionsList(player);
   const adj = validPos.some(
     (pos) =>
@@ -3566,8 +3781,17 @@ function getEffectiveOvr(player, slotRole, isOpponent = false) {
       (pos === "FW" && slotRole === "MF")
   );
   const basePenalty = adj ? 6 : 14;
-  const penalty = hasHalfOutOfPosPenalty(player, isOpponent) ? Math.round(basePenalty / 2) : basePenalty;
-  return Math.max(45, player.ovr - penalty);
+  return hasHalfOutOfPosPenalty(player, isOpponent) ? Math.round(basePenalty / 2) : basePenalty;
+}
+
+function getEffectiveOvr(player, slotRole, isOpponent = false) {
+  if (!player) return 0;
+  const baseVal = isStoryStatOvrMode()
+    ? calcStoryPermanentStats(player, slotRole || player.pos || "MF").naturalOvr
+    : (player.ovr || 75);
+  const penalty = getEffectiveOvrPenalty(player, slotRole, isOpponent);
+  if (penalty <= 0) return Math.max(45, Math.min(99, baseVal));
+  return Math.max(45, Math.min(99, baseVal - penalty));
 }
 
 function getPlayerLevel(player) {
@@ -3634,73 +3858,51 @@ function calcPlayerAttributes(player, slotRole = null, forcedLevel = null) {
     return { for: 75, tec: 75, def: 75, vel: 75, fis: 75, baseAvg: 75, primaryKey: "tec" };
   }
   const role = slotRole || player.pos || "MF";
+  const bStats = player.bonusStats || {};
+  const isSquadMember = state.phase === "tournament" && Object.values(state.squad).some((sp) => sp && sp.id === player.id);
+  const storyModeOn = isStoryStatOvrMode();
+  const primaryKey = role === "FW" ? "for" : role === "MF" ? "tec" : "def";
+
+  if (storyModeOn) {
+    const baseMap = calcPlayerBaseStatMap(player, role);
+    const perm = calcStoryPermanentStats(player, role);
+    const posPenalty = getEffectiveOvrPenalty(player, slotRole, Boolean(player._isOpponent));
+    const storySingleMatchBonus = isSquadMember ? (state.tournament?.storyNextMatchPrepBonus || null) : null;
+    const wingStat = (role === "FW" || role === "MF") ? (storySingleMatchBonus?.atq || 0) : 0;
+    const midStat = role === "MF" ? (storySingleMatchBonus?.mei || 0) : 0;
+    const defStat = (role === "GK" || role === "DF") ? (storySingleMatchBonus?.def || 0) : 0;
+    const evoBonus = player.moveEvoCount ? Math.min(3, player.moveEvoCount) : 0;
+    const manualBonus = player.learnedSecretManual ? 2 : 0;
+    const clamp40_99 = (v) => Math.max(40, Math.min(99, Math.round(v)));
+
+    const finalFor = clamp40_99(perm.for - posPenalty + wingStat + (role === "FW" ? evoBonus + manualBonus : 0));
+    const finalTec = clamp40_99(perm.tec - posPenalty + midStat + (role === "MF" ? evoBonus + manualBonus : 0));
+    const finalDef = clamp40_99(perm.def - posPenalty + defStat + (role === "DF" || role === "GK" ? evoBonus + manualBonus : 0));
+    const finalVel = clamp40_99(perm.vel - posPenalty + wingStat + (player.bonusSpd || 0));
+    const finalFis = clamp40_99(perm.fis - posPenalty + defStat + Math.floor(evoBonus / 2));
+    const baseAvg = Math.round((finalFor + finalTec + finalDef + finalVel + finalFis) / 5);
+
+    return {
+      for: finalFor,
+      tec: finalTec,
+      def: finalDef,
+      vel: finalVel,
+      fis: finalFis,
+      baseFor: baseMap.for,
+      baseTec: baseMap.tec,
+      baseDef: baseMap.def,
+      baseVel: baseMap.vel,
+      baseFis: baseMap.fis,
+      baseAvg,
+      primaryKey
+    };
+  }
+
   const effOvr = getEffectiveOvr(player, slotRole);
   const lvl = forcedLevel != null ? Math.max(1, forcedLevel) : getPlayerLevel(player);
-  const fullNameStr = `${player.name || ""} ${player.fullName || ""}`;
+  const baseMap = calcPlayerBaseStatMap({ ...player, ovr: effOvr }, role);
 
-  // 1. Perfil Base por Posição + Elemento (ou Arquétipo Canônico da Wiki)
-  let dFor = 0, dTec = 0, dDef = 0, dVel = 0, dFis = 0;
-  const matchedArch = CANONICAL_PLAYER_ARCHETYPES.find((a) => a.rx.test(fullNameStr));
-  if (matchedArch) {
-    [dFor, dTec, dDef, dVel, dFis] = matchedArch.d;
-  } else {
-    const natPos = player.pos || role;
-    if (natPos === "FW") {
-      dFor = 6; dTec = 1; dDef = -8; dVel = 2; dFis = -1;
-    } else if (natPos === "MF") {
-      dFor = 0; dTec = 5; dDef = -2; dVel = 2; dFis = -5;
-    } else if (natPos === "DF") {
-      dFor = -5; dTec = -2; dDef = 6; dVel = -1; dFis = 2;
-    } else {
-      // GK
-      dFor = -4; dTec = -2; dDef = 7; dVel = -4; dFis = 3;
-    }
-
-    // Ajuste Elemental
-    const elem = player.element || "";
-    if (elem === "Fogo") { dFor += 2; dDef -= 1; dTec -= 1; }
-    else if (elem === "Vento") { dVel += 3; dFis -= 2; dFor -= 1; }
-    else if (elem === "Floresta") { dTec += 2; dVel += 1; dFor -= 2; dFis -= 1; }
-    else if (elem === "Montanha") { dDef += 2; dFis += 2; dVel -= 3; dTec -= 1; }
-
-    // Variação determinística leve por ID do jogador mantendo soma zero
-    const idStr = String(player.id || player.name || "p");
-    let hash = 0;
-    for (let i = 0; i < idStr.length; i++) hash = (hash * 31 + idStr.charCodeAt(i)) & 0xffff;
-    if (hash % 3 === 0) { dFor += 1; dFis -= 1; }
-    else if (hash % 3 === 1) { dTec += 1; dDef -= 1; }
-  }
-
-  // Garante que no Nv. 1 os 5 status base tenham média exata = effOvr
-  let bFor = Math.max(40, Math.min(99, effOvr + dFor));
-  let bTec = Math.max(40, Math.min(99, effOvr + dTec));
-  let bDef = Math.max(40, Math.min(99, effOvr + dDef));
-  let bVel = Math.max(40, Math.min(99, effOvr + dVel));
-  let bFis = Math.max(40, Math.min(99, effOvr + dFis));
-
-  const targetSum = effOvr * 5;
-  let curSum = bFor + bTec + bDef + bVel + bFis;
-  let diff = targetSum - curSum;
-  // Ajusta o resíduo de clamping nos atributos secundários para que round(soma/5) === effOvr
-  const adjustOrder =
-    (player.pos || role) === "FW"
-      ? ["fis", "tec", "vel", "for", "def"]
-      : (player.pos || role) === "MF"
-      ? ["for", "fis", "def", "vel", "tec"]
-      : ["tec", "for", "vel", "fis", "def"];
-  const baseMap = { for: bFor, tec: bTec, def: bDef, vel: bVel, fis: bFis };
-  let guard = 0;
-  while (diff !== 0 && guard < 25) {
-    guard++;
-    for (const k of adjustOrder) {
-      if (diff === 0) break;
-      if (diff > 0 && baseMap[k] < 99) { baseMap[k]++; diff--; }
-      else if (diff < 0 && baseMap[k] > 40) { baseMap[k]--; diff++; }
-    }
-  }
-
-  // 2. Crescimento por Nível (escala pelo OVR base e pela função do atleta!)
-  // Jogadores de OVR maior ganham mais pontos de atributo a cada nível!
+  // 2. Crescimento por Nível (Draft/Relâmpago: escala pelo OVR base e pela função do atleta!)
   const lvlSteps = Math.max(0, lvl - 1);
   const ovrGrowthScale = 0.82 + Math.pow(Math.max(0, effOvr - 60) / 22, 1.20);
   const roleWeights =
@@ -3712,19 +3914,14 @@ function calcPlayerAttributes(player, slotRole = null, forcedLevel = null) {
       ? { for: 0.65, tec: 0.82, def: 1.20, vel: 0.88, fis: 1.10 }
       : { for: 0.68, tec: 0.85, def: 1.25, vel: 0.70, fis: 1.12 };
 
-  const bStats = player.bonusStats || {};
-  // Keshin agora desperta dinamicamente em campo (1x por jogo), sem inflar status passivos fora do despertar
   const keshinBonus = 0;
   const evoBonus = (player.moveEvoCount || 0) * 2;
   const manualBonus = player.learnedSecretManual ? 3 : 0;
 
-  // Bônus dinâmicos de função dos buffs escaláveis (ativos apenas durante o torneio, nunca vazando para o draft!)
-  const isSquadMember = state.phase === "tournament" && Object.values(state.squad).some((sp) => sp && sp.id === player.id);
-  const storySingleMatchBonus = (typeof isStoryMode === "function" && isStoryMode() && isSquadMember) ? (state.tournament?.storyNextMatchPrepBonus || null) : null;
-  const pb = (!(typeof isStoryMode === "function" && isStoryMode()) && isSquadMember) ? (state.tournament?.prepBonuses || {}) : {};
-  const wingStat = (role === "FW" || role === "MF") ? ((pb.wingExplosionLvl || 0) * 2 + (storySingleMatchBonus?.atq || 0)) : 0;
-  const midStat = role === "MF" ? ((pb.midSynergyLvl || 0) * 2 + (storySingleMatchBonus?.mei || 0)) : 0;
-  const defStat = (role === "GK" || role === "DF") ? ((pb.defBlockLvl || 0) * 2 + (storySingleMatchBonus?.def || 0)) : 0;
+  const pb = isSquadMember ? (state.tournament?.prepBonuses || {}) : {};
+  const wingStat = (role === "FW" || role === "MF") ? ((pb.wingExplosionLvl || 0) * 2) : 0;
+  const midStat = role === "MF" ? ((pb.midSynergyLvl || 0) * 2) : 0;
+  const defStat = (role === "GK" || role === "DF") ? ((pb.defBlockLvl || 0) * 2) : 0;
 
   const finalFor = Math.round(
     baseMap.for + lvlSteps * ovrGrowthScale * roleWeights.for + (bStats.for || 0) + wingStat + (role === "FW" ? keshinBonus + evoBonus + manualBonus : Math.floor(keshinBonus / 2))
@@ -3741,8 +3938,6 @@ function calcPlayerAttributes(player, slotRole = null, forcedLevel = null) {
   const finalFis = Math.round(
     baseMap.fis + lvlSteps * ovrGrowthScale * roleWeights.fis + (bStats.fis || 0) + defStat + Math.floor((keshinBonus + evoBonus) / 2)
   );
-
-  const primaryKey = role === "FW" ? "for" : role === "MF" ? "tec" : "def";
 
   return {
     for: finalFor,
@@ -3774,8 +3969,11 @@ function formatPlayerStatsStripHTML(player, slotRole = null, forcedLevel = null,
   }
   const st = calcPlayerAttributes(player, slotRole, forcedLevel);
   const pKey = st.primaryKey;
+  const tipTitle = isStoryStatOvrMode()
+    ? `Status do Atleta (Média = OVR ${st.baseAvg} • Evoluem com treinos e partidas!)`
+    : `Status do Atleta (Média Base = OVR ${st.baseAvg} • Crescem a cada Nível!)`;
   return `
-    <div class="roster-stats-strip" title="Status do Atleta (Média Base = OVR ${st.baseAvg} • Crescem a cada Nível!)">
+    <div class="roster-stats-strip" title="${tipTitle}">
       <span class="stat-mini-chip ${pKey === "for" ? "is-primary" : ""}">FOR <strong>${st.for}</strong></span>
       <span class="stat-mini-chip ${pKey === "tec" ? "is-primary" : ""}">TEC <strong>${st.tec}</strong></span>
       <span class="stat-mini-chip ${pKey === "def" ? "is-primary" : ""}">DEF <strong>${st.def}</strong></span>
@@ -4268,7 +4466,7 @@ function calcPlayerSpeedStat(player, effOvr = null) {
 
 // Cálculo unificado de OVR Fixo, Nível, Poder Escalar por OVR, Combos de Itens e Sinergias (Dream Team & Adversário)
 function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
-  const { isOpponent = false, clubIdHint = null, oppStageIdx = 0, oppBuffPct = 0, oppLevel = 1, isFriendly = false } = options;
+  const { isOpponent = false, clubIdHint = null, oppStageIdx = 0, oppBuffPct = 0, oppLevel = 1, isFriendly = false, oppTier = "", oppDivision = "" } = options;
   let sumOvr = 0;
   let sumLevel = 0;
   let sumBasePwr = 0;
@@ -4425,7 +4623,21 @@ function evaluateTeamStats(slots, getPlayerForSlot, options = {}) {
       isFriendly ||
       (oppStageIdx >= 9 && isStoryOpp && state.storyRun?.phase === "PRESEASON")
     );
-    if (oppLevel > 1 || (!skipStageFlatBoost && oppStageIdx > 0)) {
+    if (isStoryOpp && isStoryStatOvrMode()) {
+      if (!skipStageFlatBoost) {
+        const tierKey = String(oppTier || "").toUpperCase();
+        const divKey = String(oppDivision || "").toUpperCase();
+        let storyChemBase = 22;
+        if (tierKey === "CWC_ELITE") storyChemBase = 44;
+        else if (tierKey === "CWC_CONTENDER") storyChemBase = 38;
+        else if (divKey === "SERIE_A") {
+          storyChemBase = tierKey === "TITLE" ? 36 : tierKey === "CONTENDER" ? 32 : 26;
+        } else if (divKey === "SERIE_B") {
+          storyChemBase = tierKey === "TITLE" ? 26 : tierKey === "CONTENDER" ? 22 : 18;
+        }
+        chem += storyChemBase;
+      }
+    } else if (oppLevel > 1 || (!skipStageFlatBoost && oppStageIdx > 0)) {
       const stagePwrBoost = skipStageFlatBoost ? 0 : Math.max(0, oppStageIdx) * 30;
       bondsPower += Math.round(Math.max(0, oppLevel - 1) * 20 + stagePwrBoost);
       if (!skipStageFlatBoost) {
@@ -5158,7 +5370,9 @@ function calcOpponentStats(oppTeam, stageIdx) {
     oppStageIdx: stageIdx,
     oppBuffPct: buff.pct,
     oppLevel: oppTeam._storyLivingRoster ? oppLevel : buff.oppLevel,
-    isFriendly
+    isFriendly,
+    oppTier: oppTeam?.tier || "",
+    oppDivision: oppTeam?.division || ""
   });
   res.oppLevel = oppTeam._storyLivingRoster ? Math.max(1, Math.round(oppLevel * 10) / 10) : buff.oppLevel;
   res.highlights = highlights;
