@@ -716,11 +716,17 @@ function renderTournamentScreen() {
       });
     };
     bindInlineStatsListeners();
+    if (typeof bindPlayersTabEvents === "function") bindPlayersTabEvents(container);
 
     container.querySelectorAll("[data-game-tab]").forEach((tabBtn) => {
       tabBtn.addEventListener("click", () => {
         const nextTab = tabBtn.getAttribute("data-game-tab");
         if (!nextTab || !t.prep) return;
+        if (nextTab === "players" && t.prep.activeTab === "players" && state.playersUi) {
+          state.playersUi.selectedPlayerId = null;
+          state.playersUi.selectedEquipKey = null;
+          state.playersUi.selectedReserveKey = null;
+        }
         t.prep.activeTab = nextTab;
         state.swapSlotId = null;
         state.swapBenchIdx = null;
@@ -1439,10 +1445,16 @@ function renderTournamentScreen() {
     if (isStorySeasonEnded && typeof buildStorySeasonEndHTML === "function") {
       container.innerHTML = buildStorySeasonEndHTML(t, stats);
       if (typeof bindStoryModalEvents === "function") bindStoryModalEvents(t);
+      if (typeof bindPlayersTabEvents === "function") bindPlayersTabEvents(container);
       container.querySelectorAll("[data-game-tab]").forEach((tabBtn) => {
         tabBtn.addEventListener("click", () => {
           const nextTab = tabBtn.getAttribute("data-game-tab");
           if (!nextTab || !state.storyRun) return;
+          if (nextTab === "players" && state.storyRun.seasonEndTab === "players" && state.playersUi) {
+            state.playersUi.selectedPlayerId = null;
+            state.playersUi.selectedEquipKey = null;
+            state.playersUi.selectedReserveKey = null;
+          }
           state.storyRun.seasonEndTab = nextTab;
           if (nextTab === "news") state.storyRun.unreadNews = 0;
           saveActiveRunProgress();
@@ -2263,7 +2275,8 @@ function renderTournamentScreen() {
             ...(prevStat || {
               goals: 0, assists: 0, passesOk: 0, passesTry: 0,
               gkReleases: 0, dribblesOk: 0, dribblesTry: 0,
-              steals: 0, blocks: 0, shots: 0, saves: 0
+              steals: 0, blocks: 0, shots: 0, saves: 0,
+              fouls: 0, yellowCards: 0, redCards: 0
             }),
             uid: statKey,
             slotId: n.slotId,

@@ -379,6 +379,12 @@ function normalizeCoopMoveKey(moveName) {
 }
 
 function getCoopMovePartnerCount(moveName, cat = "SH") {
+  if (typeof getTechniqueSpec === "function") {
+    const spec = getTechniqueSpec(moveName, cat);
+    if (spec && typeof spec.coop === "number" && spec.coop >= 2) {
+      return spec.coop - 1;
+    }
+  }
   const key = normalizeCoopMoveKey(moveName);
   if (!key) return 0;
   if (cat === "OF") {
@@ -1307,6 +1313,7 @@ function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, w
 
   pitch.foulCooldown = 14;
   pitch.stats.fouls = (pitch.stats.fouls || 0) + 1;
+  if (typeof recordUserPlayerStat === "function") recordUserPlayerStat(pitch, marker, "fouls", 1);
 
   const inOppBox = ((attIsUser && carrier.x >= 82) || (!attIsUser && carrier.x <= 18)) && Math.abs(carrier.y - 50) <= 23;
   const isPenaltyInBox = Boolean(inOppBox && (pitch.stats.penaltiesAwarded || 0) < 1 && Math.random() < 0.36 && typeof triggerInMatchPenalty === "function");
@@ -1341,10 +1348,12 @@ function maybeTriggerStoryFoulOrPenalty(st, pitch, carrier, marker, attIsUser, w
         marker.x = 50;
         marker.y = -12;
         pitch.stats.redCards = (pitch.stats.redCards || 0) + 1;
+        if (typeof recordUserPlayerStat === "function") recordUserPlayerStat(pitch, marker, "redCards", 1);
         cardTag = " — 🟥 2º Amarelo (EXPULSO!)";
         showNodeBadge(pitch, marker.uid, "🟥 EXPULSO!", "badge-lost", 2200);
       } else {
         cardKind = "yellow";
+        if (typeof recordUserPlayerStat === "function") recordUserPlayerStat(pitch, marker, "yellowCards", 1);
         cardTag = " — 🟨 Cartão Amarelo!";
         showNodeBadge(pitch, marker.uid, "🟨 Cartão Amarelo", "badge-lost", 1700);
       }
@@ -2698,7 +2707,9 @@ function selectShotBlockerEntry(pathEnemies) {
   if (laneBlockers.length === 0) return null;
 
   const scored = laneBlockers.map((entry) => {
-    const blockPick = pickStaminaGatedMove(entry.node, "DF");
+    const blockPick = typeof getNodeShotBlockMove === "function"
+      ? (getNodeShotBlockMove(entry.node) || { move: null, isHeavy: false, exhausted: false, cost: 2, duelBonus: 0 })
+      : pickStaminaGatedMove(entry.node, "DF");
     return {
       entry,
       blockPick,
@@ -4556,21 +4567,29 @@ function stepContinuousPhysics(st, pitch, dt) {
           const cat = ["SH", "OF", "DF", "GK"].includes(q.cat)
             ? q.cat
             : n.role === "GK" ? "GK" : n.role === "DF" ? "DF" : n.role === "MF" ? "OF" : "SH";
-          if (!n.player.moves) n.player.moves = {};
-          if (!Array.isArray(n.player.moves[cat])) n.player.moves[cat] = [];
-          if (!n.player.moves[cat].includes(q.moveName)) {
-            n.player.moves[cat].unshift(q.moveName);
+          if (typeof learnPlayerMove === "function") {
+            learnPlayerMove(n.player, q.moveName, cat, { source: "chat", role: n.role, front: true });
+          } else {
+            if (!n.player.moves) n.player.moves = {};
+            if (!Array.isArray(n.player.moves[cat])) n.player.moves[cat] = [];
+            if (!n.player.moves[cat].includes(q.moveName)) {
+              n.player.moves[cat].unshift(q.moveName);
+            }
           }
           n.player.bonusPower = (n.player.bonusPower || 0) + (q.boostPower || 8);
           if (typeof calcIndividualPlayerPower === "function") {
             n.indivPower = calcIndividualPlayerPower(n.player, n.role, n.level || getPlayerLevel(n.player));
           }
           const squadPlayer = Object.values(state.squad || {}).find((sp) => sp && sp.id === q.playerId);
-          if (squadPlayer) {
-            if (!squadPlayer.moves) squadPlayer.moves = {};
-            if (!Array.isArray(squadPlayer.moves[cat])) squadPlayer.moves[cat] = [];
-            if (!squadPlayer.moves[cat].includes(q.moveName)) {
-              squadPlayer.moves[cat].unshift(q.moveName);
+          if (squadPlayer && squadPlayer !== n.player) {
+            if (typeof learnPlayerMove === "function") {
+              learnPlayerMove(squadPlayer, q.moveName, cat, { source: "chat", role: squadPlayer.pos, front: true });
+            } else {
+              if (!squadPlayer.moves) squadPlayer.moves = {};
+              if (!Array.isArray(squadPlayer.moves[cat])) squadPlayer.moves[cat] = [];
+              if (!squadPlayer.moves[cat].includes(q.moveName)) {
+                squadPlayer.moves[cat].unshift(q.moveName);
+              }
             }
             squadPlayer.bonusPower = (squadPlayer.bonusPower || 0) + (q.boostPower || 8);
           }

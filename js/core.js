@@ -1854,13 +1854,22 @@ function findPlayerEquippedInSlot(player, itemOrSlot) {
 
 function playerAlreadyKnowsMove(player, moveName) {
   if (!player || !moveName) return false;
-  const target = String(moveName).trim().toLowerCase();
+  const norm = typeof normalizeTechKey === "function"
+    ? normalizeTechKey
+    : (s) => String(s || "").trim().toLowerCase();
+  const target = norm(moveName);
   if (!target) return false;
   const moves = player.moves;
-  if (!moves || typeof moves !== "object") return false;
-  for (const cat of ["SH", "OF", "DF", "GK"]) {
-    const arr = moves[cat];
-    if (Array.isArray(arr) && arr.some((m) => String(m || "").trim().toLowerCase() === target)) {
+  if (moves && typeof moves === "object") {
+    for (const cat of ["SH", "OF", "DF", "GK"]) {
+      const arr = moves[cat];
+      if (Array.isArray(arr) && arr.some((m) => norm(m) === target)) {
+        return true;
+      }
+    }
+  }
+  if (Array.isArray(player.knownMoves)) {
+    if (player.knownMoves.some((x) => x && x.move && norm(x.move) === target)) {
       return true;
     }
   }
@@ -2775,6 +2784,27 @@ function teachCoopMoveToGroup(groupEntries, minAffinityLvl = 1, preferredCat = n
   }
   const newlyAddedNames = [];
   valid.forEach(({ player }) => {
+    const partnerIds = valid
+      .filter((v) => String(v.player.id) !== String(player.id))
+      .map((v) => String(v.player.id));
+    const partnerNames = valid
+      .filter((v) => String(v.player.id) !== String(player.id))
+      .map((v) => v.player.name || v.player.fullName || "Jogador");
+
+    if (typeof learnPlayerMove === "function") {
+      const res = learnPlayerMove(player, chosen.move, chosen.cat, {
+        source: "coop",
+        coopTier: chosen.tier,
+        partnerIds,
+        partnerNames,
+        role: player.pos
+      });
+      if (res?.added) {
+        newlyAddedNames.push(player.name || player.fullName || "Jogador");
+      }
+      return;
+    }
+
     if (!player.moves || typeof player.moves !== "object") {
       player.moves = { SH: [], OF: [], DF: [], GK: [] };
     }
@@ -2790,12 +2820,6 @@ function teachCoopMoveToGroup(groupEntries, minAffinityLvl = 1, preferredCat = n
     if (!Array.isArray(player.learnedCoopMoves)) {
       player.learnedCoopMoves = [];
     }
-    const partnerIds = valid
-      .filter((v) => String(v.player.id) !== String(player.id))
-      .map((v) => String(v.player.id));
-    const partnerNames = valid
-      .filter((v) => String(v.player.id) !== String(player.id))
-      .map((v) => v.player.name || v.player.fullName || "Jogador");
     const existingCoop = player.learnedCoopMoves.find((x) => normalizeLearnableCoopName(x?.move) === chosenKey);
     if (!existingCoop) {
       player.learnedCoopMoves.push({ move: chosen.move, cat: chosen.cat, tier: chosen.tier, partnerIds, partnerNames });
@@ -2822,9 +2846,12 @@ function cloneFreshPlayerForSquad(player, teamInfo = null, forcedLevel = 1) {
   Object.keys(rawMoves).forEach((cat) => {
     clonedMoves[cat] = Array.isArray(rawMoves[cat]) ? [...rawMoves[cat]] : rawMoves[cat];
   });
-  return {
+  const cloned = {
     ...player,
     moves: clonedMoves,
+    knownMoves: Array.isArray(player.knownMoves) ? player.knownMoves.map((x) => ({ ...x })) : [],
+    learnedCoopMoves: Array.isArray(player.learnedCoopMoves) ? player.learnedCoopMoves.map((x) => ({ ...x })) : [],
+    careerStats: player.careerStats ? JSON.parse(JSON.stringify(player.careerStats)) : null,
     level: forcedLevel,
     xp: 0,
     condition: typeof player.condition === "number" ? Math.max(0, Math.min(100, player.condition)) : 100,
@@ -2842,6 +2869,10 @@ function cloneFreshPlayerForSquad(player, teamInfo = null, forcedLevel = 1) {
     teamName: teamInfo?.name ?? player.teamName,
     teamEmblem: teamInfo?.emblem ?? player.teamEmblem
   };
+  if (typeof ensurePlayerMoveLoadout === "function") {
+    ensurePlayerMoveLoadout(cloned, cloned.pos);
+  }
+  return cloned;
 }
 
 let _cachedGlobalElemMoves = null;
@@ -2852,7 +2883,7 @@ function buildGlobalElementalMoveIndex() {
   const out = {};
   cats.forEach((c) => {
     out[c] = { all: [] };
-    elems.forEach((e) => { out[c][e] = { basic: [], heavy: [] }; });
+    elems.forEach((e) => { out[c][e] = { basic: [], mid: [], heavy: [] }; });
   });
   const seenPerBucket = new Set();
   (typeof DB !== "undefined" && Array.isArray(DB?.teams) ? DB.teams : []).forEach((tm) => {
@@ -2865,9 +2896,11 @@ function buildGlobalElementalMoveIndex() {
           const bKey = `${cat}::${el}::${clean.toLowerCase()}`;
           if (seenPerBucket.has(bKey)) return;
           seenPerBucket.add(bKey);
-          const heavy = typeof isHeavyHissatsu === "function" ? isHeavyHissatsu(clean, [clean], 0) : false;
-          out[cat][el][heavy ? "heavy" : "basic"].push(clean);
-          out[cat].all.push({ move: clean, element: el, heavy });
+          const spec = typeof getTechniqueSpec === "function" ? getTechniqueSpec(clean, cat, el) : null;
+          const heavy = spec ? spec.tier === "HIGH" : (typeof isHeavyHissatsu === "function" ? isHeavyHissatsu(clean, [clean], 0) : false);
+          const tierBucket = spec ? (spec.tier === "LOW" ? "basic" : spec.tier === "MID" ? "mid" : "heavy") : (heavy ? "heavy" : "basic");
+          out[cat][el][tierBucket].push(clean);
+          out[cat].all.push({ move: clean, element: el, heavy, tier: spec?.tier || (heavy ? "HIGH" : "LOW") });
         });
       });
     });
@@ -2890,13 +2923,20 @@ function buildPlayerCanonicalMoveTree(player, role = null) {
       : r === "MF"
       ? ["OF", "SH", "DF", "GK"]
       : ["SH", "OF", "DF", "GK"];
+  const primaryCat = order[0];
+  const tierRank = { LOW: 0, MID: 1, HIGH: 2 };
   const srcMoves = player._baseMovesSnapshot || player.moves || {};
   const list = [];
   const seen = new Set();
   order.forEach((cat) => {
     const arr = Array.isArray(srcMoves[cat]) ? [...srcMoves[cat]] : [];
-    // Ordena do básico pro pesado/supremo dentro de cada categoria
+    // Ordena do econômico (LOW) pro médio (MID) e supremo (HIGH) dentro de cada categoria
     arr.sort((a, b) => {
+      const sa = typeof getTechniqueSpec === "function" ? getTechniqueSpec(a, cat, player.element, player) : null;
+      const sb = typeof getTechniqueSpec === "function" ? getTechniqueSpec(b, cat, player.element, player) : null;
+      if (sa && sb) {
+        return (tierRank[sa.tier] - tierRank[sb.tier]) || (sa.power - sb.power);
+      }
       const ha = typeof isHeavyHissatsu === "function" && isHeavyHissatsu(a, arr, arr.indexOf(a)) ? 1 : 0;
       const hb = typeof isHeavyHissatsu === "function" && isHeavyHissatsu(b, arr, arr.indexOf(b)) ? 1 : 0;
       return ha - hb;
@@ -2905,24 +2945,40 @@ function buildPlayerCanonicalMoveTree(player, role = null) {
       const norm = String(mv || "").trim().toLowerCase();
       if (!norm || seen.has(norm)) return;
       seen.add(norm);
-      const isHeavy = typeof isHeavyHissatsu === "function" ? isHeavyHissatsu(mv, arr, idx) : false;
-      list.push({ move: mv, cat, heavy: isHeavy, isPrimaryCat: cat === order[0] });
+      const spec = typeof getTechniqueSpec === "function" ? getTechniqueSpec(mv, cat, player.element, player) : null;
+      const isHeavy = spec ? spec.tier === "HIGH" : (typeof isHeavyHissatsu === "function" ? isHeavyHissatsu(mv, arr, idx) : false);
+      list.push({ move: mv, cat, tier: spec?.tier || (isHeavy ? "HIGH" : "LOW"), heavy: isHeavy, isPrimaryCat: cat === primaryCat });
     });
   });
+
+  // Garante cobertura das 3 faixas (LOW, MID, HIGH) na categoria principal
+  const gIdx = buildGlobalElementalMoveIndex();
+  const el = ["Fogo", "Vento", "Floresta", "Montanha"].includes(player.element) ? player.element : "Vento";
+  const bucketMap = { LOW: "basic", MID: "mid", HIGH: "heavy" };
+  ["LOW", "MID", "HIGH"].forEach((tKey) => {
+    if (list.some((x) => x.cat === primaryCat && x.tier === tKey)) return;
+    const bName = bucketMap[tKey];
+    const cands = (gIdx[primaryCat]?.[el]?.[bName] || []).filter((m) => !seen.has(m.toLowerCase()));
+    if (cands.length > 0) {
+      const pick = cands[Math.floor(Math.random() * Math.min(cands.length, 8))];
+      seen.add(pick.toLowerCase());
+      list.push({ move: pick, cat: primaryCat, tier: tKey, heavy: tKey === "HIGH", isPrimaryCat: true });
+    }
+  });
+
   // Completa até 6 técnicas na árvore usando o mesmo elemento caso o jogador tenha poucas técnicas no data.js
-  if (list.length < 5) {
-    const gIdx = buildGlobalElementalMoveIndex();
-    const el = ["Fogo", "Vento", "Floresta", "Montanha"].includes(player.element) ? player.element : "Vento";
-    const fillCats = [order[0], order[1], order[0], order[2] || order[0]];
+  if (list.length < 6) {
+    const fillCats = [order[1], order[0], order[2] || order[1], order[0]];
     for (const fc of fillCats) {
       if (list.length >= 6) break;
       const bucket = gIdx[fc]?.[el];
-      const cands = [...(bucket?.basic || []), ...(bucket?.heavy || [])].filter((m) => !seen.has(m.toLowerCase()));
+      const cands = [...(bucket?.basic || []), ...(bucket?.mid || []), ...(bucket?.heavy || [])].filter((m) => !seen.has(m.toLowerCase()));
       if (cands.length > 0) {
         const pick = cands[Math.floor(Math.random() * Math.min(cands.length, 8))];
         seen.add(pick.toLowerCase());
-        const isHeavy = typeof isHeavyHissatsu === "function" ? isHeavyHissatsu(pick, [pick], 0) : false;
-        list.push({ move: pick, cat: fc, heavy: isHeavy, isPrimaryCat: fc === order[0] });
+        const spec = typeof getTechniqueSpec === "function" ? getTechniqueSpec(pick, fc, el) : null;
+        const isHeavy = spec ? spec.tier === "HIGH" : (typeof isHeavyHissatsu === "function" ? isHeavyHissatsu(pick, [pick], 0) : false);
+        list.push({ move: pick, cat: fc, tier: spec?.tier || (isHeavy ? "HIGH" : "MID"), heavy: isHeavy, isPrimaryCat: fc === primaryCat });
       }
     }
   }
@@ -2943,23 +2999,36 @@ function applyStoryStarterMoveProgression(player, role = null, startLevel = 1) {
   const tree = buildPlayerCanonicalMoveTree(player, r);
   player.canonicalMoveTree = tree;
 
-  // Começa apenas com 1 técnica básica da função + no máximo 1 técnica básica secundária
+  // Começa com 2 técnicas canônicas: 1 econômica (LOW) na função principal + 1 secundária (LOW ou MID principal para GK)
   const nextMoves = { SH: [], OF: [], DF: [], GK: [] };
-  const primaryBasic = tree.find((x) => x.cat === primaryCat && !x.heavy) || tree.find((x) => x.cat === primaryCat) || tree[0];
-  if (primaryBasic) {
-    nextMoves[primaryBasic.cat].push(primaryBasic.move);
+  const primaryLow =
+    tree.find((x) => x.cat === primaryCat && x.tier === "LOW") ||
+    tree.find((x) => x.cat === primaryCat && !x.heavy) ||
+    tree.find((x) => x.cat === primaryCat) ||
+    tree[0];
+  if (primaryLow) {
+    nextMoves[primaryLow.cat].push(primaryLow.move);
   } else {
     const gIdx = buildGlobalElementalMoveIndex();
     const el = ["Fogo", "Vento", "Floresta", "Montanha"].includes(player.element) ? player.element : "Vento";
-    const fb = gIdx[primaryCat]?.[el]?.basic?.[0];
+    const fb = gIdx[primaryCat]?.[el]?.basic?.[0] || gIdx[primaryCat]?.[el]?.mid?.[0];
     if (fb) nextMoves[primaryCat].push(fb);
   }
-  const secBasic = tree.find((x) => x.cat === secondaryCat && !x.heavy && x.move !== primaryBasic?.move);
-  if (secBasic && r !== "GK") {
-    nextMoves[secBasic.cat].push(secBasic.move);
+  if (r === "GK") {
+    const gkMid = tree.find((x) => x.cat === "GK" && x.tier === "MID" && x.move !== primaryLow?.move);
+    if (gkMid) nextMoves.GK.push(gkMid.move);
+  } else {
+    const secLow =
+      tree.find((x) => x.cat === secondaryCat && x.tier === "LOW" && x.move !== primaryLow?.move) ||
+      tree.find((x) => x.cat === secondaryCat && !x.heavy && x.move !== primaryLow?.move);
+    if (secLow) nextMoves[secLow.cat].push(secLow.move);
   }
 
   player.moves = nextMoves;
+  player.knownMoves = [];
+  if (typeof ensurePlayerMoveLoadout === "function") {
+    ensurePlayerMoveLoadout(player, r);
+  }
   player.learnedLvlMilestones = [];
   player.hissatsu = [
     ...(player.moves[primaryCat] || []),
@@ -3054,6 +3123,7 @@ function getStaminaBandThresholds() {
     return {
       green: 60,
       red: 30,
+      exhausted: 14,
       chainMin: 35,
       keshinActiveMin: 22,
       keshinWakeMin: 28,
@@ -3063,6 +3133,7 @@ function getStaminaBandThresholds() {
   return {
     green: 70,
     red: 45,
+    exhausted: 22,
     chainMin: 48,
     keshinActiveMin: 35,
     keshinWakeMin: 38,
@@ -4037,14 +4108,21 @@ function isHeavyHissatsu(move, list = null, idx = -1) {
   return Boolean(Array.isArray(list) && list.length >= 3 && idx >= 2);
 }
 
-function getEligibleMovesFromList(list, stamina) {
+function getEligibleMovesFromList(list, stamina, cat = "SH", elemHint = null, playerCtx = null) {
   const th = getStaminaBandThresholds();
-  if (!Array.isArray(list) || list.length === 0 || stamina < th.red) return [];
+  const exMin = typeof th.exhausted === "number" ? th.exhausted : (isStoryBrasfootEnergyActive() ? 14 : 22);
+  if (!Array.isArray(list) || list.length === 0 || stamina < exMin) return [];
   const usable = [];
   list.forEach((m, idx) => {
-    const isSup = isHeavyHissatsu(m, list, idx);
-    if (stamina >= th.green || !isSup) {
-      usable.push({ move: m, isHeavy: isSup });
+    const spec = typeof getTechniqueSpec === "function"
+      ? getTechniqueSpec(m, cat, elemHint, playerCtx)
+      : null;
+    const tier = spec ? spec.tier : (isHeavyHissatsu(m, list, idx) ? "HIGH" : "LOW");
+    const isSup = tier === "HIGH";
+    if (tier === "HIGH" && stamina < th.green) return;
+    if (tier === "MID" && stamina < th.red) return;
+    if (stamina >= exMin) {
+      usable.push({ move: m, isHeavy: isSup, tier, spec });
     }
   });
   return usable;
@@ -4053,46 +4131,70 @@ function getEligibleMovesFromList(list, stamina) {
 function getNodeLongShotMove(node) {
   const isStory = isStoryBrasfootEnergyActive();
   const shList = node?.player?.moves?.SH || [];
-  const usable = getEligibleMovesFromList(shList, node?.stamina ?? 0).filter((e) => LONG_SHOT_RX.test(e.move));
+  const usable = getEligibleMovesFromList(shList, node?.stamina ?? 0, "SH", node?.player?.element, node?.player).filter((e) =>
+    e.spec ? e.spec.isLongShot : LONG_SHOT_RX.test(e.move)
+  );
   if (usable.length === 0) return null;
   const picked = usable[Math.floor(Math.random() * usable.length)];
+  const cost = picked.spec && typeof getEffectiveTechMatchCost === "function"
+    ? getEffectiveTechMatchCost(picked.spec, isStory)
+    : (isStory ? (picked.isHeavy ? 13 : 9) : (picked.isHeavy ? 24 : 16));
+  const duelBonus = picked.spec && typeof getTechniqueDuelBonus === "function"
+    ? getTechniqueDuelBonus(picked.spec)
+    : (picked.isHeavy ? 1.6 : 0.4);
   return {
     move: picked.move,
+    spec: picked.spec,
     isHeavy: picked.isHeavy,
-    cost: isStory ? (picked.isHeavy ? 13 : 9) : (picked.isHeavy ? 24 : 16),
-    duelBonus: picked.isHeavy ? 1.6 : 0.4
+    cost,
+    duelBonus
   };
 }
 
 function getNodeCounterShotMove(node) {
   const isStory = isStoryBrasfootEnergyActive();
   const th = getStaminaBandThresholds();
+  const exMin = typeof th.exhausted === "number" ? th.exhausted : (isStory ? 14 : 22);
   const stamina = node?.stamina ?? 0;
-  if (stamina < th.red) return null;
-  const shUsable = getEligibleMovesFromList(node?.player?.moves?.SH || [], stamina).filter((e) =>
-    COUNTER_SHOT_RX.test(e.move)
+  if (stamina < exMin) return null;
+  const shUsable = getEligibleMovesFromList(node?.player?.moves?.SH || [], stamina, "SH", node?.player?.element, node?.player).filter((e) =>
+    e.spec ? e.spec.canCounter : COUNTER_SHOT_RX.test(e.move)
   );
   if (shUsable.length > 0) {
     const picked = shUsable[Math.floor(Math.random() * shUsable.length)];
+    const cost = picked.spec && typeof getEffectiveTechMatchCost === "function"
+      ? getEffectiveTechMatchCost(picked.spec, isStory)
+      : (isStory ? (picked.isHeavy ? 12 : 8) : (picked.isHeavy ? 22 : 15));
+    const baseBonus = picked.spec && typeof getTechniqueDuelBonus === "function"
+      ? getTechniqueDuelBonus(picked.spec) + 1.1
+      : (picked.isHeavy ? 2.8 : 1.9);
     return {
       move: picked.move,
+      spec: picked.spec,
       isShCounter: true,
       isHeavy: picked.isHeavy,
-      cost: isStory ? (picked.isHeavy ? 12 : 8) : (picked.isHeavy ? 22 : 15),
-      bonus: picked.isHeavy ? 2.8 : 1.9
+      cost,
+      bonus: baseBonus
     };
   }
-  const dfUsable = getEligibleMovesFromList(node?.player?.moves?.DF || [], stamina).filter((e) =>
-    COUNTER_DF_RX.test(e.move)
+  const dfUsable = getEligibleMovesFromList(node?.player?.moves?.DF || [], stamina, "DF", node?.player?.element, node?.player).filter((e) =>
+    e.spec ? e.spec.canCounter : COUNTER_DF_RX.test(e.move)
   );
   if (dfUsable.length > 0) {
     const picked = dfUsable[Math.floor(Math.random() * dfUsable.length)];
+    const cost = picked.spec && typeof getEffectiveTechMatchCost === "function"
+      ? getEffectiveTechMatchCost(picked.spec, isStory)
+      : (isStory ? (picked.isHeavy ? 10 : 7) : (picked.isHeavy ? 18 : 13));
+    const baseBonus = picked.spec && typeof getTechniqueDuelBonus === "function"
+      ? getTechniqueDuelBonus(picked.spec) + 0.35
+      : (picked.isHeavy ? 1.5 : 0.8);
     return {
       move: picked.move,
+      spec: picked.spec,
       isShCounter: false,
       isHeavy: picked.isHeavy,
-      cost: isStory ? (picked.isHeavy ? 10 : 7) : (picked.isHeavy ? 18 : 13),
-      bonus: picked.isHeavy ? 1.5 : 0.8
+      cost,
+      bonus: baseBonus
     };
   }
   return null;
@@ -4103,19 +4205,26 @@ function getNodeChainShotMove(node) {
   const th = getStaminaBandThresholds();
   const stamina = node?.stamina ?? 0;
   if (stamina < th.chainMin) return null;
-  const usable = getEligibleMovesFromList(node?.player?.moves?.SH || [], stamina);
+  const usable = getEligibleMovesFromList(node?.player?.moves?.SH || [], stamina, "SH", node?.player?.element, node?.player);
   if (usable.length === 0) return null;
-  const canonical = usable.filter((e) => CHAIN_SHOT_RX.test(e.move));
-  const pool = canonical.length > 0 ? canonical : usable;
-  const picked = pool[Math.floor(Math.random() * pool.length)];
-  const isCanonicalChain = CHAIN_SHOT_RX.test(picked.move);
+  const canonical = usable.filter((e) => (e.spec ? e.spec.canChain : CHAIN_SHOT_RX.test(e.move)));
+  // Respeita estritamente a flag canChain das técnicas equipadas
+  if (canonical.length === 0) return null;
+  const picked = canonical[Math.floor(Math.random() * canonical.length)];
+  const baseCost = picked.spec && typeof getEffectiveTechMatchCost === "function"
+    ? getEffectiveTechMatchCost(picked.spec, isStory)
+    : (isStory ? (picked.isHeavy ? 12 : 8) : (picked.isHeavy ? 22 : 15));
+  const baseBonus = picked.spec && typeof getTechniqueDuelBonus === "function"
+    ? getTechniqueDuelBonus(picked.spec)
+    : (picked.isHeavy ? 1.4 : 0);
   return {
     move: picked.move,
-    isCanonicalChain,
+    spec: picked.spec,
+    isCanonicalChain: true,
     isHeavy: picked.isHeavy,
-    // Chain shot cansa um pouco mais o 2º jogador (+4 no História / +8 no Draft sobre o custo base do chute)
-    cost: isStory ? ((picked.isHeavy ? 12 : 8) + 4) : ((picked.isHeavy ? 22 : 15) + 8),
-    bonus: (picked.isHeavy ? 1.4 : 0) + (isCanonicalChain ? 1.8 : 0.4)
+    // Chain shot cansa um pouco mais o 2º jogador (+3 no História / +6 no Draft)
+    cost: baseCost + (isStory ? 3 : 6),
+    bonus: baseBonus + 1.4
   };
 }
 
@@ -4127,21 +4236,17 @@ function pickPlayerMove(player, category) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-// Sistema de Energia em 3 faixas (Draft: >=70, 45..69, <45; História: >=60, 30..59, <30)
-// Keshin Ativa libera sua Hissatsu exclusiva enquanto houver fôlego (>= th.keshinActiveMin)
+// Sistema de Energia em 3 faixas de técnica (LOW / MID / HIGH) + Exaustão:
+// Verde (>= th.green): libera LOW, MID e HIGH
+// Amarela (th.red .. th.green - 1): bloqueia HIGH, libera LOW e MID
+// Laranja/Vermelha (th.exhausted .. th.red - 1): libera apenas LOW
+// Abaixo de th.exhausted: exausto (sem técnica)
 function pickStaminaGatedMove(node, category) {
   const isStory = isStoryBrasfootEnergyActive();
   const th = getStaminaBandThresholds();
+  const exMin = typeof th.exhausted === "number" ? th.exhausted : (isStory ? 14 : 22);
   const stamina = node ? node.stamina : 100;
   const list = node?.player?.moves?.[category] || [];
-  // Técnicas pesadas (super técnicas de grau alto) gastam mais fôlego, mas sem zerar o atleta no 1º tempo
-  const heavyCost = isStory
-    ? (category === "GK" || category === "SH" ? 12 : 10)
-    : (category === "GK" || category === "SH" ? 22 : 19);
-  // Técnicas padrão/médias têm gasto equilibrado ao longo dos 90 minutos
-  const stdCost = isStory
-    ? (category === "GK" || category === "SH" ? 7 : 6)
-    : (category === "GK" || category === "SH" ? 14 : 12);
   const userIntensity = node?.side === "user" ? getTactics().intensity : "medium";
   const allowScalable = !(typeof isStoryMode === "function" && isStoryMode());
   const masteryLvl = (node?.side === "user" && allowScalable) ? (state.tournament?.prepBonuses?.hissatsuMasteryLvl || 0) : 0;
@@ -4178,14 +4283,14 @@ function pickStaminaGatedMove(node, category) {
     };
   }
 
-  if (stamina < th.red) {
+  if (stamina < exMin) {
     return {
       move: null,
       isHeavy: false,
       exhausted: true,
       gatedReason: "RED",
       cost: isStory ? 2 : 5,
-      duelBonus: -2.4
+      duelBonus: -2.2
     };
   }
 
@@ -4227,12 +4332,18 @@ function pickStaminaGatedMove(node, category) {
     }
   }
 
-  const heavyMoves = [];
-  const standardMoves = [];
+  const lowMoves = [];
+  const midMoves = [];
+  const highMoves = [];
   filteredList.forEach((m, idx) => {
-    const isSup = isHeavyHissatsu(m, filteredList, idx);
-    if (isSup) heavyMoves.push(m);
-    else standardMoves.push(m);
+    const spec = typeof getTechniqueSpec === "function"
+      ? getTechniqueSpec(m, category, node?.player?.element, node?.player)
+      : null;
+    const tier = spec ? spec.tier : (isHeavyHissatsu(m, filteredList, idx) ? "HIGH" : "MID");
+    const entry = { move: m, spec, tier };
+    if (tier === "LOW") lowMoves.push(entry);
+    else if (tier === "MID") midMoves.push(entry);
+    else highMoves.push(entry);
   });
 
   const scaleMoveCost = (rawCost, isHeavyFlag) => {
@@ -4246,9 +4357,51 @@ function pickStaminaGatedMove(node, category) {
     return Math.max(3, Math.round(c));
   };
 
-  // Uso de Técnicas BAIXO ("Poupar / Básicas"): prioriza jogadas sem técnica ou técnicas básicas e nunca vaza técnica pesada
+  const buildPick = (entry, extraDuel = 0, costMul = 1.0, gatedReason = null) => {
+    const spec = entry.spec;
+    const isHeavy = entry.tier === "HIGH";
+    const baseCost = spec && typeof getEffectiveTechMatchCost === "function"
+      ? getEffectiveTechMatchCost(spec, isStory)
+      : (isStory ? (isHeavy ? 14 : entry.tier === "MID" ? 10 : 6) : (isHeavy ? 21 : entry.tier === "MID" ? 15 : 9));
+    const baseBonus = spec && typeof getTechniqueDuelBonus === "function"
+      ? getTechniqueDuelBonus(spec)
+      : (isHeavy ? 1.5 : entry.tier === "MID" ? 0.7 : 0.1);
+    return {
+      move: entry.move,
+      spec,
+      tier: entry.tier,
+      isHeavy,
+      exhausted: false,
+      gatedReason,
+      cost: scaleMoveCost(Math.round(baseCost * costMul), isHeavy),
+      duelBonus: baseBonus + extraDuel + masteryBonus
+    };
+  };
+
+  const pickRand = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  // Faixa Laranja/Vermelha (th.exhausted .. th.red - 1): apenas técnicas econômicas (LOW)
+  if (stamina < th.red) {
+    if (lowMoves.length > 0) {
+      return buildPick(pickRand(lowMoves), -0.15, 0.95, (midMoves.length > 0 || highMoves.length > 0) ? "ORANGE_LOW_ONLY" : null);
+    }
+    if (category === "GK" && (midMoves.length > 0 || highMoves.length > 0)) {
+      const fbPool = (midMoves.length > 0 ? midMoves : highMoves).slice().sort((a, b) => (a.spec?.cost || 10) - (b.spec?.cost || 10));
+      return buildPick(fbPool[0], -0.65, 1.05, "LOW_STAMINA_GK");
+    }
+    return {
+      move: null,
+      isHeavy: false,
+      exhausted: false,
+      gatedReason: "LOW_STAMINA",
+      cost: isStory ? 2 : 5,
+      duelBonus: -1.35
+    };
+  }
+
+  // Uso de Técnicas BAIXO ("Poupar / Básicas"): prioriza LOW, às vezes MID e nunca vaza HIGH
   if (userIntensity === "low") {
-    const skipProb = category === "GK" ? 0 : category === "SH" ? (stamina < th.green + 5 ? 0.35 : 0.15) : 0.68;
+    const skipProb = category === "GK" ? 0 : category === "SH" ? (stamina < th.green + 5 ? 0.35 : 0.15) : 0.62;
     if (skipProb > 0 && Math.random() < skipProb) {
       return {
         move: null,
@@ -4259,27 +4412,15 @@ function pickStaminaGatedMove(node, category) {
         duelBonus: 0
       };
     }
-    if (standardMoves.length > 0) {
-      const move = standardMoves[Math.floor(Math.random() * standardMoves.length)];
-      return {
-        move,
-        isHeavy: false,
-        exhausted: false,
-        gatedReason: null,
-        cost: scaleMoveCost(Math.round(stdCost * 0.72), false),
-        duelBonus: masteryBonus
-      };
+    if (lowMoves.length > 0 && (midMoves.length === 0 || Math.random() < 0.75)) {
+      return buildPick(pickRand(lowMoves), 0, 0.85, null);
     }
-    if (category === "GK" && heavyMoves.length > 0) {
-      const fallbackMove = heavyMoves[heavyMoves.length - 1];
-      return {
-        move: fallbackMove,
-        isHeavy: false,
-        exhausted: false,
-        gatedReason: "LOW_ECONOMY",
-        cost: scaleMoveCost(stdCost + (isStory ? 1 : 2), false),
-        duelBonus: -0.4 + masteryBonus
-      };
+    if (midMoves.length > 0) {
+      return buildPick(pickRand(midMoves), 0, 0.90, highMoves.length > 0 ? "LOW_ECONOMY" : null);
+    }
+    if (category === "GK" && highMoves.length > 0) {
+      const fb = highMoves.slice().sort((a, b) => (a.spec?.cost || 14) - (b.spec?.cost || 14))[0];
+      return buildPick(fb, -0.4, 0.85, "LOW_ECONOMY");
     }
     return {
       move: null,
@@ -4291,49 +4432,41 @@ function pickStaminaGatedMove(node, category) {
     };
   }
 
+  // Faixa Verde (>= th.green): libera LOW, MID e HIGH ponderado pela intensidade
   if (stamina >= th.green) {
-    const heavyProb = userIntensity === "high" ? 0.90 : 0.65;
-    const useHeavy = heavyMoves.length > 0 && (standardMoves.length === 0 || Math.random() < heavyProb);
-    const pool = useHeavy ? heavyMoves : standardMoves.length > 0 ? standardMoves : heavyMoves;
-    const move = pool[Math.floor(Math.random() * pool.length)];
-    const isHeavy = heavyMoves.includes(move);
-    const extraBonus = userIntensity === "high" ? 0.9 : 0;
-    return {
-      move,
-      isHeavy,
-      exhausted: false,
-      gatedReason: null,
-      cost: scaleMoveCost(isHeavy ? heavyCost : stdCost, isHeavy),
-      duelBonus: (isHeavy ? 1.4 : 0) + extraBonus + masteryBonus
-    };
+    const extraBonus = userIntensity === "high" ? 0.75 : 0;
+    const weights = userIntensity === "high"
+      ? { HIGH: 0.68, MID: 0.25, LOW: 0.07 }
+      : { HIGH: 0.40, MID: 0.42, LOW: 0.18 };
+    const candidates = [];
+    if (highMoves.length > 0) candidates.push({ arr: highMoves, w: weights.HIGH });
+    if (midMoves.length > 0) candidates.push({ arr: midMoves, w: weights.MID });
+    if (lowMoves.length > 0) candidates.push({ arr: lowMoves, w: weights.LOW });
+    if (candidates.length === 0) {
+      return { move: null, isHeavy: false, exhausted: false, gatedReason: null, cost: isStory ? 2 : 6, duelBonus: -0.6 };
+    }
+    const totalW = candidates.reduce((acc, c) => acc + c.w, 0);
+    let roll = Math.random() * totalW;
+    let chosenPool = candidates[0].arr;
+    for (const c of candidates) {
+      roll -= c.w;
+      if (roll <= 0) { chosenPool = c.arr; break; }
+    }
+    return buildPick(pickRand(chosenPool), extraBonus, 1.0, null);
   }
 
-  // Faixa Amarela (th.red .. th.green - 1): técnicas mais fortes bloqueadas!
-  const highYellowBonus = userIntensity === "high" ? 0.6 : 0;
-  if (standardMoves.length > 0) {
-    const move = standardMoves[Math.floor(Math.random() * standardMoves.length)];
-    return {
-      move,
-      isHeavy: false,
-      exhausted: false,
-      gatedReason: heavyMoves.length > 0 ? "YELLOW" : null,
-      cost: scaleMoveCost(stdCost, false),
-      duelBonus: -0.35 + highYellowBonus + masteryBonus
-    };
+  // Faixa Amarela (th.red .. th.green - 1): técnicas HIGH bloqueadas; escolhe entre MID e LOW!
+  const highYellowBonus = userIntensity === "high" ? 0.45 : 0;
+  if (midMoves.length > 0 || lowMoves.length > 0) {
+    const midChance = userIntensity === "high" ? 0.75 : 0.58;
+    const pool = (midMoves.length > 0 && (lowMoves.length === 0 || Math.random() < midChance)) ? midMoves : lowMoves;
+    return buildPick(pickRand(pool), highYellowBonus - 0.1, 1.0, highMoves.length > 0 ? "YELLOW" : null);
   }
 
-  // Se todas as técnicas da categoria forem pesadas e ele está na amarela:
-  // Goleiros (e atletas sem opção leve) ainda conseguem usar sua opção menos pesada pagando um pouco mais de desgaste
-  if (category === "GK" && heavyMoves.length > 0) {
-    const fallbackMove = heavyMoves[heavyMoves.length - 1];
-    return {
-      move: fallbackMove,
-      isHeavy: false,
-      exhausted: false,
-      gatedReason: "YELLOW",
-      cost: scaleMoveCost(stdCost + (isStory ? 2 : 4), false),
-      duelBonus: -0.7 + highYellowBonus + masteryBonus
-    };
+  // Se todas forem HIGH e o jogador está na amarela: GK ainda tenta sua mais barata
+  if (category === "GK" && highMoves.length > 0) {
+    const fb = highMoves.slice().sort((a, b) => (a.spec?.cost || 14) - (b.spec?.cost || 14))[0];
+    return buildPick(fb, -0.55 + highYellowBonus, 0.95, "YELLOW");
   }
 
   return {
@@ -4342,7 +4475,7 @@ function pickStaminaGatedMove(node, category) {
     exhausted: false,
     gatedReason: "YELLOW_ONLY_HEAVY",
     cost: isStory ? 2 : 6,
-    duelBonus: -1.4
+    duelBonus: -1.25
   };
 }
 
@@ -5383,6 +5516,9 @@ function getGameTopTabIconHTML(tabKey) {
   const escAttr = typeof escapeHtmlAttr === "function" ? escapeHtmlAttr : (s) => String(s || "").replace(/"/g, "&quot;");
   if (tabKey === "chat" && typeof buildInazumaChatSVG === "function") {
     return buildInazumaChatSVG("gtab-svg-ico");
+  }
+  if (tabKey === "players") {
+    return `<svg class="gtab-svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.4" fill="currentColor" fill-opacity="0.22"/><path d="M2.8 19.2c0-3.2 2.8-5.4 6.2-5.4s6.2 2.2 6.2 5.4" fill="currentColor" fill-opacity="0.16"/><circle cx="17.2" cy="9.2" r="2.5" stroke="#fde047"/><path d="M15.6 19.2c.2-2.2 1.8-3.8 4.2-4.1" stroke="#38bdf8"/></svg>`;
   }
   const u = typeof UI !== "undefined" && UI ? UI : {};
   const map = {

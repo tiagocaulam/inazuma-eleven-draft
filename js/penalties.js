@@ -55,6 +55,9 @@ function getCurrentPenaltyKicker(pen, side) {
 
 function awardPostMatchExperience(st) {
   if (!st || st.isGoldenGoal5v5 || st._postMatchXpAwarded) return;
+  if (typeof recordPlayerCareerMatchStats === "function") {
+    recordPlayerCareerMatchStats(st);
+  }
   st._postMatchXpAwarded = true;
   const baseXp = st.won ? 88 : st.isDraw ? 62 : 42;
   const cleanSheetBonus = st.won && st.oppScore === 0 ? 6 : 0;

@@ -1309,6 +1309,9 @@ function serializeSquadForSave(squadObj) {
       learnedLvlMilestones: Array.isArray(p.learnedLvlMilestones) ? [...p.learnedLvlMilestones] : [],
       injury: p.injury && Number(p.injury.gamesLeft) > 0 ? { gamesLeft: Number(p.injury.gamesLeft), reason: p.injury.reason || "Desgaste muscular" } : null,
       moves: p.moves ? JSON.parse(JSON.stringify(p.moves)) : null,
+      knownMoves: Array.isArray(p.knownMoves) ? p.knownMoves.map((x) => ({ move: x.move, cat: x.cat, source: x.source || "innate" })) : [],
+      learnedCoopMoves: Array.isArray(p.learnedCoopMoves) ? JSON.parse(JSON.stringify(p.learnedCoopMoves)) : [],
+      careerStats: p.careerStats ? JSON.parse(JSON.stringify(p.careerStats)) : null,
       hissatsu: p.hissatsu || "",
       _baseMovesSnapshot: p._baseMovesSnapshot ? JSON.parse(JSON.stringify(p._baseMovesSnapshot)) : null,
       _baseHissatsuSnapshot: p._baseHissatsuSnapshot !== undefined ? p._baseHissatsuSnapshot : null
@@ -1369,6 +1372,9 @@ function deserializeSquadFromSave(rawSquad) {
     if (rawP.moves && typeof rawP.moves === "object") {
       p.moves = JSON.parse(JSON.stringify(rawP.moves));
     }
+    p.knownMoves = Array.isArray(rawP.knownMoves) ? rawP.knownMoves.map((x) => ({ move: x.move, cat: x.cat, source: x.source || "innate" })) : [];
+    p.learnedCoopMoves = Array.isArray(rawP.learnedCoopMoves) ? JSON.parse(JSON.stringify(rawP.learnedCoopMoves)) : [];
+    p.careerStats = rawP.careerStats ? JSON.parse(JSON.stringify(rawP.careerStats)) : null;
     if (typeof rawP.hissatsu === "string" && rawP.hissatsu) {
       p.hissatsu = rawP.hissatsu;
     }
@@ -1377,6 +1383,9 @@ function deserializeSquadFromSave(rawSquad) {
     }
     if (rawP._baseHissatsuSnapshot !== null && rawP._baseHissatsuSnapshot !== undefined) {
       p._baseHissatsuSnapshot = rawP._baseHissatsuSnapshot;
+    }
+    if (typeof ensurePlayerMoveLoadout === "function") {
+      ensurePlayerMoveLoadout(p, p.pos);
     }
     out[slotId] = p;
   });
@@ -1410,7 +1419,10 @@ function compactPitchStatsForSave(ps) {
         steals: Number(st.steals) || 0,
         blocks: Number(st.blocks) || 0,
         shots: Number(st.shots) || 0,
-        saves: Number(st.saves) || 0
+        saves: Number(st.saves) || 0,
+        fouls: Number(st.fouls) || 0,
+        yellowCards: Number(st.yellowCards) || 0,
+        redCards: Number(st.redCards) || 0
       };
     });
   }

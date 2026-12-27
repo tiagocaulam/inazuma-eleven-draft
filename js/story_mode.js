@@ -1759,9 +1759,13 @@ function recordPlayerLeagueStats(league, entry) {
     goals: 0,
     assists: 0,
     steals: 0,
+    blocks: 0,
     saves: 0,
     cleanSheets: 0,
     goalsConceded: 0,
+    fouls: 0,
+    yellowCards: 0,
+    redCards: 0,
     ratingSum: 0,
     avgRating: 0,
     bestRating: 0,
@@ -1771,7 +1775,11 @@ function recordPlayerLeagueStats(league, entry) {
   prev.goals += entry.goals || 0;
   prev.assists += entry.assists || 0;
   prev.steals += Math.max(entry.steals || 0, entry.blocks || 0);
+  prev.blocks = (prev.blocks || 0) + (entry.blocks || 0);
   prev.saves += entry.saves || 0;
+  prev.fouls = (prev.fouls || 0) + (entry.fouls || 0);
+  prev.yellowCards = (prev.yellowCards || 0) + (entry.yellowCards || 0);
+  prev.redCards = (prev.redCards || 0) + (entry.redCards || 0);
   if (entry.role === "GK") {
     if ((entry.teamGA || 0) === 0) prev.cleanSheets += 1;
     prev.goalsConceded += entry.teamGA || 0;
@@ -3165,8 +3173,12 @@ function finalizeStoryLeagueRound(st) {
       goals: ps.goals || 0,
       assists: ps.assists || 0,
       steals: ps.steals || 0,
+      blocks: ps.blocks || 0,
       saves,
       dribblesOk: ps.dribblesOk || 0,
+      fouls: ps.fouls || 0,
+      yellowCards: ps.yellowCards || 0,
+      redCards: ps.redCards || 0,
       teamGF: uGF,
       teamGA: uGA,
       rating
@@ -3666,7 +3678,8 @@ function performStoryInMatchSub(st, slotId, benchIdx, opts = {}) {
       isSubIn: true,
       subbedInMinute: st.minute || 0,
       goals: 0, assists: 0, passesOk: 0, passesTry: 0, gkReleases: 0,
-      dribblesOk: 0, dribblesTry: 0, steals: 0, blocks: 0, shots: 0, saves: 0
+      dribblesOk: 0, dribblesTry: 0, steals: 0, blocks: 0, shots: 0, saves: 0,
+      fouls: 0, yellowCards: 0, redCards: 0
     };
   }
 
@@ -5132,8 +5145,12 @@ function finalizeStoryCupMatch(st) {
       goals: ps.goals || 0,
       assists: ps.assists || 0,
       steals: ps.steals || 0,
+      blocks: ps.blocks || 0,
       dribblesOk: ps.dribblesOk || 0,
       saves,
+      fouls: ps.fouls || 0,
+      yellowCards: ps.yellowCards || 0,
+      redCards: ps.redCards || 0,
       teamGF: uGF,
       teamGA: uGA,
       rating: computePlayerMatchRating({
@@ -5819,12 +5836,16 @@ function applyStoryEquipmentItem(player, itemDef) {
   if (!check.ok) return false;
 
   if (def.kind === "TECH_MANUAL" || def.teachMove) {
-    if (!player.moves) player.moves = { SH: [], OF: [], DF: [], GK: [] };
     const cat = ["SH", "OF", "DF", "GK"].includes(def.moveCat) ? def.moveCat : "SH";
-    if (!Array.isArray(player.moves[cat])) player.moves[cat] = [];
     if (def.teachMove) {
-      player.moves[cat].unshift(def.teachMove);
-      if (!player.hissatsu) player.hissatsu = def.teachMove;
+      if (typeof learnPlayerMove === "function") {
+        learnPlayerMove(player, def.teachMove, cat, { source: "shop", role: player.pos, front: true });
+      } else {
+        if (!player.moves) player.moves = { SH: [], OF: [], DF: [], GK: [] };
+        if (!Array.isArray(player.moves[cat])) player.moves[cat] = [];
+        player.moves[cat].unshift(def.teachMove);
+        if (!player.hissatsu) player.hissatsu = def.teachMove;
+      }
     }
     if (def.stats && typeof applyStoryTargetedAttrGain === "function") {
       applyStoryTargetedAttrGain(player, def.stats, { direct: true });
@@ -5868,13 +5889,23 @@ function pickStoryMoveForCategory(player, cat = "SH", role = "MF") {
   if (!player.moves) player.moves = { SH: [], OF: [], DF: [], GK: [] };
   const safeCat = ["SH", "OF", "DF", "GK"].includes(cat) ? cat : getStoryDefaultMoveCatForRole(role);
   const catArr = Array.isArray(player.moves[safeCat]) ? player.moves[safeCat] : (player.moves[safeCat] = []);
-  const ownLow = new Set(catArr.map((m) => String(m || "").toLowerCase()));
+  const normKey = typeof normalizeTechKey === "function" ? normalizeTechKey : (s) => String(s || "").trim().toLowerCase();
+  const ownLow = new Set(catArr.map((m) => normKey(m)));
+  if (Array.isArray(player.knownMoves)) {
+    player.knownMoves.forEach((km) => {
+      if (km && km.cat === safeCat && km.move) ownLow.add(normKey(km.move));
+    });
+  }
 
   if (Array.isArray(player.canonicalMoveTree)) {
-    const node = player.canonicalMoveTree.find((n) => n && !n.unlocked && n.cat === safeCat && !ownLow.has(String(n.move || "").toLowerCase()));
+    const node = player.canonicalMoveTree.find((n) => n && !n.unlocked && n.cat === safeCat && !ownLow.has(normKey(n.move)));
     if (node) {
       node.unlocked = true;
-      catArr.unshift(node.move);
+      if (typeof learnPlayerMove === "function") {
+        learnPlayerMove(player, node.move, safeCat, { source: "training", role, front: true });
+      } else {
+        catArr.unshift(node.move);
+      }
       return { move: node.move, cat: safeCat, isCanonical: true };
     }
   }
@@ -5886,15 +5917,17 @@ function pickStoryMoveForCategory(player, cat = "SH", role = "MF") {
   const rolePool = supByRole ? Object.values(supByRole).flat() : [];
   const usedSecret = new Set(Array.isArray(state.tournament?._usedSecretMoves) ? state.tournament._usedSecretMoves : []);
 
-  let chosen = elemPool.find((m) => !usedSecret.has(m) && !ownLow.has(String(m).toLowerCase()))
-    || rolePool.find((m) => !usedSecret.has(m) && !ownLow.has(String(m).toLowerCase()))
-    || rolePool.find((m) => !ownLow.has(String(m).toLowerCase()));
+  let chosen = elemPool.find((m) => !usedSecret.has(m) && !ownLow.has(normKey(m)))
+    || rolePool.find((m) => !usedSecret.has(m) && !ownLow.has(normKey(m)))
+    || rolePool.find((m) => !ownLow.has(normKey(m)));
 
   if (!chosen) {
     const lvPool = typeof LEVEL_UP_LEARN_POOLS === "object" && LEVEL_UP_LEARN_POOLS ? (LEVEL_UP_LEARN_POOLS[safeCat] || []) : [];
-    chosen = lvPool.find((m) => !ownLow.has(String(m).toLowerCase())) || `Técnica Secreta ${safeCat} (${elem})`;
+    chosen = lvPool.find((m) => !ownLow.has(normKey(m))) || `Técnica Secreta ${safeCat} (${elem})`;
   }
-  if (!catArr.some((m) => String(m).toLowerCase() === String(chosen).toLowerCase())) {
+  if (typeof learnPlayerMove === "function") {
+    learnPlayerMove(player, chosen, safeCat, { source: "training", role, front: true });
+  } else if (!catArr.some((m) => normKey(m) === normKey(chosen))) {
     catArr.unshift(chosen);
   }
   if (state.tournament) {
@@ -8291,14 +8324,25 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
             const pool = (typeof COOP_LEARNABLE_MOVES === "object" && COOP_LEARNABLE_MOVES[`${prefix}_${cat}`]) || ["Sincronia Inazuma"];
             const mv = pool[Math.floor(Math.random() * pool.length)];
             coopEntries.forEach((e) => {
-              if (!e.player.moves) e.player.moves = { SH: [], OF: [], DF: [], GK: [] };
-              if (!Array.isArray(e.player.moves[cat])) e.player.moves[cat] = [];
-              if (!e.player.moves[cat].includes(mv)) e.player.moves[cat].unshift(mv);
-              if (!Array.isArray(e.player.learnedCoopMoves)) e.player.learnedCoopMoves = [];
               const partnerIds = coopEntries.filter((x) => x.player.id !== e.player.id).map((x) => String(x.player.id));
               const partnerNames = coopEntries.filter((x) => x.player.id !== e.player.id).map((x) => x.player.name);
-              if (!e.player.learnedCoopMoves.some((m) => m?.move === mv)) {
-                e.player.learnedCoopMoves.push({ move: mv, cat, tier: prefix, partnerIds, partnerNames });
+              if (typeof learnPlayerMove === "function") {
+                learnPlayerMove(e.player, mv, cat, {
+                  source: "coop",
+                  coopTier: prefix,
+                  partnerIds,
+                  partnerNames,
+                  role: e.role || e.player.pos,
+                  front: true
+                });
+              } else {
+                if (!e.player.moves) e.player.moves = { SH: [], OF: [], DF: [], GK: [] };
+                if (!Array.isArray(e.player.moves[cat])) e.player.moves[cat] = [];
+                if (!e.player.moves[cat].includes(mv)) e.player.moves[cat].unshift(mv);
+                if (!Array.isArray(e.player.learnedCoopMoves)) e.player.learnedCoopMoves = [];
+                if (!e.player.learnedCoopMoves.some((m) => m?.move === mv)) {
+                  e.player.learnedCoopMoves.push({ move: mv, cat, tier: prefix, partnerIds, partnerNames });
+                }
               }
             });
             taught = { learned: true, move: mv, cat, tier: prefix };
@@ -12938,6 +12982,7 @@ function renderStoryPreseasonScreen() {
   const preTabs = [
     { key: "preseason", label: `Cidade (Dia ${day}/${pre.maxDays})` },
     { key: "team", label: benchList.length > 0 ? `Time (${benchList.length}/${typeof STORY_MAX_BENCH === "number" ? STORY_MAX_BENCH : 6})` : "Time" },
+    { key: "players", label: "Jogadores" },
     { key: "tactics", label: "Táticas" },
     { key: "table", label: "Tabela" },
     { key: "calendar", label: "Calendário" },
@@ -13022,6 +13067,8 @@ function renderStoryPreseasonScreen() {
         ${buildStoryBenchSectionHTML()}
       </div>
     `;
+  } else if (activeTab === "players" && typeof buildPlayersTabHTML === "function") {
+    tabBodyHTML = buildPlayersTabHTML();
   } else if (activeTab === "tactics") {
     const clipIco = typeof buildClipboardIconSVG === "function" ? buildClipboardIconSVG("tactics-clip-svg inline-ui-icon") : "";
     tabBodyHTML = `
@@ -13050,12 +13097,18 @@ function renderStoryPreseasonScreen() {
   `;
 
   bindStoryModalEvents(t);
+  if (typeof bindPlayersTabEvents === "function") bindPlayersTabEvents(container);
   if (typeof syncGameTopTabsBars === "function") syncGameTopTabsBars(container);
 
   container.querySelectorAll("[data-game-tab]").forEach((tabBtn) => {
     tabBtn.addEventListener("click", () => {
       const nextTab = tabBtn.getAttribute("data-game-tab");
       if (!nextTab) return;
+      if (nextTab === "players" && pre.activeTab === "players" && state.playersUi) {
+        state.playersUi.selectedPlayerId = null;
+        state.playersUi.selectedEquipKey = null;
+        state.playersUi.selectedReserveKey = null;
+      }
       pre.activeTab = nextTab;
       if (nextTab !== "preseason") pre.inazapOpen = false;
       state.swapSlotId = null;
@@ -15690,6 +15743,7 @@ function buildStorySeasonEndHTML(t, stats) {
   const canEnterPlayIn = !isCwcEnd && ((!isSerieB && (rank === 3 || rank === 4)) || wonCopaInazuma);
   const endTabs = [
     { key: "awards", label: "Prêmios & Carreira" },
+    { key: "players", label: "Jogadores" },
     { key: "comp", label: isCwcEnd && sr?.cwc ? "Mundial de Clubes" : "Tabelas & Copa" },
     { key: "stats", label: "Estatísticas" },
     { key: "news", label: "InaNews" }
@@ -15756,6 +15810,8 @@ function buildStorySeasonEndHTML(t, stats) {
         </div>
       </div>
     `;
+  } else if (activeEndTab === "players" && typeof buildPlayersTabHTML === "function") {
+    endTabBodyHTML = buildPlayersTabHTML();
   } else if (activeEndTab === "comp") {
     endTabBodyHTML = `<div class="game-tab-panel is-comp-panel">${isCwcEnd && sr?.cwc ? buildStoryCwcModalBodyHTML(sr) : buildStoryTableModalBodyHTML(league)}</div>`;
   } else if (activeEndTab === "stats") {

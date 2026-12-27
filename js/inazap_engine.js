@@ -2049,21 +2049,27 @@
     else if (role === "DF") cat = "DF";
     else if (role === "MF") cat = actor.hasRealOfMove === false ? "OF" : Math.random() < 0.62 ? "OF" : "SH";
     else cat = "SH";
+    const normKey = typeof normalizeTechKey === "function" ? normalizeTechKey : (s) => String(s || "").trim().toLowerCase();
     const owned = Array.isArray(realPlayer?.moves?.[cat]) ? realPlayer.moves[cat] : [];
-    const ownedLow = new Set(owned.map((m) => String(m).toLowerCase()));
+    const ownedLow = new Set(owned.map((m) => normKey(m)));
+    if (Array.isArray(realPlayer?.knownMoves)) {
+      realPlayer.knownMoves.forEach((km) => {
+        if (km && km.cat === cat && km.move) ownedLow.add(normKey(km.move));
+      });
+    }
     const usedRun = new Set(
-      (Array.isArray(state?.tournament?._usedLearnableMoves) ? state.tournament._usedLearnableMoves : []).map((m) => String(m).toLowerCase())
+      (Array.isArray(state?.tournament?._usedLearnableMoves) ? state.tournament._usedLearnableMoves : []).map((m) => normKey(m))
     );
     const squadOwned = new Set();
     Object.values(state?.squad || {}).forEach((sp) => {
       if (!sp?.moves?.[cat]) return;
-      sp.moves[cat].forEach((m) => squadOwned.add(String(m).toLowerCase()));
+      sp.moves[cat].forEach((m) => squadOwned.add(normKey(m)));
     });
 
     // 1) Se tiver técnica canônica trancada na árvore do próprio jogador, prioriza aprendê-la!
     let chosen = null;
     if (Array.isArray(realPlayer?.canonicalMoveTree)) {
-      const canonCand = realPlayer.canonicalMoveTree.find((x) => x.cat === cat && !ownedLow.has(String(x.move).toLowerCase()));
+      const canonCand = realPlayer.canonicalMoveTree.find((x) => x.cat === cat && !ownedLow.has(normKey(x.move)));
       if (canonCand) chosen = canonCand.move;
     }
 

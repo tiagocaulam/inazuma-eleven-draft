@@ -1546,7 +1546,10 @@ function initMatchPitchState(st, stageIdx) {
             steals: 0,
             blocks: 0,
             shots: 0,
-            saves: 0
+            saves: 0,
+            fouls: 0,
+            yellowCards: 0,
+            redCards: 0
           };
         });
         return map;
