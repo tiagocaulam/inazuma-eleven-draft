@@ -19840,8 +19840,8 @@ body.phase-menu .screen-card,
 .pitch-chibi-svg .cb-cape { transform-origin: 14.5px 5.5px; }
 .pitch-chibi-svg .cb-arm-back { transform-origin: 6.5px 8.5px; transition: transform 0.12s ease-out; }
 .pitch-chibi-svg .cb-arm-front { transform-origin: 21.5px 8.5px; transition: transform 0.12s ease-out; }
-.pitch-chibi-svg .cb-leg-back { transform-origin: 9.5px 23.5px; transition: transform 0.12s ease-out; }
-.pitch-chibi-svg .cb-leg-front { transform-origin: 18.5px 23.5px; transition: transform 0.12s ease-out; }
+.pitch-chibi-svg .cb-leg-back { transform-origin: 9.5px 21.5px; transition: transform 0.12s ease-out; }
+.pitch-chibi-svg .cb-leg-front { transform-origin: 18.5px 21.5px; transition: transform 0.12s ease-out; }
 .pitch-chibi-svg .cb-torso { transform-origin: 14.5px 13.5px; }
 .pitch-chibi-svg .cb-foot-shadow { transform-origin: 14px 36.8px; }
 
@@ -19849,24 +19849,24 @@ body.phase-menu .screen-card,
 .pitch-chibi-svg.is-build-small .cb-cape { transform-origin: 13.5px 5.5px; }
 .pitch-chibi-svg.is-build-small .cb-arm-back { transform-origin: 6.5px 8.5px; }
 .pitch-chibi-svg.is-build-small .cb-arm-front { transform-origin: 19.5px 8.5px; }
-.pitch-chibi-svg.is-build-small .cb-leg-back { transform-origin: 9.5px 21.5px; }
-.pitch-chibi-svg.is-build-small .cb-leg-front { transform-origin: 16.5px 21.5px; }
+.pitch-chibi-svg.is-build-small .cb-leg-back { transform-origin: 9.5px 19.5px; }
+.pitch-chibi-svg.is-build-small .cb-leg-front { transform-origin: 16.5px 19.5px; }
 .pitch-chibi-svg.is-build-small .cb-torso { transform-origin: 13.5px 12.5px; }
 .pitch-chibi-svg.is-build-small .cb-foot-shadow { transform-origin: 13px 33.8px; }
 
 .pitch-chibi-svg.is-build-tall .cb-cape { transform-origin: 14.5px 5.5px; }
 .pitch-chibi-svg.is-build-tall .cb-arm-back { transform-origin: 6.5px 8.5px; }
 .pitch-chibi-svg.is-build-tall .cb-arm-front { transform-origin: 21.5px 8.5px; }
-.pitch-chibi-svg.is-build-tall .cb-leg-back { transform-origin: 9.5px 25.5px; }
-.pitch-chibi-svg.is-build-tall .cb-leg-front { transform-origin: 18.5px 25.5px; }
+.pitch-chibi-svg.is-build-tall .cb-leg-back { transform-origin: 9.5px 23.5px; }
+.pitch-chibi-svg.is-build-tall .cb-leg-front { transform-origin: 18.5px 23.5px; }
 .pitch-chibi-svg.is-build-tall .cb-torso { transform-origin: 14.5px 14.5px; }
 .pitch-chibi-svg.is-build-tall .cb-foot-shadow { transform-origin: 14px 39.8px; }
 
 .pitch-chibi-svg.is-build-heavy .cb-cape { transform-origin: 15.5px 5.5px; }
 .pitch-chibi-svg.is-build-heavy .cb-arm-back { transform-origin: 6.5px 8.5px; }
 .pitch-chibi-svg.is-build-heavy .cb-arm-front { transform-origin: 25.5px 8.5px; }
-.pitch-chibi-svg.is-build-heavy .cb-leg-back { transform-origin: 10.5px 23.5px; }
-.pitch-chibi-svg.is-build-heavy .cb-leg-front { transform-origin: 21.5px 23.5px; }
+.pitch-chibi-svg.is-build-heavy .cb-leg-back { transform-origin: 10.5px 21.5px; }
+.pitch-chibi-svg.is-build-heavy .cb-leg-front { transform-origin: 21.5px 21.5px; }
 .pitch-chibi-svg.is-build-heavy .cb-torso { transform-origin: 15.5px 13.5px; }
 .pitch-chibi-svg.is-build-heavy .cb-foot-shadow { transform-origin: 16px 36.8px; }
 
@@ -20251,67 +20251,67 @@ body.phase-menu .screen-card,
 }
 
 @keyframes cbLegJogF {
-  0% { transform: translateX(-1px) translateY(-0.1px) rotate(-32deg); }
-  25% { transform: translateX(-0.5px) translateY(-0.7px) rotate(-2deg); }
-  50% { transform: translateX(-1px) translateY(0.25px) rotate(28deg); }
-  75% { transform: translateX(-0.5px) translateY(0px) rotate(0deg); }
-  100% { transform: translateX(-1px) translateY(-0.1px) rotate(-32deg); }
+  0% { transform: translateX(-0.5px) translateY(-0.1px) rotate(-30deg); }
+  25% { transform: translateX(-0.25px) translateY(-0.6px) rotate(-2deg); }
+  50% { transform: translateX(-0.5px) translateY(0.2px) rotate(26deg); }
+  75% { transform: translateX(-0.25px) translateY(0px) rotate(0deg); }
+  100% { transform: translateX(-0.5px) translateY(-0.1px) rotate(-30deg); }
 }
 
 @keyframes cbLegJogB {
-  0% { transform: translateX(1px) translateY(0.25px) rotate(28deg); }
-  25% { transform: translateX(0.5px) translateY(0px) rotate(0deg); }
-  50% { transform: translateX(1px) translateY(-0.1px) rotate(-32deg); }
-  75% { transform: translateX(0.5px) translateY(-0.7px) rotate(-2deg); }
-  100% { transform: translateX(1px) translateY(0.25px) rotate(28deg); }
+  0% { transform: translateX(0.5px) translateY(0.2px) rotate(26deg); }
+  25% { transform: translateX(0.25px) translateY(0px) rotate(0deg); }
+  50% { transform: translateX(0.5px) translateY(-0.1px) rotate(-30deg); }
+  75% { transform: translateX(0.25px) translateY(-0.6px) rotate(-2deg); }
+  100% { transform: translateX(0.5px) translateY(0.2px) rotate(26deg); }
 }
 
 @keyframes cbArmJogF {
-  0% { transform: translateX(-0.5px) rotate(-32deg); }
+  0% { transform: translateX(-0.5px) rotate(-30deg); }
   25% { transform: translateX(-0.2px) rotate(-2deg); }
-  50% { transform: translateX(-0.8px) rotate(28deg); }
+  50% { transform: translateX(-0.8px) rotate(26deg); }
   75% { transform: translateX(-0.2px) rotate(0deg); }
-  100% { transform: translateX(-0.5px) rotate(-32deg); }
+  100% { transform: translateX(-0.5px) rotate(-30deg); }
 }
 
 @keyframes cbArmJogB {
-  0% { transform: translateX(0.5px) rotate(28deg); }
+  0% { transform: translateX(0.5px) rotate(26deg); }
   25% { transform: translateX(0.2px) rotate(0deg); }
-  50% { transform: translateX(0.8px) rotate(-32deg); }
+  50% { transform: translateX(0.8px) rotate(-30deg); }
   75% { transform: translateX(0.2px) rotate(-2deg); }
-  100% { transform: translateX(0.5px) rotate(28deg); }
+  100% { transform: translateX(0.5px) rotate(26deg); }
 }
 
 @keyframes cbLegRunF {
-  0% { transform: translateX(-1.4px) translateY(-0.2px) rotate(-48deg); }
-  25% { transform: translateX(-0.6px) translateY(-1.0px) rotate(-4deg); }
-  50% { transform: translateX(-1.4px) translateY(0.35px) rotate(42deg); }
-  75% { transform: translateX(-0.6px) translateY(0px) rotate(2deg); }
-  100% { transform: translateX(-1.4px) translateY(-0.2px) rotate(-48deg); }
+  0% { transform: translateX(-0.6px) translateY(-0.2px) rotate(-46deg); }
+  25% { transform: translateX(-0.3px) translateY(-0.9px) rotate(-4deg); }
+  50% { transform: translateX(-0.6px) translateY(0.3px) rotate(40deg); }
+  75% { transform: translateX(-0.3px) translateY(0px) rotate(2deg); }
+  100% { transform: translateX(-0.6px) translateY(-0.2px) rotate(-46deg); }
 }
 
 @keyframes cbLegRunB {
-  0% { transform: translateX(1.6px) translateY(0.35px) rotate(42deg); }
-  25% { transform: translateX(0.8px) translateY(0px) rotate(2deg); }
-  50% { transform: translateX(1.6px) translateY(-0.2px) rotate(-48deg); }
-  75% { transform: translateX(0.8px) translateY(-1.0px) rotate(-4deg); }
-  100% { transform: translateX(1.6px) translateY(0.35px) rotate(42deg); }
+  0% { transform: translateX(0.6px) translateY(0.3px) rotate(40deg); }
+  25% { transform: translateX(0.3px) translateY(0px) rotate(2deg); }
+  50% { transform: translateX(0.6px) translateY(-0.2px) rotate(-46deg); }
+  75% { transform: translateX(0.3px) translateY(-0.9px) rotate(-4deg); }
+  100% { transform: translateX(0.6px) translateY(0.3px) rotate(40deg); }
 }
 
 @keyframes cbArmRunF {
   0% { transform: translateX(-0.8px) rotate(-46deg); }
   25% { transform: translateX(-0.3px) rotate(-4deg); }
-  50% { transform: translateX(-1.2px) rotate(42deg); }
+  50% { transform: translateX(-1.2px) rotate(40deg); }
   75% { transform: translateX(-0.3px) rotate(2deg); }
   100% { transform: translateX(-0.8px) rotate(-46deg); }
 }
 
 @keyframes cbArmRunB {
-  0% { transform: translateX(0.8px) rotate(42deg); }
+  0% { transform: translateX(0.8px) rotate(40deg); }
   25% { transform: translateX(0.3px) rotate(2deg); }
   50% { transform: translateX(1.2px) rotate(-46deg); }
   75% { transform: translateX(0.3px) rotate(-4deg); }
-  100% { transform: translateX(0.8px) rotate(42deg); }
+  100% { transform: translateX(0.8px) rotate(40deg); }
 }
 
 @keyframes cbArmDribbleF {
