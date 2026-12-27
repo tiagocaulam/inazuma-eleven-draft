@@ -3519,8 +3519,8 @@ body.phase-menu .screen-card,
   position: absolute;
   left: 0;
   top: 0;
-  width: 275%;
-  height: 240%;
+  width: max(275%, 2120px);
+  height: max(240%, 760px);
   background:
     radial-gradient(ellipse at 50% 48%, rgba(74, 222, 128, 0.11) 0%, transparent 66%),
     repeating-linear-gradient(
@@ -3542,8 +3542,8 @@ body.phase-menu .screen-card,
 }
 
 .live-tactical-pitch.is-5v5-pitch .pitch-world {
-  width: 180%;
-  height: 180%;
+  width: max(180%, 1400px);
+  height: max(180%, 580px);
 }
 
 /* Quatro linhas do campo (retângulo oficial mostrando as linhas de fundo e laterais com grama externa) */
@@ -4852,48 +4852,6 @@ body.phase-menu .screen-card,
   .clash-result-banner {
     font-size: 0.98rem;
     padding: 7px 14px;
-  }
-
-  .live-tactical-pitch {
-    height: 184px;
-  }
-
-  .pitch-world {
-    width: 290%;
-    height: 250%;
-  }
-
-  .live-tactical-pitch.is-5v5-pitch .pitch-world {
-    width: 190%;
-    height: 190%;
-  }
-
-  .pitch-center-circle {
-    width: 112px;
-    height: 112px;
-  }
-
-  .pitch-player-token {
-    width: 34px;
-  }
-
-  .pitch-token-avatar {
-    width: 22px;
-    height: 22px;
-  }
-
-  .pitch-token-name {
-    font-size: 0.46rem;
-    max-width: 34px;
-  }
-
-  .pitch-token-action-badge {
-    font-size: 0.48rem;
-    padding: 1.5px 5px;
-  }
-
-  .pitch-token-stamina {
-    width: 18px;
   }
 
   .pitch-live-stats {
@@ -12013,7 +11971,7 @@ body.phase-menu .screen-card,
     gap: 4px;
   }
   .live-tactical-pitch {
-    height: 218px;
+    height: clamp(290px, 46svh, 344px);
   }
   .pitch-possession-bar {
     font-size: 0.62rem;
@@ -12064,9 +12022,6 @@ body.phase-menu .screen-card,
   }
   .prep-locations-grid {
     grid-template-columns: 1fr;
-  }
-  .live-tactical-pitch {
-    height: 205px;
   }
   .match-right-panel .goals-columns {
     grid-template-columns: 1fr;
@@ -19450,11 +19405,14 @@ body.phase-menu .screen-card,
 }
 
 @media (max-width: 640px) {
+  .live-pitch-card {
+    padding: 6px 5px;
+  }
   .live-tactical-pitch {
-    height: 224px;
+    height: clamp(290px, 46svh, 344px);
   }
   .pitch-3d-stage {
-    perspective: 620px;
+    perspective: 760px;
   }
   .pitch-tv-scoreboard-bug .tv-team {
     padding: 3px 6px;
@@ -19463,14 +19421,6 @@ body.phase-menu .screen-card,
     padding: 2px 6px;
     font-size: 0.78rem;
   }
-  .pitch-player-token::before {
-    width: 22px;
-    height: 9px;
-  }
-  .pitch-goal-left,
-  .pitch-goal-right {
-    --goal-h: 32px;
-  }
   .pitch-token-name {
     font-size: 0.43rem;
     width: max-content;
@@ -19478,10 +19428,6 @@ body.phase-menu .screen-card,
     overflow: visible;
     text-overflow: clip;
     padding: 0 3px;
-  }
-  .pitch-ball-dot {
-    width: 11px;
-    height: 11px;
   }
 }
 
@@ -20069,6 +20015,69 @@ body.phase-menu .screen-card,
   100% { transform: scaleY(1) scaleX(1) translateY(0) rotate(0deg); }
 }
 
+/* 6c. BICYCLE: bicicleta aérea estilo anime com tesoura de pernas */
+.pitch-player-token.chibi-pose-bicycle .pitch-chibi-body-group {
+  animation: cbBicycleBody 0.56s cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+.pitch-player-token.chibi-pose-bicycle .cb-leg-front {
+  transform: rotate(-76deg) translateY(-2px);
+}
+.pitch-player-token.chibi-pose-bicycle .cb-leg-back {
+  transform: rotate(52deg) translateY(-1px);
+}
+.pitch-player-token.chibi-pose-bicycle .cb-arm-front {
+  transform: rotate(-118deg);
+}
+.pitch-player-token.chibi-pose-bicycle .cb-arm-back {
+  transform: rotate(96deg);
+}
+@keyframes cbBicycleBody {
+  0% { transform: rotate(0deg) scale(1); }
+  28% { transform: rotate(-165deg) scale(1.12); }
+  62% { transform: rotate(-215deg) scale(1.15); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+/* 6d. HEADER: cabeçada potente com arqueamento para trás e chicote frontal */
+.pitch-player-token.chibi-pose-header .pitch-chibi-body-group {
+  animation: cbHeaderBody 0.44s cubic-bezier(0.2, 0.85, 0.3, 1);
+}
+.pitch-player-token.chibi-pose-header .cb-arm-front {
+  transform: rotate(42deg);
+}
+.pitch-player-token.chibi-pose-header .cb-arm-back {
+  transform: rotate(-48deg);
+}
+@keyframes cbHeaderBody {
+  0% { transform: rotate(0deg) translateY(0); }
+  32% { transform: rotate(-22deg) translateY(-2px); }
+  64% { transform: rotate(26deg) translateX(2px) translateY(1px); }
+  100% { transform: rotate(0deg) translateY(0); }
+}
+
+/* 6e. AIR_TRAP: domínio no peito / suspensão equilibrada no ar */
+.pitch-player-token.chibi-pose-air-trap .pitch-chibi-body-group {
+  animation: cbAirTrapBody 0.46s ease-out;
+}
+.pitch-player-token.chibi-pose-air-trap .cb-arm-front {
+  transform: rotate(-56deg);
+}
+.pitch-player-token.chibi-pose-air-trap .cb-arm-back {
+  transform: rotate(54deg);
+}
+.pitch-player-token.chibi-pose-air-trap .cb-leg-front {
+  transform: rotate(-28deg);
+}
+.pitch-player-token.chibi-pose-air-trap .cb-leg-back {
+  transform: rotate(24deg);
+}
+@keyframes cbAirTrapBody {
+  0% { transform: rotate(0deg) scale(1); }
+  38% { transform: rotate(-14deg) scale(1.06); }
+  72% { transform: rotate(-8deg) scale(1.03); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
 /* 7. TACKLE: carrinho de corpo inteiro inclinado rente à grama */
 .pitch-player-token.chibi-pose-tackle .pitch-chibi-body-group {
   animation: cbTackleBody 0.42s cubic-bezier(0.2, 0.8, 0.3, 1);
@@ -20619,58 +20628,6 @@ body.phase-menu .screen-card,
 }
 
 @media (max-width: 640px) {
-  .pitch-player-token.has-chibi-body {
-    width: 40px;
-  }
-  .pitch-chibi-head-anchor {
-    margin-bottom: -7px;
-  }
-  .pitch-player-token.has-chibi-body .pitch-token-avatar {
-    width: 23px;
-    height: 23px;
-  }
-  .pitch-player-token.has-chibi-body.build-heavy .pitch-token-avatar,
-  .pitch-player-token.has-chibi-body.build-tall .pitch-token-avatar {
-    width: 24px;
-    height: 24px;
-  }
-  .pitch-chibi-svg {
-    width: 21px;
-    height: 28px;
-  }
-  .pitch-player-token.build-small .pitch-chibi-svg,
-  .pitch-chibi-svg.is-build-small {
-    width: 19px;
-    height: 26px;
-  }
-  .pitch-player-token.build-tall .pitch-chibi-svg,
-  .pitch-chibi-svg.is-build-tall {
-    width: 21px;
-    height: 30px;
-  }
-  .pitch-player-token.build-heavy .pitch-chibi-svg,
-  .pitch-chibi-svg.is-build-heavy {
-    width: 24px;
-    height: 28px;
-  }
-  .pitch-ground-ring {
-    top: 40px;
-    width: 22px;
-    height: 8px;
-  }
-  .pitch-player-token.build-small .pitch-ground-ring {
-    top: 36px;
-  }
-  .pitch-player-token.build-tall .pitch-ground-ring {
-    top: 43px;
-  }
-  .pitch-player-token.build-heavy .pitch-ground-ring {
-    top: 41px;
-  }
-  .pitch-player-token.has-ball .pitch-ground-ring {
-    width: 26px;
-    height: 10px;
-  }
   .pitch-player-token.has-chibi-body .pitch-token-name {
     font-size: 0.48rem;
   }

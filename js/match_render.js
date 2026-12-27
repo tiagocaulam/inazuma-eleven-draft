@@ -206,10 +206,14 @@ function resetPitchForKickoff(pitch, kickoffSide, snapNodes = false, isGoalReset
   pitch.ballSpinVel = 0;
   pitch.synergyLinkFx = null;
   pitch.coopFreeze = null;
+  pitch.airAction = null;
   [...(pitch.userNodes || []), ...(pitch.oppNodes || [])].forEach((n) => {
     n.jumpZ = 0;
     n.jumpStartMs = 0;
     n.jumpDurationMs = 0;
+    n.jumpRiseMs = 0;
+    n.jumpHangMs = 0;
+    n.jumpFallMs = 0;
     n.jumpPeak = 0;
     n._slidingActive = false;
     n.pendingOneTwoReturn = null;
@@ -4018,14 +4022,34 @@ function renderPitchDOMFrame(pitch, st, now) {
       let jZ = 0;
       if (betaOn && (node.jumpDurationMs || 0) > 0 && (node.jumpStartMs || 0) > 0) {
         const elapsedJump = Math.max(0, now - node.jumpStartMs);
-        const jp = elapsedJump / Math.max(120, node.jumpDurationMs);
-        if (jp >= 1) {
+        const totalMs = Math.max(120, node.jumpDurationMs);
+        const peakVal = node.jumpPeak || 0.88;
+        if (elapsedJump >= totalMs) {
           node.jumpZ = 0;
           node.jumpStartMs = 0;
           node.jumpDurationMs = 0;
+          node.jumpRiseMs = 0;
+          node.jumpHangMs = 0;
+          node.jumpFallMs = 0;
           node.jumpPeak = 0;
+        } else if ((node.jumpRiseMs || 0) > 0) {
+          const riseMs = Math.max(60, node.jumpRiseMs);
+          const hangMs = Math.max(0, node.jumpHangMs || 0);
+          const fallMs = Math.max(60, node.jumpFallMs || (totalMs - riseMs - hangMs));
+          let arcVal = 0;
+          if (elapsedJump < riseMs) {
+            arcVal = Math.sin((elapsedJump / riseMs) * (Math.PI / 2)) * peakVal;
+          } else if (elapsedJump < riseMs + hangMs) {
+            arcVal = peakVal;
+          } else {
+            const u = Math.min(1, (elapsedJump - riseMs - hangMs) / fallMs);
+            arcVal = Math.cos(u * (Math.PI / 2)) * peakVal;
+          }
+          jZ = Math.max(0, Math.min(1.0, arcVal));
+          node.jumpZ = jZ;
         } else {
-          const arcVal = Math.sin(jp * Math.PI) * (node.jumpPeak || 0.88);
+          const jp = elapsedJump / totalMs;
+          const arcVal = Math.sin(jp * Math.PI) * peakVal;
           jZ = Math.max(0, Math.min(1.0, arcVal));
           node.jumpZ = jZ;
         }
@@ -4122,6 +4146,9 @@ function renderPitchDOMFrame(pitch, st, now) {
         activeAnim === "knockdown" ? "knockdown" :
         activeAnim === "celebrate" ? "celebrate" :
         activeAnim === "clash" ? "clash" :
+        activeAnim === "bicycle" ? "bicycle" :
+        activeAnim === "header" ? "header" :
+        activeAnim === "air_trap" ? "air_trap" :
         activeAnim === "flip" ? "flip" :
         activeAnim === "dive" ? "dive" :
         (activeAnim === "jump" || jZ > 0.06) ? "jump" :
@@ -4147,6 +4174,9 @@ function renderPitchDOMFrame(pitch, st, now) {
         el.classList.toggle("chibi-pose-run", pose === "run");
         el.classList.toggle("chibi-pose-dribble", pose === "dribble");
         el.classList.toggle("chibi-pose-kick", pose === "kick");
+        el.classList.toggle("chibi-pose-bicycle", pose === "bicycle");
+        el.classList.toggle("chibi-pose-header", pose === "header");
+        el.classList.toggle("chibi-pose-air-trap", pose === "air_trap");
         el.classList.toggle("chibi-pose-flip", pose === "flip");
         el.classList.toggle("chibi-pose-jump", pose === "jump");
         el.classList.toggle("chibi-pose-slide", pose === "slide");
@@ -4488,8 +4518,8 @@ function renderPitchDOMFrame(pitch, st, now) {
 
   const ballZVis = !betaOn || isShotBall ? 0 : Math.max(0, Math.min(2.4, Number(pitch.ballZ) || 0));
   const carrierForZ = pitch.carrierUid ? findPitchNode(pitch, pitch.carrierUid) : null;
-  const effBallZ = (pitch.ballMode === "CARRIED" && carrierForZ && (carrierForZ.jumpZ || 0) > 0.04)
-    ? Math.max(ballZVis, carrierForZ.jumpZ * 0.85)
+  const effBallZ = ((pitch.ballMode === "AIR_HOLD" || pitch.ballMode === "CARRIED") && carrierForZ && (carrierForZ.jumpZ || 0) > 0.04)
+    ? Math.max(ballZVis, carrierForZ.jumpZ * 0.72)
     : ballZVis;
   const visBallX = mapPitchX(pitch, pitch.ballX);
   const visBallY = mapPitchY(pitch, pitch.ballY);
@@ -4787,28 +4817,57 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
   const vh = viewportEl.clientHeight;
   const ww = worldEl.offsetWidth;
   const wh = worldEl.offsetHeight;
-  if (vw <= 0 || vh <= 0 || ww <= vw || wh <= vh) return;
+  if (vw <= 0 || vh <= 0 || ww <= 0 || wh <= 0) return;
+
+  const camEl = typeof viewportEl.querySelector === "function" ? viewportEl.querySelector(".pitch-3d-camera") : null;
+  const cw = camEl && camEl.clientWidth > 0 ? camEl.clientWidth : vw;
+  const ch = camEl && camEl.clientHeight > 0 ? camEl.clientHeight : vh;
+  const isCompactCam = cw < 680 || (ww / Math.max(1, cw)) > 3.6;
 
   const lastNow = pitch.camLastNow || now;
   const camDt = Math.min(0.05, Math.max(0.004, (now - lastNow) / 1000));
   pitch.camLastNow = now;
 
-  // Foco suave da câmera top-down acompanhando a bola (com leve antecipação na jogada)
-  let targetX = pitch.ballX ?? 50;
-  let targetY = pitch.ballY ?? 50;
-  if (pitch.ballFlight) {
-    targetX = targetX * 0.72 + pitch.ballFlight.toX * 0.28;
-    targetY = targetY * 0.78 + pitch.ballFlight.toY * 0.22;
+  // Foco suave da câmera acompanhando a bola, ação aérea e duelos (mais próximo no mobile!)
+  const ballPosX = Number.isFinite(pitch.ballX) ? pitch.ballX : 50;
+  const ballPosY = Number.isFinite(pitch.ballY) ? pitch.ballY : 50;
+  let targetX = ballPosX;
+  let targetY = ballPosY;
+  const airActor = pitch.airAction ? findPitchNode(pitch, pitch.airAction.actorUid) : null;
+  if (airActor) {
+    targetX = airActor.x;
+    targetY = airActor.y;
+  } else if (pitch.ballFlight) {
+    if (isCompactCam) {
+      targetX = targetX * 0.84 + pitch.ballFlight.toX * 0.16;
+      targetY = targetY * 0.84 + pitch.ballFlight.toY * 0.16;
+    } else {
+      targetX = targetX * 0.72 + pitch.ballFlight.toX * 0.28;
+      targetY = targetY * 0.78 + pitch.ballFlight.toY * 0.22;
+    }
   } else if (pitch.passState && pitch.ballMode === "PASS_FLIGHT") {
-    targetX = targetX * 0.8 + pitch.passState.toX * 0.2;
-    targetY = targetY * 0.85 + pitch.passState.toY * 0.15;
+    if (isCompactCam) {
+      targetX = targetX * 0.88 + pitch.passState.toX * 0.12;
+      targetY = targetY * 0.88 + pitch.passState.toY * 0.12;
+    } else {
+      targetX = targetX * 0.8 + pitch.passState.toX * 0.2;
+      targetY = targetY * 0.85 + pitch.passState.toY * 0.15;
+    }
   } else if (pitch.ballMode === "LOOSE_BALL" && pitch.looseState) {
-    targetX = Math.max(6, Math.min(94, targetX + (pitch.looseState.vx || 0) * 0.12));
-    targetY = Math.max(9, Math.min(91, targetY + (pitch.looseState.vy || 0) * 0.12));
+    const leadMul = isCompactCam ? 0.08 : 0.12;
+    targetX = Math.max(6, Math.min(94, targetX + (pitch.looseState.vx || 0) * leadMul));
+    targetY = Math.max(9, Math.min(91, targetY + (pitch.looseState.vy || 0) * leadMul));
   } else if (pitch.ballMode === "CARRIED" && pitch.carrierUid) {
     const carrier = findPitchNode(pitch, pitch.carrierUid);
     if (carrier) {
-      targetX += Math.max(-7, Math.min(7, (carrier.vx || 0) * 0.22 + (carrier.side === "user" ? 3.5 : -3.5)));
+      const lookCap = isCompactCam ? 4.2 : 7.0;
+      const dirBias = isCompactCam ? 2.0 : 3.5;
+      targetX += Math.max(-lookCap, Math.min(lookCap, (carrier.vx || 0) * (isCompactCam ? 0.14 : 0.22) + (carrier.side === "user" ? dirBias : -dirBias)));
+      const challenger = pitch.challengerUid ? findPitchNode(pitch, pitch.challengerUid) : null;
+      if (challenger && Math.hypot(challenger.x - carrier.x, challenger.y - carrier.y) <= 12) {
+        targetX = targetX * 0.78 + challenger.x * 0.22;
+        targetY = targetY * 0.78 + challenger.y * 0.22;
+      }
     }
   }
 
@@ -4820,23 +4879,41 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
     pitch.camY = targetY;
     pitch.camSnap = false;
   } else {
-    const camSpeed = state.simSpeed === 4 ? 13 : state.simSpeed === 2 ? 8.8 : 5.4;
+    let camSpeed = state.simSpeed === 4 ? 13 : state.simSpeed === 2 ? 8.8 : 5.4;
+    if (isCompactCam) camSpeed *= 1.48;
     const alpha = 1 - Math.exp(-camSpeed * camDt);
     pitch.camX += (targetX - pitch.camX) * alpha;
     pitch.camY += (targetY - pitch.camY) * alpha;
   }
 
-  const focusPxX = (mapPitchX(pitch, pitch.camX) / 100) * ww;
-  const focusPxY = (mapPitchY(pitch, pitch.camY) / 100) * wh;
-  const camEl = typeof viewportEl.querySelector === "function" ? viewportEl.querySelector(".pitch-3d-camera") : null;
-  const cw = camEl && camEl.clientWidth > 0 ? camEl.clientWidth : vw;
-  const ch = camEl && camEl.clientHeight > 0 ? camEl.clientHeight : vh;
-  const tx = Math.round(Math.min(0, Math.max(cw - ww, cw * 0.5 - focusPxX)));
-  const ty = Math.round(Math.min(0, Math.max(ch - wh, ch * 0.5 - focusPxY)));
+  let focusPxX = (mapPitchX(pitch, pitch.camX) / 100) * ww;
+  let focusPxY = (mapPitchY(pitch, pitch.camY) / 100) * wh;
+  if (isCompactCam && ww > cw) {
+    const ballPxX = (mapPitchX(pitch, ballPosX) / 100) * ww;
+    const maxOffsetX = cw * 0.30;
+    if (ballPxX - focusPxX > maxOffsetX) focusPxX = ballPxX - maxOffsetX;
+    else if (focusPxX - ballPxX > maxOffsetX) focusPxX = ballPxX + maxOffsetX;
+    pitch.camX = mapPitchX(pitch, (focusPxX / ww) * 100);
+  }
+  if (isCompactCam && wh > ch) {
+    const ballPxY = (mapPitchY(pitch, ballPosY) / 100) * wh;
+    const maxOffsetY = ch * 0.28;
+    if (ballPxY - focusPxY > maxOffsetY) focusPxY = ballPxY - maxOffsetY;
+    else if (focusPxY - ballPxY > maxOffsetY) focusPxY = ballPxY + maxOffsetY;
+    pitch.camY = mapPitchY(pitch, (focusPxY / wh) * 100);
+  }
+
+  const tx = ww > cw
+    ? Math.round(Math.min(0, Math.max(cw - ww, cw * 0.5 - focusPxX)))
+    : Math.round((cw - ww) * 0.5);
+  const ty = wh > ch
+    ? Math.round(Math.min(0, Math.max(ch - wh, ch * 0.5 - focusPxY)))
+    : Math.round((ch - wh) * 0.5);
   worldEl.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
 
   if (camEl) {
     let targetZoom = pitch.coopFreeze ? 1.04 : 1.0;
+    if (pitch.airAction) targetZoom = Math.max(targetZoom, 1.045);
     let shakeX = 0;
     let shakeY = 0;
     if (pitch.camFx) {
@@ -4847,13 +4924,13 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
       } else {
         const remain = 1 - elapsed / cf.duration;
         if (cf.kind === "zoom-punch") {
-          targetZoom = 1.0 + 0.04 * Math.sin((elapsed / cf.duration) * Math.PI);
+          targetZoom = Math.max(targetZoom, 1.0 + 0.04 * Math.sin((elapsed / cf.duration) * Math.PI));
         } else if (cf.kind === "clash-rumble") {
-          targetZoom = 1.052;
+          targetZoom = Math.max(targetZoom, 1.052);
           shakeX = Math.sin(elapsed * 0.14) * 1.2;
           shakeY = Math.cos(elapsed * 0.17) * 0.9;
         } else if (cf.kind === "shake-goal") {
-          targetZoom = 1.035;
+          targetZoom = Math.max(targetZoom, 1.035);
           shakeX = Math.sin(elapsed * 0.095) * 3.0 * remain;
           shakeY = Math.cos(elapsed * 0.12) * 2.2 * remain;
         } else {
@@ -4871,6 +4948,16 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
       camEl.style.transform = `translate3d(${Math.round(shakeX)}px, ${Math.round(shakeY)}px, 0) rotateX(22deg) scale(${nextZoom.toFixed(4)})`;
     }
   }
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function" && !window._pitchResizeHookInstalled) {
+  window._pitchResizeHookInstalled = true;
+  window.addEventListener("resize", () => {
+    const activePitch = typeof state !== "undefined" ? state?.tournament?.liveState?.pitch : null;
+    if (activePitch) {
+      updatePitchCameraTransform(activePitch, performance.now(), true);
+    }
+  });
 }
 
 function startPitchRafLoop(st) {
