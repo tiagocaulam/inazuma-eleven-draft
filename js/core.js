@@ -1079,31 +1079,33 @@ function buildChibiBodySVG(profile) {
         renderPixelLayerPaths(L.shorts, pal);
       const armbandHTML = renderPixelLayerPaths(L.armband, pal, "cb-armband");
 
-      return `<svg class="${svgCls}" viewBox="${spec.viewBox}" shape-rendering="crispEdges" aria-hidden="true">
+      const v2SvgCls = `${svgCls} is-v2-rig`;
+
+      return `<svg class="${v2SvgCls}" viewBox="${spec.viewBox}" shape-rendering="crispEdges" aria-hidden="true">
       <ellipse class="cb-foot-shadow"${originAttr(P.shadow)} cx="${shd.cx}" cy="${shd.cy}" rx="${shd.rx}" ry="${shd.ry}" fill="rgba(2,6,23,0.46)"/>
       ${capeHTML}
-      <g class="cb-arm-back"${originAttr(P.armBack)}>
-        ${renderPixelLayerPaths(L.armBackBase, pal)}
-        ${slvBackHTML}
-        ${handBackHTML}
-      </g>
-      <g class="cb-leg-back"${originAttr(P.legBack)}>
-        ${renderPixelLayerPaths(L.legBackBase, pal)}
-        ${legBackKitHTML}
-      </g>
-      <g class="cb-leg-front"${originAttr(P.legFront)}>
-        ${renderPixelLayerPaths(L.legFrontBase, pal)}
-        ${legFrontKitHTML}
-      </g>
-      <g class="cb-torso"${originAttr(P.torso)}>
-        ${renderPixelLayerPaths(L.torsoBase, pal)}
-        <g class="cb-uniform-overlay">${uniformHTML}</g>
-      </g>
       <g class="cb-arm-front"${originAttr(P.armFront)}>
         ${renderPixelLayerPaths(L.armFrontBase, pal)}
         ${slvFrontHTML}
         ${armbandHTML}
         ${handFrontHTML}
+      </g>
+      <g class="cb-leg-front"${originAttr(P.legFront)}>
+        ${renderPixelLayerPaths(L.legFrontBase, pal)}
+        ${legFrontKitHTML}
+      </g>
+      <g class="cb-leg-back"${originAttr(P.legBack)}>
+        ${renderPixelLayerPaths(L.legBackBase, pal)}
+        ${legBackKitHTML}
+      </g>
+      <g class="cb-torso"${originAttr(P.torso)}>
+        ${renderPixelLayerPaths(L.torsoBase, pal)}
+        <g class="cb-uniform-overlay">${uniformHTML}</g>
+      </g>
+      <g class="cb-arm-back"${originAttr(P.armBack)}>
+        ${renderPixelLayerPaths(L.armBackBase, pal)}
+        ${slvBackHTML}
+        ${handBackHTML}
       </g>
     </svg>`;
     }

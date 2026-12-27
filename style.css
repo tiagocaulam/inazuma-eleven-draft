@@ -19824,9 +19824,11 @@ body.phase-menu .screen-card,
   transform: translate(0px, 0px);
 }
 
-/* Profundidade 3/4 sutil nos membros de trás */
-.pitch-chibi-svg .cb-arm-back,
-.pitch-chibi-svg .cb-leg-back {
+/* Profundidade 3/4 sutil nos membros do lado distante (direito no v2-rig →, esquerdo no legado) */
+.pitch-chibi-svg:not(.is-v2-rig) .cb-arm-back,
+.pitch-chibi-svg:not(.is-v2-rig) .cb-leg-back,
+.pitch-chibi-svg.is-v2-rig .cb-arm-front,
+.pitch-chibi-svg.is-v2-rig .cb-leg-front {
   filter: brightness(0.86) saturate(0.95);
 }
 
@@ -20265,13 +20267,19 @@ body.phase-menu .screen-card,
 }
 
 @keyframes cbArmJogF {
-  0%, 100% { transform: rotate(-30deg); }
-  50% { transform: rotate(30deg); }
+  0% { transform: translateX(-0.5px) rotate(-32deg); }
+  25% { transform: translateX(-0.2px) rotate(-2deg); }
+  50% { transform: translateX(-0.8px) rotate(28deg); }
+  75% { transform: translateX(-0.2px) rotate(0deg); }
+  100% { transform: translateX(-0.5px) rotate(-32deg); }
 }
 
 @keyframes cbArmJogB {
-  0%, 100% { transform: rotate(30deg); }
-  50% { transform: rotate(-30deg); }
+  0% { transform: translateX(0.5px) rotate(28deg); }
+  25% { transform: translateX(0.2px) rotate(0deg); }
+  50% { transform: translateX(0.8px) rotate(-32deg); }
+  75% { transform: translateX(0.2px) rotate(-2deg); }
+  100% { transform: translateX(0.5px) rotate(28deg); }
 }
 
 @keyframes cbLegRunF {
@@ -20291,23 +20299,35 @@ body.phase-menu .screen-card,
 }
 
 @keyframes cbArmRunF {
-  0%, 100% { transform: rotate(-46deg); }
-  50% { transform: rotate(42deg); }
+  0% { transform: translateX(-0.8px) rotate(-46deg); }
+  25% { transform: translateX(-0.3px) rotate(-4deg); }
+  50% { transform: translateX(-1.2px) rotate(42deg); }
+  75% { transform: translateX(-0.3px) rotate(2deg); }
+  100% { transform: translateX(-0.8px) rotate(-46deg); }
 }
 
 @keyframes cbArmRunB {
-  0%, 100% { transform: rotate(42deg); }
-  50% { transform: rotate(-46deg); }
+  0% { transform: translateX(0.8px) rotate(42deg); }
+  25% { transform: translateX(0.3px) rotate(2deg); }
+  50% { transform: translateX(1.2px) rotate(-46deg); }
+  75% { transform: translateX(0.3px) rotate(-4deg); }
+  100% { transform: translateX(0.8px) rotate(42deg); }
 }
 
 @keyframes cbArmDribbleF {
-  0%, 100% { transform: rotate(-28deg); }
-  50% { transform: rotate(-48deg); }
+  0% { transform: translateX(-0.8px) rotate(-42deg); }
+  25% { transform: translateX(-0.3px) rotate(-4deg); }
+  50% { transform: translateX(-1.2px) rotate(36deg); }
+  75% { transform: translateX(-0.3px) rotate(2deg); }
+  100% { transform: translateX(-0.8px) rotate(-42deg); }
 }
 
 @keyframes cbArmDribbleB {
-  0%, 100% { transform: rotate(26deg); }
-  50% { transform: rotate(44deg); }
+  0% { transform: translateX(0.8px) rotate(36deg); }
+  25% { transform: translateX(0.3px) rotate(2deg); }
+  50% { transform: translateX(1.2px) rotate(-42deg); }
+  75% { transform: translateX(0.3px) rotate(-4deg); }
+  100% { transform: translateX(0.8px) rotate(36deg); }
 }
 
 @keyframes cbKickBody {
