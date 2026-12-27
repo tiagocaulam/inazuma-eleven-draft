@@ -5412,9 +5412,9 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
     !preferGroundOpt &&
     !isCutback &&
     !isKickoffPass &&
-    dist >= 10 &&
-    dist <= 38 &&
-    (preferChipOpt || groundBestSafety < 0.60 || ((isOneTwoPass || isReturnOneTwo || isThroughBall) && groundBestSafety < 0.55)) &&
+    dist >= 11 &&
+    dist <= 36 &&
+    (preferChipOpt || groundBestSafety < 0.48 || ((isOneTwoPass || isReturnOneTwo) && groundBestSafety < 0.44)) &&
     (preferChipOpt || isOneTwoPass || isReturnOneTwo || sideUrgency >= 0.40 || ownHalfStreak >= 2 || (carrier.attrs?.tec || 75) >= 68 || prof.archetype === "ESTRATEGISTA" || isRouteOfSky)
   ) {
     const chipPeak = isReturnOneTwo ? 0.64 : Math.min(0.86, Math.max(0.64, 0.54 + dist * 0.01));
@@ -5449,9 +5449,9 @@ function evaluatePassPlan(carrier, receiver, defNodes, pitch, opts = {}) {
     } else if (v.isCurvedPass) {
       if (v.safetyScore >= 0.46 && v.safetyScore > groundSafe + 0.05) sc += 0.20;
     } else if (v.passType === "CHIP") {
-      if (isReturnOneTwo && groundBestSafety < 0.52) sc += 0.26;
-      else if (groundBestSafety < 0.48) sc += 0.20;
-      else if (groundBestSafety >= 0.58) sc -= 0.02;
+      if (isReturnOneTwo && groundBestSafety < 0.42) sc += 0.24;
+      else if (groundBestSafety < 0.40) sc += 0.18;
+      else if (groundBestSafety >= 0.48) sc -= 0.08;
     } else if (v.passType === "LOB") {
       if (groundBestSafety >= 0.50 && !isWingSwitch && dist < 36) sc -= 0.22;
       else if (!(dist >= 32 || isWingSwitch || groundBestSafety < 0.30)) sc -= 0.14;
