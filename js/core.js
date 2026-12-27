@@ -917,6 +917,112 @@ function resolvePlayerChibiProfile(player, role, side, oppTeam) {
   return { build, skin, skinShade, isGk, isCaptain, hasCape, capeColor, capeShade, longSleeve, collarPop, kit, elemSlug };
 }
 
+const CHIBI_TONE_RAMP_CACHE = new Map();
+
+function chibiHexToRgb(hex) {
+  const raw = String(hex || "#888888").replace("#", "");
+  const h = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw;
+  const n = parseInt(h, 16);
+  if (Number.isNaN(n)) return [136, 136, 136];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function chibiRgbToHex(r, g, b) {
+  const c = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+  return `#${c(r)}${c(g)}${c(b)}`;
+}
+
+function chibiRgbToHls(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, l, 0];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return [h * 60, l, s];
+}
+
+function chibiHlsToHex(hd, l, s) {
+  const h = (((hd % 360) + 360) % 360) / 360;
+  l = Math.max(0, Math.min(1, l));
+  s = Math.max(0, Math.min(1, s));
+  if (s === 0) return chibiRgbToHex(l * 255, l * 255, l * 255);
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const hue2rgb = (t) => {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
+  return chibiRgbToHex(hue2rgb(h + 1 / 3) * 255, hue2rgb(h) * 255, hue2rgb(h - 1 / 3) * 255);
+}
+
+function chibiMoveHue(h, target, amt) {
+  const diff = ((target - h + 540) % 360) - 180;
+  return (h + diff * amt + 360) % 360;
+}
+
+function chibiMakeToneRamp(baseHex) {
+  const key = String(baseHex || "#888888").toLowerCase();
+  const cached = CHIBI_TONE_RAMP_CACHE.get(key);
+  if (cached) return cached;
+  const [r, g, b] = chibiHexToRgb(key);
+  const [hd, l, s] = chibiRgbToHls(r, g, b);
+  let ramp;
+  if (s < 0.16 && l > 0.78) {
+    ramp = { hi: "#ffffff", base: key, shade: chibiHlsToHex(214, Math.max(0.58, l - 0.24), 0.18), out: chibiHlsToHex(218, 0.42, 0.22) };
+  } else if (l < 0.16) {
+    ramp = { hi: chibiHlsToHex(chibiMoveHue(hd, 220, 0.2), Math.min(0.32, l + 0.14), Math.max(0.12, s)), base: key, shade: chibiHlsToHex(232, Math.max(0.05, l - 0.05), Math.min(0.4, s + 0.1)), out: "#070b14" };
+  } else if (hd >= 38 && hd <= 70 && s > 0.45) {
+    ramp = { hi: chibiHlsToHex(chibiMoveHue(hd, 56, 0.4), Math.min(0.90, l + 0.18), Math.min(1, s)), base: key, shade: chibiHlsToHex(chibiMoveHue(hd, 32, 0.72), Math.max(0.36, l - 0.11), Math.min(1, s * 1.02)), out: chibiHlsToHex(chibiMoveHue(hd, 30, 0.85), Math.max(0.22, l - 0.30), Math.max(0.55, s * 0.85)) };
+  } else if (hd >= 12 && hd < 38 && l > 0.50) {
+    ramp = { hi: chibiHlsToHex(chibiMoveHue(hd, 40, 0.25), Math.min(0.92, l + 0.10), Math.min(1, s)), base: key, shade: chibiHlsToHex(chibiMoveHue(hd, 16, 0.50), Math.max(0.44, l - 0.14), Math.min(1, s * 0.92)), out: chibiHlsToHex(chibiMoveHue(hd, 6, 0.75), Math.max(0.22, l - 0.40), Math.min(0.65, s * 0.55)) };
+  } else if (hd <= 18 || hd >= 342) {
+    ramp = { hi: chibiHlsToHex(chibiMoveHue(hd, 16, 0.35), Math.min(0.76, l + 0.14), Math.min(1, s * 0.96)), base: key, shade: chibiHlsToHex(chibiMoveHue(hd, 352, 0.45), Math.max(0.14, l - 0.16), Math.min(1, s * 1.04)), out: chibiHlsToHex(chibiMoveHue(hd, 348, 0.55), Math.max(0.08, l - 0.32), Math.min(0.88, s * 0.85)) };
+  } else {
+    ramp = { hi: chibiHlsToHex(chibiMoveHue(hd, 52, 0.18), Math.min(0.88, l + 0.15), Math.max(0.1, s * 0.95)), base: key, shade: chibiHlsToHex(chibiMoveHue(hd, 236, 0.24), Math.max(0.10, l - 0.13), Math.min(1, s * 1.06)), out: chibiHlsToHex(chibiMoveHue(hd, 232, 0.36), Math.max(0.08, l - 0.26), Math.min(0.95, s * 0.90 + 0.10)) };
+  }
+  CHIBI_TONE_RAMP_CACHE.set(key, ramp);
+  return ramp;
+}
+
+function buildChibiV2Palette(profile) {
+  const { kit, skin, isGk, capeColor } = profile;
+  const skinR = chibiMakeToneRamp(skin || "#febb7d");
+  const mainR = chibiMakeToneRamp(kit.main || "#facc15");
+  const accR = chibiMakeToneRamp(kit.accent || "#1d4ed8");
+  const acc2R = chibiMakeToneRamp(kit.accent2 || "#f8fafc");
+  const slvR = kit.pattern === "raimon" ? accR : mainR;
+  const shR = chibiMakeToneRamp(kit.short || "#1e3a8a");
+  const soR = chibiMakeToneRamp(kit.sock || kit.main || "#facc15");
+  const sosR = chibiMakeToneRamp(kit.sockStripe || kit.accent || "#1d4ed8");
+  const btR = chibiMakeToneRamp(kit.boot || "#f8fafc");
+  const btaR = chibiMakeToneRamp(kit.bootAccent || kit.accent || "#1d4ed8");
+  const glvR = chibiMakeToneRamp((isGk && kit.glove) ? kit.glove : "#fcd02d");
+  const capeR = chibiMakeToneRamp(capeColor || "#dc2626");
+  return {
+    S: skinR.base, s: skinR.shade, t: skinR.out,
+    M: mainR.base, m: mainR.shade, n: mainR.out,
+    A: accR.base, a: accR.shade, q: accR.out,
+    W: acc2R.base, w: acc2R.shade, u: acc2R.out,
+    V: slvR.base, v: slvR.shade, z: slvR.out,
+    H: shR.base, h: shR.shade, d: shR.out,
+    K: soR.base, k: soR.shade, j: soR.out,
+    X: sosR.base, x: sosR.shade,
+    B: btR.base, b: btR.shade, o: btR.out, E: btaR.base,
+    G: "#f8fafc", g: glvR.base, f: glvR.shade, e: glvR.out,
+    P: capeR.base, p: capeR.shade, r: capeR.out,
+    Y: "#facc15", R: "#dc2626", Q: "#450a0a"
+  };
+}
+
 function renderPixelLayerPaths(layerMap, pal, extraCls = "") {
   if (!layerMap) return "";
   let out = "";
@@ -948,10 +1054,60 @@ function buildChibiBodySVG(profile) {
 
   // Sprite pixel art estilo Inazuma Eleven DS com base corporal e uniforme montado por cima
   const pixelAtlas = typeof window !== "undefined" ? window.CHIBI_PIXEL_SPRITES : (typeof globalThis !== "undefined" ? globalThis.CHIBI_PIXEL_SPRITES : null);
-  const spriteBuild = build === "small" ? "small" : build === "heavy" ? "heavy" : "normal";
-  const spec = pixelAtlas && pixelAtlas[spriteBuild];
+  const spriteBuild = build === "small" ? "small" : build === "tall" ? "tall" : build === "heavy" ? "heavy" : "normal";
+  const spec = pixelAtlas && (pixelAtlas[spriteBuild] || pixelAtlas.normal);
   if (spec && spec.layers && spec.patterns) {
     const patKey = spec.patterns[kit.pattern] ? kit.pattern : "center";
+    const L = spec.layers;
+    const shd = spec.shadow || { cx: 14, cy: 36.8, rx: 10.1, ry: 2.0 };
+    const svgCls = `pitch-chibi-svg is-pixel-chibi is-build-${build}${isCaptain ? " is-canon-captain" : ""}${isGk ? " is-gk-svg" : ""}`;
+
+    if (spec.format === "v2-selout") {
+      const pal = buildChibiV2Palette(profile);
+      const P = spec.pivots || {};
+      const originAttr = (pt) => pt ? ` style="transform-origin:${pt[0]}px ${pt[1]}px;"` : "";
+      const capeHTML = hasCape ? `<g class="cb-cape"${originAttr(P.cape)}>${renderPixelLayerPaths(L.cape, pal)}</g>` : "";
+      const slvBackHTML = renderPixelLayerPaths(longSleeve ? L.sleeveLongBack : L.sleeveShortBack, pal, "cb-sleeve-overlay");
+      const slvFrontHTML = renderPixelLayerPaths(longSleeve ? L.sleeveLongFront : L.sleeveShortFront, pal, "cb-sleeve-overlay");
+      const handBackHTML = renderPixelLayerPaths(isGk ? L.gkHandBack : L.handBack, pal);
+      const handFrontHTML = renderPixelLayerPaths(isGk ? L.gkHandFront : L.handFront, pal);
+      const legBackKitHTML = renderPixelLayerPaths(L.kitLegBack, pal, "cb-kit-leg-overlay");
+      const legFrontKitHTML = renderPixelLayerPaths(L.kitLegFront, pal, "cb-kit-leg-overlay");
+      const uniformHTML =
+        renderPixelLayerPaths(spec.patterns[patKey], pal) +
+        renderPixelLayerPaths(collarPop ? L.collarPop : L.collarNormal, pal) +
+        renderPixelLayerPaths(L.shorts, pal);
+      const armbandHTML = renderPixelLayerPaths(L.armband, pal, "cb-armband");
+
+      return `<svg class="${svgCls}" viewBox="${spec.viewBox}" shape-rendering="crispEdges" aria-hidden="true">
+      <ellipse class="cb-foot-shadow"${originAttr(P.shadow)} cx="${shd.cx}" cy="${shd.cy}" rx="${shd.rx}" ry="${shd.ry}" fill="rgba(2,6,23,0.46)"/>
+      ${capeHTML}
+      <g class="cb-arm-back"${originAttr(P.armBack)}>
+        ${renderPixelLayerPaths(L.armBackBase, pal)}
+        ${slvBackHTML}
+        ${handBackHTML}
+      </g>
+      <g class="cb-leg-back"${originAttr(P.legBack)}>
+        ${renderPixelLayerPaths(L.legBackBase, pal)}
+        ${legBackKitHTML}
+      </g>
+      <g class="cb-leg-front"${originAttr(P.legFront)}>
+        ${renderPixelLayerPaths(L.legFrontBase, pal)}
+        ${legFrontKitHTML}
+      </g>
+      <g class="cb-torso"${originAttr(P.torso)}>
+        ${renderPixelLayerPaths(L.torsoBase, pal)}
+        <g class="cb-uniform-overlay">${uniformHTML}</g>
+      </g>
+      <g class="cb-arm-front"${originAttr(P.armFront)}>
+        ${renderPixelLayerPaths(L.armFrontBase, pal)}
+        ${slvFrontHTML}
+        ${armbandHTML}
+        ${handFrontHTML}
+      </g>
+    </svg>`;
+    }
+
     const slvMain = kit.pattern === "raimon" ? a : m;
     const slvShade = kit.pattern === "raimon" ? a : ms;
     const pal = {
@@ -978,9 +1134,6 @@ function buildChibiBodySVG(profile) {
       r: "#dc2626"
     };
     const slvPal = { ...pal, m: slvMain, ms: slvShade };
-    const L = spec.layers;
-    const shd = spec.shadow || { cx: 18, cy: 26.4, rx: 9.6, ry: 1.8 };
-    const svgCls = `pitch-chibi-svg is-pixel-chibi is-build-${build}${isCaptain ? " is-canon-captain" : ""}${isGk ? " is-gk-svg" : ""}`;
     const capeHTML = hasCape ? `<g class="cb-cape">${renderPixelLayerPaths(L.cape, pal)}</g>` : "";
     const slvBackHTML = renderPixelLayerPaths(longSleeve ? L.sleeveLongBack : L.sleeveShortBack, slvPal, "cb-sleeve-overlay");
     const slvFrontHTML = renderPixelLayerPaths(longSleeve ? L.sleeveLongFront : L.sleeveShortFront, slvPal, "cb-sleeve-overlay");
