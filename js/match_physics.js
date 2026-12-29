@@ -43,6 +43,11 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
           <div class="keshin-flame-aura" aria-hidden="true"></div>
           <div id="pbadge-${node.uid}" class="pitch-token-action-badge"></div>
           <div class="pitch-chibi-rig">
+            <svg class="chibi-kick-crescent" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+              <path class="crescent-outer" d="M 18 68 C 46 66, 68 44, 62 12 C 74 38, 60 66, 22 72 Z" />
+              <path class="crescent-core" d="M 24 66 C 48 62, 65 42, 61 16 C 69 38, 56 62, 26 69 Z" />
+              <path class="crescent-wind" d="M 32 74 C 58 68, 76 46, 70 18" stroke-linecap="round" />
+            </svg>
             <div class="pitch-chibi-body-group">
               <div class="pitch-chibi-head-anchor">
                 <img class="pitch-token-avatar" src="${initSprite}" alt="${shortName}" />
@@ -3151,7 +3156,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
     }
     pitch.ticker = `${st.minute}' CHUTE! ${activeShooter.player.name} (${activeShotLabel}) vs ${curGkNode.player.name}!`;
     syncLivePitchDOM(st);
-    if (typeof playSfx === "function") {
+    if (typeof playSfx === "function" && !(strikeFxPlayed && activeShooter?.uid === shooterNode.uid)) {
       playSfx(activeIsHissatsu ? "hissatsu" : "shot", { elem: activeShooter?.player?.element });
     }
 
@@ -4478,9 +4483,6 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       triggerNodeAnim(shooterNode, "kick_windup", gatherMs + 140);
       partnerTargets.forEach((pt) => triggerNodeAnim(pt.node, "kick_windup", gatherMs + 140));
     }
-    if (typeof playSfx === "function") {
-      playSfx("hissatsu", { elem: shooterNode.player?.element });
-    }
 
     const partnerNamesArr = coopShot.partners.map((p) => p.node?.player?.name).filter(Boolean);
     const casterLabel = [shooterNode.player.name, ...partnerNamesArr].join(" & ");
@@ -4547,7 +4549,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         }
         pitch.kickStrikeFx = null;
         if (st.finished) return;
-        if (isAirLaunch || hasCoopGather) {
+        if (!strikeFxPlayed && (isAirLaunch || hasCoopGather)) {
           triggerNodeJump(shooterNode, 0.92, 0.56);
           partnerTargets.forEach((pt) => triggerNodeJump(pt.node, 0.92, 0.58));
         }
@@ -4559,8 +4561,8 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         return;
       }
 
-      // Beat 2: golpe de chute com efeito elemental visível antes da bola voar para o goleiro
-      const strikeBeatMs = 260;
+      // Beat 2 (in one motion): salto girando para cima + chute com rastro em meia-lua + som único de chute
+      const strikeBeatMs = 155;
       const strikeElem = shooterNode.player?.element || "Fogo";
       const strikeColor =
         strikeElem === "Vento" ? "#38bdf8" :
@@ -4575,15 +4577,19 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       pitch.holdBallPos = { x: shotOriginX, y: shotOriginY };
       pitch.kickStrikeFx = {
         start: performance.now(),
-        duration: strikeBeatMs + 60,
+        duration: strikeBeatMs + 80,
         targetX: focusX,
         targetY: focusY
       };
+      if (typeof triggerNodeJump === "function") {
+        triggerNodeJump(shooterNode, 0.88, 0.60);
+        partnerTargets.forEach((pt) => triggerNodeJump(pt.node, 0.86, 0.62));
+      }
       if (typeof triggerNodeAnim === "function") {
-        triggerNodeAnim(shooterNode, "flip", 560);
+        triggerNodeAnim(shooterNode, "flip", 600);
         partnerTargets.forEach((pt) => {
           pt.node._facingLeft = faceLeftDir;
-          triggerNodeAnim(pt.node, "flip", 560);
+          triggerNodeAnim(pt.node, "flip", 600);
         });
       }
       if (typeof spawnPitchVfx === "function") {
@@ -4605,7 +4611,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         triggerPitchCameraFx(pitch, "zoom-punch", 300);
       }
       if (typeof playSfx === "function") {
-        playSfx("shot", { elem: strikeElem });
+        playSfx("hissatsu", { elem: strikeElem });
       }
       syncLivePitchDOM(st);
       if (!state.tournament.pitchRafId) startPitchRafLoop(st);

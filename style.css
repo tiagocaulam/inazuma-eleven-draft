@@ -20190,21 +20190,72 @@ body.phase-menu .screen-card,
   animation: cbKickArmB 0.30s ease-out;
 }
 
-/* 6. FLIP: acrobacia aérea / voleio para Hissatsu */
+/* 6. FLIP: chute em um único movimento contínuo (chicote de perna subindo já no mortal) */
 .pitch-player-token.chibi-pose-flip .pitch-chibi-body-group {
-  animation: cbFlipBody 0.54s cubic-bezier(0.22, 0.72, 0.28, 1);
+  animation: cbFlipBody 0.58s cubic-bezier(0.20, 0.72, 0.28, 1);
 }
 .pitch-player-token.chibi-pose-flip .cb-leg-front {
-  transform: rotate(-48deg);
+  animation: cbFlipLegF 0.58s cubic-bezier(0.18, 0.88, 0.30, 1);
 }
 .pitch-player-token.chibi-pose-flip .cb-leg-back {
-  transform: rotate(36deg);
+  animation: cbFlipLegB 0.58s ease-out;
 }
 .pitch-player-token.chibi-pose-flip .cb-arm-front {
-  transform: rotate(-120deg);
+  animation: cbFlipArmF 0.58s ease-out;
 }
 .pitch-player-token.chibi-pose-flip .cb-arm-back {
-  transform: rotate(110deg);
+  animation: cbFlipArmB 0.58s ease-out;
+}
+
+/* Rastro de energia/vento em formato de foice / lua minguante saindo da perna */
+.chibi-kick-crescent {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 78px;
+  height: 78px;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 6;
+  overflow: visible;
+  transform-origin: 42% 58%;
+  transform: translate(-44%, -56%) rotate(32deg) scale(0.45);
+  --slash-color: #38bdf8;
+  --slash-core: #f0f9ff;
+}
+.pitch-player-token.elem-fogo .chibi-kick-crescent {
+  --slash-color: #fb923c;
+  --slash-core: #fef08a;
+}
+.pitch-player-token.elem-vento .chibi-kick-crescent {
+  --slash-color: #38bdf8;
+  --slash-core: #e0f2fe;
+}
+.pitch-player-token.elem-floresta .chibi-kick-crescent {
+  --slash-color: #4ade80;
+  --slash-core: #ecfccb;
+}
+.pitch-player-token.elem-montanha .chibi-kick-crescent {
+  --slash-color: #facc15;
+  --slash-core: #fef9c3;
+}
+.chibi-kick-crescent .crescent-outer {
+  fill: var(--slash-color);
+  opacity: 0.9;
+  filter: drop-shadow(0 0 6px var(--slash-color));
+}
+.chibi-kick-crescent .crescent-core {
+  fill: var(--slash-core);
+  opacity: 0.95;
+}
+.chibi-kick-crescent .crescent-wind {
+  fill: none;
+  stroke: var(--slash-core);
+  stroke-width: 2.2;
+  opacity: 0.72;
+}
+.pitch-player-token.chibi-pose-flip .chibi-kick-crescent {
+  animation: cbKickCrescent 0.46s cubic-bezier(0.16, 0.85, 0.28, 1) forwards;
 }
 
 /* 6b. JUMP: salto vertical 3D para corte, domínio e roubo no ar */
@@ -20652,10 +20703,47 @@ body.phase-menu .screen-card,
 }
 
 @keyframes cbFlipBody {
-  0% { transform: translateY(0) rotate(0deg) scale(1); }
-  36% { transform: translateY(-22px) rotate(-145deg) scale(1.16); }
-  72% { transform: translateY(-16px) rotate(-285deg) scale(1.12); }
-  100% { transform: translateY(0) rotate(-360deg) scale(1); }
+  0% { transform: translate(-1.5px, 0.6px) rotate(-11deg) scale(1); }
+  16% { transform: translate(2px, -7px) rotate(-54deg) scale(1.09); }
+  42% { transform: translate(1px, -24px) rotate(-165deg) scale(1.16); }
+  74% { transform: translate(0, -14px) rotate(-295deg) scale(1.10); }
+  100% { transform: translate(0, 0) rotate(-360deg) scale(1); }
+}
+
+@keyframes cbFlipLegF {
+  0% { transform: translateY(-0.5px) rotate(42deg); }
+  14% { transform: translateY(-1px) rotate(-78deg); }
+  42% { transform: translateY(-1px) rotate(-62deg); }
+  74% { transform: translateY(0) rotate(-24deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+
+@keyframes cbFlipLegB {
+  0% { transform: rotate(-12deg); }
+  18% { transform: rotate(46deg); }
+  52% { transform: rotate(38deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes cbFlipArmF {
+  0% { transform: rotate(28deg); }
+  18% { transform: rotate(-124deg); }
+  56% { transform: rotate(-108deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes cbFlipArmB {
+  0% { transform: rotate(-22deg); }
+  18% { transform: rotate(112deg); }
+  56% { transform: rotate(98deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes cbKickCrescent {
+  0% { transform: translate(-46%, -52%) rotate(38deg) scale(0.42); opacity: 0; }
+  14% { transform: translate(-42%, -56%) rotate(8deg) scale(0.96); opacity: 1; }
+  46% { transform: translate(-36%, -64%) rotate(-26deg) scale(1.18); opacity: 0.96; }
+  100% { transform: translate(-28%, -74%) rotate(-58deg) scale(1.36); opacity: 0; }
 }
 
 @keyframes cbSpin360 {
