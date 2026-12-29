@@ -19179,29 +19179,30 @@ body.phase-menu .screen-card,
 }
 
 .pitch-coop-banner.is-anime-cutin {
-  top: 16%;
+  top: 58%;
   left: 50%;
   transform: translateX(-50%) skewX(-10deg);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-width: min(86%, 340px);
-  max-width: 92%;
-  padding: 9px 22px 10px;
-  border-radius: 6px;
-  border: 2px solid #fde047;
+  gap: 1px;
+  min-width: 0;
+  width: fit-content;
+  max-width: min(82%, 300px);
+  padding: 5px 14px 6px;
+  border-radius: 5px;
+  border: 1.5px solid #fde047;
   background:
     linear-gradient(115deg, rgba(2, 6, 23, 0.96) 0%, rgba(15, 23, 42, 0.94) 55%, rgba(30, 58, 138, 0.92) 100%);
   box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.78),
-    0 0 24px rgba(250, 204, 21, 0.55),
+    0 10px 26px rgba(0, 0, 0, 0.78),
+    0 0 18px rgba(250, 204, 21, 0.52),
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
   overflow: hidden;
   z-index: 55;
   pointer-events: none;
-  animation: animeCutInSlam 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: animeCutInSlam 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .pitch-coop-banner.is-anime-cutin .anime-hissatsu-rays {
@@ -19223,29 +19224,36 @@ body.phase-menu .screen-card,
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
   justify-content: center;
+  max-width: 100%;
   transform: skewX(10deg);
 }
 
 .pitch-coop-banner.is-anime-cutin .coop-banner-tier {
-  font-size: 0.62rem;
+  font-size: 0.52rem;
   font-weight: 900;
-  letter-spacing: 1.4px;
+  letter-spacing: 1px;
   text-transform: uppercase;
   color: #0f172a;
   background: #fde047;
-  padding: 1px 7px;
+  padding: 1px 6px;
   border-radius: 2px;
+  white-space: nowrap;
+  flex-shrink: 0;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 
 .pitch-coop-banner.is-anime-cutin .coop-banner-casters {
-  font-size: 0.66rem;
+  font-size: 0.56rem;
   font-weight: 800;
   color: #e2e8f0;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 185px;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 
@@ -19253,12 +19261,12 @@ body.phase-menu .screen-card,
   position: relative;
   z-index: 1;
   transform: skewX(10deg);
-  font-size: 1.18rem;
-  line-height: 1.12;
+  font-size: 0.94rem;
+  line-height: 1.08;
   font-weight: 900;
   font-style: italic;
   text-transform: uppercase;
-  letter-spacing: 0.8px;
+  letter-spacing: 0.55px;
   color: #fffef0;
   text-align: center;
   white-space: normal;
@@ -19267,7 +19275,7 @@ body.phase-menu .screen-card,
     2px -2px 0 #090d16,
     -2px 2px 0 #090d16,
     2px 2px 0 #090d16,
-    0 0 16px rgba(253, 224, 71, 0.85);
+    0 0 14px rgba(253, 224, 71, 0.82);
 }
 
 .pitch-coop-banner.is-anime-cutin.elem-fogo {
@@ -19311,8 +19319,8 @@ body.phase-menu .screen-card,
 }
 
 @keyframes animeCutInSlam {
-  0% { opacity: 0; transform: translateX(-62%) skewX(-14deg) scale(1.22); }
-  70% { opacity: 1; transform: translateX(-48%) skewX(-10deg) scale(0.98); }
+  0% { opacity: 0; transform: translateX(-58%) skewX(-12deg) scale(1.08); }
+  70% { opacity: 1; transform: translateX(-49%) skewX(-10deg) scale(0.99); }
   100% { opacity: 1; transform: translateX(-50%) skewX(-10deg) scale(1); }
 }
 
@@ -19323,20 +19331,37 @@ body.phase-menu .screen-card,
 
 @media (max-width: 640px) {
   .pitch-coop-banner.is-anime-cutin {
-    top: 13%;
-    min-width: 82%;
-    max-width: 94%;
-    padding: 7px 14px 8px;
+    top: 58%;
+    min-width: 0;
+    width: fit-content;
+    max-width: calc(100% - 20px);
+    padding: 4px 11px 5px;
+    gap: 1px;
+    border-width: 1.5px;
+  }
+  .pitch-coop-banner.is-anime-cutin .anime-hissatsu-meta {
+    gap: 4px;
+    flex-wrap: nowrap;
+    max-width: 100%;
   }
   .pitch-coop-banner.is-anime-cutin .coop-banner-tier {
-    font-size: 0.56rem;
-    letter-spacing: 1px;
+    font-size: 0.48rem;
+    letter-spacing: 0.7px;
+    padding: 1px 5px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .pitch-coop-banner.is-anime-cutin .coop-banner-casters {
-    font-size: 0.58rem;
+    font-size: 0.50rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 155px;
   }
   .pitch-coop-banner.is-anime-cutin .anime-hissatsu-title {
-    font-size: 0.96rem;
+    font-size: 0.78rem;
+    line-height: 1.06;
+    letter-spacing: 0.4px;
   }
 }
 
@@ -19549,7 +19574,7 @@ body.phase-menu .screen-card,
 
 .pitch-shockwave,
 .pitch-save-ring {
-  transform: translate(-50%, -50%) translateZ(4px);
+  transform: translate(-50%, -50%) translateZ(1.8px);
 }
 
 .pitch-goal-burst {
@@ -19601,7 +19626,7 @@ body.phase-menu .screen-card,
   width: 48px;
   transform-style: preserve-3d;
   transform-origin: 50% 78%;
-  transform: translate(-50%, -78%) translateZ(4px) rotateX(-22deg);
+  transform: translate(-50%, -78%) translateZ(10px) rotateX(-22deg);
   will-change: auto;
   transition: none;
 }
@@ -19640,23 +19665,23 @@ body.phase-menu .screen-card,
 }
 
 .pitch-player-token.has-chibi-body.has-ball {
-  transform: translate(-50%, -78%) translateZ(4px) rotateX(-22deg);
+  transform: translate(-50%, -78%) translateZ(10px) rotateX(-22deg);
 }
 
 .pitch-player-token.has-chibi-body.is-challenger {
-  transform: translate(-50%, -78%) translateZ(4px) rotateX(-22deg);
+  transform: translate(-50%, -78%) translateZ(10px) rotateX(-22deg);
 }
 
 .pitch-player-token.has-chibi-body.is-dashing {
-  transform: translate(-50%, -78%) translateZ(4px) rotateX(-22deg);
+  transform: translate(-50%, -78%) translateZ(10px) rotateX(-22deg);
 }
 
 .pitch-player-token.has-chibi-body.is-receiving-dash {
-  transform: translate(-50%, -78%) translateZ(4px) rotateX(-22deg);
+  transform: translate(-50%, -78%) translateZ(10px) rotateX(-22deg);
 }
 
 .pitch-player-token.has-chibi-body.is-jumping {
-  transform: translate(-50%, -78%) translateZ(5px) rotateX(-22deg) !important;
+  transform: translate(-50%, -78%) translateZ(11px) rotateX(-22deg) !important;
 }
 
 .pitch-player-token.has-chibi-body::before {
@@ -19726,8 +19751,19 @@ body.phase-menu .screen-card,
 }
 
 @keyframes groundRingPulse {
-  0% { transform: translate(-50%, -50%) translateZ(-1px) scale(0.96); opacity: 0.86; }
-  100% { transform: translate(-50%, -50%) translateZ(-1px) scale(1.10); opacity: 1; }
+  0% { transform: translate(-50%, -50%) translateZ(-3px) scale(0.96); opacity: 0.86; }
+  100% { transform: translate(-50%, -50%) translateZ(-3px) scale(1.10); opacity: 1; }
+}
+
+.pitch-player-token.has-chibi-body.chibi-pose-flip .pitch-ground-ring,
+.pitch-player-token.has-chibi-body.has-ball.chibi-pose-flip .pitch-ground-ring,
+.pitch-player-token.has-chibi-body.is-challenger.chibi-pose-flip .pitch-ground-ring {
+  animation: none !important;
+  opacity: 0.42 !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  background: radial-gradient(ellipse, rgba(2, 6, 23, 0.65) 0%, transparent 72%) !important;
+  transform: translate(-50%, -50%) translateZ(-4px) scale(0.84) !important;
 }
 
 /* Indicador triangular dourado sutil acima do portador da bola */
@@ -20112,6 +20148,26 @@ body.phase-menu .screen-card,
 }
 .pitch-player-token.chibi-pose-dribble .cb-cape {
   transform: rotate(32deg) scaleX(1.15);
+}
+
+/* 4b. KICK_WINDUP: preparação do chute especial (perna puxada para trás aguardando o nome da técnica) */
+.pitch-player-token.chibi-pose-kick-windup .pitch-chibi-body-group {
+  animation: cbKickWindupBody 0.22s ease-out forwards;
+}
+.pitch-player-token.chibi-pose-kick-windup .cb-torso {
+  animation: cbKickWindupTorso 0.22s ease-out forwards;
+}
+.pitch-player-token.chibi-pose-kick-windup .cb-leg-front {
+  animation: cbKickWindupLegF 0.22s cubic-bezier(0.22, 0.85, 0.32, 1) forwards;
+}
+.pitch-player-token.chibi-pose-kick-windup .cb-leg-back {
+  animation: cbKickWindupLegB 0.22s ease-out forwards;
+}
+.pitch-player-token.chibi-pose-kick-windup .cb-arm-front {
+  animation: cbKickWindupArmF 0.22s ease-out forwards;
+}
+.pitch-player-token.chibi-pose-kick-windup .cb-arm-back {
+  animation: cbKickWindupArmB 0.22s ease-out forwards;
 }
 
 /* 5. KICK: chute / passe com chicote de perna e follow-through completo */
@@ -20507,6 +20563,36 @@ body.phase-menu .screen-card,
   100% { transform: translateX(0.8px) rotate(36deg); }
 }
 
+@keyframes cbKickWindupBody {
+  0% { transform: translateX(0) rotate(0deg); }
+  100% { transform: translate(-1.5px, 0.6px) rotate(-11deg); }
+}
+
+@keyframes cbKickWindupTorso {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(-4.5deg); }
+}
+
+@keyframes cbKickWindupLegF {
+  0% { transform: translateY(0px) rotate(0deg); }
+  100% { transform: translateY(-0.5px) rotate(42deg); }
+}
+
+@keyframes cbKickWindupLegB {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(-12deg); }
+}
+
+@keyframes cbKickWindupArmF {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(24deg); }
+}
+
+@keyframes cbKickWindupArmB {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(-28deg); }
+}
+
 @keyframes cbKickBody {
   0% { transform: translateX(0) rotate(-10deg); }
   45% { transform: translate(3px, -2px) rotate(10deg); }
@@ -20567,9 +20653,9 @@ body.phase-menu .screen-card,
 
 @keyframes cbFlipBody {
   0% { transform: translateY(0) rotate(0deg) scale(1); }
-  36% { transform: translateY(-16px) rotate(145deg) scale(1.16); }
-  72% { transform: translateY(-11px) rotate(285deg) scale(1.12); }
-  100% { transform: translateY(0) rotate(360deg) scale(1); }
+  36% { transform: translateY(-22px) rotate(-145deg) scale(1.16); }
+  72% { transform: translateY(-16px) rotate(-285deg) scale(1.12); }
+  100% { transform: translateY(0) rotate(-360deg) scale(1); }
 }
 
 @keyframes cbSpin360 {
@@ -20627,7 +20713,7 @@ body.phase-menu .screen-card,
   inset: 0;
   pointer-events: none;
   z-index: 18;
-  transform: translateZ(3px);
+  transform: translateZ(1.5px);
   overflow: visible;
 }
 
@@ -20817,6 +20903,13 @@ body.phase-menu .screen-card,
   border: 1px solid rgba(250, 204, 21, 0.82);
   color: #ffffff;
   font-weight: 900;
+}
+
+.pitch-player-token.has-chibi-body.chibi-pose-flip .pitch-token-name,
+.pitch-player-token.has-chibi-body.chibi-pose-flip .pitch-token-stamina,
+.pitch-player-token.has-chibi-body.chibi-pose-kick .pitch-token-name {
+  opacity: 0 !important;
+  transition: opacity 0.1s ease;
 }
 
 @media (max-width: 640px) {

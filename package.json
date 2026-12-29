@@ -1,0 +1,19 @@
+{
+  "name": "inazuma-eleven-dream-team",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Inazuma Eleven Dream Team — static tactical football simulator and RPG",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check data.js && node --check ranking_config.js && node --check ui_assets.js",
+    "lint": "sh -c 'for f in server.js data.js ranking_config.js ui_assets.js js/*.js; do node --check \"$f\" || exit 1; done'"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

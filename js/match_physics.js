@@ -2928,15 +2928,17 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
     ? evaluateCoopMoveSupport(shotInfo.label, "SH", shooterNode, origAttNodes, pitch, true)
     : { partners: [], bonusScore: 0, summaryTag: "" };
 
+  let strikeFxPlayed = false;
   const triggerShotTeamAnim = (primaryNode, isHissatsu, partnersList = null) => {
     const faceLeftDir = primaryNode?.side === "user" ? Boolean(pitch.sidesSwapped) : !Boolean(pitch.sidesSwapped);
     const list = Array.isArray(partnersList) ? partnersList : (coopShot.partners || []);
+    const alreadyStruck = strikeFxPlayed && primaryNode?.uid === shooterNode.uid;
     if (primaryNode) {
       primaryNode._facingLeft = faceLeftDir;
-      if (typeof triggerNodeAnim === "function") {
+      if (!alreadyStruck && typeof triggerNodeAnim === "function") {
         triggerNodeAnim(primaryNode, isHissatsu ? "flip" : "kick", isHissatsu ? 560 : 420);
       }
-      if (typeof spawnPitchVfx === "function") {
+      if (!alreadyStruck && typeof spawnPitchVfx === "function") {
         spawnPitchVfx(pitch, "kick", primaryNode.x, primaryNode.y, { color: isHissatsu ? "#facc15" : "#e2e8f0", big: Boolean(isHissatsu) });
       }
     }
@@ -2945,14 +2947,14 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         const pn = pt?.node || pt;
         if (!pn || pn.uid === primaryNode.uid || !pn.uid) return;
         pn._facingLeft = faceLeftDir;
-        if (typeof triggerNodeAnim === "function") {
+        if (!alreadyStruck && typeof triggerNodeAnim === "function") {
           triggerNodeAnim(pn, isHissatsu ? "flip" : "kick", isHissatsu ? 560 : 420);
         }
-        if (typeof spawnPitchVfx === "function") {
+        if (!alreadyStruck && typeof spawnPitchVfx === "function") {
           spawnPitchVfx(pitch, "kick", pn.x, pn.y, { color: "#facc15", big: false });
         }
       });
-      if (isHissatsu) {
+      if (isHissatsu && !alreadyStruck) {
         pitch.synergyLinkFx = {
           fromUid: primaryNode.uid,
           toUids: list.map((pt) => (pt?.node || pt)?.uid).filter(Boolean),
@@ -2990,16 +2992,29 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
   const hasCoopGather = Boolean(betaShotFx && shotInfo.isHissatsu && coopShot.partners.length >= 1);
   const partnerTargets = [];
   if (hasCoopGather) {
-    const flipDuo = shotOriginY > 82 ? -1 : 1;
-    const partnerOffsets = coopShot.partners.length === 1
-      ? [{ dx: -0.95, dy: 1.55 * flipDuo }]
-      : [
-          { dx: -1.2, dy: -1.65 },
-          { dx: -1.2, dy: 1.65 }
-        ];
+    const flipDuo = shotOriginY > 72 ? -1 : 1;
+    let partnerOffsets;
+    if (coopShot.partners.length === 1) {
+      partnerOffsets = [{ dx: -2.0, dy: 5.8 * flipDuo }];
+    } else if (shotOriginY < 15) {
+      partnerOffsets = [
+        { dx: -2.8, dy: 5.4 },
+        { dx: -1.4, dy: 11.6 }
+      ];
+    } else if (shotOriginY > 85) {
+      partnerOffsets = [
+        { dx: -2.8, dy: -5.4 },
+        { dx: -1.4, dy: -11.6 }
+      ];
+    } else {
+      partnerOffsets = [
+        { dx: -2.2, dy: -6.2 },
+        { dx: -2.2, dy: 6.2 }
+      ];
+    }
     coopShot.partners.forEach((pt, idx) => {
       if (!pt?.node) return;
-      const off = partnerOffsets[idx] || { dx: -1.25, dy: 0 };
+      const off = partnerOffsets[idx] || { dx: -2.2, dy: 0 };
       const tx = Math.max(6, Math.min(94, shotOriginX + (origAttIsUser ? off.dx : -off.dx)));
       const ty = Math.max(8, Math.min(92, shotOriginY + off.dy));
       partnerTargets.push({ node: pt.node, tx, ty });
@@ -3123,8 +3138,8 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       linear: isContinuation,
       isSpecial: Boolean(activeIsHissatsu),
       elem: activeShooter?.player?.element || "Fogo",
-      fromZ: Math.max(0.16, Math.min(0.65, Number(pitch.ballZ) || (activeIsHissatsu ? 0.34 : 0.16))),
-      toZ: activeIsHissatsu ? 0.40 : 0.28
+      fromZ: Math.max(0.08, Math.min(0.46, Number(pitch.ballZ) || 0.12)),
+      toZ: activeIsHissatsu ? 0.40 : 0.34
     });
     triggerShotTeamAnim(activeShooter, activeIsHissatsu, activeShooter.uid === shooterNode.uid ? coopShot.partners : []);
     if (activeIsHissatsu && typeof triggerPitchCameraFx === "function") {
@@ -4433,7 +4448,8 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
   const hasAnimeShotCutIn = Boolean(betaShotFx && shotInfo.isHissatsu && state.simSpeed === 1);
   if (hasAnimeShotCutIn) {
     const isCoopShot = partnerTargets.length >= 1;
-    const gatherMs = isCoopShot ? 760 : 660;
+    const gatherMs = isCoopShot ? 840 : 720;
+    const faceLeftDir = origAttIsUser ? Boolean(pitch.sidesSwapped) : !Boolean(pitch.sidesSwapped);
     pitch.ballMode = "HOLD";
     pitch.carrierUid = shooterNode.uid;
     pitch.challengerUid = null;
@@ -4444,11 +4460,13 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
     pitch.passTrail = null;
     pitch.lastClashMinute = st.minute;
 
+    shooterNode._facingLeft = faceLeftDir;
     let sumX = shooterNode.x;
     let sumY = shooterNode.y;
     let cnt = 1;
     partnerTargets.forEach((pt) => {
-      startNodeInterceptTween(pitch, pt.node, pt.tx, pt.ty, 300, false);
+      pt.node._facingLeft = faceLeftDir;
+      startNodeInterceptTween(pitch, pt.node, pt.tx, pt.ty, 320, false);
       sumX += pt.tx;
       sumY += pt.ty;
       cnt++;
@@ -4457,14 +4475,8 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
     const focusY = Math.max(10, Math.min(90, sumY / cnt));
 
     if (typeof triggerNodeAnim === "function") {
-      triggerNodeAnim(shooterNode, "kick", 420);
-      partnerTargets.forEach((pt) => triggerNodeAnim(pt.node, "kick", 380));
-    }
-    if (typeof spawnPitchVfx === "function") {
-      spawnPitchVfx(pitch, "kick", shotOriginX, shotOriginY, {
-        color: shooterNode.player?.element === "Vento" ? "#38bdf8" : shooterNode.player?.element === "Floresta" ? "#4ade80" : "#facc15",
-        big: true
-      });
+      triggerNodeAnim(shooterNode, "kick_windup", gatherMs + 140);
+      partnerTargets.forEach((pt) => triggerNodeAnim(pt.node, "kick_windup", gatherMs + 140));
     }
     if (typeof playSfx === "function") {
       playSfx("hissatsu", { elem: shooterNode.player?.element });
@@ -4514,11 +4526,94 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
           pt.node.y = pt.ty;
         });
       }
-      if (isAirLaunch || hasCoopGather) {
-        triggerNodeJump(shooterNode, 0.92, 0.56);
-        partnerTargets.forEach((pt) => triggerNodeJump(pt.node, 0.92, 0.58));
+      if (shooterNode._animState === "kick_windup") {
+        shooterNode._animState = "";
+        shooterNode._animUntil = 0;
       }
-      executeShotPhase(Boolean(skipDelay));
+      partnerTargets.forEach((pt) => {
+        if (pt.node._animState === "kick_windup") {
+          pt.node._animState = "";
+          pt.node._animUntil = 0;
+        }
+      });
+      let releaseFired = false;
+      const releaseShotToGk = (skipNow = false) => {
+        if (releaseFired) return;
+        releaseFired = true;
+        state.tournament.pendingShotFlightFinish = null;
+        if (state.tournament.shotFlightTimer) {
+          clearTimeout(state.tournament.shotFlightTimer);
+          state.tournament.shotFlightTimer = null;
+        }
+        pitch.kickStrikeFx = null;
+        if (st.finished) return;
+        if (isAirLaunch || hasCoopGather) {
+          triggerNodeJump(shooterNode, 0.92, 0.56);
+          partnerTargets.forEach((pt) => triggerNodeJump(pt.node, 0.92, 0.58));
+        }
+        executeShotPhase(Boolean(skipNow));
+      };
+
+      if (skipDelay || state.simSpeed !== 1) {
+        releaseShotToGk(true);
+        return;
+      }
+
+      // Beat 2: golpe de chute com efeito elemental visível antes da bola voar para o goleiro
+      const strikeBeatMs = 260;
+      const strikeElem = shooterNode.player?.element || "Fogo";
+      const strikeColor =
+        strikeElem === "Vento" ? "#38bdf8" :
+        strikeElem === "Floresta" ? "#4ade80" :
+        strikeElem === "Montanha" ? "#facc15" : "#fb923c";
+      strikeFxPlayed = true;
+      shooterNode._facingLeft = faceLeftDir;
+      pitch.ballMode = "HOLD";
+      pitch.carrierUid = shooterNode.uid;
+      pitch.ballX = shotOriginX;
+      pitch.ballY = shotOriginY;
+      pitch.holdBallPos = { x: shotOriginX, y: shotOriginY };
+      pitch.kickStrikeFx = {
+        start: performance.now(),
+        duration: strikeBeatMs + 60,
+        targetX: focusX,
+        targetY: focusY
+      };
+      if (typeof triggerNodeAnim === "function") {
+        triggerNodeAnim(shooterNode, "flip", 560);
+        partnerTargets.forEach((pt) => {
+          pt.node._facingLeft = faceLeftDir;
+          triggerNodeAnim(pt.node, "flip", 560);
+        });
+      }
+      if (typeof spawnPitchVfx === "function") {
+        spawnPitchVfx(pitch, "kick", shotOriginX, shotOriginY, { color: strikeColor, big: true });
+        partnerTargets.forEach((pt) => {
+          spawnPitchVfx(pitch, "kick", pt.node.x, pt.node.y, { color: strikeColor, big: false });
+        });
+      }
+      if (partnerTargets.length >= 1) {
+        pitch.synergyLinkFx = {
+          fromUid: shooterNode.uid,
+          toUids: partnerTargets.map((pt) => pt.node?.uid).filter(Boolean),
+          color: strikeColor,
+          start: performance.now(),
+          duration: 620
+        };
+      }
+      if (typeof triggerPitchCameraFx === "function") {
+        triggerPitchCameraFx(pitch, "zoom-punch", 300);
+      }
+      if (typeof playSfx === "function") {
+        playSfx("shot", { elem: strikeElem });
+      }
+      syncLivePitchDOM(st);
+      if (!state.tournament.pitchRafId) startPitchRafLoop(st);
+
+      state.tournament.pendingShotFlightFinish = releaseShotToGk;
+      state.tournament.shotFlightTimer = setTimeout(() => {
+        releaseShotToGk(false);
+      }, strikeBeatMs);
     };
     state.tournament.pendingShotFlightFinish = finishCoopGather;
     state.tournament.shotFlightTimer = setTimeout(() => {

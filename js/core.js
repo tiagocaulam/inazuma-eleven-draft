@@ -1290,6 +1290,7 @@ function buildChibiBodySVG(profile) {
 }
 
 const NODE_ANIM_PRIORITY = {
+  kick_windup: 1,
   kick: 1,
   steal_stand: 2,
   body_check: 2,

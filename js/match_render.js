@@ -4191,6 +4191,7 @@ function renderPitchDOMFrame(pitch, st, now) {
         activeAnim === "tackle" ? "tackle" :
         activeAnim === "steal_stand" ? "steal_stand" :
         activeAnim === "body_check" ? "body_check" :
+        activeAnim === "kick_windup" ? "kick_windup" :
         activeAnim === "kick" ? "kick" :
         isDribbleDash ? "dribble" :
         (node.staggerTimer || 0) > 0.18 && moved < 0.35 ? "stagger" :
@@ -4208,6 +4209,7 @@ function renderPitchDOMFrame(pitch, st, now) {
         el.classList.toggle("chibi-pose-jog", pose === "jog");
         el.classList.toggle("chibi-pose-run", pose === "run");
         el.classList.toggle("chibi-pose-dribble", pose === "dribble");
+        el.classList.toggle("chibi-pose-kick-windup", pose === "kick_windup");
         el.classList.toggle("chibi-pose-kick", pose === "kick");
         el.classList.toggle("chibi-pose-bicycle", pose === "bicycle");
         el.classList.toggle("chibi-pose-header", pose === "header");
@@ -4224,6 +4226,9 @@ function renderPitchDOMFrame(pitch, st, now) {
         el.classList.toggle("chibi-pose-stagger", pose === "stagger");
         el.classList.toggle("chibi-pose-celebrate", pose === "celebrate");
         node._lastPose = pose;
+      }
+      if (pose === "kick_windup" && activeCoopFreeze) {
+        node._facingLeft = (activeCoopFreeze.side === "user") === Boolean(pitch.sidesSwapped);
       }
       el.classList.toggle("is-facing-left", Boolean(node._facingLeft));
 
@@ -4474,10 +4479,9 @@ function renderPitchDOMFrame(pitch, st, now) {
       if (betaOn) {
         pitch.ballY = f.fromY + (f.toY - f.fromY) * eased;
         if (isShot) {
-          const z0 = typeof f.fromZ === "number" ? f.fromZ : (f.isSpecial ? 0.34 : 0.14);
-          const z1 = typeof f.toZ === "number" ? f.toZ : (f.kind === "GOAL" ? 0.30 : f.isSpecial ? 0.44 : 0.24);
-          const arcLift = f.isSpecial ? Math.sin(t * Math.PI) * 0.10 : Math.sin(t * Math.PI) * 0.04;
-          pitch.ballZ = Math.max(0, z0 + (z1 - z0) * eased + arcLift);
+          const z0 = typeof f.fromZ === "number" ? f.fromZ : 0.12;
+          const z1 = typeof f.toZ === "number" ? f.toZ : 0.40;
+          pitch.ballZ = Math.max(0, z0 + (z1 - z0) * eased);
         } else {
           pitch.ballZ = Math.min(1.3, verticalArc * 0.25);
         }
@@ -4665,7 +4669,7 @@ function renderPitchDOMFrame(pitch, st, now) {
     ballEl.style.top = `${liftedY.toFixed(2)}%`;
     const minBallZPx = carrierForZ ? 18 + (carrierForZ.jumpZ || 0) * 14 : 18;
     const ballZPx = isShotBall
-      ? Math.max(20, 20 + (pitch.ballFlight ? Math.sin(Math.min(1, Math.max(0, (now - pitch.ballFlight.start) / pitch.ballFlight.duration)) * Math.PI) : 0.5) * 14)
+      ? Math.max(18, 18 + effBallZ * 26)
       : Math.max(minBallZPx, 18 + effBallZ * 34);
     ballEl.style.transform = `translate(-50%, -50%) translateZ(${ballZPx.toFixed(1)}px) rotateX(-22deg)${ballLocalTransform ? " " + ballLocalTransform : ""}`;
     ballEl.style.zIndex = "260";
@@ -4923,6 +4927,46 @@ function renderPitchDOMFrame(pitch, st, now) {
   }
 
   updatePitchCameraTransform(pitch, now, false);
+  positionCoopBannerBelowCaster(coopBannerEl, activeCoopFreeze);
+}
+
+function positionCoopBannerBelowCaster(coopBannerEl, activeCoopFreeze) {
+  if (!coopBannerEl || !activeCoopFreeze) return;
+  const vp = document.getElementById("live-tactical-pitch-viewport");
+  if (!vp) return;
+  const vr = vp.getBoundingClientRect();
+  if (vr.width <= 0 || vr.height <= 0) return;
+
+  const uids = [activeCoopFreeze.shooterUid, ...(activeCoopFreeze.partnerUids || [])].filter(Boolean);
+  let maxBottom = -Infinity;
+  let minLeft = Infinity;
+  let maxRight = -Infinity;
+  uids.forEach((u) => {
+    const el = document.getElementById(`pnode-${u}`);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
+    if (r.bottom > maxBottom) maxBottom = r.bottom;
+    if (r.left < minLeft) minLeft = r.left;
+    if (r.right > maxRight) maxRight = r.right;
+  });
+  if (!Number.isFinite(maxBottom)) return;
+
+  const br = coopBannerEl.getBoundingClientRect();
+  const bw = br.width || 180;
+  const bh = br.height || 38;
+  const padX = 10;
+  const padTop = 42;
+  const padBottom = 10;
+  const gapBelow = 14;
+
+  const relCenterX = ((minLeft + maxRight) * 0.5) - vr.left;
+  const clampedLeft = Math.max(bw * 0.5 + padX, Math.min(vr.width - bw * 0.5 - padX, relCenterX));
+  const relTop = (maxBottom - vr.top) + gapBelow;
+  const clampedTop = Math.max(padTop, Math.min(vr.height - bh - padBottom, relTop));
+
+  coopBannerEl.style.left = `${Math.round(clampedLeft)}px`;
+  coopBannerEl.style.top = `${Math.round(clampedTop)}px`;
 }
 
 function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediate = false) {
@@ -4963,10 +5007,13 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
   let targetX = ballPosX;
   let targetY = ballPosY;
   const activeFreeze = pitch.coopFreeze && now < pitch.coopFreeze.start + pitch.coopFreeze.duration ? pitch.coopFreeze : null;
+  const activeKickStrike = pitch.kickStrikeFx && now < pitch.kickStrikeFx.start + pitch.kickStrikeFx.duration ? pitch.kickStrikeFx : null;
+  if (!activeKickStrike && pitch.kickStrikeFx) pitch.kickStrikeFx = null;
+  const camHoldFx = activeFreeze || activeKickStrike;
   const airActor = pitch.airAction ? findPitchNode(pitch, pitch.airAction.actorUid) : null;
-  if (activeFreeze && Number.isFinite(activeFreeze.targetX) && Number.isFinite(activeFreeze.targetY)) {
-    targetX = activeFreeze.targetX;
-    targetY = activeFreeze.targetY;
+  if (camHoldFx && Number.isFinite(camHoldFx.targetX) && Number.isFinite(camHoldFx.targetY)) {
+    targetX = camHoldFx.targetX;
+    targetY = camHoldFx.targetY;
   } else if (airActor) {
     targetX = airActor.x;
     targetY = airActor.y;
@@ -5012,8 +5059,8 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
     pitch.camY = targetY;
     pitch.camSnap = false;
   } else {
-    let camSpeed = activeFreeze ? 17.5 : (state.simSpeed === 4 ? 13 : state.simSpeed === 2 ? 8.8 : 5.4);
-    if (isCompactCam && !activeFreeze) camSpeed *= 1.48;
+    let camSpeed = camHoldFx ? 17.5 : (state.simSpeed === 4 ? 13 : state.simSpeed === 2 ? 8.8 : 5.4);
+    if (isCompactCam && !camHoldFx) camSpeed *= 1.48;
     const alpha = 1 - Math.exp(-camSpeed * camDt);
     pitch.camX += (targetX - pitch.camX) * alpha;
     pitch.camY += (targetY - pitch.camY) * alpha;
@@ -5021,14 +5068,14 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
 
   let focusPxX = (mapPitchX(pitch, pitch.camX) / 100) * ww;
   let focusPxY = (mapPitchY(pitch, pitch.camY) / 100) * wh;
-  if (!activeFreeze && isCompactCam && ww > cw) {
+  if (!camHoldFx && isCompactCam && ww > cw) {
     const ballPxX = (mapPitchX(pitch, ballPosX) / 100) * ww;
     const maxOffsetX = cw * 0.30;
     if (ballPxX - focusPxX > maxOffsetX) focusPxX = ballPxX - maxOffsetX;
     else if (focusPxX - ballPxX > maxOffsetX) focusPxX = ballPxX + maxOffsetX;
     pitch.camX = mapPitchX(pitch, (focusPxX / ww) * 100);
   }
-  if (!activeFreeze && isCompactCam && wh > ch) {
+  if (!camHoldFx && isCompactCam && wh > ch) {
     const ballPxY = (mapPitchY(pitch, ballPosY) / 100) * wh;
     const maxOffsetY = ch * 0.28;
     if (ballPxY - focusPxY > maxOffsetY) focusPxY = ballPxY - maxOffsetY;
@@ -5039,15 +5086,20 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
   const tx = ww > cw
     ? Math.round(Math.min(0, Math.max(cw - ww, cw * 0.5 - focusPxX)))
     : Math.round((cw - ww) * 0.5);
+  const anchorRatioY = activeFreeze ? (isCompactCam ? 0.44 : 0.45) : 0.5;
   const ty = wh > ch
-    ? Math.round(Math.min(0, Math.max(ch - wh, ch * 0.5 - focusPxY)))
+    ? Math.round(Math.min(0, Math.max(ch - wh, ch * anchorRatioY - focusPxY)))
     : Math.round((ch - wh) * 0.5);
   worldEl.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
 
   if (camEl) {
     const baseZoom = 1.0;
-    let targetZoom = activeFreeze ? (isCompactCam ? 1.28 : 1.32) : baseZoom;
-    if (!activeFreeze && pitch.airAction) targetZoom = Math.max(targetZoom, baseZoom + 0.045);
+    let targetZoom = activeFreeze
+      ? (isCompactCam ? 1.14 : 1.22)
+      : activeKickStrike
+      ? (isCompactCam ? 1.20 : 1.28)
+      : baseZoom;
+    if (!camHoldFx && pitch.airAction) targetZoom = Math.max(targetZoom, baseZoom + 0.045);
     let shakeX = 0;
     let shakeY = 0;
     if (pitch.camFx) {
@@ -5081,6 +5133,9 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
       camEl.style.transform = "rotateX(22deg)";
     } else {
       camEl.style.transform = `translate3d(${Math.round(shakeX)}px, ${Math.round(shakeY)}px, 0) rotateX(22deg) scale(${nextZoom.toFixed(4)})`;
+    }
+    if (activeFreeze && snapImmediate) {
+      positionCoopBannerBelowCaster(document.getElementById("pitch-coop-banner"), activeFreeze);
     }
   }
 }
