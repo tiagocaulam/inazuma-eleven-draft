@@ -357,12 +357,16 @@ function buildPlayerOverviewSubTabHTML(entry) {
     const val = Math.max(0, Math.min(99, Math.round(Number(attrs[d.k]) || 70)));
     const pct = Math.max(12, Math.min(100, Math.round(((val - 35) / 64) * 100)));
     const bonus = Math.round(Number(p.bonusStats?.[d.k]) || 0);
+    const progXp = val >= 99 ? 0 : Math.max(0, Math.min(99, Math.round(Number(p.statProg?.[d.k]) || 0)));
     const isPrim = attrs.primaryKey === d.k;
     return `
-      <div class="pui-attr-row ${isPrim ? "is-primary" : ""}" title="${d.full}: ${val}${bonus > 0 ? ` (+${bonus} treino)` : ""}">
+      <div class="pui-attr-row ${isPrim ? "is-primary" : ""}" title="${d.full}: ${val}${bonus > 0 ? ` (+${bonus} treino)` : ""}${val < 99 ? ` · XP: ${progXp}/100` : " · MÁX"}">
         <span class="pui-attr-lbl">${d.lbl}</span>
-        <div class="pui-attr-track"><span class="pui-attr-fill" style="width:${pct}%; background:${d.col};"></span></div>
-        <span class="pui-attr-val">${val}${bonus > 0 ? `<em>+${bonus}</em>` : ""}</span>
+        <div class="pui-attr-track-wrap">
+          <div class="pui-attr-track"><span class="pui-attr-fill" style="width:${pct}%; background:${d.col};"></span></div>
+          ${val < 99 ? `<div class="pui-attr-xp-track"><span class="pui-attr-xp-fill" style="width:${progXp}%;"></span></div>` : ""}
+        </div>
+        <span class="pui-attr-val">${val}${bonus > 0 ? `<em>+${bonus}</em>` : ""}${val < 99 && progXp > 0 ? `<small class="pui-attr-xp-lbl">${progXp}%</small>` : ""}</span>
       </div>
     `;
   }).join("");

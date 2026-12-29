@@ -614,7 +614,9 @@ function signStoryBetaMarketTarget(targetIdx, replaceBenchIdx = null) {
   newPlayer._storyLiving = true;
   newPlayer.condition = 100;
   newPlayer.fatigueLoad = 0;
+  let replacedBenchPlayer = null;
   if (sr.bench.length >= maxBenchCap && replaceBenchIdx !== null && sr.bench[replaceBenchIdx]) {
+    replacedBenchPlayer = sr.bench[replaceBenchIdx];
     sr.bench[replaceBenchIdx] = newPlayer;
   } else {
     sr.bench.push(newPlayer);
@@ -628,6 +630,16 @@ function signStoryBetaMarketTarget(targetIdx, replaceBenchIdx = null) {
   b._marketNotice = `✅ ${newPlayer.name} (${target.role} · OVR ${newPlayer.ovr}) assinou e foi para o Banco!`;
   if (!Array.isArray(sr.usedFullNames)) sr.usedFullNames = [];
   if (!sr.usedFullNames.includes(target.key)) sr.usedFullNames.push(target.key);
+  if (Array.isArray(sr.formerPlayers)) {
+    sr.formerPlayers = sr.formerPlayers.filter((fp) => fp && fp.key !== target.key && String(fp.id) !== String(newPlayer.id));
+  }
+  if (replacedBenchPlayer && typeof registerStoryFormerPlayer === "function") {
+    registerStoryFormerPlayer(replacedBenchPlayer, {
+      reason: "MARKET_CUT",
+      replacedByName: newPlayer.name,
+      role: replacedBenchPlayer.pos || target.role
+    }, sr);
+  }
   if (typeof applyInitialRecruitSquadBond === "function") applyInitialRecruitSquadBond(newPlayer, state.tournament);
   if (typeof spawnRosterChangeInaZapChats === "function" && state.tournament) {
     spawnRosterChangeInaZapChats(state.tournament, {
@@ -635,6 +647,8 @@ function signStoryBetaMarketTarget(targetIdx, replaceBenchIdx = null) {
       joinedRole: target.role || newPlayer.pos || "MF",
       joinedSlotId: null,
       joinedToBench: true,
+      departedPlayer: replacedBenchPlayer,
+      departedRole: replacedBenchPlayer?.pos || target.role || "MF",
       fromTeamName: target.srcName || ""
     });
   }

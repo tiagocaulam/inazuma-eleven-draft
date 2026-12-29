@@ -189,14 +189,14 @@ function applyStoryAttrGain(player, role = null, amount = 2, opts = {}) {
 
   const rawPts = {};
   if (r === "FW") {
-    rawPts.for = amount * 48;
-    rawPts.vel = Math.max(0, amount * 24);
+    rawPts.for = Math.round(amount * 22);
+    rawPts.vel = Math.max(0, Math.round(amount * 12));
   } else if (r === "MF") {
-    rawPts.tec = amount * 48;
-    rawPts.vel = Math.max(0, amount * 24);
+    rawPts.tec = Math.round(amount * 22);
+    rawPts.vel = Math.max(0, Math.round(amount * 12));
   } else {
-    rawPts.def = amount * 48;
-    rawPts.fis = Math.max(0, amount * 24);
+    rawPts.def = Math.round(amount * 22);
+    rawPts.fis = Math.max(0, Math.round(amount * 12));
   }
   const devRes = applyStoryStatDevelopment(player, r, rawPts, opts);
   return devRes.statUps || {};
@@ -2337,6 +2337,135 @@ const STORY_RIVAL_ENCOUNTER_SPOTS = [
   { id: "square", label: "Praça Central", bgKey: "locTown", banner: "⚡ Clima quente no encontro da Praça Central de Inazuma" }
 ];
 
+function registerStoryFormerPlayer(player, meta = {}, sr = state.storyRun) {
+  if (!player || !sr || typeof sr !== "object") return null;
+  if (!Array.isArray(sr.formerPlayers)) sr.formerPlayers = [];
+  const key = normalizeStoryPlayerKey(player);
+  const pid = String(player.id || "");
+  if (!key && !pid) return null;
+
+  const existing = sr.formerPlayers.find((fp) => fp && ((key && fp.key === key) || (pid && fp.id === pid)));
+  const voice = typeof resolveInazumaPersona === "function" ? (resolveInazumaPersona(player)?.voice || "DEFAULT") : "DEFAULT";
+  const career = typeof getPlayerCareerStats === "function" ? getPlayerCareerStats(player) : null;
+  const resp = (pid && typeof getPlayerRespectStatus === "function" && typeof state !== "undefined" && state?.tournament)
+    ? getPlayerRespectStatus(pid, state.tournament)
+    : { score: 0 };
+  const reason = String(meta.reason || "CUT");
+  const isStarterCut = reason === "STARTER_REPLACED";
+  const matchesPlayed = Number(career?.matches) || Number(player.careerStats?.matches) || 0;
+  const goalsScored = Number(career?.goals) || Number(player.careerStats?.goals) || 0;
+
+  let wBitter = 18;
+  let wVengeful = 16;
+  let wProud = 22;
+  let wNostalgic = 22;
+  let wCompetitive = 22;
+  if (isStarterCut) { wBitter += 20; wVengeful += 22; wNostalgic -= 10; }
+  if ((Number(resp?.score) || 0) < -5) { wBitter += 24; wVengeful += 18; wNostalgic -= 14; }
+  if ((Number(resp?.score) || 0) >= 12 || matchesPlayed >= 8) { wNostalgic += 24; wCompetitive += 12; wBitter -= 10; }
+  if (["HOTHEAD", "REBEL_TROLL"].includes(voice)) { wVengeful += 24; wBitter += 12; }
+  if (["DIVINE_PRIDE", "COLD_ACE"].includes(voice)) { wProud += 28; wVengeful += 10; }
+  if (["HEART_TEAM", "CAPTAIN_FIRE"].includes(voice)) { wNostalgic += 22; wCompetitive += 16; }
+  if (voice === "CHILL_JOKER") { wCompetitive += 26; wNostalgic += 10; }
+
+  const moodPool = [
+    ["BITTER", Math.max(4, wBitter)],
+    ["VENGEFUL", Math.max(4, wVengeful)],
+    ["PROUD", Math.max(4, wProud)],
+    ["NOSTALGIC", Math.max(4, wNostalgic)],
+    ["COMPETITIVE", Math.max(4, wCompetitive)]
+  ];
+  const totalW = moodPool.reduce((s, [, w]) => s + w, 0);
+  let roll = Math.random() * totalW;
+  let mood = "COMPETITIVE";
+  for (const [mKey, w] of moodPool) {
+    roll -= w;
+    if (roll <= 0) { mood = mKey; break; }
+  }
+
+  const role = meta.role || player.pos || "MF";
+  const spriteUrl = typeof getPlayerFormSprite === "function" ? getPlayerFormSprite(player, role) : (player.sprite || "");
+  const entry = {
+    id: pid,
+    key,
+    name: player.name || "Ex-Jogador",
+    fullName: player.fullName || player.name || "Ex-Jogador",
+    pos: role,
+    ovr: Math.max(68, Number(player.ovr) || 75),
+    level: Math.max(1, Number(player.level) || 1),
+    element: player.element || "Vento",
+    sprite: spriteUrl && !String(spriteUrl).startsWith("data:") ? spriteUrl : "",
+    bonusStats: player.bonusStats ? { ...player.bonusStats } : null,
+    statProg: player.statProg ? { ...player.statProg } : null,
+    keshin: player.keshin ? { name: player.keshin.name, iconKey: player.keshin.iconKey, move: player.keshin.move, moveCat: player.keshin.moveCat } : null,
+    departedSeason: Number(sr.seasonNumber) || 1,
+    departedDay: Number(sr.calendarDay) || 1,
+    departedReason: reason,
+    replacedByName: String(meta.replacedByName || ""),
+    matchesPlayed,
+    goalsScored,
+    mood: existing?.mood || mood,
+    signedByClubId: null,
+    signedByClubName: null,
+    announcedSignChat: false,
+    facedCount: Number(existing?.facedCount) || 0
+  };
+
+  if (existing) {
+    Object.assign(existing, entry);
+  } else {
+    sr.formerPlayers.unshift(entry);
+    if (sr.formerPlayers.length > 18) sr.formerPlayers = sr.formerPlayers.slice(0, 18);
+  }
+
+  const stillOwned = [
+    ...(typeof state !== "undefined" && state?.squad ? Object.values(state.squad) : []),
+    ...(Array.isArray(sr.bench) ? sr.bench : [])
+  ].filter(Boolean).some((p) => (key && normalizeStoryPlayerKey(p) === key) || (pid && String(p.id || "") === pid));
+
+  if (!stillOwned && key) {
+    if (Array.isArray(sr.usedFullNames)) {
+      sr.usedFullNames = sr.usedFullNames.filter((fn) => normalizeStoryPlayerKey(fn) !== key);
+    }
+    if (Array.isArray(sr.leagueFullNames)) {
+      sr.leagueFullNames = sr.leagueFullNames.filter((fn) => normalizeStoryPlayerKey(fn) !== key);
+    }
+  }
+  return entry;
+}
+
+function findFormerPlayerInClub(club, sr = state.storyRun) {
+  if (!club || !Array.isArray(club.players) || !sr) return null;
+  const formers = Array.isArray(sr.formerPlayers) ? sr.formerPlayers : [];
+  for (const p of club.players) {
+    if (!p) continue;
+    const pid = String(p.id || "");
+    const pKey = normalizeStoryPlayerKey(p);
+    const match = formers.find((fp) => fp && ((pKey && fp.key === pKey) || (pid && fp.id === pid)));
+    if (match) {
+      return { player: p, role: p.pos || match.pos || "MF", formerInfo: match };
+    }
+    if (p._isFormerUserPlayer) {
+      return {
+        player: p,
+        role: p.pos || "MF",
+        formerInfo: {
+          id: pid,
+          key: pKey,
+          name: p.name,
+          mood: p._formerMood || "COMPETITIVE",
+          replacedByName: "",
+          matchesPlayed: 0,
+          goalsScored: 0,
+          signedByClubId: club.id,
+          signedByClubName: club.name
+        }
+      };
+    }
+  }
+  return null;
+}
+
 function buildStoryCityRivalEncounterData(nextStage, sr = state.storyRun) {
   const opp = nextStage?.oppTeam;
   if (!opp) return null;
@@ -2367,7 +2496,11 @@ function buildStoryCityRivalEncounterData(nextStage, sr = state.storyRun) {
   const spot = spotPool[Math.floor(Math.random() * spotPool.length)];
   if (sr) sr._lastEncounterSpotId = spot.id;
 
-  const starInfo = findStoryRivalStarPlayer(opp);
+  const formerHit = findFormerPlayerInClub(opp, sr);
+  const starInfo = formerHit || findStoryRivalStarPlayer(opp);
+  const isFormerRival = Boolean(formerHit);
+  const formerInfo = formerHit?.formerInfo || null;
+  const formerMood = formerInfo?.mood || "COMPETITIVE";
   const star = starInfo?.player || { id: opp.id, name: `Capitão ${oppG.de}`, element: "Fogo", pos: "FW" };
   const role = starInfo?.role || star.pos || "FW";
   const persona = typeof resolveInazumaPersona === "function"
@@ -2670,11 +2803,89 @@ function buildStoryCityRivalEncounterData(nextStage, sr = state.storyRun) {
     ]
   };
 
-  const openPool = quoteByVoice[voice] || quoteByVoice.HOTHEAD;
+  const repName = formerInfo?.replacedByName ? formerInfo.replacedByName : "quem trouxeram no meu lugar";
+  const formerOpenByMood = {
+    BITTER: [
+      `Engraçado cruzar com vocês agora, ${ally1.name}... dei tudo ${userG.em} e mesmo assim me descartaram.`,
+      `Me tiraram do elenco como se eu não servisse. Agora ${oppG.subj} me deu o espaço que vocês negaram.`,
+      `Não esperava me importar, mas vestir outra camisa depois de sair ${userG.de} ainda pesa. E vou provar o erro de vocês.`,
+      `Trocaram meu esforço por ${repName}. Espero que valha a pena quando a bola rolar ${comp.inComp}.`,
+      `Aqui ${oppG.em} ninguém me empurra pro canto quando chega reforço novo. Vai ser um reencontro bem interessante.`,
+      `Eu conhecia cada canto daquele vestiário ${userG.de}. Pena que esqueceram rápido de quem suou a camisa.`,
+      `Pode falar o que quiser pro técnico de vocês: a mágoa não passa fácil, mas virou combustível no treino.`,
+      `Hoje eu não corro mais por ${userG.subj}. Corro pra mostrar que subestimaram a pessoa errada.`
+    ],
+    VENGEFUL: [
+      `Contei os dias no calendário pra cruzar com ${userG.subj} ${comp.inComp}. Vocês vão se arrepender de ter me dispensado!`,
+      `Trouxeram ${repName}, né? Quero ver segurar meu ritmo em campo ${comp.inComp}!`,
+      `Eu prometi pra mim mesmo no dia da dispensa: quando encarar ${userG.subj}, vou deixar tudo no placar!`,
+      `Agradeço o corte! Sem ele, eu não teria chegado com tanta fome de gol aqui ${oppG.em}!`,
+      `Me dispensar foi dar motivo extra pro meu melhor jogo da temporada. Prepara a defesa ${userG.de}!`,
+      `Cada treino aqui ${oppG.em} foi pensando nesse duelo contra ${userG.subj}. Hoje a conta chega!`,
+      `Quero olhar pro banco de vocês depois de balançar a rede ${comp.inComp}!`,
+      `Acham que fecharam a porta? Pois eu vou arrebentar a defesa de vocês pra lembrar meu nome!`
+    ],
+    PROUD: [
+      `Sem mágoa, ${ally1.name}, mas sair ${userG.de} foi a melhor coisa que aconteceu pra minha carreira.`,
+      `Aqui ${oppG.em} eu subi de patamar. Em campo vocês vão ver o jogador que deixaram escapar.`,
+      `Eu não precisava de discurso na despedida. Só precisava de um clube que entendesse meu nível.`,
+      `O passado ficou pra trás. Hoje defendo ${oppG.subj} e estou bem acima da versão que vocês conheceram.`,
+      `Interessante ver ${userG.subj} ainda tentando encaixar o jogo. Evoluí muito desde que saí daí.`,
+      `Não levo rancor, mas também não olho pra trás. Meu futebol fala por si ${comp.inComp}.`,
+      `Obrigado pelo tempo lá, de verdade. Agora vão descobrir como é me enfrentar do outro lado.`,
+      `Trocar ${userG.subj} por ${oppG.subj} foi exatamente o salto que eu precisava.`
+    ],
+    NOSTALGIC: [
+      `Bate uma saudade boa de ver vocês, ${ally1.name}! Vivi momentos grandes ${userG.em}, mas hoje defendo ${oppG.subj} com honra.`,
+      `Não guardo rancor nenhum da saída. Só não espera que eu alivie quando a bola rolar ${comp.inComp}!`,
+      `Que loucura esbarrar com a antiga família logo antes do duelo! Ainda torço por vocês — menos contra a gente!`,
+      `Mudei de escudo, mas o respeito pelo tempo que joguei ${userG.em} continua igual.`,
+      `Bom demais ver vocês bem, de verdade. No gramado a gente disputa sério, depois do apito o abraço tá garantido.`,
+      `Lembro até hoje dos nossos treinos juntos, ${ally1.name}. Agora quero ver se a marcação de vocês melhorou!`,
+      `O futebol tem dessas voltas... saí com o coração apertado, mas fico feliz de reencontrar amigos num jogo grande.`,
+      `Prometo respeitar o escudo ${userG.de}, mas se sobrar bola na área ${comp.inComp}, vou chutar firme!`
+    ],
+    COMPETITIVE: [
+      `Olha só meus ex-companheiros! Já contei metade das jogadas ensaiadas de vocês pro pessoal ${oppG.de}, viu? kkk`,
+      `Conheço cada mania da defesa de vocês de cor. Quero ver me parar ${comp.inComp}!`,
+      `Apostas abertas: quem conhece mais o jogo do outro, eu ou vocês? kkk`,
+      `Ainda lembro exatamente onde o goleiro de vocês demora pra sair! Vai ser divertido ${comp.inComp}!`,
+      `Pedi pro técnico ${oppG.de} deixar a marcação comigo. Quero duelo direto contra a turma antiga!`,
+      `Saí do clube, mas não esqueci um detalhe do vestiário! Boa sorte tentando me surpreender!`,
+      `Agora sim um teste de verdade: me enfrentar sabendo todos os segredos do elenco ${userG.de}!`,
+      `Quero ver se mudaram alguma coisa no treino desde a minha saída — ou se continuo lendo tudo fácil!`
+    ]
+  };
+  const openPool = isFormerRival
+    ? (formerOpenByMood[formerMood] || formerOpenByMood.COMPETITIVE)
+    : (quoteByVoice[voice] || quoteByVoice.HOTHEAD);
   const openBody = typeof pickFreshStoryTemplate === "function"
-    ? pickFreshStoryTemplate(sr, `city_riv_open_${voice}`, openPool, {})
+    ? pickFreshStoryTemplate(sr, isFormerRival ? `city_ex_open_${formerMood}` : `city_riv_open_${voice}`, openPool, {})
     : openPool[Math.floor(Math.random() * openPool.length)];
-  const openQuote = cleanEncounterLine(rematchIntro ? `${rematchIntro} ${openBody}` : openBody);
+  const openQuote = cleanEncounterLine(rematchIntro && !isFormerRival ? `${rematchIntro} ${openBody}` : openBody);
+
+  const formerAlly1Pool = (formerMood === "BITTER" || formerMood === "VENGEFUL") ? [
+    `Futebol é assim, ${rival1.name}. Decisão de elenco não apaga respeito, mas em campo a gente vai responder forte!`,
+    `Entendo a chateação, ${rival1.name}, de verdade. Só que ninguém aqui vai baixar a cabeça ${comp.inComp}.`,
+    `Se quer usar isso de combustível, fica à vontade. Nosso grupo também evoluiu muito desde então!`,
+    `Não foi pessoal, você sabe como o clube precisa girar o elenco. Agora é cada um por sua camisa!`,
+    `Com mágoa ou sem mágoa, ${comp.inComp} quem vai ganhar as divididas somos nós!`,
+    `Pode vir com vontade dobrada, ${rival1.name}. Vai precisar de tudo pra passar pela nossa defesa!`
+  ] : (formerMood === "NOSTALGIC") ? [
+    `Saudade demais de jogar contigo, ${rival1.name}! Mas na hora do apito não tem alívio pra ninguém!`,
+    `Que bom ver você se destacando ${oppG.em}! Depois do jogo a gente bota o papo em dia!`,
+    `Também tenho boas lembranças da nossa fase juntos. Agora vamos honrar esse reencontro com um jogaço!`,
+    `Respeito eterno pela nossa história, ${rival1.name} — mas os pontos de hoje ficam com ${userG.subj}!`,
+    `Fico feliz de te ver inteiro e jogando muito! Só tenta não acertar o ângulo justo contra a gente!`,
+    `Amigo fora de campo, rival gigante lá dentro. Bora fazer uma partida inesquecível ${comp.inComp}!`
+  ] : [
+    `Já que você conhece o nosso plano, ${rival1.name}, prepara que a gente inventou coisa nova ${comp.forComp}!`,
+    `Haha, boa sorte tentando adivinhar o que mudou no vestiário desde que você saiu!`,
+    `A gente sabe exatamente como você joga também, viu? Vai ser duelo de xadrez ${comp.inComp}!`,
+    `Confiança tá em dia, ${rival1.name}! Vamos ver quem evoluiu mais nesse tempo!`,
+    `Pode passar a cola pro seu técnico — em campo o nosso ritmo resolve!`,
+    `Bom reencontrar você no topo. Agora bora ver quem sai rindo depois dos 90 minutos!`
+  ];
 
   const ally1MoveArt = ally1.isOffensiveMove ? formatEncounterMoveWithArticle(ally1.move) : "";
   const ally1PoolByVoice = {
@@ -2773,10 +2984,12 @@ function buildStoryCityRivalEncounterData(nextStage, sr = state.storyRun) {
       `Boa, assim a gente entra ainda mais focado pro confronto!`
     ]
   };
-  const ally1Pool = ally1PoolByVoice[ally1.voice] || ally1PoolByVoice.DEFAULT;
+  const ally1Pool = isFormerRival
+    ? formerAlly1Pool
+    : (ally1PoolByVoice[ally1.voice] || ally1PoolByVoice.DEFAULT);
   const ally1Line = cleanEncounterLine(
     typeof pickFreshStoryTemplate === "function"
-      ? pickFreshStoryTemplate(sr, `city_riv_a1_${ally1.voice}`, ally1Pool, {})
+      ? pickFreshStoryTemplate(sr, isFormerRival ? `city_ex_a1_${formerMood}` : `city_riv_a1_${ally1.voice}`, ally1Pool, {})
       : ally1Pool[Math.floor(Math.random() * ally1Pool.length)]
   );
 
@@ -2884,7 +3097,7 @@ function buildStoryCityRivalEncounterData(nextStage, sr = state.storyRun) {
       tag: "🧠 FRIEZA TÁTICA",
       label: "Análise Fria em Campo",
       speaker: ally2,
-      effectLabel: "+1 TEC (2 titulares) · +6 Rixa",
+      effectLabel: "+26 XP TEC (2 titulares) · +6 Rixa",
       lines: [
         `Provocação não ganha jogo, ${rival1.name}. Já vimos os espaços que ${oppG.subj} ${oppDeixa} na transição.`,
         `Podem falar à vontade agora. Na hora do apito, o nosso posicionamento responde por nós.`,
@@ -3081,12 +3294,18 @@ function applyStoryCityRivalEncounterOutcome(enc, nextStage, sr, t, mgr, opts = 
     const focusList = encAllyEntries.length >= 2
       ? encAllyEntries
       : allRosterEnc.filter((e) => !e.isBench && (e.role === "MF" || e.role === "FW")).slice(0, 2);
+    const encUps = [];
     focusList.forEach((e) => {
-      applyStoryTargetedAttrGain(e.player, { tec: 1 });
+      if (typeof grantPlayerStatXp === "function") {
+        const res = grantPlayerStatXp(e.player, e.role, { tec: 26 });
+        if ((res?.statUps?.tec || 0) > 0) encUps.push(e.player.name);
+      } else {
+        applyStoryTargetedAttrGain(e.player, { tec: 26 }, { rawXp: true });
+      }
       if (typeof gainPlayerXp === "function") gainPlayerXp(e.player, 20, e.role);
     });
     grantEncBuff("RIVAL_READ");
-    msg = `${enc.chosenApproachTag || "Frieza Tática"} · +1 TEC na dupla · Leitura do Rival · +10 Sintonia · Rixa +6 Calor!`;
+    msg = `${enc.chosenApproachTag || "Frieza Tática"} · +26 XP TEC na dupla${encUps.length ? ` (↑ +1 TEC: ${encUps.join(", ")})` : ""} · Leitura do Rival · +10 Sintonia · Rixa +6 Calor!`;
   } else {
     if (rec) {
       rec.heat = Math.min(100, (Number(rec.heat) || 0) + 4);
@@ -4011,15 +4230,22 @@ function simulateStoryAiFreeAgentMarket(sr, roundIdx) {
 
   const occupiedKeys = getAllOccupiedStoryPlayerKeys(sr);
   const candidateMap = new Map();
-  const pushCandidate = (rawPlayer, sourceLabel) => {
-    if (!rawPlayer || (Number(rawPlayer.ovr) || 0) < 80) return;
-    const key = normalizeStoryPlayerKey(rawPlayer);
+  const pushCandidate = (rawPlayer, sourceLabel, meta = null) => {
+    const minOvr = meta?.isFormer ? 68 : 80;
+    if (!rawPlayer || (Number(rawPlayer.ovr) || 0) < minOvr) return;
+    const key = meta?.key || normalizeStoryPlayerKey(rawPlayer);
     if (!key || occupiedKeys.has(key)) return;
     const prev = candidateMap.get(key);
-    if (!prev || (rawPlayer.ovr || 0) > (prev.player.ovr || 0)) {
-      candidateMap.set(key, { key, player: rawPlayer, sourceLabel });
+    if (!prev || meta?.isFormer || (!prev.isFormer && (rawPlayer.ovr || 0) > (prev.player.ovr || 0))) {
+      candidateMap.set(key, { key, player: rawPlayer, sourceLabel, isFormer: Boolean(meta?.isFormer), formerEntry: meta?.formerEntry || null });
     }
   };
+  const unsignedFormers = (Array.isArray(sr.formerPlayers) ? sr.formerPlayers : []).filter((fp) => fp && !fp.signedByClubId && fp.key && !occupiedKeys.has(fp.key));
+  const pIdx = typeof buildPlayerLookupIndex === "function" ? buildPlayerLookupIndex() : null;
+  unsignedFormers.forEach((fp) => {
+    const base = (pIdx && fp.id && pIdx.byId.get(String(fp.id))) || (pIdx && fp.name && pIdx.byName.get(String(fp.name).trim().toLowerCase())) || fp;
+    pushCandidate({ ...base, id: fp.id || base.id, name: fp.name || base.name, pos: fp.pos || base.pos, ovr: Math.max(Number(base.ovr) || 70, Number(fp.ovr) || 70), element: fp.element || base.element }, "Ex-Jogador Livre", { isFormer: true, key: fp.key, formerEntry: fp });
+  });
   (typeof STORY_GAME_SCOUTS !== "undefined" ? STORY_GAME_SCOUTS : []).forEach((sc) => pushCandidate(sc, "Scout Livre"));
   (DB.teams || []).forEach((tm) => {
     (tm?.players || []).forEach((pl) => pushCandidate(pl, "Agente Livre"));
@@ -4029,8 +4255,15 @@ function simulateStoryAiFreeAgentMarket(sr, roundIdx) {
   if (available.length === 0) return [];
 
   const targetSignings = roundIdx === 0 || roundIdx === 4 ? 3 : 2;
-  const pickedClubs = shuffleStoryCopy(allAiClubs).slice(0, targetSignings);
+  const userDiv = sr.division === "SERIE_B" ? "SERIE_B" : "SERIE_A";
+  const pickedClubs = unsignedFormers.length > 0
+    ? [
+        ...shuffleStoryCopy(allAiClubs.filter((c) => c.division === userDiv)),
+        ...shuffleStoryCopy(allAiClubs.filter((c) => c.division !== userDiv))
+      ].slice(0, Math.max(targetSignings, Math.min(3, unsignedFormers.length + 1)))
+    : shuffleStoryCopy(allAiClubs).slice(0, targetSignings);
   const highlights = [];
+  const userTeamName = typeof getActiveTeamName === "function" ? getActiveTeamName() : "Raimon";
 
   pickedClubs.forEach((club) => {
     const isSerieA = club.division === "SERIE_A";
@@ -4044,25 +4277,61 @@ function simulateStoryAiFreeAgentMarket(sr, roundIdx) {
       .filter((x) => Boolean(x.p))
       .sort((a, b) => (a.p.ovr || 75) - (b.p.ovr || 75));
 
+    let pickedSlotAndCand = null;
     for (const slot of rankedSlots) {
       const slotRole = slot.p.pos || "MF";
       const curOvr = Number(slot.p.ovr) || 75;
-      const matches = available
-        .filter((cand) => {
-          if (occupiedKeys.has(cand.key)) return false;
-          const covr = Number(cand.player.ovr) || 0;
-          if (covr < 80 || covr < curOvr + 1 || covr > capOvr) return false;
-          const alts = Array.isArray(cand.player.altPositions) ? cand.player.altPositions : [];
-          return cand.player.pos === slotRole || alts.includes(slotRole);
-        })
-        .sort((a, b) => (b.player.ovr || 80) - (a.player.ovr || 80));
+      const formerMatches = available.filter((cand) => {
+        if (!cand.isFormer || occupiedKeys.has(cand.key) || cand.formerEntry?.signedByClubId) return false;
+        const covr = Number(cand.player.ovr) || 0;
+        if (covr < 68 || covr < curOvr - 3 || covr > capOvr + 2) return false;
+        const alts = Array.isArray(cand.player.altPositions) ? cand.player.altPositions : [];
+        return cand.player.pos === slotRole || alts.includes(slotRole);
+      });
+      if (formerMatches.length > 0) {
+        pickedSlotAndCand = { slot, chosen: formerMatches[Math.floor(Math.random() * formerMatches.length)] };
+        break;
+      }
+    }
+    if (!pickedSlotAndCand) {
+      for (const slot of rankedSlots) {
+        const slotRole = slot.p.pos || "MF";
+        const curOvr = Number(slot.p.ovr) || 75;
+        const matches = available
+          .filter((cand) => {
+            if (occupiedKeys.has(cand.key)) return false;
+            const covr = Number(cand.player.ovr) || 0;
+            if (covr < 80 || covr < curOvr + 1 || covr > capOvr) return false;
+            const alts = Array.isArray(cand.player.altPositions) ? cand.player.altPositions : [];
+            return cand.player.pos === slotRole || alts.includes(slotRole);
+          })
+          .sort((a, b) => (b.player.ovr || 80) - (a.player.ovr || 80));
+        if (matches.length > 0) {
+          pickedSlotAndCand = { slot, chosen: matches[Math.floor(Math.random() * Math.min(3, matches.length))] };
+          break;
+        }
+      }
+    }
 
-      if (matches.length === 0) continue;
-      const chosen = matches[Math.floor(Math.random() * Math.min(3, matches.length))];
+    if (pickedSlotAndCand) {
+      const { slot, chosen } = pickedSlotAndCand;
+      const slotRole = slot.p.pos || "MF";
       const oldPlayer = slot.p;
       const signed = createLivingStoryRivalPlayer({ ...chosen.player, level: avgLvl }, slotRole);
       signed._storyLiving = true;
       signed._isOpponent = true;
+      if (chosen.isFormer && chosen.formerEntry) {
+        const fp = chosen.formerEntry;
+        if (fp.bonusStats) signed.bonusStats = { ...signed.bonusStats, ...fp.bonusStats };
+        if (fp.keshin) {
+          signed.keshin = { ...fp.keshin, icon: (fp.keshin.iconKey && UI[fp.keshin.iconKey]) || UI.keshinIcon || "" };
+        }
+        signed._isFormerUserPlayer = true;
+        signed._formerMood = fp.mood || "COMPETITIVE";
+        fp.signedByClubId = club.id;
+        fp.signedByClubName = club.name;
+        fp.announcedSignChat = false;
+      }
       club.players[slot.idx] = signed;
 
       const avgAfter = Math.round(
@@ -4103,10 +4372,11 @@ function simulateStoryAiFreeAgentMarket(sr, roundIdx) {
         playerName: signed.name,
         role: slotRole,
         playerSprite: spriteUrl,
-        detail: `assinou sem clube (OVR ${signed.ovr} · ${slotRole}) e reforça a ${isSerieA ? "Série A" : "Série B"}!`,
+        detail: chosen.isFormer
+          ? `ex-${userTeamName}, assinou com ${club.name} (${slotRole} · OVR ${signed.ovr}) e promete mostrar serviço contra o antigo clube!`
+          : `assinou sem clube (OVR ${signed.ovr} · ${slotRole}) e reforça a ${isSerieA ? "Série A" : "Série B"}!`,
         keshinIconKey: null
       });
-      break;
     }
   });
 
@@ -6769,13 +7039,13 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
           },
           {
             label: "Treinar duelos diretos com a aura ligada",
-            hint: "+1 FOR nos participantes · +40 XP",
+            hint: "+28 XP FOR nos participantes · +40 XP",
             quality: "GREAT",
             coachLine: pickFreshStoryTemplate(sr, "kesh_c3", [
               `Testem a pressão física de 【{keshin}】 nos duelos hoje mesmo para entrar voando na {div}!`,
               `Quero ver vocês se acostumando ao impacto real de 【{keshin}】 antes de pegar {opp}!`
             ], vars),
-            customEffects: { attrBoost: { stat: "for", amt: 1 }, xpAmt: 40, pwrDelta: 0 },
+            customEffects: { statXp: { stat: "for", xp: 28 }, xpAmt: 40, pwrDelta: 0 },
             reactions: [{ senderIdx: 1, tone: "fire", text: pickFreshStoryTemplate(sr, "kesh_r3", [`Bora testar esse impacto agora mesmo!`, `Quem encarar a gente nos duelos vai sentir o peso!`], vars) }]
           }
         ]
@@ -6883,13 +7153,13 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
         choices: [
           {
             label: `Lapidar 【${mvName}】 como trunfo contra ${vars.opp}`,
-            hint: "+1 TEC · +2% Química",
+            hint: "+26 XP TEC · +2% Química",
             quality: "GREAT",
             coachLine: pickFreshStoryTemplate(sr, "mv_c1", [
               `Excelente! Vamos armar a jogada pro time abrir brecha e vocês cravarem 【{move}】 em {opp}!`,
               `Usem 【{move}】 com leitura de espaço, surpresa tática vence jogo duro!`
             ], vars),
-            customEffects: { attrBoost: { stat: "tec", amt: 1 }, chemDelta: 2, pwrDelta: 0 },
+            customEffects: { statXp: { stat: "tec", xp: 26 }, chemDelta: 2, pwrDelta: 0 },
             reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "mv_r1", [`Pode contar com 【{move}】 quando o jogo apertar!`, `Contra {opp}, 【{move}】 vai deixar marca!`], vars) }]
           },
           {
@@ -6913,6 +7183,234 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
   const buildEligibleContextualChat = () => {
     const candidates = [];
     const daysToMatch = Math.max(0, (mgr.dayMatchTargetAbs || rep.toAbs) - rep.toAbs);
+
+    // 0A) Ex-jogador contratado por clube rival!
+    const unannouncedFormer = (Array.isArray(sr.formerPlayers) ? sr.formerPlayers : [])
+      .find((fp) => fp && fp.signedByClubId && fp.signedByClubName && !fp.announcedSignChat);
+    if (unannouncedFormer && !firedCycle.has("FORMER_SIGNED")) {
+      candidates.push({
+        weight: 6.5,
+        kindKey: "FORMER_SIGNED",
+        fn: () => {
+          const fp = unannouncedFormer;
+          const speakers = pickStoryDistinctAllies(starters, [], 2, ["FW", "MF"]);
+          if (speakers.length < 2) return null;
+          fp.announcedSignChat = true;
+          markFired("FORMER_SIGNED");
+          const mood = fp.mood || "COMPETITIVE";
+          const clubName = fp.signedByClubName || "clube rival";
+          const repTxt = fp.replacedByName ? fp.replacedByName : "o novo reforço";
+          const vars = getStoryNarrativeContextVars(t, sr, {
+            heroEntry: speakers[0],
+            allyEntry: speakers[1],
+            exName: fp.name,
+            exClub: clubName,
+            repBy: repTxt
+          });
+          const pressQuotes = {
+            BITTER: [
+              `"Dei meu máximo lá e saí pela porta dos fundos. No {exClub} finalmente valorizam meu futebol."`,
+              `"Não foi fácil ser trocado por {repBy}, mas agora defendo {exClub} e vou mostrar o que perdi."`,
+              `"A gente aprende rápido quem confia de verdade. Chego focado pra fazer história no {exClub}."`,
+              `"Saí magoado, sim. Só que transformei isso em entrega máxima pelo {exClub}."`,
+              `"Fui descartado sem muita cerimônia. No campo eu respondo vestindo a camisa do {exClub}."`
+            ],
+            VENGEFUL: [
+              `"Já marquei no calendário o dia de encarar {team}! Quero decidir pelo {exClub}!"`,
+              `"Eles me dispensaram pra trazer {repBy}? Obrigado pela motivação extra aqui no {exClub}!"`,
+              `"Quando o {exClub} cruzar com {team}, não vou tirar o pé de uma bola sequer!"`,
+              `"Chego no {exClub} com sede de revanche. Que {team} prepare a zaga!"`,
+              `"Fecharam a porta pra mim lá, agora vão me enfrentar voando pelo {exClub}!"`
+            ],
+            PROUD: [
+              `"O ciclo em {team} encerrou. No {exClub} dei o salto que minha carreira precisava."`,
+              `"Sem mágoa, mas o projeto do {exClub} fala mais alto agora. Meu jogo vai responder."`,
+              `"Evoluí bastante desde a saída. Quero ver como {team} reage me encarando pelo {exClub}."`,
+              `"Não guardo rancor, mas sei do meu valor. Chego pra liderar no {exClub}."`,
+              `"Trocar de ares me deixou ainda mais afiado. Obrigado pela etapa anterior, agora é {exClub}!"`
+            ],
+            NOSTALGIC: [
+              `"Guardo carinho enorme por {team} e pelos amigos de vestiário, mas agora honro {exClub}."`,
+              `"Aprendi muito em {team}! Vai dar frio na barriga encarar vocês vestindo {exClub}."`,
+              `"Desejo tudo de bom pra {team}, só não posso aliviar quando enfrentar vocês pelo {exClub}!"`,
+              `"Vivi dias marcantes lá. Obrigado pela torcida — agora começo um capítulo novo no {exClub}."`,
+              `"Respeito eterno ao antigo clube, mas cada gol meu agora é pelo {exClub}."`
+            ],
+            COMPETITIVE: [
+              `"O pessoal de {team} que se prepare: já conheço todos os atalhos deles kkk agora defendo {exClub}!"`,
+              `"Avisei que não ia demorar pra achar clube! Nos vemos no clássico pelo {exClub}!"`,
+              `"Quero duelo direto contra os meus ex-companheiros! Vai ser divertido encarar {team} pelo {exClub}!"`,
+              `"Aposte alto nesse reencontro: chego inteiro no {exClub} pra testar a defesa antiga!"`,
+              `"Mudei de lado, mas a vontade de ganhar continua igual — agora com a camisa do {exClub}!"`
+            ]
+          };
+          const quoteStr = pickFreshStoryTemplate(sr, `ex_news_q_${mood}`, pressQuotes[mood] || pressQuotes.COMPETITIVE, vars);
+          const clubObj = (sr.divisions?.serieA?.teams || []).concat(sr.divisions?.serieB?.teams || []).find((c) => c && c.id === fp.signedByClubId) || null;
+          const rivClubId = clubObj?.id || fp.signedByClubId;
+          return buildStoryEventChatObj({
+            t,
+            sr,
+            idSuffix: `ex_signed_${fp.id || fp.key}_${rep.toAbs}`,
+            category: "RIVALIDADE",
+            categoryLabel: "Mercado & Ex-Elenco",
+            categoryIcon: "📰",
+            badgeClass: "cat-rivalry",
+            title: pickFreshStoryTemplate(sr, "ex_news_title", [
+              `Ex-companheiro no {exClub}: {exName}`,
+              `{exName} assinou com o {exClub}!`,
+              `Reencontro à vista: {exName} no {exClub}`
+            ], vars),
+            oppName: clubName,
+            speakers,
+            lines: [
+              {
+                senderIdx: 0,
+                tone: mood === "BITTER" || mood === "VENGEFUL" ? "serious" : "idea",
+                text: pickFreshStoryTemplate(sr, `ex_news_l1_${mood}`, [
+                  `Viram a entrevista do {exName} depois de fechar com o {exClub}? Olha o que ele soltou: ${quoteStr}`,
+                  `Acabou de sair no InaNews: {exName} assinou com o {exClub} e já falou de {team}: ${quoteStr}`,
+                  `O grupo inteiro comentou da ida do {exName} pro {exClub}! Ele mandou essa: ${quoteStr}`
+                ], vars)
+              },
+              {
+                senderIdx: 1,
+                tone: mood === "NOSTALGIC" ? "happy" : "calm",
+                text: pickFreshStoryTemplate(sr, `ex_news_l2_${mood}`, [
+                  mood === "NOSTALGIC"
+                    ? `Gente boa demais o {exName}... mas quando cruzar com o {exClub} tem que jogar sério!`
+                    : mood === "BITTER" || mood === "VENGEFUL"
+                    ? `Pelo visto a saída mexeu com o {exName}. Ele vai vir com sangue no olho pelo {exClub}!`
+                    : `Ele conhece nossas manias de treino, professor. Bom ficar ligado no {exClub}!`,
+                  `Quando encontrarmos o {exClub}, vai ter clima de final com o {exName} do outro lado!`
+                ], vars)
+              }
+            ],
+            choices: [
+              {
+                label: "Desejar sorte com respeito ao ex-atleta",
+                hint: "+2% Química · +16 Sintonia",
+                quality: "GOOD",
+                coachLine: pickFreshStoryTemplate(sr, "ex_news_c1", [
+                  `Todo respeito à história do {exName} aqui. Desejamos saúde e sucesso — mas contra nós jogamos pra vencer.`,
+                  `Fica o agradecimento pelo tempo dele em {team}. Em campo, foco total no nosso escudo!`
+                ], vars),
+                customEffects: { chemDelta: 2, affPts: 16, pwrDelta: 0 },
+                reactions: [{ senderIdx: 0, tone: "happy", text: pickFreshStoryTemplate(sr, "ex_news_r1", [`Postura de clube gigante, professor.`, `Clima maduro aqui dentro! Seguimos focados.`], vars) }]
+              },
+              {
+                label: "Estudar como o ex-companheiro pode nos ler",
+                hint: "+24 XP TEC · +6 Calor Rixa",
+                quality: "GREAT",
+                coachLine: pickFreshStoryTemplate(sr, "ex_news_c2", [
+                  `O {exName} conhece nossas jogadas antigas — ótimo motivo pra evoluirmos nossa técnica e variar o ataque!`,
+                  `Usamos isso como estímulo tático pra surpreender o {exClub} quando o jogo chegar.`
+                ], vars),
+                customEffects: { statXp: { stat: "tec", xp: 24 }, rivalryHeat: { clubId: rivClubId, clubName, delta: 6 }, pwrDelta: 0 },
+                reactions: [{ senderIdx: 1, tone: "idea", text: pickFreshStoryTemplate(sr, "ex_news_r2", [`Boa! Quero ver ele ler as jogadas novas!`, `Partiu aprimorar a técnica no treino!`], vars) }]
+              },
+              {
+                label: "Aceitar o desafio e inflamar o elenco!",
+                hint: "+10 Calor Rixa · +25 XP",
+                quality: "GREAT",
+                coachLine: pickFreshStoryTemplate(sr, "ex_news_c3", [
+                  `Que o {exClub} venha com o {exName} motivado! A gente responde dentro das quatro linhas.`,
+                  `Esse reencontro vai ser elétrico. Guardem essa energia pro duelo!`
+                ], vars),
+                customEffects: { rivalryHeat: { clubId: rivClubId, clubName, delta: 10 }, xpAmt: 25, pwrDelta: 0 },
+                reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "ex_news_r3", [`Vai sair faísca contra o {exClub}!`, `Ninguém aqui foge de clássico!`], vars) }]
+              }
+            ]
+          });
+        }
+      });
+    }
+
+    // 0B) Pré-jogo contra ex-jogador no elenco rival (Lei do Ex!)
+    const formerInOpp = (oppTeam && daysToMatch >= 1 && daysToMatch <= 3) ? findFormerPlayerInClub(oppTeam, sr) : null;
+    if (formerInOpp && !firedCycle.has("FORMER_REUNION")) {
+      candidates.push({
+        weight: 6.0,
+        kindKey: "FORMER_REUNION",
+        fn: () => {
+          const fp = formerInOpp.formerInfo;
+          const speakers = pickStoryDistinctAllies(starters, [], 2, ["DF", "MF"]);
+          if (speakers.length < 2) return null;
+          markFired("FORMER_REUNION");
+          fp.facedCount = (Number(fp.facedCount) || 0) + 1;
+          const mood = fp.mood || "COMPETITIVE";
+          const repTxt = fp.replacedByName ? ` (ele ainda olha atravessado pra ${fp.replacedByName})` : "";
+          const vars = getStoryNarrativeContextVars(t, sr, {
+            heroEntry: speakers[0],
+            allyEntry: speakers[1],
+            exName: fp.name,
+            opp: oppTeam.name
+          });
+          const openLine = pickFreshStoryTemplate(sr, `ex_pre_l1_${mood}`, [
+            `Atenção pro jogo contra {opp}: o {exName} conhece cada mania da nossa saída de bola${repTxt}!`,
+            `Vai ser reencontro pesado em {stage}! O {exName} conhece o vestiário de {team} de trás pra frente.`,
+            `Se o {exName} tiver espaço contra {team}, vai tentar provar serviço o jogo inteiro${repTxt}!`,
+            `Lembram do tempo do {exName} aqui? Agora ele vai ser titular pelo {opp} em {stage}!`
+          ], vars);
+          return buildStoryEventChatObj({
+            t,
+            sr,
+            idSuffix: `ex_reunion_${fp.id || fp.key}_${rep.toAbs}`,
+            category: "TATICA_RIVAL",
+            categoryLabel: "Lei do Ex",
+            categoryIcon: "⚔️",
+            badgeClass: "cat-rivalry",
+            title: pickFreshStoryTemplate(sr, "ex_pre_title", [
+              `Lei do Ex: {exName} vs {team}`,
+              `Reencontro com {exName} em {stage}`,
+              `Cuidado com o ex-atleta {exName}`
+            ], vars),
+            oppName: oppTeam.name,
+            speakers,
+            lines: [
+              { senderIdx: 0, tone: "serious", text: openLine },
+              {
+                senderIdx: 1,
+                tone: mood === "NOSTALGIC" ? "happy" : "fire",
+                text: pickFreshStoryTemplate(sr, `ex_pre_l2_${mood}`, [
+                  mood === "NOSTALGIC"
+                    ? `Vai ser legal rever o {exName}, mas nossa defesa não pode dar mole pra ele!`
+                    : mood === "BITTER" || mood === "VENGEFUL"
+                    ? `Ele tá vindo com vontade dobrada contra a gente. Melhor ajustar a marcação já!`
+                    : `Bora mostrar que {team} também evoluiu muito desde a saída dele!`,
+                  `Não tem segredo: precisamos mudar o padrão pra não cair na leitura do {exName}.`
+                ], vars)
+              }
+            ],
+            choices: [
+              {
+                label: "Manter respeito e foco no nosso jogo",
+                hint: "+2% Química · +14 Sintonia",
+                quality: "GOOD",
+                coachLine: "Respeitamos o {exName}, mas não entramos na pilha. Joguem juntos e confiem no grupo!",
+                customEffects: { chemDelta: 2, affPts: 14, pwrDelta: 0 },
+                reactions: [{ senderIdx: 0, tone: "calm", text: "Cabeça fria contra {opp}. Vamos resolver na bola!" }]
+              },
+              {
+                label: "Mudar padrões e reforçar a defesa contra ele",
+                hint: "+26 XP DEF · +6 Calor Rixa",
+                quality: "GREAT",
+                coachLine: "Quero cobertura dobrada no corredor do {exName}! Vamos anular o que ele acha que sabe.",
+                customEffects: { statXp: { stat: "def", xp: 26 }, rivalryHeat: { clubId: oppTeam.id, clubName: oppTeam.name, delta: 6 }, pwrDelta: 0 },
+                reactions: [{ senderIdx: 1, tone: "idea", text: "Cadeado armado! Ele não vai achar o espaço antigo." }]
+              },
+              {
+                label: "Transformar o reencontro em combustível!",
+                hint: "+12 Calor Rixa · +2% Química · +20 XP",
+                quality: "GREAT",
+                coachLine: "Jogo de Lei do Ex exige coração quente! Entrem voando desde o primeiro minuto em {stage}!",
+                customEffects: { rivalryHeat: { clubId: oppTeam.id, clubName: oppTeam.name, delta: 12 }, chemDelta: 2, xpAmt: 20, pwrDelta: 0 },
+                reactions: [{ senderIdx: 1, tone: "fire", text: "Vestiário aceso! Vamos pra cima de {opp}!" }]
+              }
+            ]
+          });
+        }
+      });
+    }
 
     // A) Alerta Real de Cansaço Individual / DM
     const tiredEntries = starters
@@ -7055,10 +7553,10 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
                 reactions: [{ senderIdx: 2, tone: "fire", text: pickFreshStoryTemplate(sr, "fat_r2", [`Pode chamar que eu entro voando!`, `Tava esperando exatamente essa chance!`], vars) }]
               }] : [{
                 label: "Foco na resistência e superação",
-                hint: "+1 FIS · +1% Química · -4% Fôlego",
+                hint: "+28 XP FIS · +1% Química · -4% Fôlego",
                 quality: "GOOD",
                 coachLine: "No sufoco também se ganha jogo, mas controla o fôlego e evita divididas inúteis!",
-                customEffects: { attrBoost: { stat: "fis", amt: 1 }, chemDelta: 1, condDelta: -4, pwrDelta: 0 },
+                customEffects: { statXp: { stat: "fis", xp: 28 }, chemDelta: 1, condDelta: -4, pwrDelta: 0 },
                 reactions: [{ senderIdx: 0, tone: "calm", text: "Vou cerrar os dentes e dosar o ritmo em campo." }]
               }])
             ]
@@ -7594,13 +8092,13 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
               },
               {
                 label: "Responder com frieza tática e concentração",
-                hint: "+1 TEC · +14 Sintonia",
+                hint: "+26 XP TEC · +14 Sintonia",
                 quality: "GOOD",
                 coachLine: pickFreshStoryTemplate(sr, "riv_c2", [
                   `Deixa o barulho com eles. Cabeça fria, passe cirúrgico e placar a nosso favor!`,
                   `Quem perde a cabeça cai na armadilha rival. Joguem com inteligência e vençam na bola.`
                 ], vars),
-                customEffects: { attrBoost: { stat: "tec", amt: 1 }, affPts: 14, pwrDelta: 0 },
+                customEffects: { statXp: { stat: "tec", xp: 26 }, affPts: 14, pwrDelta: 0 },
                 reactions: [{ senderIdx: 1, tone: "calm", text: pickFreshStoryTemplate(sr, "riv_r2", [`Frieza total. O placar vai falar por nós.`, `Pode deixar, professor, foco só no jogo.`], vars) }]
               }
             ]
@@ -7867,15 +8365,15 @@ const STORY_ACTIVE_TRAINING_TYPES = [
 const STORY_TRAINING_INTENSITIES = {
   light: { key: "light", label: "Leve", xpMul: 0.75, condCost: 6, loadAdd: 3, statBonus: 0, desc: "0.75× XP · -6% ⚡" },
   normal: { key: "normal", label: "Padrão", xpMul: 1.0, condCost: 10, loadAdd: 6, statBonus: 0, desc: "1.0× XP · -10% ⚡" },
-  heavy: { key: "heavy", label: "Pesada", xpMul: 1.35, condCost: 16, loadAdd: 10, statBonus: 1, desc: "1.35× XP · +1 status (Bem+) · -16% ⚡" }
+  heavy: { key: "heavy", label: "Pesada", xpMul: 1.35, condCost: 16, loadAdd: 10, statBonus: 0.45, desc: "1.35× XP · +XP extra de atributo (Bem+) · -16% ⚡" }
 };
 
 const STORY_TRAINING_TIERS = [
   { key: "poor", label: "Treinou Mal", short: "MAL", xpMul: 0.55, prim: 0, sec: 0, rank: 0 },
-  { key: "normal", label: "Regular", short: "REGULAR", xpMul: 1.0, prim: 1, sec: 0, rank: 1 },
-  { key: "good", label: "Treinou Bem", short: "BEM", xpMul: 1.35, prim: 1, sec: 1, rank: 2 },
-  { key: "great", label: "Excelente!", short: "EXCELENTE", xpMul: 1.75, prim: 2, sec: 1, rank: 3 },
-  { key: "perfect", label: "PERFEITO! ★", short: "PERFEITO ★", xpMul: 2.35, prim: 3, sec: 2, rank: 4 }
+  { key: "normal", label: "Regular", short: "REGULAR", xpMul: 1.0, prim: 0.7, sec: 0, rank: 1 },
+  { key: "good", label: "Treinou Bem", short: "BEM", xpMul: 1.35, prim: 1.0, sec: 0.5, rank: 2 },
+  { key: "great", label: "Excelente!", short: "EXCELENTE", xpMul: 1.75, prim: 1.4, sec: 0.8, rank: 3 },
+  { key: "perfect", label: "PERFEITO! ★", short: "PERFEITO ★", xpMul: 2.35, prim: 1.9, sec: 1.2, rank: 4 }
 ];
 
 function computeStoryPlayerTrainingFactors(entry, t = state.tournament, sr = state.storyRun, squadChem = null) {
@@ -8257,15 +8755,22 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
         secretOutcomes.push({ name: pl.name, kind: "move", status: "PROGRESSO", detail: `Técnica ${cat}: +${gain}% (total ${nextProg}%)` });
       }
     } else {
-      const statAmt = cond >= 45 ? 2 : 1;
-      const xpAmt = cond >= 45 ? 75 : 40;
-      applyStoryAttrGain(pl, entry.role, statAmt);
+      const statXpAmt = cond >= 45 ? 42 : 24;
+      const xpAmt = cond >= 45 ? 65 : 35;
+      let upNote = "";
+      if (typeof grantPlayerStatXp === "function") {
+        const gRes = grantPlayerStatXp(pl, entry.role, { [entry.role === "FW" ? "for" : entry.role === "MF" ? "tec" : "def"]: statXpAmt });
+        const upList = Object.entries(gRes?.statUps || {}).filter(([, v]) => v > 0).map(([k, v]) => `↑ +${v} ${k.toUpperCase()}!`);
+        if (upList.length) upNote = ` (${upList.join(", ")})`;
+      } else {
+        applyStoryAttrGain(pl, entry.role, cond >= 45 ? 1.8 : 1.0);
+      }
       if (typeof gainPlayerXp === "function") {
         const xr = gainPlayerXp(pl, xpAmt, entry.role);
         if ((xr?.levelsGained || 0) > 0) levelUps.push({ name: pl.name, toLvl: getPlayerLevel(pl) });
       }
       nextSecretSlots.push(slot);
-      secretOutcomes.push({ name: pl.name, kind: "stat", status: "PROGRESSO", detail: `Intensivo Individual: +${statAmt} Status · +${xpAmt} XP` });
+      secretOutcomes.push({ name: pl.name, kind: "stat", status: "PROGRESSO", detail: `Intensivo Individual: +${statXpAmt} XP de Atributo${upNote} · +${xpAmt} XP` });
     }
   });
   rt.secretSlots = nextSecretSlots;
@@ -9064,9 +9569,17 @@ function executeStoryManagerAction(actionKey, subKey = null) {
     const pl = target.player;
     let summary = "";
     if (subKey === "stat") {
-      applyStoryAttrGain(pl, target.role, 2);
+      let upNote = "";
+      if (typeof grantPlayerStatXp === "function") {
+        const focusK = target.role === "FW" ? "for" : target.role === "MF" ? "tec" : "def";
+        const gRes = grantPlayerStatXp(pl, target.role, { [focusK]: 45 });
+        const ups = Object.entries(gRes?.statUps || {}).filter(([, v]) => v > 0).map(([k, v]) => `↑ +${v} ${k.toUpperCase()}!`);
+        if (ups.length) upNote = ` (${ups.join(", ")})`;
+      } else {
+        applyStoryAttrGain(pl, target.role, 1.9);
+      }
       if (typeof gainPlayerXp === "function") gainPlayerXp(pl, 55, target.role);
-      summary = `${pl.name} recebeu Treino Individual (+2 Status Focado e +55 XP).`;
+      summary = `${pl.name} recebeu Treino Individual (+45 XP Focado${upNote} e +55 XP).`;
     } else if (subKey === "move") {
       const learned = pickStoryMoveForCategory(pl, getStoryDefaultMoveCatForRole(target.role), target.role);
       summary = `${pl.name} dominou ${learned?.move || "nova técnica"}!`;
@@ -11255,7 +11768,7 @@ function applyStoryTargetedAttrGain(player, deltas = {}, opts = {}) {
   const rawPts = {};
   ["for", "tec", "def", "vel", "fis"].forEach((k) => {
     const val = Number(deltas[k]) || 0;
-    if (val > 0) rawPts[k] = val * 48;
+    if (val > 0) rawPts[k] = opts.rawXp ? val : Math.round(val * 24);
   });
   if (Object.keys(rawPts).length === 0) return applied;
   const devRes = applyStoryStatDevelopment(player, role, rawPts, opts);
@@ -11290,8 +11803,8 @@ const STORY_PRESEASON_DRILLS = [
     rarityCls: "rarity-nv3",
     scope: "FOCO: ATAQUE (FW)",
     title: "Treino de Ataque & Finalização",
-    buffPill: "+2 FOR · +1 VEL · +75 XP (FW)",
-    summary: "Prioriza seus atacantes (FW) em chutes e arranques. MFs ganham +1 TEC (+30 XP), GKs +1 DEF (+25 XP) e DFs +20 XP.",
+    buffPill: "+48 XP FOR · +24 XP VEL · +75 XP (FW)",
+    summary: "Prioriza seus atacantes (FW) em chutes e arranques. MFs ganham +24 XP TEC (+30 XP), GKs +24 XP DEF (+25 XP) e DFs +20 XP.",
     focusSectorLabel: "Ataque (FW)",
     focusRoles: ["FW"],
     energyCost: 14,
@@ -11309,8 +11822,8 @@ const STORY_PRESEASON_DRILLS = [
     rarityCls: "rarity-nv2",
     scope: "FOCO: MEIO (MF)",
     title: "Treino de Meio-Campo & Armação",
-    buffPill: "+2 TEC · +1 VEL · +75 XP (MF) · +2% Quím",
-    summary: "Prioriza os meias (MF) em tabelas, visão e ritmo (+2% Química). FW e DF ganham +1 TEC (+28 XP), GKs +20 XP.",
+    buffPill: "+48 XP TEC · +24 XP VEL · +75 XP (MF) · +2% Quím",
+    summary: "Prioriza os meias (MF) em tabelas, visão e ritmo (+2% Química). FW e DF ganham +24 XP TEC (+28 XP), GKs +20 XP.",
     focusSectorLabel: "Meio-Campo (MF)",
     focusRoles: ["MF"],
     energyCost: 14,
@@ -11328,8 +11841,8 @@ const STORY_PRESEASON_DRILLS = [
     rarityCls: "rarity-nv1",
     scope: "FOCO: DEF & GOL",
     title: "Treino de Defesa & Goleiro",
-    buffPill: "+2 DEF · +1 FIS · +75 XP (DF/GK)",
-    summary: "Prioriza defensores e goleiro em desarmes, bolas aéreas e reflexo no gol. MFs ganham +1 FIS (+30 XP) e FWs +20 XP.",
+    buffPill: "+48 XP DEF · +24 XP FIS · +75 XP (DF/GK)",
+    summary: "Prioriza defensores e goleiro em desarmes, bolas aéreas e reflexo no gol. MFs ganham +24 XP FIS (+30 XP) e FWs +20 XP.",
     focusSectorLabel: "Defesa & Goleiro (DF/GK)",
     focusRoles: ["DF", "GK"],
     energyCost: 14,
@@ -12149,16 +12662,16 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
         {
           label: "Primeiro vamos alinhar tática e funções em campo.",
           coachLine: "Organização primeiro: cada um entendendo seu espaço para ganhar os duelos.",
-          approachTag: "+3% Entros. · +1 TEC",
-          configTag: "+3% Entros. · +Sintonia · +1 TEC",
+          approachTag: "+3% Entros. · +26 XP TEC",
+          configTag: "+3% Entros. · +Sintonia · +26 XP TEC",
           quality: "GOOD",
-          customEffects: { chemDelta: 3, affPts: 15, attrBoost: { stat: "tec", amt: 1 }, pwrDelta: 0 },
-          effect: { type: "attr", val: 1, chemBonus: 3, aff: 15, bonusType: "attr", bonusVal: 1 },
+          customEffects: { chemDelta: 3, affPts: 15, statXp: { stat: "tec", xp: 26 }, pwrDelta: 0 },
+          effect: { type: "attr", val: 1, chemBonus: 3, aff: 15, bonusType: "attr", bonusVal: 25 },
           reactions: [
             { senderIdx: 2, ...s2, tone: "calm", text: `Boa, professor! Fica muito mais fácil distribuir a bola sabendo onde cada um corre.` },
             { senderIdx: 1, ...s1, tone: "idea", text: `Alinhado aqui na frente!` }
           ],
-          reaction: "+3% Entrosamento, +Sintonia e +1 TEC em campo!"
+          reaction: "+3% Entrosamento, +Sintonia e +25 XP Geral em campo!"
         }
       ]
     };
@@ -12216,15 +12729,15 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
         {
           label: "Lapidar fundamentos e finalizações sob pressão.",
           coachLine: "Caprichem na finalização e no domínio orientado para não desperdiçar chances.",
-          approachTag: "+1 Status",
-          configTag: "+3% Quím · +Sintonia · +1 Status",
+          approachTag: "+25 XP Geral",
+          configTag: "+3% Quím · +Sintonia · +25 XP Geral",
           quality: "GREAT",
-          effect: { type: "attr", val: 1, chemBonus: 3, aff: 15, bonusType: "attr", bonusVal: 1 },
+          effect: { type: "attr", val: 1, chemBonus: 3, aff: 15, bonusType: "attr", bonusVal: 25 },
           reactions: [
             { senderIdx: 1, ...s1, tone: "idea", text: `Pode deixar, vou treinar precisão até cansar.` },
             { senderIdx: 2, ...s0, tone: "calm", text: `Elenco respondendo bem ao ritmo de ${ctx.divLabel}!` }
           ],
-          reaction: "+3% Entrosamento, +Sintonia e +1 Status em campo!"
+          reaction: "+3% Entrosamento, +Sintonia e +25 XP Geral em campo!"
         },
         {
           label: "Dosar o ritmo para preservar o fôlego do elenco.",
@@ -12291,15 +12804,15 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
       {
         label: "Mentalidade agressiva: ganhar duelos desde o 1º minuto!",
         coachLine: "Amanhã a gente pressiona a saída deles e vence cada dividida!",
-        approachTag: "Pressão +1 Status",
-        configTag: "+3% Quím · +Sintonia · +1 Status",
+        approachTag: "Pressão +25 XP Geral",
+        configTag: "+3% Quím · +Sintonia · +25 XP Geral",
         quality: "GREAT",
-        effect: { type: "attr", val: 1, chemBonus: 3, aff: 16, bonusType: "attr", bonusVal: 1 },
+        effect: { type: "attr", val: 1, chemBonus: 3, aff: 16, bonusType: "attr", bonusVal: 25 },
         reactions: [
           { senderIdx: 2, ...s2, tone: "idea", text: `Pressão alta combinada! Já ajustei a cobertura do meio.` },
           { senderIdx: 1, ...s1, tone: "hype", text: `Adversário não vai nem respirar!` }
         ],
-        reaction: "+3% Entrosamento, +Sintonia e +1 Status em campo!"
+        reaction: "+3% Entrosamento, +Sintonia e +25 XP Geral em campo!"
       },
       {
         label: "Pés leves e cabeça fria para a estreia oficial.",
@@ -12467,8 +12980,16 @@ function resolveStoryPreseasonChat(chatId, choiceIdx = 0) {
   const bVal = Number(eff.bonusVal ?? (bType === "xp" ? 20 : bType === "attr" ? 1 : 8)) || 20;
   let bonusLabel = "";
   if (bType === "attr") {
-    applyStorySquadAttrGain(bVal);
-    bonusLabel = `+${bVal} Status em campo`;
+    const statXpAmt = bVal >= 10 ? bVal : 25;
+    if (typeof grantPlayerStatXp === "function") {
+      (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
+        const p = state.squad?.[s.id];
+        if (p) grantPlayerStatXp(p, s.role, { general: statXpAmt });
+      });
+    } else {
+      applyStorySquadAttrGain(0.8);
+    }
+    bonusLabel = `+${statXpAmt} XP Geral no elenco`;
   } else if (bType === "energy") {
     if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(bVal);
     bonusLabel = `+${bVal}% Energia`;
@@ -14222,6 +14743,12 @@ function recruitFreeAgentToBench(starRecruit, replaceBenchIdx = null) {
     if (Array.isArray(sr.leagueFullNames) && !sr.leagueFullNames.includes(rKey)) {
       sr.leagueFullNames.push(rKey);
     }
+    if (Array.isArray(sr.formerPlayers)) {
+      sr.formerPlayers = sr.formerPlayers.filter((fp) => fp && fp.key !== rKey && String(fp.id) !== String(newP.id));
+    }
+  }
+  if (replacedPlayer && typeof registerStoryFormerPlayer === "function") {
+    registerStoryFormerPlayer(replacedPlayer, { reason: "BENCH_CUT", replacedByName: newP.name, role: replacedPlayer.pos || targetRole }, sr);
   }
   if (Array.isArray(sr.freeAgentPool)) {
     sr.freeAgentPool = sr.freeAgentPool.filter(
@@ -15870,6 +16397,8 @@ function serializeLivingTeamForSave(tm) {
           id: String(pl.id),
           pos: pl.pos,
           _storyLiving: Boolean(pl._storyLiving),
+          _isFormerUserPlayer: Boolean(pl._isFormerUserPlayer),
+          _formerMood: pl._formerMood || null,
           level: Number(pl.level) || 1,
           bonusStats: pl.bonusStats ? { ...pl.bonusStats } : null,
           statProg: pl.statProg ? { ...pl.statProg } : null,
@@ -15895,6 +16424,8 @@ function deserializeLivingTeamFromSave(tm, idxMap) {
       const base = idxMap.byId.get(String(sp.id));
       if (!base) return null;
       const hydrated = createLivingStoryRivalPlayer(base, sp.pos || base.pos);
+      if (sp._isFormerUserPlayer) hydrated._isFormerUserPlayer = true;
+      if (sp._formerMood) hydrated._formerMood = sp._formerMood;
       hydrated.level = Number(sp.level) || 1;
       hydrated.condition = typeof sp.condition === "number" ? sp.condition : 100;
       if (Array.isArray(sp.canonicalMoveTree)) {
@@ -16015,6 +16546,7 @@ function serializeStoryRunForSave(sr) {
     leagueFullNames: Array.isArray(sr.leagueFullNames) ? [...sr.leagueFullNames] : [],
     usedEmblemFamilies: Array.isArray(sr.usedEmblemFamilies) ? [...sr.usedEmblemFamilies] : [],
     freeAgentPool: Array.isArray(sr.freeAgentPool) ? [...sr.freeAgentPool] : [],
+    formerPlayers: Array.isArray(sr.formerPlayers) ? JSON.parse(JSON.stringify(sr.formerPlayers)) : [],
     friendlyClubs: Array.isArray(sr.friendlyClubs) ? sr.friendlyClubs.map(serializeLivingTeamForSave) : [],
     friendlyClubsCycleKey: sr.friendlyClubsCycleKey || null,
     friendlyRefreshNonce: Number(sr.friendlyRefreshNonce) || 0,
@@ -16439,6 +16971,7 @@ function deserializeStoryRunFromSave(raw) {
     leagueFullNames: Array.isArray(raw.leagueFullNames) ? [...raw.leagueFullNames] : [],
     usedEmblemFamilies: Array.isArray(raw.usedEmblemFamilies) ? [...raw.usedEmblemFamilies] : [],
     freeAgentPool: Array.isArray(raw.freeAgentPool) ? [...raw.freeAgentPool] : [],
+    formerPlayers: Array.isArray(raw.formerPlayers) ? JSON.parse(JSON.stringify(raw.formerPlayers)) : [],
     friendlyClubs,
     friendlyClubsCycleKey: raw.friendlyClubsCycleKey || null,
     friendlyRefreshNonce: Number(raw.friendlyRefreshNonce) || 0,

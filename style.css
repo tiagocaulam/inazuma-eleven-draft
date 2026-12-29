@@ -3519,8 +3519,8 @@ body.phase-menu .screen-card,
   position: absolute;
   left: 0;
   top: 0;
-  width: max(275%, 2120px);
-  height: max(240%, 760px);
+  width: max(200%, 1440px);
+  height: max(185%, 560px);
   background:
     radial-gradient(ellipse at 50% 48%, rgba(74, 222, 128, 0.11) 0%, transparent 66%),
     repeating-linear-gradient(
@@ -3542,8 +3542,8 @@ body.phase-menu .screen-card,
 }
 
 .live-tactical-pitch.is-5v5-pitch .pitch-world {
-  width: max(180%, 1400px);
-  height: max(180%, 580px);
+  width: max(148%, 1060px);
+  height: max(148%, 470px);
 }
 
 /* Quatro linhas do campo (retângulo oficial mostrando as linhas de fundo e laterais com grama externa) */
@@ -18792,7 +18792,7 @@ body.phase-menu .screen-card,
 
 .pitch-3d-camera {
   position: absolute;
-  inset: -3%;
+  inset: -5%;
   transform-style: preserve-3d;
   transform: rotateX(22deg);
   transform-origin: 50% 62%;
@@ -19176,6 +19176,168 @@ body.phase-menu .screen-card,
   top: 42px;
   z-index: 32;
   border-radius: 3px;
+}
+
+.pitch-coop-banner.is-anime-cutin {
+  top: 16%;
+  left: 50%;
+  transform: translateX(-50%) skewX(-10deg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: min(86%, 340px);
+  max-width: 92%;
+  padding: 9px 22px 10px;
+  border-radius: 6px;
+  border: 2px solid #fde047;
+  background:
+    linear-gradient(115deg, rgba(2, 6, 23, 0.96) 0%, rgba(15, 23, 42, 0.94) 55%, rgba(30, 58, 138, 0.92) 100%);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.78),
+    0 0 24px rgba(250, 204, 21, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  overflow: hidden;
+  z-index: 55;
+  pointer-events: none;
+  animation: animeCutInSlam 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.pitch-coop-banner.is-anime-cutin .anime-hissatsu-rays {
+  position: absolute;
+  inset: -40%;
+  background: repeating-linear-gradient(
+    -24deg,
+    transparent 0px,
+    transparent 14px,
+    rgba(255, 255, 255, 0.08) 14px,
+    rgba(255, 255, 255, 0.08) 22px
+  );
+  animation: animeRaysSlide 0.55s linear infinite;
+  pointer-events: none;
+}
+
+.pitch-coop-banner.is-anime-cutin .anime-hissatsu-meta {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  transform: skewX(10deg);
+}
+
+.pitch-coop-banner.is-anime-cutin .coop-banner-tier {
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #0f172a;
+  background: #fde047;
+  padding: 1px 7px;
+  border-radius: 2px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.pitch-coop-banner.is-anime-cutin .coop-banner-casters {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #e2e8f0;
+  letter-spacing: 0.4px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.pitch-coop-banner.is-anime-cutin .anime-hissatsu-title {
+  position: relative;
+  z-index: 1;
+  transform: skewX(10deg);
+  font-size: 1.18rem;
+  line-height: 1.12;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #fffef0;
+  text-align: center;
+  white-space: normal;
+  text-shadow:
+    -2px -2px 0 #090d16,
+    2px -2px 0 #090d16,
+    -2px 2px 0 #090d16,
+    2px 2px 0 #090d16,
+    0 0 16px rgba(253, 224, 71, 0.85);
+}
+
+.pitch-coop-banner.is-anime-cutin.elem-fogo {
+  border-color: #fb923c;
+  background: linear-gradient(115deg, rgba(24, 8, 8, 0.96) 0%, rgba(124, 45, 18, 0.92) 60%, rgba(194, 65, 12, 0.90) 100%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.78), 0 0 26px rgba(249, 115, 22, 0.68), inset 0 1px 0 rgba(254, 215, 170, 0.45);
+}
+.pitch-coop-banner.is-anime-cutin.elem-fogo .coop-banner-tier { background: #fb923c; }
+.pitch-coop-banner.is-anime-cutin.elem-fogo .anime-hissatsu-title {
+  text-shadow: -2px -2px 0 #090d16, 2px -2px 0 #090d16, -2px 2px 0 #090d16, 2px 2px 0 #090d16, 0 0 18px rgba(251, 146, 60, 0.95);
+}
+
+.pitch-coop-banner.is-anime-cutin.elem-vento {
+  border-color: #38bdf8;
+  background: linear-gradient(115deg, rgba(2, 18, 34, 0.96) 0%, rgba(12, 74, 110, 0.93) 60%, rgba(2, 132, 199, 0.90) 100%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.78), 0 0 26px rgba(56, 189, 248, 0.65), inset 0 1px 0 rgba(186, 230, 253, 0.45);
+}
+.pitch-coop-banner.is-anime-cutin.elem-vento .coop-banner-tier { background: #38bdf8; }
+.pitch-coop-banner.is-anime-cutin.elem-vento .anime-hissatsu-title {
+  text-shadow: -2px -2px 0 #090d16, 2px -2px 0 #090d16, -2px 2px 0 #090d16, 2px 2px 0 #090d16, 0 0 18px rgba(56, 189, 248, 0.95);
+}
+
+.pitch-coop-banner.is-anime-cutin.elem-floresta {
+  border-color: #4ade80;
+  background: linear-gradient(115deg, rgba(6, 24, 16, 0.96) 0%, rgba(20, 83, 45, 0.93) 58%, rgba(88, 28, 135, 0.88) 100%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.78), 0 0 26px rgba(74, 222, 128, 0.60), inset 0 1px 0 rgba(187, 247, 208, 0.42);
+}
+.pitch-coop-banner.is-anime-cutin.elem-floresta .coop-banner-tier { background: #4ade80; }
+.pitch-coop-banner.is-anime-cutin.elem-floresta .anime-hissatsu-title {
+  text-shadow: -2px -2px 0 #090d16, 2px -2px 0 #090d16, -2px 2px 0 #090d16, 2px 2px 0 #090d16, 0 0 18px rgba(74, 222, 128, 0.92);
+}
+
+.pitch-coop-banner.is-anime-cutin.elem-montanha {
+  border-color: #facc15;
+  background: linear-gradient(115deg, rgba(28, 20, 4, 0.96) 0%, rgba(120, 53, 15, 0.93) 58%, rgba(180, 83, 9, 0.90) 100%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.78), 0 0 26px rgba(250, 204, 21, 0.65), inset 0 1px 0 rgba(254, 240, 138, 0.45);
+}
+
+.pitch-coop-banner.is-anime-cutin.is-opp {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8), 0 0 24px rgba(239, 68, 68, 0.62), inset 0 1px 0 rgba(254, 202, 202, 0.4);
+}
+
+@keyframes animeCutInSlam {
+  0% { opacity: 0; transform: translateX(-62%) skewX(-14deg) scale(1.22); }
+  70% { opacity: 1; transform: translateX(-48%) skewX(-10deg) scale(0.98); }
+  100% { opacity: 1; transform: translateX(-50%) skewX(-10deg) scale(1); }
+}
+
+@keyframes animeRaysSlide {
+  0% { transform: translateX(-28px); }
+  100% { transform: translateX(0px); }
+}
+
+@media (max-width: 640px) {
+  .pitch-coop-banner.is-anime-cutin {
+    top: 13%;
+    min-width: 82%;
+    max-width: 94%;
+    padding: 7px 14px 8px;
+  }
+  .pitch-coop-banner.is-anime-cutin .coop-banner-tier {
+    font-size: 0.56rem;
+    letter-spacing: 1px;
+  }
+  .pitch-coop-banner.is-anime-cutin .coop-banner-casters {
+    font-size: 0.58rem;
+  }
+  .pitch-coop-banner.is-anime-cutin .anime-hissatsu-title {
+    font-size: 0.96rem;
+  }
 }
 
 .pitch-clash-modal {
@@ -20479,21 +20641,26 @@ body.phase-menu .screen-card,
   pointer-events: none;
 }
 
-.pitch-vfx-pop.vfx-dust.is-firing {
+.pitch-vfx-pop.vfx-dust.is-firing,
+.pitch-vfx-pop.vfx-dust.is-firing-b {
   width: 16px;
   height: 10px;
   background: radial-gradient(ellipse, rgba(241, 245, 249, 0.85) 0%, rgba(203, 213, 225, 0.45) 55%, transparent 80%);
   animation: vfxDustPop 0.34s ease-out forwards;
 }
+.pitch-vfx-pop.vfx-dust.is-firing-b { animation-name: vfxDustPopB; }
 
-.pitch-vfx-pop.vfx-kick.is-firing {
+.pitch-vfx-pop.vfx-kick.is-firing,
+.pitch-vfx-pop.vfx-kick.is-firing-b {
   width: 28px;
   height: 28px;
   border: 2px solid var(--vfx-color, #f8fafc);
   animation: vfxRingBurst 0.30s ease-out forwards;
 }
+.pitch-vfx-pop.vfx-kick.is-firing-b { animation-name: vfxRingBurstB; }
 
-.pitch-vfx-pop.vfx-kick-big.is-firing {
+.pitch-vfx-pop.vfx-kick-big.is-firing,
+.pitch-vfx-pop.vfx-kick-big.is-firing-b {
   width: 48px;
   height: 48px;
   border: 3px solid var(--vfx-color, #facc15);
@@ -20501,40 +20668,53 @@ body.phase-menu .screen-card,
   box-shadow: 0 0 14px rgba(250, 204, 21, 0.85);
   animation: vfxRingBurst 0.42s ease-out forwards;
 }
+.pitch-vfx-pop.vfx-kick-big.is-firing-b { animation-name: vfxRingBurstB; }
 
-.pitch-vfx-pop.vfx-tackle.is-firing {
+.pitch-vfx-pop.vfx-tackle.is-firing,
+.pitch-vfx-pop.vfx-tackle.is-firing-b {
   width: 34px;
   height: 20px;
   background: radial-gradient(ellipse, rgba(254, 240, 138, 0.8) 0%, rgba(134, 239, 172, 0.55) 45%, transparent 78%);
   border: 1.5px solid #38bdf8;
   animation: vfxTackleBurst 0.36s ease-out forwards;
 }
+.pitch-vfx-pop.vfx-tackle.is-firing-b { animation-name: vfxTackleBurstB; }
 
-.pitch-vfx-pop.vfx-slide-turf.is-firing {
+.pitch-vfx-pop.vfx-slide-turf.is-firing,
+.pitch-vfx-pop.vfx-slide-turf.is-firing-b {
   width: 24px;
   height: 9px;
   border-radius: 999px;
   background: linear-gradient(90deg, rgba(161, 136, 94, 0.72) 0%, rgba(134, 239, 172, 0.68) 45%, rgba(241, 245, 249, 0.52) 100%);
   animation: vfxSlideTurf 0.40s ease-out forwards;
 }
+.pitch-vfx-pop.vfx-slide-turf.is-firing-b { animation-name: vfxSlideTurfB; }
 
-.pitch-vfx-pop.vfx-steal-poke.is-firing {
+.pitch-vfx-pop.vfx-steal-poke.is-firing,
+.pitch-vfx-pop.vfx-steal-poke.is-firing-b {
   width: 24px;
   height: 24px;
   border: 2px solid #7dd3fc;
   background: radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, rgba(56, 189, 248, 0.32) 48%, transparent 76%);
   animation: vfxRingBurst 0.28s ease-out forwards;
 }
+.pitch-vfx-pop.vfx-steal-poke.is-firing-b { animation-name: vfxRingBurstB; }
 
-.pitch-vfx-pop.vfx-save.is-firing {
+.pitch-vfx-pop.vfx-save.is-firing,
+.pitch-vfx-pop.vfx-save.is-firing-b {
   width: 40px;
   height: 40px;
   border: 2.5px solid #fde047;
   background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, rgba(56, 189, 248, 0.25) 50%, transparent 76%);
   animation: vfxRingBurst 0.38s ease-out forwards;
 }
+.pitch-vfx-pop.vfx-save.is-firing-b { animation-name: vfxRingBurstB; }
 
 @keyframes vfxDustPop {
+  0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.78; }
+  100% { transform: translate(-50%, -95%) scale(1.65); opacity: 0; }
+}
+@keyframes vfxDustPopB {
   0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.78; }
   100% { transform: translate(-50%, -95%) scale(1.65); opacity: 0; }
 }
@@ -20543,13 +20723,25 @@ body.phase-menu .screen-card,
   0% { transform: translate(-50%, -50%) scale(0.6, 0.75); opacity: 0.88; }
   100% { transform: translate(-50%, -55%) scale(1.65, 1.35); opacity: 0; }
 }
+@keyframes vfxSlideTurfB {
+  0% { transform: translate(-50%, -50%) scale(0.6, 0.75); opacity: 0.88; }
+  100% { transform: translate(-50%, -55%) scale(1.65, 1.35); opacity: 0; }
+}
 
 @keyframes vfxRingBurst {
   0% { transform: translate(-50%, -50%) scale(0.28); opacity: 0.95; }
   100% { transform: translate(-50%, -50%) scale(1.45); opacity: 0; }
 }
+@keyframes vfxRingBurstB {
+  0% { transform: translate(-50%, -50%) scale(0.28); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(1.45); opacity: 0; }
+}
 
 @keyframes vfxTackleBurst {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.92; }
+  100% { transform: translate(-50%, -50%) scale(1.55); opacity: 0; }
+}
+@keyframes vfxTackleBurstB {
   0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.92; }
   100% { transform: translate(-50%, -50%) scale(1.55); opacity: 0; }
 }
@@ -21046,7 +21238,7 @@ body.phase-menu .screen-card,
   pointer-events: none;
   z-index: 125;
   opacity: 0;
-  transform-origin: 50% 55%;
+  transform-origin: 50% 50%;
   transform: translate(-50%, -56%) translateZ(14px) rotateX(-22deg);
   filter: drop-shadow(0 0 9px rgba(250, 204, 21, 0.72));
 }
@@ -23931,7 +24123,7 @@ body.phase-menu .screen-card,
 
 .pui-attr-row {
   display: grid;
-  grid-template-columns: 36px 1fr 48px;
+  grid-template-columns: 36px 1fr 68px;
   align-items: center;
   gap: 8px;
 }
@@ -23946,12 +24138,41 @@ body.phase-menu .screen-card,
   color: #fde047;
 }
 
+.pui-attr-track-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .pui-attr-track {
   height: 8px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.95);
   overflow: hidden;
   border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.pui-attr-xp-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  overflow: hidden;
+}
+
+.pui-attr-xp-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #fde047);
+}
+
+.pui-attr-xp-lbl {
+  display: inline-block;
+  margin-left: 3px;
+  font-size: 0.56rem;
+  font-weight: 800;
+  color: #7dd3fc;
+  opacity: 0.9;
 }
 
 .pui-attr-fill {

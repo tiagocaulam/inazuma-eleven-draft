@@ -1720,8 +1720,8 @@ function renderTournamentScreen() {
         ? (st.won ? "Vitória no Amistoso 11×11!" : st.isDraw ? "Empate no Amistoso 11×11!" : `Amistoso 11×11 concluído vs ${st.oppTeam.name}`)
         : (st.won ? "Vitória no Amistoso!" : st.isDraw ? "Empate no Amistoso!" : `Teste concluído vs ${st.oppTeam.name}`);
       const subTxt = !pre
-        ? `+1 Status em campo, +2% Entrosamento, +${st.oppTeam?.xpReward || 85} XP e notas 0–10 aplicados!`
-        : `+1 Status em campo, +2% Entrosamento, XP e notas 0–10 aplicados! ${
+        ? `+24 XP de Atributo em campo, +2% Entrosamento, +${st.oppTeam?.xpReward || 85} XP e notas 0–10 aplicados!`
+        : `+24 XP de Atributo em campo, +2% Entrosamento, XP e notas 0–10 aplicados! ${
             donePre
               ? "Pré-temporada concluída — hora da Série A!"
               : actLeft > 0

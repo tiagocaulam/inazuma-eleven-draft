@@ -3710,15 +3710,15 @@ function getStoryOvrGrowthFactor(currentOvr, currentStatVal) {
   const ovr = Math.max(45, Math.min(99, Number(currentOvr) || 75));
   const statV = Math.max(40, Math.min(99, Number(currentStatVal) || 75));
   if (ovr >= 99 || statV >= 99) return 0;
-  let ovrMul = 1.45;
-  if (ovr >= 97) ovrMul = 0.06;
-  else if (ovr >= 95) ovrMul = 0.11;
-  else if (ovr >= 93) ovrMul = 0.18;
-  else if (ovr >= 91) ovrMul = 0.28;
-  else if (ovr >= 88) ovrMul = 0.42;
-  else if (ovr >= 85) ovrMul = 0.62;
-  else if (ovr >= 81) ovrMul = 0.85;
-  else if (ovr >= 76) ovrMul = 1.15;
+  let ovrMul = 1.00;
+  if (ovr >= 97) ovrMul = 0.05;
+  else if (ovr >= 95) ovrMul = 0.10;
+  else if (ovr >= 93) ovrMul = 0.16;
+  else if (ovr >= 91) ovrMul = 0.24;
+  else if (ovr >= 88) ovrMul = 0.36;
+  else if (ovr >= 85) ovrMul = 0.50;
+  else if (ovr >= 81) ovrMul = 0.68;
+  else if (ovr >= 76) ovrMul = 0.85;
   const statMul = statV >= 97 ? 0.45 : statV >= 94 ? 0.68 : statV >= 90 ? 0.84 : 1.0;
   return ovrMul * statMul;
 }
@@ -3840,6 +3840,83 @@ function applyStoryStatDevelopment(player, role = null, rawPointsByStat = {}, op
     progAfter,
     learnedMoves
   };
+}
+
+function grantPlayerStatXp(player, role = null, xpSpec = {}, opts = {}) {
+  const r = role || player?.pos || "MF";
+  const STAT_KEYS = ["for", "tec", "def", "vel", "fis"];
+  const STAT_LBL = { for: "FOR", tec: "TEC", def: "DEF", vel: "VEL", fis: "FIS" };
+  if (!player || !xpSpec || typeof xpSpec !== "object") {
+    return {
+      ovrBefore: 75, ovrAfter: 75, ovrGained: 0, statUps: {},
+      devPointsGained: 0, progBefore: 0, progAfter: 0, learnedMoves: [],
+      xpAddedByStat: {}, pickedStat: null, summaryParts: []
+    };
+  }
+  const rawPointsByStat = {};
+  const addRaw = (k, amt) => {
+    const v = Number(amt) || 0;
+    if (v > 0 && STAT_KEYS.includes(k)) {
+      rawPointsByStat[k] = (rawPointsByStat[k] || 0) + v;
+    }
+  };
+  let pickedStat = null;
+
+  STAT_KEYS.forEach((k) => {
+    if (Number(xpSpec[k]) > 0) addRaw(k, Number(xpSpec[k]));
+  });
+
+  if (Number(xpSpec.general) > 0) {
+    const gAmt = Number(xpSpec.general);
+    if (opts.mode === "role") {
+      const dist = distributeStoryXpAsDevPoints(r, gAmt / 0.55);
+      STAT_KEYS.forEach((k) => addRaw(k, dist[k] || 0));
+    } else {
+      const perStat = gAmt / STAT_KEYS.length;
+      STAT_KEYS.forEach((k) => addRaw(k, perStat));
+    }
+  }
+
+  if (Number(xpSpec.random) > 0) {
+    const randAmt = Number(xpSpec.random);
+    const perm = calcStoryPermanentStats(player, r);
+    const open = STAT_KEYS.filter((k) => perm[k] < 99);
+    const pool = open.length > 0 ? open : STAT_KEYS;
+    const roleWeights =
+      r === "FW" ? { for: 3, vel: 2, tec: 1.5, fis: 1, def: 0.7 }
+      : r === "MF" ? { tec: 3, vel: 2, for: 1.2, def: 1.2, fis: 1 }
+      : r === "DF" ? { def: 3, fis: 2, vel: 1.2, tec: 1, for: 0.7 }
+      : { def: 3.2, fis: 2, tec: 1, vel: 0.8, for: 0.6 };
+    const totalW = pool.reduce((sum, k) => sum + (roleWeights[k] || 1), 0);
+    let pick = Math.random() * totalW;
+    pickedStat = pool[0];
+    for (const k of pool) {
+      pick -= roleWeights[k] || 1;
+      if (pick <= 0) { pickedStat = k; break; }
+    }
+    addRaw(pickedStat, randAmt);
+  }
+
+  const devRes = applyStoryStatDevelopment(player, r, rawPointsByStat, opts);
+  const xpAddedByStat = {};
+  const summaryParts = [];
+  STAT_KEYS.forEach((k) => {
+    const added = Math.round(rawPointsByStat[k] || 0);
+    if (added > 0) {
+      xpAddedByStat[k] = added;
+      if (!(Number(xpSpec.general) > 0 && !Number(xpSpec[k]))) {
+        summaryParts.push(`+${added} XP ${STAT_LBL[k]}${pickedStat === k ? " (aleat.)" : ""}`);
+      }
+    }
+    if ((devRes.statUps?.[k] || 0) > 0) {
+      summaryParts.push(`↑ +${devRes.statUps[k]} ${STAT_LBL[k]}!`);
+    }
+  });
+  if (Number(xpSpec.general) > 0) {
+    summaryParts.unshift(`+${Math.round(Number(xpSpec.general))} XP Geral`);
+  }
+
+  return { ...devRes, xpAddedByStat, pickedStat, summaryParts };
 }
 
 function getEffectiveOvrPenalty(player, slotRole, isOpponent = false) {
