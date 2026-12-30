@@ -599,7 +599,11 @@ function evaluateCoopMoveSupport(moveName, cat, actorNode, teamNodes, pitch, awa
 // === COOP SKILL CHOREO (REVERSIBLE TEST FEATURE FLAG) ===
 // Defina false para desativar instantaneamente a coreografia de Drible/Bloqueio/GK em dupla/trio.
 const ENABLE_COOP_SKILL_CHOREO = true;
-if (typeof window !== "undefined") window.ENABLE_COOP_SKILL_CHOREO = ENABLE_COOP_SKILL_CHOREO;
+const ENABLE_COOP_DRIBBLE_CHOREO = false;
+if (typeof window !== "undefined") {
+  window.ENABLE_COOP_SKILL_CHOREO = ENABLE_COOP_SKILL_CHOREO;
+  window.ENABLE_COOP_DRIBBLE_CHOREO = ENABLE_COOP_DRIBBLE_CHOREO;
+}
 
 function clearCoopChoreoTimers(pitch) {
   if (!pitch) return;
@@ -2271,6 +2275,7 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
     const ofCoopNames = coopOf.partners.length > 0 ? ` c/ ${coopOf.partners.map((p) => p.name).join(" & ")}` : "";
     const useCoopDribbleChoreo = Boolean(
       ENABLE_COOP_SKILL_CHOREO &&
+      ENABLE_COOP_DRIBBLE_CHOREO &&
       ofPick.move &&
       coopOf.partners.length >= 1 &&
       state.simSpeed === 1
