@@ -3831,7 +3831,7 @@ function startBallFlight(pitch, fromX, fromY, toX, toY, durationMs, arcHeight = 
 function getSpeedMultiplier() {
   if (state.simSpeed === 4) return 6.4;
   if (state.simSpeed === 2) return 1.85;
-  return 0.72;
+  return 0.80;
 }
 
 function refreshPitchTokenChibiDOM(node, pitch, oppTeam = null) {
@@ -3944,9 +3944,11 @@ function renderPitchDOMFrame(pitch, st, now) {
     if (dNode) {
       dNode.x = curX;
       dNode.y = curY;
-      const dFoot = getNodeFootPos(pitch, dNode, { neutral: true });
-      pitch.ballX = dFoot.x;
-      pitch.ballY = dFoot.y;
+      if (!df.freeBall) {
+        const dFoot = getNodeFootPos(pitch, dNode, { neutral: true });
+        pitch.ballX = dFoot.x;
+        pitch.ballY = dFoot.y;
+      }
       if (pitch.passTrail && pitch.passTrail.isDash) {
         pitch.passTrail.curX = dNode.x;
         pitch.passTrail.curY = dNode.y;
@@ -4007,27 +4009,38 @@ function renderPitchDOMFrame(pitch, st, now) {
   const activeCoopFreeze = betaOn && pitch.coopFreeze && now < pitch.coopFreeze.start + pitch.coopFreeze.duration ? pitch.coopFreeze : null;
   if (!activeCoopFreeze && pitch.coopFreeze) pitch.coopFreeze = null;
   const coopStarSet = activeCoopFreeze
-    ? new Set([activeCoopFreeze.shooterUid, ...(activeCoopFreeze.partnerUids || [])])
+    ? new Set([
+        activeCoopFreeze.shooterUid,
+        ...(activeCoopFreeze.partnerUids || []),
+        ...(activeCoopFreeze.extraStarUids || [])
+      ])
     : null;
   const pitchFieldEl = document.getElementById("live-pitch-world") || document.querySelector(".pitch-world");
   if (pitchFieldEl) {
+    const freezeCat = activeCoopFreeze ? String(activeCoopFreeze.cat || "SH").toUpperCase() : "";
     pitchFieldEl.classList.toggle("is-coop-freeze", Boolean(activeCoopFreeze));
+    pitchFieldEl.classList.toggle("is-coop-cat-OF", freezeCat === "OF");
+    pitchFieldEl.classList.toggle("is-coop-cat-DF", freezeCat === "DF");
+    pitchFieldEl.classList.toggle("is-coop-cat-GK", freezeCat === "GK");
   }
   const coopBannerEl = document.getElementById("pitch-coop-banner");
   if (coopBannerEl) {
-    if (activeCoopFreeze) {
+    if (activeCoopFreeze && !activeCoopFreeze.noBanner) {
       const elemSlug = String(activeCoopFreeze.elem || "Fogo")
         .toLowerCase()
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "");
-      const tierLabel = activeCoopFreeze.tier === "TRIO"
-        ? "⚡ CHUTE TRIPLO"
-        : activeCoopFreeze.tier === "DUPLA"
-        ? "⚡ CHUTE EM DUPLA"
-        : "⚡ SUPER TÉCNICA";
-      const renderKey = `${activeCoopFreeze.tier}|${activeCoopFreeze.moveName}|${activeCoopFreeze.casterLabel || ""}|${elemSlug}`;
+      const catTag = String(activeCoopFreeze.cat || "SH").toUpperCase();
+      const tierLabel = catTag === "OF"
+        ? (activeCoopFreeze.tier === "TRIO" ? "⚡ DRIBLE TRIPLO" : activeCoopFreeze.tier === "DUPLA" ? "⚡ DRIBLE EM DUPLA" : "⚡ SUPER DRIBLE")
+        : catTag === "DF"
+        ? (activeCoopFreeze.tier === "TRIO" ? "⚡ BLOQUEIO TRIPLO" : activeCoopFreeze.tier === "DUPLA" ? "⚡ BLOQUEIO EM DUPLA" : "⚡ SUPER BLOQUEIO")
+        : catTag === "GK"
+        ? (activeCoopFreeze.tier === "TRIO" ? "⚡ DEFESA TRIPLA" : activeCoopFreeze.tier === "DUPLA" ? "⚡ DEFESA EM DUPLA" : "⚡ SUPER DEFESA")
+        : (activeCoopFreeze.tier === "TRIO" ? "⚡ CHUTE TRIPLO" : activeCoopFreeze.tier === "DUPLA" ? "⚡ CHUTE EM DUPLA" : "⚡ SUPER TÉCNICA");
+      const renderKey = `${catTag}|${activeCoopFreeze.tier}|${activeCoopFreeze.moveName}|${activeCoopFreeze.casterLabel || ""}|${elemSlug}`;
       coopBannerEl.style.display = "flex";
-      coopBannerEl.className = `pitch-coop-banner is-anime-cutin elem-${elemSlug} ${activeCoopFreeze.side === "opp" ? "is-opp" : "is-user"}`;
+      coopBannerEl.className = `pitch-coop-banner is-anime-cutin is-cat-${catTag} elem-${elemSlug} ${activeCoopFreeze.side === "opp" ? "is-opp" : "is-user"}`;
       if (coopBannerEl.dataset.renderKey !== renderKey) {
         coopBannerEl.dataset.renderKey = renderKey;
         const safeMove = typeof escapeHtml === "function" ? escapeHtml(activeCoopFreeze.moveName) : activeCoopFreeze.moveName;
@@ -4174,8 +4187,8 @@ function renderPitchDOMFrame(pitch, st, now) {
       const prevPose = node._lastPose || "idle";
       const smSpd = node._smoothSpeed || 0;
       const locoPose =
-        isReceiveDash || (prevPose === "run" ? smSpd >= 8.2 : smSpd >= 10.6) ? "run" :
-        (prevPose === "jog" || prevPose === "run" ? smSpd >= 1.4 : smSpd >= 2.5) ? "jog" :
+        isReceiveDash || (prevPose === "run" ? smSpd >= 6.8 : smSpd >= 8.6) ? "run" :
+        (prevPose === "jog" || prevPose === "run" ? smSpd >= 0.75 : smSpd >= 1.35) ? "jog" :
         "idle";
       const pose =
         activeAnim === "knockdown" ? "knockdown" :
@@ -4469,6 +4482,10 @@ function renderPitchDOMFrame(pitch, st, now) {
           const u2 = (t - f.bounceAt) / Math.max(0.02, 1 - f.bounceAt);
           pitch.ballZ = Math.sin(u2 * Math.PI) * (f.bounceHeight != null ? f.bounceHeight : f.peakZ * 0.26);
         }
+      } else if (typeof f.fromZ === "number" || typeof f.toZ === "number") {
+        const zStart = typeof f.fromZ === "number" ? f.fromZ : 0;
+        const zEnd = typeof f.toZ === "number" ? f.toZ : 0;
+        pitch.ballZ = Math.max(0, zStart + (zEnd - zStart) * t + Math.sin(t * Math.PI) * f.peakZ);
       } else {
         pitch.ballZ = Math.sin(t * Math.PI) * f.peakZ;
       }
@@ -4525,8 +4542,8 @@ function renderPitchDOMFrame(pitch, st, now) {
           pitch.holdBallPos = { x: f.toX, y: f.toY };
         }
       } else {
-        pitch.ballZ = 0;
-        if (!pitch.carrierUid && !pitch.goalNetBall) {
+        pitch.ballZ = typeof f.toZ === "number" ? Math.max(0, f.toZ) : 0;
+        if (!pitch.carrierUid && !pitch.goalNetBall && typeof f.toZ !== "number") {
           pitch.holdBallPos = { x: f.toX, y: f.toY };
         }
       }
@@ -4713,7 +4730,7 @@ function renderPitchDOMFrame(pitch, st, now) {
   const lineShadow = document.getElementById("pitch-pass-shadow-line");
   if (lineGlow && lineMain) {
     const tr = pitch.passTrail;
-    if (tr && now < tr.fadeUntil) {
+    if (tr && tr.isDash && now < tr.fadeUntil) {
       const visSwapped = Boolean(pitch.sidesSwapped);
       const rawFromX = Number.isFinite(tr.fromX) ? tr.fromX : 50;
       const rawFromY = Number.isFinite(tr.fromY) ? tr.fromY : 50;
@@ -4876,26 +4893,39 @@ function renderPitchDOMFrame(pitch, st, now) {
   }
 
   const synLineEl = document.getElementById("pitch-synergy-line");
+  const triPolyEl = document.getElementById("pitch-coop-tri-poly");
   if (synLineEl) {
     const sfx = betaOn ? pitch.synergyLinkFx : null;
     if (sfx && now < sfx.start + sfx.duration) {
       const nA = findPitchNode(pitch, sfx.fromUid);
       const nB = findPitchNode(pitch, sfx.toUids?.[0]);
-      if (nA && nB) {
-        const remainSyn = Math.max(0, Math.min(1, (sfx.start + sfx.duration - now) / sfx.duration));
+      const nC = sfx.toUids?.[1] ? findPitchNode(pitch, sfx.toUids[1]) : null;
+      const remainSyn = Math.max(0, Math.min(1, (sfx.start + sfx.duration - now) / sfx.duration));
+      if (nA && nB && nC && sfx.triangle && triPolyEl) {
+        const p1 = `${mapPitchX(pitch, nA.x).toFixed(1)},${mapPitchY(pitch, nA.y).toFixed(1)}`;
+        const p2 = `${mapPitchX(pitch, nB.x).toFixed(1)},${mapPitchY(pitch, nB.y).toFixed(1)}`;
+        const p3 = `${mapPitchX(pitch, nC.x).toFixed(1)},${mapPitchY(pitch, nC.y).toFixed(1)}`;
+        triPolyEl.setAttribute("points", `${p1} ${p2} ${p3}`);
+        triPolyEl.setAttribute("stroke", sfx.color || "#c084fc");
+        triPolyEl.style.opacity = (0.90 * remainSyn).toFixed(2);
+        synLineEl.style.opacity = "0";
+      } else if (nA && nB) {
         synLineEl.setAttribute("x1", mapPitchX(pitch, nA.x).toFixed(1));
         synLineEl.setAttribute("y1", mapPitchY(pitch, nA.y).toFixed(1));
         synLineEl.setAttribute("x2", mapPitchX(pitch, nB.x).toFixed(1));
         synLineEl.setAttribute("y2", mapPitchY(pitch, nB.y).toFixed(1));
         synLineEl.setAttribute("stroke", sfx.color || "#facc15");
-        synLineEl.setAttribute("stroke-width", "1.4");
+        synLineEl.setAttribute("stroke-width", "2.6");
         synLineEl.style.opacity = (0.88 * remainSyn).toFixed(2);
+        if (triPolyEl) triPolyEl.style.opacity = "0";
       } else {
         synLineEl.style.opacity = "0";
+        if (triPolyEl) triPolyEl.style.opacity = "0";
       }
     } else {
       pitch.synergyLinkFx = null;
       synLineEl.style.opacity = "0";
+      if (triPolyEl) triPolyEl.style.opacity = "0";
     }
   }
 
@@ -5086,7 +5116,7 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
   const tx = ww > cw
     ? Math.round(Math.min(0, Math.max(cw - ww, cw * 0.5 - focusPxX)))
     : Math.round((cw - ww) * 0.5);
-  const anchorRatioY = activeFreeze ? (isCompactCam ? 0.44 : 0.45) : 0.5;
+  const anchorRatioY = activeFreeze && !activeFreeze.noZoom ? (isCompactCam ? 0.44 : 0.45) : 0.5;
   const ty = wh > ch
     ? Math.round(Math.min(0, Math.max(ch - wh, ch * anchorRatioY - focusPxY)))
     : Math.round((ch - wh) * 0.5);
@@ -5094,7 +5124,7 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
 
   if (camEl) {
     const baseZoom = 1.0;
-    let targetZoom = activeFreeze
+    let targetZoom = activeFreeze && !activeFreeze.noZoom
       ? (isCompactCam ? 1.14 : 1.22)
       : activeKickStrike
       ? (isCompactCam ? 1.20 : 1.28)
@@ -5134,7 +5164,7 @@ function updatePitchCameraTransform(pitch, now = performance.now(), snapImmediat
     } else {
       camEl.style.transform = `translate3d(${Math.round(shakeX)}px, ${Math.round(shakeY)}px, 0) rotateX(22deg) scale(${nextZoom.toFixed(4)})`;
     }
-    if (activeFreeze && snapImmediate) {
+    if (activeFreeze && !activeFreeze.noBanner && snapImmediate) {
       positionCoopBannerBelowCaster(document.getElementById("pitch-coop-banner"), activeFreeze);
     }
   }

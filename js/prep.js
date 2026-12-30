@@ -1565,9 +1565,9 @@ function buildUnifiedXpGainPanelHTML(report, opts = {}) {
       const tk = c.tierKey || c.tier?.key || (c.leveledUp || (c.levelsGained || 0) > 0 || (c.ovrGained || 0) > 0 ? "perfect" : "normal");
       if (cnt[tk] !== undefined) cnt[tk]++;
       if (c.leveledUp || (c.levelsGained || 0) > 0 || (c.ovrGained || 0) > 0) cnt.lvlup++;
-      totalXp += Number(c.xpGained) || 0;
+      totalXp += Math.round(Number(c.xpGained) || 0);
     });
-    if (totalXp > 0) out.push({ cls: "is-normal", text: isStoryOvr ? `⚡ +${totalXp} Evolução` : `⚡ +${totalXp} XP Total` });
+    if (totalXp > 0) out.push({ cls: "is-normal", text: isStoryOvr ? `⚡ +${Math.round(totalXp)} Evolução` : `⚡ +${Math.round(totalXp)} XP Total` });
     if (cnt.lvlup > 0) out.push({ cls: "is-perfect", text: isStoryOvr ? `★ ${cnt.lvlup} OVR+` : `★ ${cnt.lvlup} Level Up` });
     if (cnt.perfect > 0 && !cnt.lvlup) out.push({ cls: "is-perfect", text: `★ ${cnt.perfect} Destaque` });
     if (cnt.great > 0) out.push({ cls: "is-great", text: `🔥 ${cnt.great} Excelente` });
@@ -1635,15 +1635,16 @@ function buildUnifiedXpGainPanelHTML(report, opts = {}) {
       .map((mv) => `<span class="str-move-chip">⚡ ${escapeHtml(typeof mv === "string" ? mv : (mv?.move || mv?.name || "Técnica"))}</span>`)
       .join("");
 
+    const xpDisplay = Math.round(Number(pc.xpGained) || 0);
     const tip = isStoryOvr
-      ? `${rawName} · ${role} · OVR ${ovrBefore}→${ovrAfter} · +${Number(pc.xpGained) || 0} Evolução`
-      : `${rawName} · ${role} · Nv.${lvlBefore}→${lvlAfter} · +${Number(pc.xpGained) || 0} XP`;
+      ? `${rawName} · ${role} · OVR ${ovrBefore}→${ovrAfter} · +${xpDisplay} Evolução`
+      : `${rawName} · ${role} · Nv.${lvlBefore}→${lvlAfter} · +${xpDisplay} XP`;
     const metaLabel = isStoryOvr
       ? `${escapeHtml(role)} · OVR ${ovrAfter}${leveled ? ` <b class="sdr-lvl-up">↑ OVR+</b>` : ""}`
       : `${escapeHtml(role)} · Nv.${lvlAfter}${leveled ? ` <b class="sdr-lvl-up">↑ Nv.+</b>` : ""}`;
     const footLabel = isStoryOvr
-      ? (leveled ? `OVR ${ovrBefore}→${ovrAfter}` : `+${Number(pc.xpGained) || 0} EVOL`)
-      : `+${Number(pc.xpGained) || 0} XP`;
+      ? (leveled ? `OVR ${ovrBefore}→${ovrAfter}` : `+${xpDisplay} EVOL`)
+      : `+${xpDisplay} XP`;
     return `
       <div class="sdr-pcard is-tier-${escapeHtmlAttr(tierKey)} ${leveled ? "is-lvlup" : ""}" data-tip="${escapeHtmlAttr(tip)}">
         <div class="str-tier-row">
@@ -3670,23 +3671,23 @@ function applyPrepPlayerReward(slotId) {
         player.bonusSpd = (player.bonusSpd || 0) + event.spdBoost;
       }
       if (!player.bonusStats) player.bonusStats = { for: 0, tec: 0, def: 0, vel: 0, fis: 0 };
-      if (event.id === "shoes_legend") { player.bonusStats.for += 5; player.bonusStats.vel += 3; }
-      else if (event.id === "shoes_thunder") { player.bonusStats.vel += 4; player.bonusStats.tec += 3; }
-      else if (event.id === "glove_legend") { player.bonusStats.def += 6; player.bonusStats.fis += 4; }
-      else if (event.id === "raimon_keeper_gloves") { player.bonusStats.def += 5; player.bonusStats.fis += 4; }
-      else if (event.id === "spike_block") { player.bonusStats.def += 5; player.bonusStats.fis += 5; }
-      else if (event.id === "tactical_visor") { player.bonusStats.tec += 6; player.bonusStats.vel += 2; }
+      if (event.id === "shoes_legend") { player.bonusStats.for += 2; player.bonusStats.vel += 1; }
+      else if (event.id === "shoes_thunder") { player.bonusStats.vel += 2; player.bonusStats.tec += 1; }
+      else if (event.id === "glove_legend") { player.bonusStats.def += 2; player.bonusStats.fis += 1; }
+      else if (event.id === "raimon_keeper_gloves") { player.bonusStats.def += 2; player.bonusStats.fis += 1; }
+      else if (event.id === "spike_block") { player.bonusStats.def += 2; player.bonusStats.fis += 1; }
+      else if (event.id === "tactical_visor") { player.bonusStats.tec += 2; player.bonusStats.vel += 1; }
       else if (event.id === "captain_armband") {
-        player.bonusStats.for += 4; player.bonusStats.tec += 3; player.bonusStats.fis += 3;
+        player.bonusStats.for += 1; player.bonusStats.tec += 1; player.bonusStats.fis += 1;
       }
       else if (event.id === "misanga_friend") {
-        player.bonusStats.tec += 4; player.bonusStats.fis += 4; player.bonusStats.vel += 2;
+        player.bonusStats.tec += 1; player.bonusStats.fis += 1; player.bonusStats.vel += 1;
       }
       else if (event.id === "keshin_charm") {
-        player.bonusStats.for += 3; player.bonusStats.def += 3; player.bonusStats.fis += 3;
+        player.bonusStats.for += 1; player.bonusStats.def += 1; player.bonusStats.fis += 1;
       }
       else if (event.id === "lucky_amulet") {
-        player.bonusStats.tec += 4; player.bonusStats.fis += 3; player.bonusStats.vel += 2;
+        player.bonusStats.tec += 1; player.bonusStats.fis += 1; player.bonusStats.vel += 1;
       }
       const itemSlot = typeof getEquipmentItemSlot === "function" ? getEquipmentItemSlot(event) : (equipCheck.slot || "");
       player.equippedItems.push({ id: event.id, title: event.title, ...(itemSlot ? { slot: itemSlot } : {}), icon: event.icon });
@@ -3743,7 +3744,7 @@ function applyPrepPlayerReward(slotId) {
       if (typeof purgeCompletedKeshinProgress === "function") purgeCompletedKeshinProgress(state.storyRun);
       player.level = prevLvl + lvlGain;
       if (typeof isStoryMode === "function" && isStoryMode() && typeof applyStoryAttrGain === "function") {
-        applyStoryAttrGain(player, slot.role, 1.8);
+        applyStoryAttrGain(player, slot.role, 1.1);
       } else {
         player.bonusPower = (player.bonusPower || 0) + indivPwrGain;
       }
@@ -3784,7 +3785,7 @@ function applyPrepPlayerReward(slotId) {
     }
     player.level = prevLvl + lvlGain;
     if (typeof isStoryMode === "function" && isStoryMode() && typeof applyStoryAttrGain === "function") {
-      applyStoryAttrGain(player, slot.role, 1.8);
+      applyStoryAttrGain(player, slot.role, 1.1);
     } else {
       player.bonusPower = (player.bonusPower || 0) + indivPwrGain;
     }
@@ -3812,7 +3813,7 @@ function applyPrepPlayerReward(slotId) {
     msg = `${player.name} dominou <span class="b-tech">${techBadge}</span> (<span class="b-lvl">Nv. ${prevLvl} → Nv. ${newLvl}</span> • <span class="b-pwr">+${pwrDelta} Poder</span>).`;
   }
 
-  // Treinos do Inabikari (Keshin / Manual / Evolução) também dão +65 XP reais para o restante do time titular!
+  // Treinos do Inabikari (Keshin / Manual / Evolução) também dão +35 XP reais para o restante do time titular!
   if (event.kind === "KESHIN_PICK" || event.kind === "EVO_PICK") {
     getSlots().forEach((s) => {
       if (s.id === slotId) return;
@@ -3820,7 +3821,7 @@ function applyPrepPlayerReward(slotId) {
       if (!mate) return;
       const mPrevLvl = getPlayerLevel(mate);
       const mBeforePwr = calcIndividualPlayerPower(mate, s.role, mPrevLvl);
-      const mXp = gainPlayerXp(mate, 65, s.role);
+      const mXp = gainPlayerXp(mate, 35, s.role);
       const mNewLvl = getPlayerLevel(mate);
       const mAfterPwr = calcIndividualPlayerPower(mate, s.role, mNewLvl);
       if (mXp.levelsGained > 0 || (mXp.learnedMoves && mXp.learnedMoves.length > 0)) {
@@ -3834,30 +3835,30 @@ function applyPrepPlayerReward(slotId) {
           levelAfter: mXp.levelAfter ?? mNewLvl,
           levelsGained: Math.max(0, mNewLvl - mPrevLvl),
           leveledUp: mNewLvl > mPrevLvl,
-          xpGained: mXp.xpGained || 65,
+          xpGained: mXp.xpGained || 35,
           xpPctBefore: typeof mXp.xpPctBefore === "number" ? mXp.xpPctBefore : 0,
           xpPctAfter: typeof mXp.xpPctAfter === "number" ? mXp.xpPctAfter : 100,
           pwrGained: Math.max(0, mAfterPwr - mBeforePwr),
           newPwr: mAfterPwr,
-          extraBadge: "+65 XP Coletivo",
+          extraBadge: "+35 XP Coletivo",
           learnedMoves: mXp.learnedMoves || []
         });
       }
     });
-    msg += ` <span class="b-lvl">(+65 XP coletivo para os outros 10 titulares!)</span>`;
+    msg += ` <span class="b-lvl">(+35 XP coletivo para os outros 10 titulares!)</span>`;
   }
 
-  t.prepBonuses.xp += event.xpGain || 80;
+  t.prepBonuses.xp += event.xpGain || 55;
   t.prepBonuses.chem += event.teamChem || 0;
   if (!(typeof isStoryMode === "function" && isStoryMode())) {
     t.prepBonuses.power += event.teamPower || 0;
   } else if ((event.teamPower || 0) > 0 && typeof grantPlayerStatXp === "function") {
     getSlots().forEach((slot) => {
       const p = state.squad?.[slot.id];
-      if (p) grantPlayerStatXp(p, slot.role, { general: 20 });
+      if (p) grantPlayerStatXp(p, slot.role, { general: 12 });
     });
   } else if ((event.teamPower || 0) > 0 && typeof applyStorySquadAttrGain === "function") {
-    applyStorySquadAttrGain(0.75);
+    applyStorySquadAttrGain(0.45);
   }
   t.prepBonuses.log.push(`${event.title} (${player.name})`);
   prep.phase = "DONE";
@@ -9825,16 +9826,16 @@ function stampThreadTimestamps(msgs, baseMin) {
 }
 
 const CHAT_FINDABLE_ITEMS = [
-  { id: "shoes_thunder", title: "Chuteiras do Trovão", roles: ["FW", "MF", "DF"], bonusPower: 22, spdBoost: 4, bonusStats: { vel: 4, tec: 3 }, iconKey: "itemShoesThunder" },
-  { id: "shoes_legend", title: "Chuteiras Lendárias", roles: ["FW", "MF"], bonusPower: 26, spdBoost: 2, bonusStats: { for: 5, vel: 3 }, iconKey: "itemShoesLegend" },
-  { id: "glove_legend", title: "Luvas Lendárias", roles: ["GK"], bonusPower: 28, spdBoost: 0, bonusStats: { def: 6, fis: 4 }, iconKey: "itemGloveLegend" },
-  { id: "raimon_keeper_gloves", title: "Luvas da Torre de Aço", roles: ["GK"], bonusPower: 25, spdBoost: 0, bonusStats: { def: 5, fis: 4 }, iconKey: "itemGloveRaimon" },
-  { id: "spike_block", title: "Travas de Bloqueio", roles: ["DF"], bonusPower: 24, spdBoost: 0, bonusStats: { def: 5, fis: 5 }, iconKey: "itemSpikeBlock" },
-  { id: "tactical_visor", title: "Óculos Táticos do Estrategista", roles: ["MF", "DF"], bonusPower: 22, spdBoost: 2, bonusStats: { tec: 6, vel: 2 }, iconKey: "itemGogglesTactical" },
-  { id: "misanga_friend", title: "Pulseira da Amizade", roles: ["MF", "FW", "DF", "GK"], bonusPower: 20, spdBoost: 2, bonusStats: { tec: 4, fis: 4, vel: 2 }, iconKey: "itemMisangaFriend" },
-  { id: "captain_armband", title: "Braçadeira Dourada do Capitão", roles: ["MF", "DF", "GK", "FW"], bonusPower: 24, spdBoost: 0, bonusStats: { for: 4, tec: 3, fis: 3 }, iconKey: "captain" },
-  { id: "keshin_charm", title: "Amuleto da Incorporação", roles: ["GK", "DF", "MF", "FW"], bonusPower: 24, spdBoost: 0, bonusStats: { for: 3, def: 3, fis: 3 }, iconKey: "keshinCoin" },
-  { id: "lucky_amulet", title: "Talismã da Fortuna de Inazuma", roles: ["GK", "DF", "MF", "FW"], bonusPower: 20, spdBoost: 2, bonusStats: { tec: 4, fis: 3, vel: 2 }, iconKey: "itemBraceletFortune" }
+  { id: "shoes_thunder", title: "Chuteiras do Trovão", roles: ["FW", "MF", "DF"], bonusPower: 14, spdBoost: 2, bonusStats: { vel: 2, tec: 1 }, iconKey: "itemShoesThunder" },
+  { id: "shoes_legend", title: "Chuteiras Lendárias", roles: ["FW", "MF"], bonusPower: 16, spdBoost: 2, bonusStats: { for: 2, vel: 1 }, iconKey: "itemShoesLegend" },
+  { id: "glove_legend", title: "Luvas Lendárias", roles: ["GK"], bonusPower: 18, spdBoost: 0, bonusStats: { def: 2, fis: 1 }, iconKey: "itemGloveLegend" },
+  { id: "raimon_keeper_gloves", title: "Luvas da Torre de Aço", roles: ["GK"], bonusPower: 16, spdBoost: 0, bonusStats: { def: 2, fis: 1 }, iconKey: "itemGloveRaimon" },
+  { id: "spike_block", title: "Travas de Bloqueio", roles: ["DF"], bonusPower: 16, spdBoost: 0, bonusStats: { def: 2, fis: 1 }, iconKey: "itemSpikeBlock" },
+  { id: "tactical_visor", title: "Óculos Táticos do Estrategista", roles: ["MF", "DF"], bonusPower: 14, spdBoost: 1, bonusStats: { tec: 2, vel: 1 }, iconKey: "itemGogglesTactical" },
+  { id: "misanga_friend", title: "Pulseira da Amizade", roles: ["MF", "FW", "DF", "GK"], bonusPower: 12, spdBoost: 1, bonusStats: { tec: 1, fis: 1, vel: 1 }, iconKey: "itemMisangaFriend" },
+  { id: "captain_armband", title: "Braçadeira Dourada do Capitão", roles: ["MF", "DF", "GK", "FW"], bonusPower: 15, spdBoost: 0, bonusStats: { for: 1, tec: 1, fis: 1 }, iconKey: "captain" },
+  { id: "keshin_charm", title: "Amuleto da Incorporação", roles: ["GK", "DF", "MF", "FW"], bonusPower: 15, spdBoost: 0, bonusStats: { for: 1, def: 1, fis: 1 }, iconKey: "keshinCoin" },
+  { id: "lucky_amulet", title: "Talismã da Fortuna de Inazuma", roles: ["GK", "DF", "MF", "FW"], bonusPower: 12, spdBoost: 1, bonusStats: { tec: 1, fis: 1, vel: 1 }, iconKey: "itemBraceletFortune" }
 ];
 
 function applyChatEnergyDeltaSafe(delta, targetSlotIds = null) {
@@ -11268,11 +11269,11 @@ function finalizeAutonomousTeamChat(chatId, skipRender = false) {
   const playerIds = selectedIds.map((sid) => state.squad[sid]?.id).filter(Boolean);
   const baseT = chat.baseTimeMin || 920;
 
-  const affPts = Number(out.affPts) || 0;
-  const xpAmt = Number(out.xpAmt) || 0;
-  const chemDelta = Number(out.chemDelta) || 0;
-  const pwrDelta = Number(out.pwrDelta) || 0;
-  const energyDelta = Number(out.energyDelta) || 0;
+  const affPts = Math.max(-14, Math.min(18, Number(out.affPts) || 0));
+  const xpAmt = Math.max(0, Math.min(30, Number(out.xpAmt) || 0));
+  const chemDelta = Math.max(-3, Math.min(3, Number(out.chemDelta) || 0));
+  const pwrDelta = Math.max(-6, Math.min(8, Number(out.pwrDelta) || 0));
+  const energyDelta = Math.max(-8, Math.min(8, Number(out.energyDelta) || 0));
 
   let maxNewAffLv = 0;
   if (affPts !== 0) {
@@ -11288,7 +11289,7 @@ function finalizeAutonomousTeamChat(chatId, skipRender = false) {
   const isStoryChat = typeof isStoryMode === "function" && isStoryMode();
   let effectiveXpAmt = xpAmt;
   if (isStoryChat && pwrDelta > 0) {
-    effectiveXpAmt += Math.round(pwrDelta * 4);
+    effectiveXpAmt = Math.min(34, effectiveXpAmt + Math.round(pwrDelta * 2));
   }
   if (effectiveXpAmt > 0) {
     selectedIds.forEach((sid) => {
@@ -11635,34 +11636,36 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
   }
 
   const isExplicit = Boolean(ce?.explicitEffects);
-  let affPts = isSilentIgnore
-    ? (silentMatured ? 14 : -10)
+  const rawAffPts = isSilentIgnore
+    ? (silentMatured ? 10 : -8)
     : ce && ce.affPts != null
     ? Number(ce.affPts)
     : isExplicit
     ? 0
     : quality === "TRADEOFF"
-    ? 6
+    ? 4
     : quality === "GREAT"
-    ? (chat.category === "CRIAR_TECNICA" || chat.category === "ELOGIO" ? 30 : 24)
+    ? (chat.category === "CRIAR_TECNICA" || chat.category === "ELOGIO" ? 18 : 14)
     : quality === "GOOD"
-    ? 14
-    : (chat.category === "RAIVA" ? -6 : 4);
-  const xpAmt = isSilentIgnore
-    ? (silentMatured ? 25 : 0)
+    ? 9
+    : (chat.category === "RAIVA" ? -6 : 3);
+  let affPts = Math.max(-14, Math.min(18, rawAffPts));
+  const rawXpAmt = isSilentIgnore
+    ? (silentMatured ? 12 : 0)
     : ce && ce.xpAmt != null
     ? Number(ce.xpAmt)
     : isExplicit
     ? 0
     : quality === "TRADEOFF"
-    ? 20
+    ? 10
     : quality === "GREAT"
-    ? 40
+    ? 20
     : quality === "GOOD"
-    ? 22
+    ? 12
     : 0;
-  const chemDelta = isSilentIgnore
-    ? (silentMatured ? 2 : -3)
+  const xpAmt = Math.max(0, Math.min(30, rawXpAmt));
+  const rawChemDelta = isSilentIgnore
+    ? (silentMatured ? 1 : -3)
     : ce && ce.chemDelta != null
     ? Number(ce.chemDelta)
     : isExplicit
@@ -11670,22 +11673,24 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
     : quality === "TRADEOFF"
     ? 0
     : quality === "GREAT"
-    ? 3
-    : quality === "GOOD"
     ? 2
+    : quality === "GOOD"
+    ? 1
     : (chat.category === "RAIVA" ? -2 : 0);
-  const pwrDelta = isSilentIgnore
-    ? (silentMatured ? 6 : 0)
+  const chemDelta = Math.max(-3, Math.min(3, rawChemDelta));
+  const rawPwrDelta = isSilentIgnore
+    ? (silentMatured ? 3 : 0)
     : ce && ce.pwrDelta != null
     ? Number(ce.pwrDelta)
     : isExplicit
     ? 0
     : quality === "TRADEOFF"
-    ? 6
+    ? 3
     : quality === "GREAT"
-    ? 8
+    ? 4
     : 0;
-  const energyDelta = ce && ce.energyDelta != null ? Number(ce.energyDelta) : 0;
+  const pwrDelta = Math.max(-6, Math.min(8, rawPwrDelta));
+  const energyDelta = ce && ce.energyDelta != null ? Math.max(-8, Math.min(8, Number(ce.energyDelta))) : 0;
 
   let maxNewAffLv = 0;
   let pairPtsTotal = 0;
@@ -11706,7 +11711,7 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
   const isStoryChat = typeof isStoryMode === "function" && isStoryMode();
   let effectiveXpAmt = xpAmt;
   if (isStoryChat && pwrDelta > 0) {
-    effectiveXpAmt += Math.round(pwrDelta * 4);
+    effectiveXpAmt = Math.min(34, effectiveXpAmt + Math.round(pwrDelta * 2));
   }
   if (effectiveXpAmt > 0) {
     selectedIds.forEach((sid) => {
@@ -11761,15 +11766,15 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
       if (ce.statXp && typeof ce.statXp === "object") {
         if (ce.statXp.stat && ["for", "tec", "vel", "def", "fis"].includes(String(ce.statXp.stat))) {
           const k = String(ce.statXp.stat);
-          const xp = Math.max(5, Math.round(Number(ce.statXp.xp) || 26));
+          const xp = Math.max(5, Math.min(22, Math.round(Number(ce.statXp.xp) || 18)));
           spec[k] = xp;
           baseChip = `+${xp} XP ${STAT_LBL[k]}`;
         } else if (Number(ce.statXp.general) > 0) {
-          const xp = Math.max(5, Math.round(Number(ce.statXp.general)));
+          const xp = Math.max(5, Math.min(20, Math.round(Number(ce.statXp.general))));
           spec.general = xp;
           baseChip = `+${xp} XP Geral`;
         } else if (Number(ce.statXp.random) > 0) {
-          const xp = Math.max(5, Math.round(Number(ce.statXp.random)));
+          const xp = Math.max(5, Math.min(22, Math.round(Number(ce.statXp.random))));
           spec.random = xp;
           baseChip = `+${xp} XP Aleat.`;
         }
@@ -11777,7 +11782,7 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
         const statKey = String(ce.attrBoost.stat);
         const amt = Number(ce.attrBoost.amt) || 1;
         if (["for", "tec", "vel", "def", "fis"].includes(statKey)) {
-          const xp = Math.max(8, Math.round(Number(ce.attrBoost.xp) || amt * 28));
+          const xp = Math.max(8, Math.min(22, Math.round(Number(ce.attrBoost.xp) || amt * 16)));
           spec[statKey] = xp;
           baseChip = `+${xp} XP ${STAT_LBL[statKey]}`;
         }
@@ -11900,18 +11905,18 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
   }
 
   // Atualiza Respeito ao Técnico & Micro-Arcos
-  const respectDelta = isSilentIgnore
-    ? (silentMatured ? 3 : -4)
+  const respectDelta = Math.max(-6, Math.min(4, isSilentIgnore
+    ? (silentMatured ? 2 : -4)
     : ce && ce.respectDelta != null
     ? Number(ce.respectDelta)
     : quality === "GREAT"
-    ? 3
+    ? 2
     : quality === "GOOD"
     ? 1
     : quality === "POOR"
     ? -4
-    : 0;
-  const indivRespectDelta = ce && ce.indivRespectDelta != null ? Number(ce.indivRespectDelta) : (quality === "POOR" ? -5 : quality === "GREAT" ? 3 : 0);
+    : 0));
+  const indivRespectDelta = ce && ce.indivRespectDelta != null ? Math.max(-6, Math.min(5, Number(ce.indivRespectDelta))) : (quality === "POOR" ? -4 : quality === "GREAT" ? 2 : 0);
   if ((respectDelta !== 0 || indivRespectDelta !== 0) && typeof adjustCoachRespect === "function") {
     const targetIds = Array.isArray(ce?.indivRespectIdxs)
       ? ce.indivRespectIdxs.map((idx) => chat.participants?.[idx]?.id).filter(Boolean)
@@ -11989,13 +11994,13 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
       if (isStoryChat) {
         selectedIds.forEach((sid) => {
           const p = state.squad[sid];
-          if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, 25, slotsMap[sid]?.role || "MF");
+          if (p && typeof gainPlayerXp === "function") gainPlayerXp(p, 15, slotsMap[sid]?.role || "MF");
         });
-        t.prepBonuses.xp += 25;
-        statChips.push(`<span class="b-lvl">+25 XP Coletivo</span>`);
+        t.prepBonuses.xp += 15;
+        statChips.push(`<span class="b-lvl">+15 XP Coletivo</span>`);
       } else {
-        t.prepBonuses.power = (t.prepBonuses.power || 0) + 6;
-        statChips.push(`<span class="b-pwr">+6 Poder Combinado</span>`);
+        t.prepBonuses.power = (t.prepBonuses.power || 0) + 3;
+        statChips.push(`<span class="b-pwr">+3 Poder Combinado</span>`);
       }
       detailRows.push(`🔥 Jogada lapidada nos bastidores.`);
     }
@@ -12022,8 +12027,8 @@ function resolveSpontaneousTeamChat(chatId, choiceIdx) {
     };
     if (!isExplicit && chat.category === "ELOGIO" && !Number.isFinite(Number(ce?.energyDelta))) {
       const prevE = typeof getTeamEnergy === "function" ? Math.round(getTeamEnergy()) : 80;
-      const nextE = applyChatEnergyDeltaSafe(6);
-      statChips.push(`<span class="b-chem">+6% Energia</span>`);
+      const nextE = applyChatEnergyDeltaSafe(4);
+      statChips.push(`<span class="b-chem">+4% Energia</span>`);
       detailRows.push(`🔋 Energia do time: ${prevE}% ➔ ${nextE}%`);
     }
     const desiredBuff = ce?.buffType || (!isExplicit ? (catToBuff[chat.category] || "LIGHT_LOCKER") : null);
@@ -12356,7 +12361,7 @@ function runStreet5v5Challenge() {
           xpPctAfter: typeof res.xpPctAfter === "number" ? res.xpPctAfter : 25,
           tierKey: (leveled || isScorer) ? "perfect" : won ? "great" : "normal",
           tierShort: leveled ? "LEVEL UP!" : isScorer ? "GOL DE OURO" : won ? "VITÓRIA" : "5×5",
-          extraBadge: won && isStory5v5Done ? "+25 XP Geral" : "",
+          extraBadge: won && isStory5v5Done ? "+15 XP Geral" : "",
           pwrGained: Math.max(0, afterPwr - beforePwr),
           newPwr: afterPwr,
           curXp: res.currentXp,
@@ -12370,10 +12375,10 @@ function runStreet5v5Challenge() {
         if (won && typeof grantPlayerStatXp === "function") {
           (typeof getSlots === "function" ? getSlots() : []).forEach((slot) => {
             const p = state.squad?.[slot.id];
-            if (p) grantPlayerStatXp(p, slot.role, { general: 25 });
+            if (p) grantPlayerStatXp(p, slot.role, { general: 15 });
           });
         } else if (won && typeof applyStorySquadAttrGain === "function") {
-          applyStorySquadAttrGain(0.8);
+          applyStorySquadAttrGain(0.5);
         }
         // Consumo individual real de energia dos atletas que disputaram o desafio!
         const allUserNodes = finishedSt.pitch?.userNodes || [];
@@ -13600,10 +13605,10 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
   };
 
   const userPowerTagHTML = !isStory
-    ? `<div class="pmd-power-tag">PODER ${(Number(stats?.power) || 0).toLocaleString("pt-BR")}</div>`
+    ? `<div class="pmd-power-tag" data-pmd-count="${Math.max(0, Math.round(Number(stats?.power) || 0))}" data-pmd-prefix="PODER " data-pmd-locale="1">PODER ${(Number(stats?.power) || 0).toLocaleString("pt-BR")}</div>`
     : "";
   const oppPowerTagHTML = !isStory && oppStats
-    ? `<div class="pmd-power-tag">PODER ${(Number(oppStats.power) || 0).toLocaleString("pt-BR")}</div>`
+    ? `<div class="pmd-power-tag" data-pmd-count="${Math.max(0, Math.round(Number(oppStats.power) || 0))}" data-pmd-prefix="PODER " data-pmd-locale="1">PODER ${(Number(oppStats.power) || 0).toLocaleString("pt-BR")}</div>`
     : "";
 
   const formName = (typeof state !== "undefined" && state?.formation) ? state.formation : "4-4-2";
@@ -13613,6 +13618,7 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
   const highlights = Array.isArray(oppStats?.highlights) ? oppStats.highlights : [];
   const markedObj = tac?.markedOppId ? highlights.find((h) => h.role !== "GK" && h.player?.id === tac.markedOppId) : null;
   const markedLabel = markedObj?.player?.name ? String(markedObj.player.name).split(" ").slice(-1)[0] : "Zona Livre";
+  const pmdStageKey = `${t.prep?.nextStageIdx ?? 0}:${nextStage?.stageName || ""}:${oppTeam?.id || oppTeam?.name || ""}`;
 
   const chatBtnHTML = opts.showBetaChatFab
     ? `<button type="button" class="ie-cmd-btn ie-cmd-blue pmd-chat-btn ${opts.unreadBetaChats > 0 ? "has-unread" : ""}" id="btn-open-map-chats">
@@ -13621,7 +13627,7 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
     : "";
 
   return `
-    <div class="prep-matchday-card">
+    <div class="prep-matchday-card" data-pmd-stage-key="${escapeHtmlAttr(pmdStageKey)}">
       <div class="pmd-head">
         <span class="pmd-day-pill">${PREP_SVG_SUN} <span>${matchDayPillText}</span></span>
         <span class="pmd-stage-pill">${escapeHtml(nextStage?.stageName || "Próxima Partida")}</span>
@@ -13631,14 +13637,14 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
           <div class="pmd-emblem-frame">${userEmblemHTML}</div>
           <div class="pmd-club-name">${escapeHtml(userTeamDisp)}</div>
           <div class="pmd-club-meta-row">
-            ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "" : `<span class="pmd-lvl-pill">Nv. ${userLvl}</span>`}
-            <span class="pmd-ovr-pill">OVR ${userOvr}</span>
+            ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "" : `<span class="pmd-lvl-pill" data-pmd-count="${Math.max(1, Math.round(userLvl))}" data-pmd-prefix="Nv. ">Nv. ${userLvl}</span>`}
+            <span class="pmd-ovr-pill" data-pmd-count="${Math.max(0, Math.round(userOvr))}" data-pmd-prefix="OVR ">OVR ${userOvr}</span>
           </div>
           <div class="pmd-telemetry-grid">
-            <div class="pmd-tel-cell"><small>ATQ</small><strong>${uAtk}</strong></div>
-            <div class="pmd-tel-cell"><small>MEI</small><strong>${uMid}</strong></div>
-            <div class="pmd-tel-cell"><small>DEF</small><strong>${uDef}</strong></div>
-            <div class="pmd-tel-cell"><small>${chemLbl}</small><strong>${uChem}%</strong></div>
+            <div class="pmd-tel-cell"><small>ATQ</small><strong data-pmd-count="${Math.max(0, Math.round(uAtk))}">${uAtk}</strong></div>
+            <div class="pmd-tel-cell"><small>MEI</small><strong data-pmd-count="${Math.max(0, Math.round(uMid))}">${uMid}</strong></div>
+            <div class="pmd-tel-cell"><small>DEF</small><strong data-pmd-count="${Math.max(0, Math.round(uDef))}">${uDef}</strong></div>
+            <div class="pmd-tel-cell"><small>${chemLbl}</small><strong data-pmd-count="${Math.max(0, Math.round(uChem))}" data-pmd-suffix="%">${uChem}%</strong></div>
           </div>
           ${userPowerTagHTML}
         </div>
@@ -13654,21 +13660,21 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
           <div class="pmd-emblem-frame is-rival">${oppEmblemHTML}</div>
           <div class="pmd-club-name">${escapeHtml(oppTeam?.name || "Adversário")}</div>
           <div class="pmd-club-meta-row">
-            ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "" : `<span class="pmd-lvl-pill is-rival">⚡ Nv. ${oppLvl}</span>`}
-            <span class="pmd-ovr-pill">OVR ${oppOvr}</span>
+            ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "" : `<span class="pmd-lvl-pill is-rival" data-pmd-count="${Math.max(1, Math.round(oppLvl))}" data-pmd-prefix="⚡ Nv. ">⚡ Nv. ${oppLvl}</span>`}
+            <span class="pmd-ovr-pill" data-pmd-count="${Math.max(0, Math.round(oppOvr))}" data-pmd-prefix="OVR ">OVR ${oppOvr}</span>
           </div>
           <div class="pmd-telemetry-grid">
-            <div class="pmd-tel-cell"><small>ATQ</small><strong>${oAtk}</strong></div>
-            <div class="pmd-tel-cell"><small>MEI</small><strong>${oMid}</strong></div>
-            <div class="pmd-tel-cell"><small>DEF</small><strong>${oDef}</strong></div>
-            <div class="pmd-tel-cell"><small>${chemLbl}</small><strong>${oChem}%</strong></div>
+            <div class="pmd-tel-cell"><small>ATQ</small><strong data-pmd-count="${Math.max(0, Math.round(oAtk))}">${oAtk}</strong></div>
+            <div class="pmd-tel-cell"><small>MEI</small><strong data-pmd-count="${Math.max(0, Math.round(oMid))}">${oMid}</strong></div>
+            <div class="pmd-tel-cell"><small>DEF</small><strong data-pmd-count="${Math.max(0, Math.round(oDef))}">${oDef}</strong></div>
+            <div class="pmd-tel-cell"><small>${chemLbl}</small><strong data-pmd-count="${Math.max(0, Math.round(oChem))}" data-pmd-suffix="%">${oChem}%</strong></div>
           </div>
           ${oppPowerTagHTML}
         </div>
       </div>
       <div class="pmd-readiness-strip">
         <span class="pmd-ready-pill">Formação: <strong>${escapeHtml(formName)}</strong></span>
-        <span class="pmd-ready-pill ${energyCls}">Energia: <strong>${energyVal}%</strong></span>
+        <span class="pmd-ready-pill ${energyCls}">Energia: <strong data-pmd-count="${energyVal}" data-pmd-suffix="%">${energyVal}%</strong></span>
         <span class="pmd-ready-pill ${markedObj ? "is-mark" : ""}">Marcação: <strong>${escapeHtml(markedLabel)}</strong></span>
       </div>
       <div class="pmd-cta-row">
@@ -13682,6 +13688,114 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
       ${buildOpponentScoutCardHTML(nextStage, t.prep?.nextStageIdx || 0, { compact: true })}
     </div>
   `;
+}
+
+function clearPrepMatchDayAnim() {
+  if (typeof window === "undefined") return;
+  if (Array.isArray(window._pmdAnimTimers)) {
+    window._pmdAnimTimers.forEach((id) => clearTimeout(id));
+  }
+  window._pmdAnimTimers = [];
+  if (window._pmdAnimRaf) {
+    cancelAnimationFrame(window._pmdAnimRaf);
+    window._pmdAnimRaf = null;
+  }
+}
+
+function initPrepMatchDayEntrance(container) {
+  if (!container || typeof window === "undefined") return;
+  const card = container.querySelector(".prep-matchday-card");
+  if (!card) {
+    clearPrepMatchDayAnim();
+    return;
+  }
+  const stageKey = card.getAttribute("data-pmd-stage-key") || "matchday";
+  if (window._pmdAnimatedStageKey === stageKey) return;
+  window._pmdAnimatedStageKey = stageKey;
+  clearPrepMatchDayAnim();
+
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
+
+  const sfx = (name, opts) => {
+    if (typeof playSfx === "function") playSfx(name, opts);
+  };
+
+  card.classList.add("is-pmd-entering");
+  const schedule = (fn, ms) => {
+    const tid = setTimeout(fn, ms);
+    window._pmdAnimTimers.push(tid);
+  };
+
+  // Prepara contadores em 0 antes da subida sincronizada
+  const counterNodes = Array.from(card.querySelectorAll("[data-pmd-count]")).map((el) => {
+    const target = Math.max(0, Number(el.getAttribute("data-pmd-count")) || 0);
+    const prefix = el.getAttribute("data-pmd-prefix") || "";
+    const suffix = el.getAttribute("data-pmd-suffix") || "";
+    const useLocale = el.getAttribute("data-pmd-locale") === "1";
+    const isRival = Boolean(el.closest(".pmd-club.is-rival"));
+    const isReady = Boolean(el.closest(".pmd-readiness-strip"));
+    const format = (v) => `${prefix}${useLocale ? v.toLocaleString("pt-BR") : v}${suffix}`;
+    el.textContent = format(0);
+    return { el, target, format, delay: isReady ? 560 : isRival ? 440 : 120, dur: isReady ? 340 : 560 };
+  });
+
+  schedule(() => sfx("matchday_emblem", { pitchMul: 0.96 }), 90);
+  schedule(() => sfx("matchday_vs"), 290);
+  schedule(() => sfx("matchday_emblem", { pitchMul: 1.14 }), 450);
+
+  let lastTickStep = -1;
+  [210, 310, 410, 560, 680, 800].forEach((ms, i) => {
+    schedule(() => {
+      if (lastTickStep !== i) {
+        lastTickStep = i;
+        sfx("matchday_tick", { pitchMul: 0.92 + i * 0.09 });
+      }
+    }, ms);
+  });
+
+  schedule(() => sfx("matchday_swoosh"), 820);
+
+  const startTs = performance.now();
+  const maxEnd = 1040;
+  const tickFrame = (now) => {
+    if (!card.isConnected) {
+      clearPrepMatchDayAnim();
+      return;
+    }
+    const elapsed = now - startTs;
+    let anyActive = false;
+    counterNodes.forEach((item) => {
+      if (elapsed < item.delay) {
+        anyActive = true;
+        return;
+      }
+      const p = Math.min(1, (elapsed - item.delay) / item.dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      const cur = p >= 1 ? item.target : Math.round(item.target * eased);
+      item.el.textContent = item.format(cur);
+      if (p < 1) anyActive = true;
+    });
+    if (anyActive && elapsed < maxEnd + 200) {
+      window._pmdAnimRaf = requestAnimationFrame(tickFrame);
+    } else {
+      counterNodes.forEach((item) => {
+        item.el.textContent = item.format(item.target);
+      });
+      window._pmdAnimRaf = null;
+    }
+  };
+  window._pmdAnimRaf = requestAnimationFrame(tickFrame);
+
+  schedule(() => {
+    card.classList.remove("is-pmd-entering");
+  }, 1250);
+}
+
+if (typeof window !== "undefined") {
+  window.clearPrepMatchDayAnim = clearPrepMatchDayAnim;
+  window.initPrepMatchDayEntrance = initPrepMatchDayEntrance;
 }
 
 function buildBetweenMatchPrepHTML(t, stats) {

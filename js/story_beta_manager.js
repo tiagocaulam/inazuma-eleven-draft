@@ -1600,8 +1600,8 @@ function maybeGenerateStoryBetaDilemma(sr = state.storyRun, t = state.tournament
       title: "Proposta de Patrocínio Relâmpago",
       text: "Um patrocinador local oferece bônus para estampar a marca no próximo jogo, mas pede um treino extra aberto que cansa levemente os titulares.",
       choices: [
-        { label: "Aceitar contrato", gain: "+¥ 900 Verba · +15 Torcida", cost: "-6% Condição titulares", fx: { budget: 900, fans: 15, condDelta: -6 } },
-        { label: "Recusar e focar no campo", gain: "+3% Entrosamento", cost: "Sem dinheiro extra", fx: { chem: 3 } }
+        { label: "Aceitar contrato", gain: "+¥ 700 Verba · +10 Torcida", cost: "-7% Condição titulares", fx: { budget: 700, fans: 10, condDelta: -7 } },
+        { label: "Recusar e focar no campo", gain: "+2% Entrosamento", cost: "Sem dinheiro extra", fx: { chem: 2 } }
       ]
     },
     {
@@ -1610,8 +1610,8 @@ function maybeGenerateStoryBetaDilemma(sr = state.storyRun, t = state.tournament
       title: `${tiredStar?.name || "Titular"} quer jogar no sacrifício`,
       text: "Mesmo desgastado fisicamente, ele bate na porta do vestiário pedindo para não ficar fora do próximo jogo.",
       choices: [
-        { label: "Escalar no sacrifício", gain: "+2% Entrosamento · +12 Torcida", cost: "-10% Condição do atleta", fx: { chem: 2, fans: 12, condDeltaTarget: -10, targetName: tiredStar?.name } },
-        { label: "Poupar o atleta", gain: "+18% Condição recuperada", cost: "-3% Confiança momentânea", fx: { condDeltaTarget: 18, targetName: tiredStar?.name, trust: -3 } }
+        { label: "Escalar no sacrifício", gain: "+1% Entrosamento · +10 Torcida", cost: "-10% Condição do atleta", fx: { chem: 1, fans: 10, condDeltaTarget: -10, targetName: tiredStar?.name } },
+        { label: "Poupar o atleta", gain: "+16% Condição recuperada", cost: "-3% Confiança momentânea", fx: { condDeltaTarget: 16, targetName: tiredStar?.name, trust: -3 } }
       ]
     },
     {
@@ -1620,8 +1620,8 @@ function maybeGenerateStoryBetaDilemma(sr = state.storyRun, t = state.tournament
       title: `${benchStar?.name || "Reserva"} pede mais minutos`,
       text: "O reserva tem treinado forte e cobrou uma oportunidade. Uma resposta dura pode esfriar o ambiente do banco.",
       choices: [
-        { label: "Prometer chance e elogiar", gain: "+110 XP p/ reserva · +2% Química", cost: "-¥ 200 bônus de incentivo", fx: { budget: -200, chem: 2, benchXp: 110, targetBenchName: benchStar?.name, respectDelta: 2 } },
-        { label: "Cobrar paciência", gain: "+4% Confiança Diretoria", cost: "-10 Torcida", fx: { trust: 4, fans: -10 } }
+        { label: "Prometer chance e elogiar", gain: "+65 XP p/ reserva · +1% Química", cost: "-¥ 250 bônus de incentivo", fx: { budget: -250, chem: 1, benchXp: 65, targetBenchName: benchStar?.name, respectDelta: 1 } },
+        { label: "Cobrar paciência", gain: "+3% Confiança Diretoria", cost: "-10 Torcida", fx: { trust: 3, fans: -10 } }
       ]
     },
     {
@@ -1630,8 +1630,8 @@ function maybeGenerateStoryBetaDilemma(sr = state.storyRun, t = state.tournament
       title: "Pressão da Diretoria pós-derrota",
       text: "Após o último tropeço, a diretoria quer um posicionamento firme antes da próxima rodada.",
       choices: [
-        { label: "Prometer reação imediata", gain: "+10 Confiança · +25 Torcida", cost: "Exige foco total (-¥ 250 bicho)", fx: { trust: 10, fans: 25, budget: -250 } },
-        { label: "Pedir calma e projeto", gain: "+3% Química coletiva", cost: "-5 Confiança Diretoria", fx: { chem: 3, trust: -5 } }
+        { label: "Prometer reação imediata", gain: "+7 Confiança · +18 Torcida", cost: "Exige foco total (-¥ 250 bicho)", fx: { trust: 7, fans: 18, budget: -250 } },
+        { label: "Pedir calma e projeto", gain: "+2% Química coletiva", cost: "-5 Confiança Diretoria", fx: { chem: 2, trust: -5 } }
       ]
     },
     {
@@ -1640,8 +1640,8 @@ function maybeGenerateStoryBetaDilemma(sr = state.storyRun, t = state.tournament
       title: "Sondagem de Mídia por Craque",
       text: `Jornalistas estão especulando uma oferta alta de fora por ${topStar?.name || "seu destaque"}. Como você reage?`,
       choices: [
-        { label: "Blindar o camisa 10", gain: "+30 Torcida · +3% Química", cost: "Sem bônus financeiro", fx: { fans: 30, chem: 3 } },
-        { label: "Usar na negociação comercial", gain: "+¥ 750 Verba", cost: "-12 Torcida", fx: { budget: 750, fans: -12 } }
+        { label: "Blindar o camisa 10", gain: "+20 Torcida · +2% Química", cost: "Sem bônus financeiro", fx: { fans: 20, chem: 2 } },
+        { label: "Usar na negociação comercial", gain: "+¥ 600 Verba", cost: "-12 Torcida", fx: { budget: 600, fans: -12 } }
       ]
     },
     {
@@ -1650,7 +1650,7 @@ function maybeGenerateStoryBetaDilemma(sr = state.storyRun, t = state.tournament
       title: "Bandeirão da Torcida Organizada",
       text: "A torcida quer fazer uma festa no estádio e pediu apoio do clube para o material.",
       choices: [
-        { label: "Bancar o bandeirão", gain: "+55 Torcida · +2% Química", cost: "-¥ 450 Verba", fx: { budget: -450, fans: 55, chem: 2 } },
+        { label: "Bancar o bandeirão", gain: "+40 Torcida · +2% Química", cost: "-¥ 450 Verba", fx: { budget: -450, fans: 40, chem: 2 } },
         { label: "Agradecer sem investir", gain: "Sem custo de caixa", cost: "-5 Torcida", fx: { fans: -5 } }
       ]
     },
@@ -1660,8 +1660,8 @@ function maybeGenerateStoryBetaDilemma(sr = state.storyRun, t = state.tournament
       title: "Entrevista Provocativa Pré-Clássico",
       text: `A imprensa perguntou se o time vai engolir o rival ${nextRiv?.clubName || "no clássico"}. Sua fala vai repercutir no vestiário.`,
       choices: [
-        { label: "Assumir o favoritismo", gain: "+40 Torcida · +¥ 400 Bilheteria", cost: "-2% Química (pressão extra)", fx: { fans: 40, budget: 400, chem: -2, rivalryHeat: nextOppId ? { clubId: nextOppId, clubName: nextRiv?.clubName || "Rival", delta: 12 } : null } },
-        { label: "Respeitar o rival e fechar o grupo", gain: "+4% Química coletiva", cost: "-8 Torcida", fx: { chem: 4, fans: -8, respectDelta: 2 } }
+        { label: "Assumir o favoritismo", gain: "+30 Torcida · +¥ 350 Bilheteria", cost: "-2% Química (pressão extra)", fx: { fans: 30, budget: 350, chem: -2, rivalryHeat: nextOppId ? { clubId: nextOppId, clubName: nextRiv?.clubName || "Rival", delta: 12 } : null } },
+        { label: "Respeitar o rival e fechar o grupo", gain: "+2% Química coletiva", cost: "-8 Torcida", fx: { chem: 2, fans: -8, respectDelta: 2 } }
       ]
     },
     {
@@ -1670,8 +1670,8 @@ function maybeGenerateStoryBetaDilemma(sr = state.storyRun, t = state.tournament
       title: "Carga Dobrada no Inabikari",
       text: "Os atletas em treino secreto pedem uma sessão dupla para acelerar técnica/Incorporação antes do jogo.",
       choices: [
-        { label: "Liberar sessão dupla", gain: "+25% progresso secreto", cost: "-14% Condição dos atletas", fx: { secretBoost: 25, condDelta: -14 } },
-        { label: "Manter ritmo seguro", gain: "+4% Confiança do DM/Diretoria", cost: "Sem aceleração extra", fx: { trust: 4 } }
+        { label: "Liberar sessão dupla", gain: "+18% progresso secreto", cost: "-14% Condição dos atletas", fx: { secretBoost: 18, condDelta: -14 } },
+        { label: "Manter ritmo seguro", gain: "+3% Confiança do DM/Diretoria", cost: "Sem aceleração extra", fx: { trust: 3 } }
       ]
     },
     {
@@ -1681,7 +1681,7 @@ function maybeGenerateStoryBetaDilemma(sr = state.storyRun, t = state.tournament
       text: "A comissão técnica sugere antecipar a alta com infiltrações, mas os médicos preferem cautela.",
       choices: [
         { label: "Antecipar retorno (-1 jogo DM)", gain: "Volta antes ao campo", cost: "-¥ 350 · -15% Condição", fx: { healEarly: injuredPlayer?.name, budget: -350, condDeltaTarget: -15, targetName: injuredPlayer?.name } },
-        { label: "Respeitar prazo médico", gain: "+6% Confiança Diretoria · +1% Quím", cost: "Segue fora no próximo jogo", fx: { trust: 6, chem: 1 } }
+        { label: "Respeitar prazo médico", gain: "+5% Confiança Diretoria · +1% Quím", cost: "Segue fora no próximo jogo", fx: { trust: 5, chem: 1 } }
       ]
     },
     {
@@ -1690,8 +1690,8 @@ function maybeGenerateStoryBetaDilemma(sr = state.storyRun, t = state.tournament
       title: "Euforia nas Arquibancadas!",
       text: "Duas vitórias seguidas deixaram a cidade em festa. Como você conduz o vestiário nesta semana?",
       choices: [
-        { label: "Surfar a boa fase com a torcida", gain: "+45 Torcida · +¥ 350", cost: "-2% Química (excesso de confiança)", fx: { fans: 45, budget: 350, chem: -2 } },
-        { label: "Pés no chão e foco tático", gain: "+3% Química · +5% Confiança", cost: "Sem bônus imediato", fx: { chem: 3, trust: 5 } }
+        { label: "Surfar a boa fase com a torcida", gain: "+30 Torcida · +¥ 300", cost: "-2% Química (excesso de confiança)", fx: { fans: 30, budget: 300, chem: -2 } },
+        { label: "Pés no chão e foco tático", gain: "+2% Química · +4% Confiança", cost: "Sem bônus imediato", fx: { chem: 2, trust: 4 } }
       ]
     },
     {
@@ -1710,8 +1710,8 @@ function maybeGenerateStoryBetaDilemma(sr = state.storyRun, t = state.tournament
       title: "Capitão pede folga coletiva",
       text: "O capitão sentiu o elenco no limite e pediu para cancelar um treino e liberar descanso hoje.",
       choices: [
-        { label: "Conceder folga", gain: "+14% Condição p/ titulares", cost: "-1 turno de Agenda", fx: { condDelta: 14, agendaCost: 1, respectDelta: 3 } },
-        { label: "Manter cronograma firme", gain: "+4% Confiança Diretoria", cost: "-5% Condição titulares", fx: { trust: 4, condDelta: -5, respectDelta: -2 } }
+        { label: "Conceder folga", gain: "+12% Condição p/ titulares", cost: "-1 turno de Agenda", fx: { condDelta: 12, agendaCost: 1, respectDelta: 2 } },
+        { label: "Manter cronograma firme", gain: "+3% Confiança Diretoria", cost: "-5% Condição titulares", fx: { trust: 3, condDelta: -5, respectDelta: -2 } }
       ]
     }
   ];

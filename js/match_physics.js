@@ -155,7 +155,8 @@ function buildLivePitchBoxHTML(st, oppTeam, stats = calcSquadStats(), oppStats =
           <svg class="pitch-pass-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
             <path id="pitch-pass-glow" d="M50 50" fill="none" stroke="#facc15" stroke-width="2.2" stroke-linecap="round" style="opacity:0;" />
             <path id="pitch-pass-line" d="M50 50" fill="none" stroke="#facc15" stroke-width="0.9" stroke-dasharray="2.5 1.8" stroke-linecap="round" style="opacity:0;" />
-            <line id="pitch-synergy-line" x1="0" y1="0" x2="0" y2="0" stroke="#facc15" stroke-width="1.2" stroke-linecap="round" style="opacity:0;" />
+            <line id="pitch-synergy-line" x1="0" y1="0" x2="0" y2="0" stroke="#facc15" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="7 4" vector-effect="non-scaling-stroke" style="opacity:0;" />
+            <polygon id="pitch-coop-tri-poly" points="0,0 0,0 0,0" fill="rgba(168,85,247,0.12)" stroke="#c084fc" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="8 4" vector-effect="non-scaling-stroke" style="opacity:0;" />
           </svg>
 
           <div id="pitch-shockwave" class="pitch-shockwave"></div>
@@ -438,7 +439,7 @@ function getCoopShotPartners(moveName, shooterNode, teamNodes, pitch, cat = "SH"
     return getPairAffinityEntry(shooterNode.player, mate?.player)?.level || 0;
   };
   const roleRank = (r) => {
-    if (cat === "DF") return r === "DF" ? 0 : r === "MF" ? 1 : 2;
+    if (cat === "DF" || cat === "GK") return r === "DF" ? 0 : r === "MF" ? 1 : 2;
     if (cat === "OF") return r === "MF" ? 0 : r === "FW" ? 1 : 2;
     return r === "FW" ? 0 : r === "MF" ? 1 : 2;
   };
@@ -594,6 +595,505 @@ function evaluateCoopMoveSupport(moveName, cat, actorNode, teamNodes, pitch, awa
   }
   return { partners, bonusScore, summaryTag };
 }
+
+// === COOP SKILL CHOREO (REVERSIBLE TEST FEATURE FLAG) ===
+// Defina false para desativar instantaneamente a coreografia de Drible/Bloqueio/GK em dupla/trio.
+const ENABLE_COOP_SKILL_CHOREO = true;
+if (typeof window !== "undefined") window.ENABLE_COOP_SKILL_CHOREO = ENABLE_COOP_SKILL_CHOREO;
+
+function clearCoopChoreoTimers(pitch) {
+  if (!pitch) return;
+  if (Array.isArray(pitch._coopChoreoTimers)) {
+    pitch._coopChoreoTimers.forEach((tid) => clearTimeout(tid));
+  }
+  pitch._coopChoreoTimers = [];
+}
+
+function scheduleCoopChoreoStep(pitch, fn, ms) {
+  if (!pitch) return null;
+  if (!Array.isArray(pitch._coopChoreoTimers)) pitch._coopChoreoTimers = [];
+  const tid = setTimeout(() => {
+    if (Array.isArray(pitch._coopChoreoTimers)) {
+      pitch._coopChoreoTimers = pitch._coopChoreoTimers.filter((x) => x !== tid);
+    }
+    fn();
+  }, Math.max(0, ms));
+  pitch._coopChoreoTimers.push(tid);
+  return tid;
+}
+
+function computeCoopSkillTargets(cat, actorNode, partners, dir, yBias = 1) {
+  const list = Array.isArray(partners) ? partners.filter((pt) => pt?.node).slice(0, 2) : [];
+  if (list.length === 0 || !actorNode) return [];
+  const ax = actorNode.x;
+  const ay = actorNode.y;
+  const safeSign = ay > 72 ? -1 : ay < 28 ? 1 : (yBias >= 0 ? 1 : -1);
+  let offsets;
+  if (cat === "OF") {
+    if (list.length === 1) {
+      offsets = [{ dx: dir * 5.6, dy: safeSign * 5.8 }];
+    } else if (ay < 18) {
+      offsets = [
+        { dx: dir * 4.6, dy: 4.8 },
+        { dx: dir * 7.8, dy: 10.6 }
+      ];
+    } else if (ay > 82) {
+      offsets = [
+        { dx: dir * 4.6, dy: -4.8 },
+        { dx: dir * 7.8, dy: -10.6 }
+      ];
+    } else {
+      offsets = [
+        { dx: dir * 4.8, dy: -5.6 },
+        { dx: dir * 7.6, dy: 5.4 }
+      ];
+    }
+  } else if (cat === "GK") {
+    if (list.length === 1) {
+      offsets = [{ dx: -dir * 1.4, dy: safeSign * 5.6 }];
+    } else {
+      offsets = [
+        { dx: -dir * 1.4, dy: -5.8 },
+        { dx: -dir * 1.4, dy: 5.8 }
+      ];
+    }
+  } else {
+    // Bloqueio / Desarme (DF): forma uma parede bem espaçada ao lado do zagueiro principal
+    if (list.length === 1) {
+      offsets = [{ dx: -dir * 0.8, dy: safeSign * 5.4 }];
+    } else if (ay < 18) {
+      offsets = [
+        { dx: -dir * 0.8, dy: 5.0 },
+        { dx: -dir * 0.8, dy: 10.8 }
+      ];
+    } else if (ay > 82) {
+      offsets = [
+        { dx: -dir * 0.8, dy: -5.0 },
+        { dx: -dir * 0.8, dy: -10.8 }
+      ];
+    } else {
+      offsets = [
+        { dx: -dir * 0.8, dy: -5.6 },
+        { dx: -dir * 0.8, dy: 5.6 }
+      ];
+    }
+  }
+  return list.map((pt, idx) => {
+    const off = offsets[idx] || { dx: 0, dy: 5.4 };
+    return {
+      node: pt.node,
+      name: pt.name || pt.node?.player?.name || "Parceiro",
+      tx: Math.max(6, Math.min(94, ax + off.dx)),
+      ty: Math.max(8, Math.min(92, ay + off.dy))
+    };
+  });
+}
+
+function runCoopDribbleChoreo(st, pitch, opts) {
+  const { carrier, marker, partners, ofMove, dashToX, dashToY, dir, dodgeSign, ovrDiff, spdAdvTag, ofCoopNames } = opts;
+  const targets = computeCoopSkillTargets("OF", carrier, partners, dir, dodgeSign);
+  if (targets.length === 0) return false;
+  clearCoopChoreoTimers(pitch);
+  if (state.tournament.timerId) {
+    clearInterval(state.tournament.timerId);
+    state.tournament.timerId = null;
+  }
+
+  const isTrio = targets.length >= 2;
+  const totalMs = isTrio ? 1120 : 1060;
+  const startX = carrier.x;
+  const startY = carrier.y;
+  const faceLeftDir = carrier.side === "user" ? Boolean(pitch.sidesSwapped) : !Boolean(pitch.sidesSwapped);
+  const partnerNames = targets.map((t) => t.name).filter(Boolean);
+  const casterLabel = [carrier.player.name, ...partnerNames].join(" & ");
+  const elem = carrier.player?.element || "Vento";
+  const linkColor = isTrio ? "#a855f7" : "#c084fc";
+
+  pitch.ballMode = "HOLD";
+  pitch.carrierUid = carrier.uid;
+  pitch.challengerUid = null;
+  pitch.dashFx = null;
+  pitch.ballFlight = null;
+  pitch.passTrail = null;
+  const startFoot = typeof getNodeFootPos === "function" ? getNodeFootPos(pitch, carrier, { neutral: true }) : { x: startX, y: startY };
+  pitch.holdBallPos = { x: startFoot.x, y: startFoot.y };
+  pitch.ballX = startFoot.x;
+  pitch.ballY = startFoot.y;
+  pitch.ballZ = 0;
+  pitch.ballVz = 0;
+  pitch.lastClashMinute = st.minute;
+
+  carrier._facingLeft = faceLeftDir;
+  let sumX = startX + marker.x * 0.45;
+  let sumY = startY + marker.y * 0.45;
+  let sumW = 1.45;
+  targets.forEach((pt) => {
+    pt.node._facingLeft = faceLeftDir;
+    startNodeInterceptTween(pitch, pt.node, pt.tx, pt.ty, 190, false);
+    sumX += pt.tx;
+    sumY += pt.ty;
+    sumW += 1;
+  });
+  const focusX = Math.max(10, Math.min(90, (sumX / sumW) * 0.72 + dashToX * 0.28));
+  const focusY = Math.max(12, Math.min(88, sumY / sumW));
+
+  pitch.coopFreeze = {
+    start: performance.now(),
+    duration: totalMs,
+    shooterUid: carrier.uid,
+    partnerUids: targets.map((t) => t.node.uid),
+    extraStarUids: marker?.uid ? [marker.uid] : [],
+    targetX: focusX,
+    targetY: focusY,
+    moveName: ofMove,
+    casterLabel,
+    side: carrier.side,
+    cat: "OF",
+    tier: isTrio ? "TRIO" : "DUPLA",
+    elem,
+    noBanner: true,
+    noZoom: true
+  };
+  pitch.synergyLinkFx = {
+    fromUid: carrier.uid,
+    toUids: targets.map((t) => t.node.uid),
+    triangle: isTrio,
+    color: linkColor,
+    start: performance.now(),
+    duration: totalMs + 160
+  };
+
+  pitch.ticker = `${st.minute}' ⚡ ${casterLabel} executam 【${ofMove}】!`;
+  if (typeof triggerNodeAnim === "function") triggerNodeAnim(carrier, "kick", 220);
+  if (typeof playSfx === "function") playSfx("ui_click");
+  syncLivePitchDOM(st);
+  if (!state.tournament.pitchRafId) startPitchRafLoop(st);
+
+  let done = false;
+  const finishChoreo = (skipNow = false) => {
+    if (done) return;
+    done = true;
+    clearCoopChoreoTimers(pitch);
+    state.tournament.pendingShotFlightFinish = null;
+    if (state.tournament.shotFlightTimer) {
+      clearTimeout(state.tournament.shotFlightTimer);
+      state.tournament.shotFlightTimer = null;
+    }
+    pitch.coopFreeze = null;
+    pitch.ballFlight = null;
+    pitch.holdBallPos = null;
+    if (skipNow) {
+      pitch.dashFx = null;
+      pitch.interceptTweens = [];
+      targets.forEach((pt) => {
+        pt.node.x = pt.tx;
+        pt.node.y = pt.ty;
+      });
+    }
+    carrier.x = dashToX;
+    carrier.y = dashToY;
+    pitch.ballMode = "CARRIED";
+    pitch.carrierUid = carrier.uid;
+    const endFoot = typeof getNodeFootPos === "function" ? getNodeFootPos(pitch, carrier, { neutral: true }) : { x: dashToX, y: dashToY };
+    pitch.ballX = endFoot.x;
+    pitch.ballY = endFoot.y;
+    pitch.ballZ = 0;
+    pitch.ballVz = 0;
+    carrier.vx = dir * carrier.maxSpeed * 1.15;
+    carrier.vy = dodgeSign * 6.5;
+    carrier.carryTime = 0.35;
+    carrier.decisionTimer = 0.32;
+    marker.staggerTimer = 1.15;
+    marker.vx *= 0.15;
+    marker.vy *= 0.15;
+    showNodeBadge(pitch, carrier.uid, `Avançou • ${ofMove}`, "badge-dribble", 1500, "OF");
+    pitch.ticker = `${st.minute}' ${carrier.player.name} avançou com ${ofMove}${ofCoopNames} sobre ${marker.player.name}!`;
+    prependNarrationLine(
+      st,
+      "nar-dribble",
+      `${st.minute}' [Drible] ${carrier.player.name} ativou 【${ofMove}】${ofCoopNames} e avançou por ${marker.player.name}!${spdAdvTag}`,
+      { name: carrier.player.name, sprite: carrier.player.sprite, side: carrier.side },
+      { name: marker.player.name, sprite: marker.player.sprite, side: marker.side },
+      "OF"
+    );
+    syncLivePitchDOM(st);
+    if (!skipNow && !st.finished) {
+      pauseForPitchBeat(st, "", "", 420, ovrDiff);
+    }
+  };
+
+  if (!isTrio) {
+    // DUPLA sincronizada: passe alto (170→440ms) → parceiro pula e cabeceia (440→880ms) → jogador dispara em paralelo (480→880ms) e encontra a bola no pé!
+    const p1 = targets[0];
+    scheduleCoopChoreoStep(pitch, () => {
+      if (done || st.finished) return;
+      pitch.ballMode = "HOLD";
+      pitch.holdBallPos = null;
+      startBallFlight(pitch, startFoot.x, startFoot.y, p1.tx, p1.ty, 270, 0, "PASS", "#c084fc", {
+        fromZ: 0.10,
+        peakZ: 0.56,
+        toZ: 0.92,
+        horzEasePow: 1.25
+      });
+      if (typeof playSfx === "function") playSfx("pass_aerial");
+    }, 170);
+    scheduleCoopChoreoStep(pitch, () => {
+      if (done || st.finished) return;
+      if (typeof triggerNodeJump === "function") triggerNodeJump(p1.node, 0.96, 0.40);
+    }, 260);
+    scheduleCoopChoreoStep(pitch, () => {
+      if (done || st.finished) return;
+      if (typeof triggerNodeAnim === "function") {
+        triggerNodeAnim(p1.node, "header", 260);
+        triggerNodeAnim(marker, "stagger", 660);
+      }
+      if (typeof spawnPitchVfx === "function") {
+        spawnPitchVfx(pitch, "dust", p1.tx, p1.ty, { color: "#c084fc", big: false });
+      }
+      if (typeof playSfx === "function") playSfx("pass");
+      startBallFlight(pitch, p1.tx, p1.ty, dashToX, dashToY, 440, 0, "PASS", "#38bdf8", {
+        fromZ: 0.92,
+        peakZ: 0.22,
+        toZ: 0.04,
+        horzEasePow: 1.15
+      });
+    }, 440);
+    scheduleCoopChoreoStep(pitch, () => {
+      if (done || st.finished) return;
+      const dashMs = 400;
+      const ctrlX = Math.max(8, Math.min(92, (startX + dashToX) * 0.5 + dir * 1.1));
+      const ctrlY = Math.max(10, Math.min(90, (startY + dashToY) * 0.5 - dodgeSign * 4.4));
+      pitch.dashFx = {
+        uid: carrier.uid,
+        style: "SPIN",
+        freeBall: true,
+        fromX: startX,
+        fromY: startY,
+        toX: dashToX,
+        toY: dashToY,
+        ctrlX,
+        ctrlY,
+        start: performance.now(),
+        duration: dashMs
+      };
+      if (typeof playSfx === "function") playSfx("dribble");
+    }, 480);
+  } else {
+    // TRIO sincronizado: tic-tac rápido em triângulo (170→360→550→940ms) + jogador arranca em paralelo (580→940ms) para receber na frente!
+    const [p1, p2] = targets;
+    scheduleCoopChoreoStep(pitch, () => {
+      if (done || st.finished) return;
+      pitch.ballMode = "HOLD";
+      pitch.holdBallPos = null;
+      startBallFlight(pitch, startFoot.x, startFoot.y, p1.tx, p1.ty, 190, 0, "PASS", "#a855f7", {
+        fromZ: 0.08,
+        peakZ: 0.22,
+        toZ: 0.14,
+        horzEasePow: 1.2
+      });
+      if (typeof playSfx === "function") playSfx("pass");
+    }, 170);
+    scheduleCoopChoreoStep(pitch, () => {
+      if (done || st.finished) return;
+      if (typeof triggerNodeAnim === "function") triggerNodeAnim(p1.node, "kick", 190);
+      if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "steal_poke", p1.tx, p1.ty, { color: "#a855f7" });
+      startBallFlight(pitch, p1.tx, p1.ty, p2.tx, p2.ty, 190, 0, "PASS", "#38bdf8", {
+        fromZ: 0.14,
+        peakZ: 0.24,
+        toZ: 0.14,
+        horzEasePow: 1.2
+      });
+      if (typeof playSfx === "function") playSfx("pass");
+    }, 360);
+    scheduleCoopChoreoStep(pitch, () => {
+      if (done || st.finished) return;
+      if (typeof triggerNodeAnim === "function") {
+        triggerNodeAnim(p2.node, "kick", 210);
+        triggerNodeAnim(marker, "stagger", 680);
+      }
+      if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "steal_poke", p2.tx, p2.ty, { color: "#facc15" });
+      startBallFlight(pitch, p2.tx, p2.ty, dashToX, dashToY, 390, 0, "PASS", "#facc15", {
+        fromZ: 0.14,
+        peakZ: 0.30,
+        toZ: 0.04,
+        horzEasePow: 1.15
+      });
+      if (typeof playSfx === "function") playSfx("pass");
+    }, 550);
+    scheduleCoopChoreoStep(pitch, () => {
+      if (done || st.finished) return;
+      const dashMs = 360;
+      const ctrlX = (startX + dashToX) * 0.5;
+      const ctrlY = Math.max(10, Math.min(90, (startY + dashToY) * 0.5 + dodgeSign * 2.8));
+      pitch.dashFx = {
+        uid: carrier.uid,
+        style: "PHANTOM_SPLIT",
+        freeBall: true,
+        fromX: startX,
+        fromY: startY,
+        toX: dashToX,
+        toY: dashToY,
+        ctrlX,
+        ctrlY,
+        decoyToX: Math.max(8, Math.min(92, startX + (dashToX - startX) * 0.88)),
+        decoyToY: Math.max(10, Math.min(90, startY - dodgeSign * 5.2)),
+        start: performance.now(),
+        duration: dashMs
+      };
+      if (typeof playSfx === "function") playSfx("dribble");
+    }, 580);
+  }
+
+  state.tournament.pendingShotFlightFinish = finishChoreo;
+  state.tournament.shotFlightTimer = setTimeout(() => {
+    finishChoreo(false);
+  }, totalMs);
+  return true;
+}
+
+function runCoopBlockChoreo(st, pitch, opts) {
+  const { marker, carrier, partners, dfMove, contactX, contactY, dir, ovrDiff, spdDefTag, dfCoopNames, afterDone } = opts;
+  const defDir = -dir;
+  const targets = computeCoopSkillTargets("DF", marker, partners, defDir, marker.y >= carrier.y ? 1 : -1);
+  if (targets.length === 0) return false;
+  clearCoopChoreoTimers(pitch);
+  if (state.tournament.timerId) {
+    clearInterval(state.tournament.timerId);
+    state.tournament.timerId = null;
+  }
+
+  const isTrio = targets.length >= 2;
+  const totalMs = 640;
+  const faceLeftDir = marker.side === "user" ? Boolean(pitch.sidesSwapped) : !Boolean(pitch.sidesSwapped);
+  const partnerNames = targets.map((t) => t.name).filter(Boolean);
+  const casterLabel = [marker.player.name, ...partnerNames].join(" & ");
+
+  pitch.ballMode = "HOLD";
+  pitch.ballFlight = null;
+  pitch.holdBallPos = { x: contactX, y: contactY };
+  pitch.ballX = contactX;
+  pitch.ballY = contactY;
+  marker._facingLeft = faceLeftDir;
+  targets.forEach((pt) => {
+    pt.node._facingLeft = faceLeftDir;
+    startNodeInterceptTween(pitch, pt.node, pt.tx, pt.ty, 250, false);
+  });
+
+  pitch.coopFreeze = {
+    start: performance.now(),
+    duration: totalMs,
+    shooterUid: marker.uid,
+    partnerUids: targets.map((t) => t.node.uid),
+    extraStarUids: carrier?.uid ? [carrier.uid] : [],
+    targetX: Math.max(10, Math.min(90, (marker.x + carrier.x) * 0.5)),
+    targetY: Math.max(12, Math.min(88, (marker.y + carrier.y) * 0.5)),
+    moveName: dfMove,
+    casterLabel,
+    side: marker.side,
+    cat: "DF",
+    tier: isTrio ? "TRIO" : "DUPLA",
+    elem: marker.player?.element || "Montanha",
+    noBanner: true,
+    noZoom: true
+  };
+  pitch.synergyLinkFx = {
+    fromUid: marker.uid,
+    toUids: targets.map((t) => t.node.uid),
+    triangle: isTrio,
+    color: "#38bdf8",
+    start: performance.now(),
+    duration: totalMs + 260
+  };
+  pitch.ticker = `${st.minute}' ⚡ ${casterLabel} fecham a parede com 【${dfMove}】!`;
+  if (typeof triggerNodeAnim === "function") {
+    triggerNodeAnim(marker, "clash", totalMs);
+    targets.forEach((pt) => triggerNodeAnim(pt.node, "clash", totalMs));
+  }
+  if (typeof playSfx === "function") playSfx("block_stop");
+  syncLivePitchDOM(st);
+  if (!state.tournament.pitchRafId) startPitchRafLoop(st);
+
+  let done = false;
+  const finishChoreo = (skipNow = false) => {
+    if (done) return;
+    done = true;
+    clearCoopChoreoTimers(pitch);
+    state.tournament.pendingShotFlightFinish = null;
+    if (state.tournament.shotFlightTimer) {
+      clearTimeout(state.tournament.shotFlightTimer);
+      state.tournament.shotFlightTimer = null;
+    }
+    pitch.coopFreeze = null;
+    pitch.holdBallPos = null;
+    if (skipNow) {
+      pitch.interceptTweens = [];
+      targets.forEach((pt) => {
+        pt.node.x = pt.tx;
+        pt.node.y = pt.ty;
+      });
+    }
+    if (typeof afterDone === "function") afterDone(skipNow);
+    showNodeBadge(pitch, marker.uid, `Roubou • ${dfMove}`, "badge-steal", 1500, "DF");
+    pitch.ticker = `${st.minute}' ${carrier.player.name} perdeu a bola — ${dfMove} de ${marker.player.name}${dfCoopNames}!`;
+    prependNarrationLine(
+      st,
+      "nar-steal",
+      `${st.minute}' [Desarme] ${marker.player.name} usou 【${dfMove}】${dfCoopNames} e roubou a bola de ${carrier.player.name}!${spdDefTag}`,
+      { name: marker.player.name, sprite: marker.player.sprite, side: marker.side },
+      { name: carrier.player.name, sprite: carrier.player.sprite, side: carrier.side },
+      "DF"
+    );
+    syncLivePitchDOM(st);
+    if (!skipNow && !st.finished) {
+      pauseForPitchBeat(st, "", "", 650, ovrDiff);
+    }
+  };
+
+  state.tournament.pendingShotFlightFinish = finishChoreo;
+  state.tournament.shotFlightTimer = setTimeout(() => {
+    finishChoreo(false);
+  }, totalMs);
+  return true;
+}
+
+function attachCoopWallFreeze(pitch, cat, primaryNode, partners, anchorX, anchorY, dir, moveName, durationMs, faceLeftDir, extraStarUids = []) {
+  if (!pitch || !primaryNode || !Array.isArray(partners) || partners.length === 0) return [];
+  const targets = computeCoopSkillTargets(cat, { x: anchorX, y: anchorY, uid: primaryNode.uid }, partners, dir, anchorY >= 50 ? -1 : 1);
+  if (targets.length === 0) return [];
+  const isTrio = targets.length >= 2;
+  targets.forEach((pt) => {
+    pt.node._facingLeft = faceLeftDir;
+    startNodeInterceptTween(pitch, pt.node, pt.tx, pt.ty, Math.min(280, Math.round(durationMs * 0.45)), false);
+  });
+  const partnerNames = targets.map((t) => t.name).filter(Boolean);
+  pitch.coopFreeze = {
+    start: performance.now(),
+    duration: durationMs,
+    shooterUid: primaryNode.uid,
+    partnerUids: targets.map((t) => t.node.uid),
+    extraStarUids,
+    targetX: anchorX,
+    targetY: anchorY,
+    moveName,
+    casterLabel: [primaryNode.player.name, ...partnerNames].join(" & "),
+    side: primaryNode.side,
+    cat,
+    tier: isTrio ? "TRIO" : "DUPLA",
+    elem: primaryNode.player?.element || (cat === "GK" ? "Vento" : "Montanha"),
+    noBanner: cat === "DF",
+    noZoom: cat === "DF"
+  };
+  pitch.synergyLinkFx = {
+    fromUid: primaryNode.uid,
+    toUids: targets.map((t) => t.node.uid),
+    triangle: isTrio,
+    color: cat === "GK" ? "#38bdf8" : "#60a5fa",
+    start: performance.now(),
+    duration: durationMs + 180
+  };
+  return targets;
+}
+// === END COOP SKILL CHOREO ===
 
 function applyCoopStaminaCost(actorNode, baseCost, partners) {
   if (!actorNode) return;
@@ -1767,6 +2267,30 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
       baseDashMs = 420;
     }
 
+    const spdAdvTag = spdDiff >= 5 ? ` <span style="color:#7dd3fc; font-size:0.75rem;">(⚡ +${spdDiff} VEL)</span>` : "";
+    const ofCoopNames = coopOf.partners.length > 0 ? ` c/ ${coopOf.partners.map((p) => p.name).join(" & ")}` : "";
+    const useCoopDribbleChoreo = Boolean(
+      ENABLE_COOP_SKILL_CHOREO &&
+      ofPick.move &&
+      coopOf.partners.length >= 1 &&
+      state.simSpeed === 1
+    );
+    if (useCoopDribbleChoreo && runCoopDribbleChoreo(st, pitch, {
+      carrier,
+      marker,
+      partners: coopOf.partners,
+      ofMove,
+      dashToX,
+      dashToY,
+      dir,
+      dodgeSign,
+      ovrDiff,
+      spdAdvTag,
+      ofCoopNames
+    })) {
+      return;
+    }
+
     const dashMs = state.simSpeed === 4 ? 95 : state.simSpeed === 2 ? Math.round(baseDashMs * 0.5) : baseDashMs;
 
     pitch.dashFx = {
@@ -1829,9 +2353,6 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
     marker.staggerTimer = 1.15;
     marker.vx *= 0.15;
     marker.vy *= 0.15;
-
-    const spdAdvTag = spdDiff >= 5 ? ` <span style="color:#7dd3fc; font-size:0.75rem;">(⚡ +${spdDiff} VEL)</span>` : "";
-    const ofCoopNames = coopOf.partners.length > 0 ? ` c/ ${coopOf.partners.map((p) => p.name).join(" & ")}` : "";
     const ofBadgeText = ofPick.move ? `Avançou • ${ofMove}` : ofPick.exhausted ? "Avançou (Sem técnica)" : "Avançou";
     showNodeBadge(pitch, carrier.uid, ofBadgeText, "badge-dribble", 1500, ofPick.move ? "OF" : null);
     pitch.ticker = `${st.minute}' ${carrier.player.name} avançou com ${ofMove}${ofCoopNames} sobre ${marker.player.name}!`;
@@ -1879,6 +2400,48 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
     carrier.vx *= 0.15;
     carrier.vy *= 0.15;
 
+    const spdDefTag = spdDiff <= -5 ? ` <span style="color:#7dd3fc; font-size:0.75rem;">(⚡ +${Math.abs(spdDiff)} VEL marcador)</span>` : "";
+    const dfCoopNames = coopDf.partners.length > 0 ? ` c/ ${coopDf.partners.map((p) => p.name).join(" & ")}` : "";
+    if (!attIsUser) {
+      pitch.stats.userSteals++;
+      triggerCatenaccioCounterIfActive(pitch);
+      recordUserPlayerStat(pitch, marker, "steals", 1);
+    } else {
+      pitch.catenaccioCounterTimer = 0;
+    }
+    const useCoopBlockChoreo = Boolean(
+      ENABLE_COOP_SKILL_CHOREO &&
+      dfPick.move &&
+      coopDf.partners.length >= 1 &&
+      state.simSpeed === 1
+    );
+    if (useCoopBlockChoreo && runCoopBlockChoreo(st, pitch, {
+      marker,
+      carrier,
+      partners: coopDf.partners,
+      dfMove,
+      contactX,
+      contactY,
+      dir,
+      ovrDiff,
+      spdDefTag,
+      dfCoopNames,
+      afterDone: () => {
+        triggerStealShockwave(pitch, contactX, contactY, marker.uid, carrier.uid);
+        if (typeof triggerNodeAnim === "function") triggerNodeAnim(carrier, "stagger", 520);
+        if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
+        showNodeBadge(pitch, carrier.uid, "Perdeu a bola", "badge-lost", 1500);
+        if (typeof playSfx === "function") playSfx("steal");
+        pitch.ballMode = "CARRIED";
+        pitch.carrierUid = marker.uid;
+        const mFoot = typeof getNodeFootPos === "function" ? getNodeFootPos(pitch, marker, { neutral: true }) : { x: contactX, y: contactY };
+        pitch.ballX = mFoot.x;
+        pitch.ballY = mFoot.y;
+      }
+    })) {
+      return;
+    }
+
     let styleBadgeWord = "Bote Limpo!";
     if (tackleStyle === "SLIDE_TACKLE") {
       styleBadgeWord = "Carrinho Limpo!";
@@ -1923,9 +2486,6 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
       if (typeof playSfx === "function") playSfx("steal");
       if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "steal_poke", contactX, contactY);
     }
-
-    const spdDefTag = spdDiff <= -5 ? ` <span style="color:#7dd3fc; font-size:0.75rem;">(⚡ +${Math.abs(spdDiff)} VEL marcador)</span>` : "";
-    const dfCoopNames = coopDf.partners.length > 0 ? ` c/ ${coopDf.partners.map((p) => p.name).join(" & ")}` : "";
     triggerStealShockwave(pitch, contactX, contactY, marker.uid, carrier.uid);
     if (typeof triggerNodeAnim === "function") {
       triggerNodeAnim(carrier, "stagger", 520);
@@ -1933,13 +2493,6 @@ function resolvePhysicalDribbleClash(st, pitch, carrier, marker, attSupport, def
     if (typeof triggerPitchCameraFx === "function") triggerPitchCameraFx(pitch, "shake-light");
     showNodeBadge(pitch, carrier.uid, "Perdeu a bola", "badge-lost", 1500);
     showNodeBadge(pitch, marker.uid, dfPick.move ? `Roubou • ${dfMove}` : styleBadgeWord, "badge-steal", 1500, dfPick.move ? "DF" : null);
-    if (!attIsUser) {
-      pitch.stats.userSteals++;
-      triggerCatenaccioCounterIfActive(pitch);
-      recordUserPlayerStat(pitch, marker, "steals", 1);
-    } else {
-      pitch.catenaccioCounterTimer = 0;
-    }
     const stealLabel = dfPick.move ? dfMove : styleBadgeWord;
     pitch.ticker = `${st.minute}' ${carrier.player.name} perdeu a bola — ${stealLabel} de ${marker.player.name}${dfCoopNames}!`;
     prependNarrationLine(
@@ -3620,8 +4173,27 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
           defSpecial: Boolean(gkPick.move)
         });
       }
+      const curDefTeamNodes = curAttIsUser ? (pitch.oppNodes || []) : (pitch.userNodes || []);
+      const coopGk = ENABLE_COOP_SKILL_CHOREO && gkPick.move
+        ? evaluateCoopMoveSupport(gkPick.move, "GK", curGkNode, curDefTeamNodes, pitch, false)
+        : { partners: [] };
+      const coopGkTargets = ENABLE_COOP_SKILL_CHOREO && coopGk.partners.length >= 1
+        ? attachCoopWallFreeze(
+            pitch,
+            "GK",
+            curGkNode,
+            coopGk.partners,
+            curGkNode.x,
+            curGkNode.y,
+            curAttIsUser ? -1 : 1,
+            gkMoveName,
+            clashMs,
+            curGkNode._facingLeft
+          )
+        : [];
       if (typeof triggerNodeAnim === "function") {
         triggerNodeAnim(curGkNode, "clash", clashMs);
+        coopGkTargets.forEach((pt) => triggerNodeAnim(pt.node, "clash", clashMs));
       }
       if (typeof triggerPitchCameraFx === "function") {
         triggerPitchCameraFx(pitch, "clash-rumble", clashMs);
@@ -3647,6 +4219,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
           state.tournament.shotFlightTimer = null;
         }
         pitch.gkClashActive = null;
+        if (pitch.coopFreeze?.cat === "GK") pitch.coopFreeze = null;
         if (st.finished) return;
         const beatOwned = onShotModalClosed(Boolean(skipDelay || state.simSpeed !== 1));
         syncLivePitchDOM(st);
@@ -4355,11 +4928,28 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         defSpecial: Boolean(blockPick.move)
       });
     }
+    const coopBlkTargets = ENABLE_COOP_SKILL_CHOREO && blockPick.move && coopBlock?.partners?.length >= 1
+      ? attachCoopWallFreeze(
+          pitch,
+          "DF",
+          blockerNode,
+          coopBlock.partners,
+          blockerNode.x,
+          blockerNode.y,
+          origAttIsUser ? -1 : 1,
+          blockMoveName,
+          clashMs,
+          blockerNode._facingLeft
+        )
+      : [];
     if (typeof triggerNodeAnim === "function") {
       triggerNodeAnim(blockerNode, "clash", clashMs);
-      if (coopBlock && Array.isArray(coopBlock.partners)) {
+      if (coopBlkTargets.length > 0) {
+        coopBlkTargets.forEach((pt) => triggerNodeAnim(pt.node, "clash", clashMs));
+      } else if (coopBlock && Array.isArray(coopBlock.partners)) {
         coopBlock.partners.forEach((p) => {
-          if (p) triggerNodeAnim(p, "clash", clashMs);
+          const pn = p?.node || p;
+          if (pn && pn.uid) triggerNodeAnim(pn, "clash", clashMs);
         });
       }
     }
@@ -4384,6 +4974,7 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
       }
       state.tournament.pendingShotFlightFinish = null;
       pitch.gkClashActive = null;
+      if (pitch.coopFreeze?.cat === "DF") pitch.coopFreeze = null;
       if (st.finished) return;
       let shouldDragBlocker = false;
       if (!instantFinish && state.simSpeed === 1) {

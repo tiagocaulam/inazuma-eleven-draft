@@ -1404,6 +1404,10 @@ function renderTournamentScreen() {
     bindTournamentBracketModalEvents(null);
     if (typeof bindStoryModalEvents === "function") bindStoryModalEvents(t);
 
+    if (typeof initPrepMatchDayEntrance === "function") {
+      initPrepMatchDayEntrance(container);
+    }
+
     container.querySelectorAll("#btn-prep-skip-matchday").forEach((skipBtn) => {
       skipBtn.addEventListener("click", () => {
         if (typeof skipStoryManagerToMatchDay === "function") {
@@ -1422,6 +1426,7 @@ function renderTournamentScreen() {
             t.prep.storyMgr.subLoc = null;
           }
         }
+        if (typeof window !== "undefined") window._pmdAnimatedStageKey = null;
         if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
         renderTournamentScreen();
       });
@@ -1429,6 +1434,7 @@ function renderTournamentScreen() {
 
     container.querySelectorAll("#btn-prep-proceed, [data-prep-proceed]").forEach((proceedBtn) => {
       proceedBtn.addEventListener("click", () => {
+        if (typeof clearPrepMatchDayAnim === "function") clearPrepMatchDayAnim();
         if (typeof isStoryMode === "function" && isStoryMode() && typeof isStoryManagerMatchDay === "function" && !isStoryManagerMatchDay(t, state.storyRun)) {
           if (typeof skipStoryManagerToMatchDay === "function") skipStoryManagerToMatchDay();
           return;

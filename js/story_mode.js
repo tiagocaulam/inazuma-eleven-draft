@@ -189,14 +189,14 @@ function applyStoryAttrGain(player, role = null, amount = 2, opts = {}) {
 
   const rawPts = {};
   if (r === "FW") {
-    rawPts.for = Math.round(amount * 22);
-    rawPts.vel = Math.max(0, Math.round(amount * 12));
+    rawPts.for = Math.round(amount * 18);
+    rawPts.vel = Math.max(0, Math.round(amount * 10));
   } else if (r === "MF") {
-    rawPts.tec = Math.round(amount * 22);
-    rawPts.vel = Math.max(0, Math.round(amount * 12));
+    rawPts.tec = Math.round(amount * 18);
+    rawPts.vel = Math.max(0, Math.round(amount * 10));
   } else {
-    rawPts.def = Math.round(amount * 22);
-    rawPts.fis = Math.max(0, Math.round(amount * 12));
+    rawPts.def = Math.round(amount * 18);
+    rawPts.fis = Math.max(0, Math.round(amount * 10));
   }
   const devRes = applyStoryStatDevelopment(player, r, rawPts, opts);
   return devRes.statUps || {};
@@ -6860,13 +6860,13 @@ function spawnStoryScrimInaZapEvent(t, sr, mgr, scrim) {
     choices: [
       {
         label: "Manter ritmo alto nos treinos!",
-        hint: "+35 XP para o grupo e +16 Sintonia",
+        hint: "+22 XP para o grupo e +12 Sintonia",
         quality: "GREAT",
         coachLine: pickFreshStoryTemplate(sr, "scrim_c1", [
           `Gostei da entrega no 5×5! Transformem essa fome em evolução até pegar {opp}.`,
           `Quem treina nessa intensidade não treme em jogo grande. Sigam firme!`
         ], vars),
-        customEffects: { xpAmt: 35, affPts: 16, pwrDelta: 0 },
+        customEffects: { xpAmt: 22, affPts: 12, pwrDelta: 0 },
         reactions: [
           { senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "scrim_r1", ["Fechado, professor! Vamos pra cima!", "Assim que o grupo fica imbatível!"], vars) }
         ]
@@ -7039,13 +7039,13 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
           },
           {
             label: "Treinar duelos diretos com a aura ligada",
-            hint: "+28 XP FOR nos participantes · +40 XP",
+            hint: "+18 XP FOR nos participantes · +22 XP",
             quality: "GREAT",
             coachLine: pickFreshStoryTemplate(sr, "kesh_c3", [
               `Testem a pressão física de 【{keshin}】 nos duelos hoje mesmo para entrar voando na {div}!`,
               `Quero ver vocês se acostumando ao impacto real de 【{keshin}】 antes de pegar {opp}!`
             ], vars),
-            customEffects: { statXp: { stat: "for", xp: 28 }, xpAmt: 40, pwrDelta: 0 },
+            customEffects: { statXp: { stat: "for", xp: 18 }, xpAmt: 22, pwrDelta: 0 },
             reactions: [{ senderIdx: 1, tone: "fire", text: pickFreshStoryTemplate(sr, "kesh_r3", [`Bora testar esse impacto agora mesmo!`, `Quem encarar a gente nos duelos vai sentir o peso!`], vars) }]
           }
         ]
@@ -7153,24 +7153,24 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
         choices: [
           {
             label: `Lapidar 【${mvName}】 como trunfo contra ${vars.opp}`,
-            hint: "+26 XP TEC · +2% Química",
+            hint: "+18 XP TEC · +2% Química",
             quality: "GREAT",
             coachLine: pickFreshStoryTemplate(sr, "mv_c1", [
               `Excelente! Vamos armar a jogada pro time abrir brecha e vocês cravarem 【{move}】 em {opp}!`,
               `Usem 【{move}】 com leitura de espaço, surpresa tática vence jogo duro!`
             ], vars),
-            customEffects: { statXp: { stat: "tec", xp: 26 }, chemDelta: 2, pwrDelta: 0 },
+            customEffects: { statXp: { stat: "tec", xp: 18 }, chemDelta: 2, pwrDelta: 0 },
             reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "mv_r1", [`Pode contar com 【{move}】 quando o jogo apertar!`, `Contra {opp}, 【{move}】 vai deixar marca!`], vars) }]
           },
           {
             label: "Fortalecer sintonia e moral do grupo",
-            hint: "+22 Sintonia · +35 XP",
+            hint: "+14 Sintonia · +22 XP",
             quality: "GREAT",
             coachLine: pickFreshStoryTemplate(sr, "mv_c2", [
               `Parabéns pelo empenho! Esse salto inspira o elenco todo para continuar brigando na {div}.`,
               `Ótima evolução! Aproveitem essa confiança para puxar o nível de quem ainda tá lapidando técnica.`
             ], vars),
-            customEffects: { affPts: 22, xpAmt: 35, pwrDelta: 0 },
+            customEffects: { affPts: 14, xpAmt: 22, pwrDelta: 0 },
             reactions: [{ senderIdx: 1, tone: "happy", text: pickFreshStoryTemplate(sr, "mv_r2", [`Valeu, professor! O vestiário tá voando!`, `Ninguém segura {team} nessa pegada!`], vars) }]
           }
         ]
@@ -7299,24 +7299,24 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
               },
               {
                 label: "Estudar como o ex-companheiro pode nos ler",
-                hint: "+24 XP TEC · +6 Calor Rixa",
+                hint: "+16 XP TEC · +6 Calor Rixa",
                 quality: "GREAT",
                 coachLine: pickFreshStoryTemplate(sr, "ex_news_c2", [
                   `O {exName} conhece nossas jogadas antigas — ótimo motivo pra evoluirmos nossa técnica e variar o ataque!`,
                   `Usamos isso como estímulo tático pra surpreender o {exClub} quando o jogo chegar.`
                 ], vars),
-                customEffects: { statXp: { stat: "tec", xp: 24 }, rivalryHeat: { clubId: rivClubId, clubName, delta: 6 }, pwrDelta: 0 },
+                customEffects: { statXp: { stat: "tec", xp: 16 }, rivalryHeat: { clubId: rivClubId, clubName, delta: 6 }, pwrDelta: 0 },
                 reactions: [{ senderIdx: 1, tone: "idea", text: pickFreshStoryTemplate(sr, "ex_news_r2", [`Boa! Quero ver ele ler as jogadas novas!`, `Partiu aprimorar a técnica no treino!`], vars) }]
               },
               {
                 label: "Aceitar o desafio e inflamar o elenco!",
-                hint: "+10 Calor Rixa · +25 XP",
+                hint: "+10 Calor Rixa · +18 XP",
                 quality: "GREAT",
                 coachLine: pickFreshStoryTemplate(sr, "ex_news_c3", [
                   `Que o {exClub} venha com o {exName} motivado! A gente responde dentro das quatro linhas.`,
                   `Esse reencontro vai ser elétrico. Guardem essa energia pro duelo!`
                 ], vars),
-                customEffects: { rivalryHeat: { clubId: rivClubId, clubName, delta: 10 }, xpAmt: 25, pwrDelta: 0 },
+                customEffects: { rivalryHeat: { clubId: rivClubId, clubName, delta: 10 }, xpAmt: 18, pwrDelta: 0 },
                 reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "ex_news_r3", [`Vai sair faísca contra o {exClub}!`, `Ninguém aqui foge de clássico!`], vars) }]
               }
             ]
@@ -7392,18 +7392,18 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
               },
               {
                 label: "Mudar padrões e reforçar a defesa contra ele",
-                hint: "+26 XP DEF · +6 Calor Rixa",
+                hint: "+18 XP DEF · +6 Calor Rixa",
                 quality: "GREAT",
                 coachLine: "Quero cobertura dobrada no corredor do {exName}! Vamos anular o que ele acha que sabe.",
-                customEffects: { statXp: { stat: "def", xp: 26 }, rivalryHeat: { clubId: oppTeam.id, clubName: oppTeam.name, delta: 6 }, pwrDelta: 0 },
+                customEffects: { statXp: { stat: "def", xp: 18 }, rivalryHeat: { clubId: oppTeam.id, clubName: oppTeam.name, delta: 6 }, pwrDelta: 0 },
                 reactions: [{ senderIdx: 1, tone: "idea", text: "Cadeado armado! Ele não vai achar o espaço antigo." }]
               },
               {
                 label: "Transformar o reencontro em combustível!",
-                hint: "+12 Calor Rixa · +2% Química · +20 XP",
+                hint: "+12 Calor Rixa · +1% Química · +16 XP",
                 quality: "GREAT",
                 coachLine: "Jogo de Lei do Ex exige coração quente! Entrem voando desde o primeiro minuto em {stage}!",
-                customEffects: { rivalryHeat: { clubId: oppTeam.id, clubName: oppTeam.name, delta: 12 }, chemDelta: 2, xpAmt: 20, pwrDelta: 0 },
+                customEffects: { rivalryHeat: { clubId: oppTeam.id, clubName: oppTeam.name, delta: 12 }, chemDelta: 1, xpAmt: 16, pwrDelta: 0 },
                 reactions: [{ senderIdx: 1, tone: "fire", text: "Vestiário aceso! Vamos pra cima de {opp}!" }]
               }
             ]
@@ -7553,10 +7553,10 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
                 reactions: [{ senderIdx: 2, tone: "fire", text: pickFreshStoryTemplate(sr, "fat_r2", [`Pode chamar que eu entro voando!`, `Tava esperando exatamente essa chance!`], vars) }]
               }] : [{
                 label: "Foco na resistência e superação",
-                hint: "+28 XP FIS · +1% Química · -4% Fôlego",
+                hint: "+18 XP FIS · +1% Química · -4% Fôlego",
                 quality: "GOOD",
                 coachLine: "No sufoco também se ganha jogo, mas controla o fôlego e evita divididas inúteis!",
-                customEffects: { statXp: { stat: "fis", xp: 28 }, chemDelta: 1, condDelta: -4, pwrDelta: 0 },
+                customEffects: { statXp: { stat: "fis", xp: 18 }, chemDelta: 1, condDelta: -4, pwrDelta: 0 },
                 reactions: [{ senderIdx: 0, tone: "calm", text: "Vou cerrar os dentes e dosar o ritmo em campo." }]
               }])
             ]
@@ -7680,13 +7680,13 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
               },
               {
                 label: `Focar atributo ${scoutInfo.counterStat.toUpperCase()} pro duelo`,
-                hint: `+1 ${scoutInfo.counterStat.toUpperCase()} nos participantes · +25 XP`,
+                hint: `+18 XP ${scoutInfo.counterStat.toUpperCase()} nos participantes · +14 XP`,
                 quality: "GREAT",
                 coachLine: pickFreshStoryTemplate(sr, "sct_c2", [
                   `Quero vantagem individual em ${scoutInfo.counterStat.toUpperCase()} em cima dos marcadores do {opp}!`,
                   `Vamos lapidar exatamente o fundamento que desmonta {style}.`
                 ], vars),
-                customEffects: { attrBoost: { stat: scoutInfo.counterStat, amt: 1 }, xpAmt: 25, pwrDelta: 0 },
+                customEffects: { statXp: { stat: scoutInfo.counterStat, xp: 18 }, xpAmt: 14, pwrDelta: 0 },
                 reactions: [{ senderIdx: 1, tone: "fire", text: pickFreshStoryTemplate(sr, "sct_r2", [`Partiu ganhar cada dividida contra {opp}!`, `Anotado, foco total nisso até o jogo.`], vars) }]
               },
               {
@@ -7869,13 +7869,13 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
                   reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "trn_r1", [`Caramba, clareou tudo! Subiu muito o rendimento!`, `Era exatamente esse detalhe que faltava!`, `Agora saiu com muito mais potência!`], vars) }]
                 }] : [{
                   label: "Puxar desafio tático em equipe",
-                  hint: "+35 XP · +18 Sintonia",
+                  hint: "+22 XP · +12 Sintonia",
                   quality: "GREAT",
                   coachLine: pickFreshStoryTemplate(sr, "trn_c_team", [
                     `Excelente dedicação nessa semana pesada! Agora transformem isso em movimentação coletiva.`,
                     `Ritmo ótimo do grupo inteiro. Continuem se cobrando em cada repetição!`
                   ], vars),
-                  customEffects: { xpAmt: 35, affPts: 18, pwrDelta: 0 },
+                  customEffects: { xpAmt: 22, affPts: 12, pwrDelta: 0 },
                   reactions: [{ senderIdx: 0, tone: "fire", text: pickFreshStoryTemplate(sr, "trn_r_team", [`Valeu professor! Ninguém tá aliviando!`, `Grupo fechado e voando baixo!`], vars) }]
                 }]),
                 {
@@ -8092,13 +8092,13 @@ function spawnStoryDailyInaZapEvents(t, sr, rep, opts = {}) {
               },
               {
                 label: "Responder com frieza tática e concentração",
-                hint: "+26 XP TEC · +14 Sintonia",
+                hint: "+18 XP TEC · +12 Sintonia",
                 quality: "GOOD",
                 coachLine: pickFreshStoryTemplate(sr, "riv_c2", [
                   `Deixa o barulho com eles. Cabeça fria, passe cirúrgico e placar a nosso favor!`,
                   `Quem perde a cabeça cai na armadilha rival. Joguem com inteligência e vençam na bola.`
                 ], vars),
-                customEffects: { statXp: { stat: "tec", xp: 26 }, affPts: 14, pwrDelta: 0 },
+                customEffects: { statXp: { stat: "tec", xp: 18 }, affPts: 12, pwrDelta: 0 },
                 reactions: [{ senderIdx: 1, tone: "calm", text: pickFreshStoryTemplate(sr, "riv_r2", [`Frieza total. O placar vai falar por nós.`, `Pode deixar, professor, foco só no jogo.`], vars) }]
               }
             ]
@@ -8282,8 +8282,8 @@ const STORY_ACTIVE_TRAINING_TYPES = [
     title: "Treino Geral",
     shortLabel: "Geral",
     desc: "Equilibrado p/ todos · Foco natural por posição",
-    baseXp: 44,
-    focusXp: 44,
+    baseXp: 38,
+    focusXp: 38,
     focusRoles: ["GK", "DF", "MF", "FW"],
     primary: null,
     secondary: null,
@@ -8301,8 +8301,8 @@ const STORY_ACTIVE_TRAINING_TYPES = [
     title: "Finalização & Força",
     shortLabel: "Força",
     desc: "+FOR / +VEL · Destaque p/ Atacantes (FW)",
-    baseXp: 40,
-    focusXp: 50,
+    baseXp: 35,
+    focusXp: 44,
     focusRoles: ["FW"],
     primary: "for",
     secondary: "vel",
@@ -8314,8 +8314,8 @@ const STORY_ACTIVE_TRAINING_TYPES = [
     title: "Técnica & Controle",
     shortLabel: "Técnica",
     desc: "+TEC / +VEL · Destaque p/ Meias (MF)",
-    baseXp: 40,
-    focusXp: 50,
+    baseXp: 35,
+    focusXp: 44,
     focusRoles: ["MF"],
     primary: "tec",
     secondary: "vel",
@@ -8327,8 +8327,8 @@ const STORY_ACTIVE_TRAINING_TYPES = [
     title: "Defesa & Marcação",
     shortLabel: "Defesa",
     desc: "+DEF / +FIS · Destaque p/ Zaga e Goleiro (DF/GK)",
-    baseXp: 40,
-    focusXp: 50,
+    baseXp: 35,
+    focusXp: 44,
     focusRoles: ["DF", "GK"],
     primary: "def",
     secondary: "fis",
@@ -8340,8 +8340,8 @@ const STORY_ACTIVE_TRAINING_TYPES = [
     title: "Velocidade & Arranque",
     shortLabel: "Velocidade",
     desc: "+VEL / +TEC · Destaque p/ FW e MF",
-    baseXp: 42,
-    focusXp: 48,
+    baseXp: 36,
+    focusXp: 42,
     focusRoles: ["FW", "MF"],
     primary: "vel",
     secondary: "tec",
@@ -8353,8 +8353,8 @@ const STORY_ACTIVE_TRAINING_TYPES = [
     title: "Físico & Resistência",
     shortLabel: "Físico",
     desc: "+FIS / +DEF · Destaque p/ DF, GK e MF",
-    baseXp: 42,
-    focusXp: 48,
+    baseXp: 36,
+    focusXp: 42,
     focusRoles: ["DF", "GK", "MF"],
     primary: "fis",
     secondary: "def",
@@ -8363,17 +8363,17 @@ const STORY_ACTIVE_TRAINING_TYPES = [
 ];
 
 const STORY_TRAINING_INTENSITIES = {
-  light: { key: "light", label: "Leve", xpMul: 0.75, condCost: 6, loadAdd: 3, statBonus: 0, desc: "0.75× XP · -6% ⚡" },
+  light: { key: "light", label: "Leve", xpMul: 0.72, condCost: 6, loadAdd: 3, statBonus: 0, desc: "0.72× XP · -6% ⚡" },
   normal: { key: "normal", label: "Padrão", xpMul: 1.0, condCost: 10, loadAdd: 6, statBonus: 0, desc: "1.0× XP · -10% ⚡" },
-  heavy: { key: "heavy", label: "Pesada", xpMul: 1.35, condCost: 16, loadAdd: 10, statBonus: 0.45, desc: "1.35× XP · +XP extra de atributo (Bem+) · -16% ⚡" }
+  heavy: { key: "heavy", label: "Pesada", xpMul: 1.25, condCost: 16, loadAdd: 10, statBonus: 0.30, desc: "1.25× XP · +XP extra de atributo (Bem+) · -16% ⚡" }
 };
 
 const STORY_TRAINING_TIERS = [
-  { key: "poor", label: "Treinou Mal", short: "MAL", xpMul: 0.55, prim: 0, sec: 0, rank: 0 },
-  { key: "normal", label: "Regular", short: "REGULAR", xpMul: 1.0, prim: 0.7, sec: 0, rank: 1 },
-  { key: "good", label: "Treinou Bem", short: "BEM", xpMul: 1.35, prim: 1.0, sec: 0.5, rank: 2 },
-  { key: "great", label: "Excelente!", short: "EXCELENTE", xpMul: 1.75, prim: 1.4, sec: 0.8, rank: 3 },
-  { key: "perfect", label: "PERFEITO! ★", short: "PERFEITO ★", xpMul: 2.35, prim: 1.9, sec: 1.2, rank: 4 }
+  { key: "poor", label: "Treinou Mal", short: "MAL", xpMul: 0.45, prim: 0, sec: 0, rank: 0 },
+  { key: "normal", label: "Regular", short: "REGULAR", xpMul: 0.95, prim: 0.55, sec: 0, rank: 1 },
+  { key: "good", label: "Treinou Bem", short: "BEM", xpMul: 1.22, prim: 0.8, sec: 0.35, rank: 2 },
+  { key: "great", label: "Excelente!", short: "EXCELENTE", xpMul: 1.50, prim: 1.15, sec: 0.55, rank: 3 },
+  { key: "perfect", label: "PERFEITO! ★", short: "PERFEITO ★", xpMul: 1.95, prim: 1.5, sec: 0.85, rank: 4 }
 ];
 
 function computeStoryPlayerTrainingFactors(entry, t = state.tournament, sr = state.storyRun, squadChem = null) {
@@ -8586,8 +8586,8 @@ function executeStoryActiveTraining(typeKey = "geral") {
       : (levelAfter >= 30 ? 100 : Math.max(6, Math.min(100, Math.round((curXp / xpNeedAfter) * 100))));
     const learnedMoves = Array.isArray(xpRes?.learnedMoves) ? [...xpRes.learnedMoves] : [];
     const totalDevShown = isStoryOvr
-      ? Math.max(xpRes?.xpGained || 0, Math.round(effXpCall * 0.55) + (primGain + secGain) * 12)
-      : (xpRes?.xpGained || xpGain);
+      ? Math.round(Math.max(xpRes?.xpGained || 0, Math.round(effXpCall * 0.55) + (primGain + secGain) * 12))
+      : Math.round(xpRes?.xpGained || xpGain);
 
     cards.push({
       isInjured: false,
@@ -8755,15 +8755,15 @@ function runOneStoryRoutineDay(t, sr, mgr, opts = {}) {
         secretOutcomes.push({ name: pl.name, kind: "move", status: "PROGRESSO", detail: `Técnica ${cat}: +${gain}% (total ${nextProg}%)` });
       }
     } else {
-      const statXpAmt = cond >= 45 ? 42 : 24;
-      const xpAmt = cond >= 45 ? 65 : 35;
+      const statXpAmt = cond >= 45 ? 28 : 16;
+      const xpAmt = cond >= 45 ? 40 : 22;
       let upNote = "";
       if (typeof grantPlayerStatXp === "function") {
         const gRes = grantPlayerStatXp(pl, entry.role, { [entry.role === "FW" ? "for" : entry.role === "MF" ? "tec" : "def"]: statXpAmt });
         const upList = Object.entries(gRes?.statUps || {}).filter(([, v]) => v > 0).map(([k, v]) => `↑ +${v} ${k.toUpperCase()}!`);
         if (upList.length) upNote = ` (${upList.join(", ")})`;
       } else {
-        applyStoryAttrGain(pl, entry.role, cond >= 45 ? 1.8 : 1.0);
+        applyStoryAttrGain(pl, entry.role, cond >= 45 ? 1.2 : 0.7);
       }
       if (typeof gainPlayerXp === "function") {
         const xr = gainPlayerXp(pl, xpAmt, entry.role);
@@ -9053,12 +9053,16 @@ function executeStoryManagerAction(actionKey, subKey = null) {
   }
 
   if (actionKey === "action_result_close" || actionKey === "day_report_close") {
+    const wasMatchDayReport = Boolean(actionKey === "day_report_close" && mgr.lastDayReport?.isMatchDayArrival);
     mgr.activeLoc = null;
     mgr.subLoc = null;
     mgr.activePickSlot = null;
     mgr.lastActionResult = null;
     mgr.pickMode = null;
     t.prep.phase = "CHOOSE_LOC";
+    if (wasMatchDayReport && typeof window !== "undefined") {
+      window._pmdAnimatedStageKey = null;
+    }
     renderTournamentScreen();
     return;
   }
@@ -9572,14 +9576,14 @@ function executeStoryManagerAction(actionKey, subKey = null) {
       let upNote = "";
       if (typeof grantPlayerStatXp === "function") {
         const focusK = target.role === "FW" ? "for" : target.role === "MF" ? "tec" : "def";
-        const gRes = grantPlayerStatXp(pl, target.role, { [focusK]: 45 });
+        const gRes = grantPlayerStatXp(pl, target.role, { [focusK]: 30 });
         const ups = Object.entries(gRes?.statUps || {}).filter(([, v]) => v > 0).map(([k, v]) => `↑ +${v} ${k.toUpperCase()}!`);
         if (ups.length) upNote = ` (${ups.join(", ")})`;
       } else {
-        applyStoryAttrGain(pl, target.role, 1.9);
+        applyStoryAttrGain(pl, target.role, 1.25);
       }
-      if (typeof gainPlayerXp === "function") gainPlayerXp(pl, 55, target.role);
-      summary = `${pl.name} recebeu Treino Individual (+45 XP Focado${upNote} e +55 XP).`;
+      if (typeof gainPlayerXp === "function") gainPlayerXp(pl, 32, target.role);
+      summary = `${pl.name} recebeu Treino Individual (+30 XP Focado${upNote} e +32 XP).`;
     } else if (subKey === "move") {
       const learned = pickStoryMoveForCategory(pl, getStoryDefaultMoveCatForRole(target.role), target.role);
       summary = `${pl.name} dominou ${learned?.move || "nova técnica"}!`;
@@ -9975,11 +9979,18 @@ function advanceStoryManagerDay(days = 1) {
 
   if (endAbs >= (mgr.dayMatchTargetAbs || endAbs)) {
     t.prep.restUsedThisRound = true;
-    mgr.activeLoc = null;
-    mgr.subLoc = null;
-    mgr.pickMode = null;
-    t.prep.phase = "CHOOSE_LOC";
     t.prep.activeTab = "city";
+    if (finalReport && typeof finalReport === "object") {
+      finalReport.isMatchDayArrival = true;
+      mgr.activeLoc = "day_report";
+      mgr.pickMode = "LOC";
+      t.prep.phase = "STORY_MGR_PICK";
+    } else {
+      mgr.activeLoc = null;
+      mgr.subLoc = null;
+      mgr.pickMode = null;
+      t.prep.phase = "CHOOSE_LOC";
+    }
     mgr.lastResultMsg = `Chegou o Dia de Jogo (Mês ${md.month}, Dia ${md.day})!${summaryBits.length ? ` · ${summaryBits.join(" · ")}` : ""}`;
   } else {
     mgr.activeLoc = "day_report";
@@ -10459,8 +10470,8 @@ function buildStoryManagerPickHTML(t = state.tournament) {
     return `
       <div class="story-mgr-pick-wrap">
         <div class="story-day-report-card">
-          <span class="story-wip-pill">VIRADA DE DIA · MÊS ${rep.toMonth}</span>
-          <h3>Dia ${rep.fromDay} Concluído → Dia ${rep.toDay} Amanheceu!</h3>
+          <span class="story-wip-pill">${rep.isMatchDayArrival ? `VIRADA DE DIA · DIA DE JOGO · MÊS ${rep.toMonth}` : `VIRADA DE DIA · MÊS ${rep.toMonth}`}</span>
+          <h3>${rep.isMatchDayArrival ? `Dia ${rep.fromDay} Concluído → Chegou o Dia de Jogo (Dia ${rep.toDay})!` : `Dia ${rep.fromDay} Concluído → Dia ${rep.toDay} Amanheceu!`}</h3>
           <p class="sdr-energy-line">Fôlego Individual: <strong style="color:${tiredList.length > 0 ? "#facc15" : "#4ade80"};">${tiredList.length > 0 ? `${tiredList.length} titular(es) desgastado(s) (${tiredList.map((p) => `${escapeHtml(p.name)} ${Math.round(getPlayerCondition(p))}%`).slice(0, 3).join(", ")})` : "Descanso individual aplicado ao elenco ✓"}</strong></p>
 
           <div class="sdr-blocks-grid">
@@ -10491,7 +10502,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
                         </div>
                         <div class="sdr-pcard-xpbar"><span style="--xp-from:${xpFrom}%; --xp-to:${xpTo}%; width:${xpTo}%; animation-delay:${xpDelay}s;"></span></div>
                         <div class="sdr-pcard-foot">
-                          <span class="sdr-xp-txt">+${pc.xpGained} ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "EVOL" : "XP"}</span>
+                          <span class="sdr-xp-txt">+${Math.round(Number(pc.xpGained) || 0)} ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "EVOL" : "XP"}</span>
                           <div class="sdr-chips-row">${chips}</div>
                         </div>
                       </div>
@@ -10558,7 +10569,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
               </button>
             ` : ""}
             <button type="button" class="ie-cmd-btn ie-cmd-green" data-story-day-report-close="1">
-              <span>Continuar no Mapa (Dia ${rep.toDay}) ▶</span>
+              <span>${rep.isMatchDayArrival ? "Ir para Dia de Jogo ▶" : `Continuar no Mapa (Dia ${rep.toDay}) ▶`}</span>
             </button>
           </div>
         </div>
@@ -10629,7 +10640,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
                   </div>
                   <div class="sdr-pcard-xpbar"><span style="--xp-from:${xpFrom}%; --xp-to:${xpTo}%; width:${xpTo}%; animation-delay:${xpDelay}s;"></span></div>
                   <div class="sdr-pcard-foot">
-                    <span class="sdr-xp-txt">+${pc.xpGained} ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "EVOL" : "XP"}</span>
+                    <span class="sdr-xp-txt">+${Math.round(Number(pc.xpGained) || 0)} ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "EVOL" : "XP"}</span>
                     <div class="sdr-chips-row">${chips}</div>
                   </div>
                   ${moveChips ? `<div class="str-moves-row">${moveChips}</div>` : ""}
@@ -11803,17 +11814,17 @@ const STORY_PRESEASON_DRILLS = [
     rarityCls: "rarity-nv3",
     scope: "FOCO: ATAQUE (FW)",
     title: "Treino de Ataque & Finalização",
-    buffPill: "+48 XP FOR · +24 XP VEL · +75 XP (FW)",
-    summary: "Prioriza seus atacantes (FW) em chutes e arranques. MFs ganham +24 XP TEC (+30 XP), GKs +24 XP DEF (+25 XP) e DFs +20 XP.",
+    buffPill: "+30 XP FOR · +12 XP VEL · +45 XP (FW)",
+    summary: "Prioriza seus atacantes (FW) em chutes e arranques. MFs ganham +12 XP TEC (+20 XP), GKs +12 XP DEF (+18 XP) e DFs +15 XP.",
     focusSectorLabel: "Ataque (FW)",
     focusRoles: ["FW"],
     energyCost: 14,
     chemGain: 0,
     byRole: {
-      FW: { attrs: { for: 2, vel: 1 }, xp: 75 },
-      MF: { attrs: { tec: 1 }, xp: 30 },
-      GK: { attrs: { def: 1 }, xp: 25 },
-      DF: { attrs: {}, xp: 20 }
+      FW: { attrs: { for: 30, vel: 12 }, xp: 45, rawXp: true },
+      MF: { attrs: { tec: 12 }, xp: 20, rawXp: true },
+      GK: { attrs: { def: 12 }, xp: 18, rawXp: true },
+      DF: { attrs: {}, xp: 15, rawXp: true }
     }
   },
   {
@@ -11822,17 +11833,17 @@ const STORY_PRESEASON_DRILLS = [
     rarityCls: "rarity-nv2",
     scope: "FOCO: MEIO (MF)",
     title: "Treino de Meio-Campo & Armação",
-    buffPill: "+48 XP TEC · +24 XP VEL · +75 XP (MF) · +2% Quím",
-    summary: "Prioriza os meias (MF) em tabelas, visão e ritmo (+2% Química). FW e DF ganham +24 XP TEC (+28 XP), GKs +20 XP.",
+    buffPill: "+30 XP TEC · +12 XP VEL · +45 XP (MF) · +2% Quím",
+    summary: "Prioriza os meias (MF) em tabelas, visão e ritmo (+2% Química). FW e DF ganham +12 XP TEC (+18 XP), GKs +15 XP.",
     focusSectorLabel: "Meio-Campo (MF)",
     focusRoles: ["MF"],
     energyCost: 14,
     chemGain: 2,
     byRole: {
-      MF: { attrs: { tec: 2, vel: 1 }, xp: 75 },
-      FW: { attrs: { tec: 1 }, xp: 28 },
-      DF: { attrs: { tec: 1 }, xp: 28 },
-      GK: { attrs: {}, xp: 20 }
+      MF: { attrs: { tec: 30, vel: 12 }, xp: 45, rawXp: true },
+      FW: { attrs: { tec: 12 }, xp: 18, rawXp: true },
+      DF: { attrs: { tec: 12 }, xp: 18, rawXp: true },
+      GK: { attrs: {}, xp: 15, rawXp: true }
     }
   },
   {
@@ -11841,17 +11852,17 @@ const STORY_PRESEASON_DRILLS = [
     rarityCls: "rarity-nv1",
     scope: "FOCO: DEF & GOL",
     title: "Treino de Defesa & Goleiro",
-    buffPill: "+48 XP DEF · +24 XP FIS · +75 XP (DF/GK)",
-    summary: "Prioriza defensores e goleiro em desarmes, bolas aéreas e reflexo no gol. MFs ganham +24 XP FIS (+30 XP) e FWs +20 XP.",
+    buffPill: "+30 XP DEF · +12 XP FIS · +45 XP (DF/GK)",
+    summary: "Prioriza defensores e goleiro em desarmes, bolas aéreas e reflexo no gol. MFs ganham +12 XP FIS (+20 XP) e FWs +15 XP.",
     focusSectorLabel: "Defesa & Goleiro (DF/GK)",
     focusRoles: ["DF", "GK"],
     energyCost: 14,
     chemGain: 0,
     byRole: {
-      DF: { attrs: { def: 2, fis: 1 }, xp: 75 },
-      GK: { attrs: { def: 2, fis: 1 }, xp: 75 },
-      MF: { attrs: { fis: 1 }, xp: 30 },
-      FW: { attrs: {}, xp: 20 }
+      DF: { attrs: { def: 30, fis: 12 }, xp: 45, rawXp: true },
+      GK: { attrs: { def: 30, fis: 12 }, xp: 45, rawXp: true },
+      MF: { attrs: { fis: 12 }, xp: 20, rawXp: true },
+      FW: { attrs: {}, xp: 15, rawXp: true }
     }
   }
 ];
@@ -11887,9 +11898,9 @@ function executeStoryPreseasonDrill(focusKey = "attack") {
   slots.forEach((s) => {
     const p = state.squad?.[s.id];
     if (!p) return;
-    const cfg = drill.byRole[s.role] || { attrs: {}, xp: 35 };
+    const cfg = drill.byRole[s.role] || { attrs: {}, xp: 15, rawXp: true };
     const oldLevel = typeof getPlayerLevel === "function" ? getPlayerLevel(p) : (p.level || 1);
-    const statGains = applyStoryTargetedAttrGain(p, cfg.attrs);
+    const statGains = applyStoryTargetedAttrGain(p, cfg.attrs, { rawXp: Boolean(cfg.rawXp) });
     const xpRes = typeof gainPlayerXp === "function"
       ? gainPlayerXp(p, cfg.xp || 35, s.role)
       : { xpGained: cfg.xp || 35, levelsGained: 0, learnedMoves: [] };
@@ -12632,46 +12643,46 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
           coachLine: !isFirstSeason
             ? `Vamos aproveitar a base do Ano ${ctx.yearNum - 1} e afiar o ritmo já num Amistoso!`
             : "Bora fechar a linha de passe desde hoje e testar o entrosamento num Amistoso!",
-          approachTag: "+4% Entros. · +20 XP",
-          configTag: "+4% Entros. · +Sintonia · +20 XP",
+          approachTag: "+3% Entros. · +14 XP",
+          configTag: "+3% Entros. · +Sintonia · +14 XP",
           quality: "GREAT",
-          customEffects: { chemDelta: 4, affPts: 18, xpAmt: 20, pwrDelta: 0 },
-          effect: { type: "chem", val: 4, chemBonus: 4, aff: 18, bonusType: "xp", bonusVal: 20 },
+          customEffects: { chemDelta: 3, affPts: 12, xpAmt: 14, pwrDelta: 0 },
+          effect: { type: "chem", val: 3, chemBonus: 3, aff: 12, bonusType: "xp", bonusVal: 14 },
           reactions: [
             { senderIdx: 0, ...s0, tone: "hype", text: `Fechado, professor! Vamos conversar em campo e acertar o tempo das jogadas!` },
             { senderIdx: 1, ...s1, tone: "hype", text: `É isso! Já tô aquecendo pra soltar ${fwMove} na primeira oportunidade!` }
           ],
           reaction: !isFirstSeason
-            ? `+4% Entrosamento, +Sintonia e +20 XP, Grupo cascudo pronto para o Ano ${ctx.yearNum}!`
-            : "+4% Entrosamento, +Sintonia e +20 XP, Elenco animado para o 1º teste!"
+            ? `+3% Entrosamento, +Sintonia e +14 XP, Grupo cascudo pronto para o Ano ${ctx.yearNum}!`
+            : "+3% Entrosamento, +Sintonia e +14 XP, Elenco animado para o 1º teste!"
         },
         {
           label: "Hoje é dia de puxar treino e ritmo forte.",
           coachLine: "Quero intensidade nos fundamentos hoje: ritmo de jogo alto desde o início!",
-          approachTag: "+3% Entros. · +35 XP",
-          configTag: "+3% Entros. · +Sintonia · +35 XP",
+          approachTag: "+2% Entros. · +20 XP",
+          configTag: "+2% Entros. · +Sintonia · +20 XP",
           quality: "GREAT",
-          customEffects: { chemDelta: 3, affPts: 14, xpAmt: 35, pwrDelta: 0 },
-          effect: { type: "xp", val: 35, chemBonus: 3, aff: 14, bonusType: "xp", bonusVal: 35 },
+          customEffects: { chemDelta: 2, affPts: 10, xpAmt: 20, pwrDelta: 0 },
+          effect: { type: "xp", val: 20, chemBonus: 2, aff: 10, bonusType: "xp", bonusVal: 20 },
           reactions: [
             { senderIdx: 2, ...s2, tone: "idea", text: `Entendido, técnico! Vou ditar o ritmo com ${mfMove} no meio.` },
             { senderIdx: 0, ...s0, tone: "calm", text: `Grupo focado! Ninguém vai tirar o pé hoje.` }
           ],
-          reaction: "+3% Entrosamento, +Sintonia e +35 XP em campo!"
+          reaction: "+2% Entrosamento, +Sintonia e +20 XP em campo!"
         },
         {
           label: "Primeiro vamos alinhar tática e funções em campo.",
           coachLine: "Organização primeiro: cada um entendendo seu espaço para ganhar os duelos.",
-          approachTag: "+3% Entros. · +26 XP TEC",
-          configTag: "+3% Entros. · +Sintonia · +26 XP TEC",
+          approachTag: "+2% Entros. · +16 XP TEC",
+          configTag: "+2% Entros. · +Sintonia · +16 XP TEC",
           quality: "GOOD",
-          customEffects: { chemDelta: 3, affPts: 15, statXp: { stat: "tec", xp: 26 }, pwrDelta: 0 },
-          effect: { type: "attr", val: 1, chemBonus: 3, aff: 15, bonusType: "attr", bonusVal: 25 },
+          customEffects: { chemDelta: 2, affPts: 11, statXp: { stat: "tec", xp: 16 }, pwrDelta: 0 },
+          effect: { type: "attr", val: 16, chemBonus: 2, aff: 11, bonusType: "statXp", bonusStat: "tec", bonusVal: 16 },
           reactions: [
             { senderIdx: 2, ...s2, tone: "calm", text: `Boa, professor! Fica muito mais fácil distribuir a bola sabendo onde cada um corre.` },
             { senderIdx: 1, ...s1, tone: "idea", text: `Alinhado aqui na frente!` }
           ],
-          reaction: "+3% Entrosamento, +Sintonia e +25 XP Geral em campo!"
+          reaction: "+2% Entrosamento, +Sintonia e +16 XP TEC em campo!"
         }
       ]
     };
@@ -12716,41 +12727,41 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
         {
           label: "Focar na tabela rápida entre meio e ataque!",
           coachLine: "Quero vocês dois treinando tabela curta e infiltração o dia inteiro!",
-          approachTag: "Tabela +4% Quím",
-          configTag: "+4% Quím · +Sintonia · +25 XP",
+          approachTag: "Tabela +3% Quím",
+          configTag: "+3% Quím · +Sintonia · +16 XP",
           quality: "GREAT",
-          effect: { type: "chem", val: 4, chemBonus: 4, aff: 20, bonusType: "xp", bonusVal: 25 },
+          effect: { type: "chem", val: 3, chemBonus: 3, aff: 14, bonusType: "xp", bonusVal: 16 },
           reactions: [
             { senderIdx: 0, ...s2, tone: "hype", text: `Demorou! Vou enfiar cada bola redonda pro ataque.` },
             { senderIdx: 1, ...s1, tone: "hype", text: `Essa dupla vai dar muito trabalho na ${ctx.divLabel}!` }
           ],
-          reaction: "+4% Entrosamento, +Sintonia e +25 XP, Conexão meio-ataque afiada!"
+          reaction: "+3% Entrosamento, +Sintonia e +16 XP, Conexão meio-ataque afiada!"
         },
         {
           label: "Lapidar fundamentos e finalizações sob pressão.",
           coachLine: "Caprichem na finalização e no domínio orientado para não desperdiçar chances.",
-          approachTag: "+25 XP Geral",
-          configTag: "+3% Quím · +Sintonia · +25 XP Geral",
+          approachTag: "+16 XP Geral",
+          configTag: "+2% Quím · +Sintonia · +16 XP Geral",
           quality: "GREAT",
-          effect: { type: "attr", val: 1, chemBonus: 3, aff: 15, bonusType: "attr", bonusVal: 25 },
+          effect: { type: "attr", val: 1, chemBonus: 2, aff: 11, bonusType: "attr", bonusVal: 16 },
           reactions: [
             { senderIdx: 1, ...s1, tone: "idea", text: `Pode deixar, vou treinar precisão até cansar.` },
             { senderIdx: 2, ...s0, tone: "calm", text: `Elenco respondendo bem ao ritmo de ${ctx.divLabel}!` }
           ],
-          reaction: "+3% Entrosamento, +Sintonia e +25 XP Geral em campo!"
+          reaction: "+2% Entrosamento, +Sintonia e +16 XP Geral em campo!"
         },
         {
           label: "Dosar o ritmo para preservar o fôlego do elenco.",
           coachLine: "Treino inteligente e recuperação ativa hoje para chegarmos inteiros na estreia.",
-          approachTag: "+8% Energia",
-          configTag: "+3% Quím · +Sintonia · +8% Energia",
+          approachTag: "+6% Energia",
+          configTag: "+2% Quím · +Sintonia · +6% Energia",
           quality: "GOOD",
-          effect: { type: "energy", val: 8, chemBonus: 3, aff: 14, bonusType: "energy", bonusVal: 8 },
+          effect: { type: "energy", val: 6, chemBonus: 2, aff: 10, bonusType: "energy", bonusVal: 6 },
           reactions: [
             { senderIdx: 2, ...s0, tone: "calm", text: `Valeu, professor! O grupo sentiu a carga e isso vai ajudar demais.` },
             { senderIdx: 0, ...s2, tone: "calm", text: `Cabeça fresca e pernas leves pro próximo teste!` }
           ],
-          reaction: "+3% Entrosamento, +Sintonia e +8% Energia!"
+          reaction: "+2% Entrosamento, +Sintonia e +6% Energia!"
         }
       ]
     };
@@ -12791,41 +12802,41 @@ function buildStoryPreseasonDayDialogue(day, sr, t) {
       {
         label: "Fechar o vestiário unido como uma família!",
         coachLine: "Confio em cada um de vocês. Entrem ligados um no outro que a estreia é nossa!",
-        approachTag: "União +4% Quím",
-        configTag: "+4% Quím · +Sintonia · +30 XP",
+        approachTag: "União +3% Quím",
+        configTag: "+3% Quím · +Sintonia · +18 XP",
         quality: "GREAT",
-        effect: { type: "chem", val: 4, chemBonus: 4, aff: 22, bonusType: "xp", bonusVal: 30 },
+        effect: { type: "chem", val: 3, chemBonus: 3, aff: 14, bonusType: "xp", bonusVal: 18 },
         reactions: [
           { senderIdx: 0, ...s0, tone: "hype", text: `É isso, capitão na área! Vamos representar esse escudo na Rodada 1!` },
           { senderIdx: 1, ...s1, tone: "hype", text: `Time fechado! Que venha ${nextRival}!` }
         ],
-        reaction: "+4% Entrosamento, +Sintonia e +30 XP, Espírito de grupo no auge!"
+        reaction: "+3% Entrosamento, +Sintonia e +18 XP, Espírito de grupo no auge!"
       },
       {
         label: "Mentalidade agressiva: ganhar duelos desde o 1º minuto!",
         coachLine: "Amanhã a gente pressiona a saída deles e vence cada dividida!",
-        approachTag: "Pressão +25 XP Geral",
-        configTag: "+3% Quím · +Sintonia · +25 XP Geral",
+        approachTag: "Pressão +16 XP Geral",
+        configTag: "+2% Quím · +Sintonia · +16 XP Geral",
         quality: "GREAT",
-        effect: { type: "attr", val: 1, chemBonus: 3, aff: 16, bonusType: "attr", bonusVal: 25 },
+        effect: { type: "attr", val: 1, chemBonus: 2, aff: 12, bonusType: "attr", bonusVal: 16 },
         reactions: [
           { senderIdx: 2, ...s2, tone: "idea", text: `Pressão alta combinada! Já ajustei a cobertura do meio.` },
           { senderIdx: 1, ...s1, tone: "hype", text: `Adversário não vai nem respirar!` }
         ],
-        reaction: "+3% Entrosamento, +Sintonia e +25 XP Geral em campo!"
+        reaction: "+2% Entrosamento, +Sintonia e +16 XP Geral em campo!"
       },
       {
         label: "Pés leves e cabeça fria para a estreia oficial.",
         coachLine: "Descanso tático e foco mental agora: quero todo mundo 100% na hora do apito.",
-        approachTag: "Foco +10% Energia",
-        configTag: "+3% Quím · +Sintonia · +10% Energia",
+        approachTag: "Foco +6% Energia",
+        configTag: "+2% Quím · +Sintonia · +6% Energia",
         quality: "GOOD",
-        effect: { type: "energy", val: 10, chemBonus: 3, aff: 15, bonusType: "energy", bonusVal: 10 },
+        effect: { type: "energy", val: 6, chemBonus: 2, aff: 11, bonusType: "energy", bonusVal: 6 },
         reactions: [
           { senderIdx: 0, ...s0, tone: "calm", text: `Sabedoria pura, técnico. Todo mundo descansado pra estrear voando!` },
           { senderIdx: 2, ...s2, tone: "calm", text: `Até amanhã no estádio, professor!` }
         ],
-        reaction: "+3% Entrosamento, +Sintonia e +10% Energia!"
+        reaction: "+2% Entrosamento, +Sintonia e +6% Energia!"
       }
     ]
   };
@@ -12957,12 +12968,13 @@ function resolveStoryPreseasonChat(chatId, choiceIdx = 0) {
   });
 
   const eff = choice.effect || {};
-  const chemGain = Number(eff.chemBonus ?? (eff.type === "chem" ? eff.val : 3)) || 3;
+  const ce = choice.customEffects || {};
+  const chemGain = Math.max(0, Math.min(3, Number(eff.chemBonus ?? ce.chemDelta ?? (eff.type === "chem" ? eff.val : 2)) || 2));
   if (t?.prepBonuses) {
     t.prepBonuses.chem = (t.prepBonuses.chem || 0) + chemGain;
   }
 
-  const affGain = Number(eff.aff) || 15;
+  const affGain = Math.max(0, Math.min(16, Number(eff.aff ?? ce.affPts) || 11));
   let affPairsApplied = 0;
   const squadPlayers = (chat.selectedIds || []).map((sid) => state.squad?.[sid]).filter(Boolean);
   if (typeof addPairAffinityPoints === "function" && squadPlayers.length >= 2) {
@@ -12976,23 +12988,39 @@ function resolveStoryPreseasonChat(chatId, choiceIdx = 0) {
     }
   }
 
-  const bType = eff.bonusType || (eff.type === "chem" ? "xp" : eff.type) || "xp";
-  const bVal = Number(eff.bonusVal ?? (bType === "xp" ? 20 : bType === "attr" ? 1 : 8)) || 20;
+  const STAT_LBL_PRE = { for: "FOR", tec: "TEC", def: "DEF", vel: "VEL", fis: "FIS" };
+  const statXpObj = ce.statXp && ce.statXp.stat && STAT_LBL_PRE[ce.statXp.stat]
+    ? { stat: ce.statXp.stat, xp: Math.max(5, Math.min(22, Math.round(Number(ce.statXp.xp) || 16))) }
+    : (eff.bonusType === "statXp" && eff.bonusStat && STAT_LBL_PRE[eff.bonusStat]
+      ? { stat: eff.bonusStat, xp: Math.max(5, Math.min(22, Math.round(Number(eff.bonusVal) || 16))) }
+      : null);
+  const bType = statXpObj ? "statXp" : (eff.bonusType || (eff.type === "chem" ? "xp" : eff.type) || "xp");
+  const bVal = Math.max(5, Math.min(25, Number(eff.bonusVal ?? ce.xpAmt ?? (bType === "xp" ? 16 : bType === "attr" ? 16 : 6)) || 16));
   let bonusLabel = "";
-  if (bType === "attr") {
-    const statXpAmt = bVal >= 10 ? bVal : 25;
+  if (bType === "statXp" && statXpObj) {
+    if (typeof grantPlayerStatXp === "function") {
+      (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
+        const p = state.squad?.[s.id];
+        if (p) grantPlayerStatXp(p, s.role, { [statXpObj.stat]: statXpObj.xp });
+      });
+    } else {
+      applyStorySquadAttrGain(0.5);
+    }
+    bonusLabel = `+${statXpObj.xp} XP ${STAT_LBL_PRE[statXpObj.stat]} no elenco`;
+  } else if (bType === "attr") {
+    const statXpAmt = bVal >= 10 ? bVal : 16;
     if (typeof grantPlayerStatXp === "function") {
       (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
         const p = state.squad?.[s.id];
         if (p) grantPlayerStatXp(p, s.role, { general: statXpAmt });
       });
     } else {
-      applyStorySquadAttrGain(0.8);
+      applyStorySquadAttrGain(0.5);
     }
     bonusLabel = `+${statXpAmt} XP Geral no elenco`;
   } else if (bType === "energy") {
-    if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(bVal);
-    bonusLabel = `+${bVal}% Energia`;
+    if (typeof adjustTeamEnergy === "function") adjustTeamEnergy(Math.min(8, bVal));
+    bonusLabel = `+${Math.min(8, bVal)}% Energia`;
   } else {
     (typeof getSlots === "function" ? getSlots() : []).forEach((s) => {
       const p = state.squad?.[s.id];

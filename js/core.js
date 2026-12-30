@@ -3711,16 +3711,25 @@ function getStoryOvrGrowthFactor(currentOvr, currentStatVal) {
   const ovr = Math.max(45, Math.min(99, Number(currentOvr) || 75));
   const statV = Math.max(40, Math.min(99, Number(currentStatVal) || 75));
   if (ovr >= 99 || statV >= 99) return 0;
-  let ovrMul = 1.00;
-  if (ovr >= 97) ovrMul = 0.05;
-  else if (ovr >= 95) ovrMul = 0.10;
-  else if (ovr >= 93) ovrMul = 0.16;
-  else if (ovr >= 91) ovrMul = 0.24;
-  else if (ovr >= 88) ovrMul = 0.36;
-  else if (ovr >= 85) ovrMul = 0.50;
-  else if (ovr >= 81) ovrMul = 0.68;
-  else if (ovr >= 76) ovrMul = 0.85;
-  const statMul = statV >= 97 ? 0.45 : statV >= 94 ? 0.68 : statV >= 90 ? 0.84 : 1.0;
+  let ovrMul = 0.95;
+  if (ovr >= 97) ovrMul = 0.03;
+  else if (ovr >= 95) ovrMul = 0.06;
+  else if (ovr >= 93) ovrMul = 0.11;
+  else if (ovr >= 91) ovrMul = 0.17;
+  else if (ovr >= 89) ovrMul = 0.26;
+  else if (ovr >= 86) ovrMul = 0.40;
+  else if (ovr >= 83) ovrMul = 0.58;
+  else if (ovr >= 79) ovrMul = 0.78;
+  else if (ovr >= 75) ovrMul = 0.95;
+  else if (ovr >= 70) ovrMul = 1.10;
+  else if (ovr >= 65) ovrMul = 1.22;
+  else ovrMul = 1.35;
+  const statMul =
+    statV >= 97 ? 0.30
+    : statV >= 94 ? 0.52
+    : statV >= 90 ? 0.72
+    : statV >= 86 ? 0.88
+    : 1.0;
   return ovrMul * statMul;
 }
 
@@ -3741,7 +3750,7 @@ function getStoryPlayerDevProgressPct(player, role = null) {
 }
 
 function distributeStoryXpAsDevPoints(role = "MF", amount = 0) {
-  const scaled = Math.max(0, Number(amount) || 0) * 0.55;
+  const scaled = Math.max(0, Number(amount) || 0) * 0.42;
   if (scaled <= 0) return {};
   const r = role || "MF";
   if (r === "FW") {
@@ -3798,19 +3807,20 @@ function applyStoryStatDevelopment(player, role = null, rawPointsByStat = {}, op
     const curOvr = perm.naturalOvr;
     const factor = getStoryOvrGrowthFactor(curOvr, curVal);
     if (factor <= 0) return;
-    const effPts = Math.max(1, Math.round(effRaw * factor));
+    const effPts = Math.round(effRaw * factor * 100) / 100;
+    if (effPts <= 0) return;
     totalEffPts += effPts;
-    player.statProg[targetK] = (Number(player.statProg[targetK]) || 0) + effPts;
+    player.statProg[targetK] = Math.round(((Number(player.statProg[targetK]) || 0) + effPts) * 100) / 100;
 
     let guard = 0;
-    while (player.statProg[targetK] >= 100 && guard < 15) {
+    while (player.statProg[targetK] >= 99.999 && guard < 15) {
       guard++;
       perm = calcStoryPermanentStats(player, r);
       if (perm[targetK] >= 99) {
         player.statProg[targetK] = 0;
         break;
       }
-      player.statProg[targetK] -= 100;
+      player.statProg[targetK] = Math.max(0, Math.round((player.statProg[targetK] - 100) * 100) / 100);
       player.bonusStats[targetK] = (Number(player.bonusStats[targetK]) || 0) + 1;
       statUps[targetK] = (statUps[targetK] || 0) + 1;
       const afterPerm = calcStoryPermanentStats(player, r);
@@ -3821,8 +3831,9 @@ function applyStoryStatDevelopment(player, role = null, rawPointsByStat = {}, op
     }
   });
 
+  const roundedEffPts = Math.round(totalEffPts);
   if (totalEffPts > 0) {
-    player.storyDevPoints = (Number(player.storyDevPoints) || 0) + totalEffPts;
+    player.storyDevPoints = Math.round(((Number(player.storyDevPoints) || 0) + totalEffPts) * 100) / 100;
   }
   const ovrAfter = getEffectiveOvr(player, r, Boolean(player._isOpponent));
   const progAfter = getStoryPlayerDevProgressPct(player, r);
@@ -3836,7 +3847,7 @@ function applyStoryStatDevelopment(player, role = null, rawPointsByStat = {}, op
     ovrAfter,
     ovrGained: Math.max(0, ovrAfter - ovrBefore),
     statUps,
-    devPointsGained: totalEffPts,
+    devPointsGained: roundedEffPts,
     progBefore,
     progAfter,
     learnedMoves

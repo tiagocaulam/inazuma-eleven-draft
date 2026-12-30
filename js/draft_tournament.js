@@ -1364,12 +1364,14 @@ function clearTournamentTimers(resolvePending = false) {
     if (Array.isArray(activeClearPitch.interceptTweens)) activeClearPitch.interceptTweens = [];
     if (Array.isArray(activeClearPitch.pushTweens)) activeClearPitch.pushTweens = [];
     activeClearPitch.gkClashActive = null;
+    if (typeof clearCoopChoreoTimers === "function") clearCoopChoreoTimers(activeClearPitch);
   }
   const miniPitch = state.tournament?.prep?.clash5v5?.miniSt?.pitch;
   if (miniPitch) {
     if (Array.isArray(miniPitch.interceptTweens)) miniPitch.interceptTweens = [];
     if (Array.isArray(miniPitch.pushTweens)) miniPitch.pushTweens = [];
     miniPitch.gkClashActive = null;
+    if (typeof clearCoopChoreoTimers === "function") clearCoopChoreoTimers(miniPitch);
   }
   if (resolvePending && typeof state.tournament.pendingShotFlightFinish === "function") {
     const sfn = state.tournament.pendingShotFlightFinish;

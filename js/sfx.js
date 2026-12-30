@@ -1219,6 +1219,78 @@
         playTone(ctx, dest, { type: "sine", freq: 783.99, dur: 0.32, delay: 0.065, attack: 0.004, gain: 0.28 });
         playTone(ctx, dest, { type: "triangle", freq: 1046.5, dur: 0.34, delay: 0.10, attack: 0.005, gain: 0.20 });
         break;
+
+      case "matchday_emblem": {
+        const pm = Math.max(0.8, Math.min(1.4, Number(opts.pitchMul) || 1));
+        playKickTransient(ctx, dest, {
+          subStart: 130 * pm,
+          subEnd: 46 * pm,
+          subDur: 0.085,
+          gain: 0.24
+        });
+        playNoiseSweep(ctx, dest, {
+          noiseType: "pink",
+          filterType: "bandpass",
+          freqStart: 420 * pm,
+          freqEnd: 1750 * pm,
+          q: 1.9,
+          dur: 0.11,
+          attack: 0.008,
+          gain: 0.14
+        });
+        playTone(ctx, dest, { type: "triangle", freq: 523.25 * pm, freqEnd: 659.25 * pm, dur: 0.14, attack: 0.005, gain: 0.14 });
+        break;
+      }
+
+      case "matchday_vs":
+        playKickTransient(ctx, dest, {
+          subStart: 148,
+          subEnd: 38,
+          subDur: 0.16,
+          gain: 0.36
+        });
+        playNoiseSweep(ctx, dest, {
+          noiseType: "white",
+          filterType: "bandpass",
+          freqStart: 2200,
+          freqEnd: 480,
+          q: 1.4,
+          dur: 0.18,
+          attack: 0.005,
+          gain: 0.18
+        });
+        playTone(ctx, dest, { type: "sawtooth", freq: 220, freqEnd: 110, dur: 0.18, attack: 0.004, gain: 0.08 });
+        playTone(ctx, dest, { type: "triangle", freq: 440, dur: 0.24, delay: 0.02, attack: 0.005, gain: 0.15 });
+        playTone(ctx, dest, { type: "triangle", freq: 659.25, dur: 0.28, delay: 0.04, attack: 0.005, gain: 0.13 });
+        break;
+
+      case "matchday_tick": {
+        const pm = Math.max(0.8, Math.min(1.5, Number(opts.pitchMul) || 1));
+        playTone(ctx, dest, {
+          type: "triangle",
+          freq: 760 * pm,
+          freqEnd: 980 * pm,
+          dur: 0.026,
+          attack: 0.002,
+          gain: 0.085
+        });
+        break;
+      }
+
+      case "matchday_swoosh":
+        playNoiseSweep(ctx, dest, {
+          noiseType: "pink",
+          filterType: "bandpass",
+          freqStart: 320,
+          freqMid: 1450,
+          freqEnd: 540,
+          q: 1.5,
+          dur: 0.17,
+          attack: 0.02,
+          gain: 0.17
+        });
+        playTone(ctx, dest, { type: "sine", freq: 392, freqEnd: 587.33, dur: 0.14, attack: 0.01, gain: 0.09 });
+        break;
     }
     return true;
   }

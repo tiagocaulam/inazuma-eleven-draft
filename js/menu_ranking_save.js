@@ -318,13 +318,12 @@ function renderStartMenuScreen() {
   const stadiumStyle = UI.stadiumBg ? `background-image: url('${UI.stadiumBg}');` : "";
   const rankCfg = getRankingConfig();
   const savedRuns = loadAllActiveRunPreviews();
+  if (state.gameMode === "historia_beta") state.gameMode = "relampago";
   const isStorySelected = typeof isStoryMode === "function" && isStoryMode();
-  const isBetaSelected = typeof isStoryBetaMode === "function" && isStoryBetaMode();
-  const savedOrder = isBetaSelected
-    ? ["historia_beta", "historia", "relampago"]
-    : isStorySelected
-    ? ["historia", "historia_beta", "relampago"]
-    : ["relampago", "historia", "historia_beta"];
+  const isBetaSelected = false;
+  const savedOrder = isStorySelected
+    ? ["historia", "relampago"]
+    : ["relampago", "historia"];
   const savedCardsHTML = savedOrder
     .map((m) => savedRuns[m])
     .filter(Boolean)
@@ -417,19 +416,6 @@ function renderStartMenuScreen() {
                 Assuma um clube da Série B à Série A, gerencie treinos, elenco e calendário temporada após temporada até o Mundial.
               </span>
             </div>
-
-            <div class="mode-card is-beta-story ${state.gameMode === "historia_beta" ? "selected" : ""}" data-game-mode="historia_beta">
-              <div class="mode-card-head">
-                <div class="mode-card-title">
-                  ${uiAssetIconHTML("keshinIcon", "", "mode-card-ie-icon") || buildInazumaBoltSVG("inline-svg-icon")}
-                  <strong>Teste Beta</strong>
-                </div>
-                <span class="mode-badge is-beta-sim">SIMULADOR</span>
-              </div>
-              <span class="mode-card-desc">
-                Novo Hub de Gerenciamento: Verba da Diretoria, Mercado/Olheiro, Agenda Tática, Cenários Vivos e Dilemas Reais.
-              </span>
-            </div>
           </div>
         </div>
 
@@ -514,7 +500,7 @@ function renderStartMenuScreen() {
   container.querySelectorAll("[data-game-mode]").forEach((el) => {
     el.addEventListener("click", () => {
       const mode = el.getAttribute("data-game-mode");
-      state.gameMode = mode === "historia_beta" ? "historia_beta" : mode === "historia" ? "historia" : "relampago";
+      state.gameMode = mode === "historia" ? "historia" : "relampago";
       state.storyLockNotice = false;
       renderHeaderAndBonds();
       renderStartMenuScreen();
