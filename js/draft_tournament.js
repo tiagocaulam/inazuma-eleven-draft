@@ -463,14 +463,23 @@ function buildPitchHTML(isComplete = false, liveStaminaByPlayerId = null, liveMe
     const imgMatch = raw.match(/<img\b[^>]*>/i);
     let iconHtml = imgMatch ? imgMatch[0] : "";
     if (!iconHtml) {
-      if (b.type === "warn-pos") iconHtml = "⚠️";
-      else if (b.type === "element") iconHtml = "⚡";
-      else if (b.type === "team") iconHtml = "🛡️";
-      else if (/Laço/.test(plain)) iconHtml = "💛";
-      else if (/Reconciliados/.test(plain)) iconHtml = "✨";
-      else if (/Sintonia/.test(plain)) iconHtml = "🔗";
-      else if (/Treino/.test(plain)) iconHtml = "🏋️";
-      else iconHtml = "🤝";
+      if (b.type === "warn-pos") {
+        iconHtml = `<svg class="pitch-syn-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2V9h2v4z"/></svg>`;
+      } else if (b.type === "element") {
+        iconHtml = `<svg class="pitch-syn-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.8 1.5L3.8 13.5h6.5l-1.9 9 11.8-12.5h-6.7l.3-8.5z"/></svg>`;
+      } else if (b.type === "team") {
+        iconHtml = `<svg class="pitch-syn-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.5 8 10.8 4.6-1.3 8-5.7 8-10.8V5.5L12 2z"/></svg>`;
+      } else if (/Laço/.test(plain)) {
+        iconHtml = `<svg class="pitch-syn-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+      } else if (/Reconciliados/.test(plain)) {
+        iconHtml = `<svg class="pitch-syn-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.4L22 12l-7.6 2.6L12 22l-2.4-7.4L2 12l7.6-2.6L12 2z"/></svg>`;
+      } else if (/Sintonia/.test(plain)) {
+        iconHtml = `<svg class="pitch-syn-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.9 12a5 5 0 0 1 5-5h4v2h-4a3 3 0 1 0 0 6h4v2h-4a5 5 0 0 1-5-5zm6.1 1h4v-2h-4v2zm5-6h-4v2h4a3 3 0 1 1 0 6h-4v2h4a5 5 0 0 0 0-10z"/></svg>`;
+      } else if (/Treino/.test(plain)) {
+        iconHtml = `<svg class="pitch-syn-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29l-1.43-1.43z"/></svg>`;
+      } else {
+        iconHtml = `<svg class="pitch-syn-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>`;
+      }
     }
     const multMatch = plain.match(/(\d+x)/i);
     const pctMatch = plain.match(/([+-]\d+%)/);
@@ -488,7 +497,7 @@ function buildPitchHTML(isComplete = false, liveStaminaByPlayerId = null, liveMe
         const tipAttr = info.plain ? ` title="${info.plain.replace(/"/g, "&quot;")}" data-tip="${info.plain.replace(/"/g, "&quot;")}"` : "";
         return `<span class="pitch-syn-icon-pill chip-${b.type}${clickCls}"${safeAttr}${tipAttr}>${info.iconHtml}${info.miniTxt ? `<span class="pitch-syn-mini">${info.miniTxt}</span>` : ""}</span>`;
       }).join("")
-    : `<span class="pitch-syn-empty-mini">Sem sinergias</span>`;
+    : `<span class="pitch-syn-empty-mini">Sem sinergias ativas</span>`;
   const synergiesChips = activeBondsList.length > 0
     ? activeBondsList.map((b) => {
         const playersList = Array.isArray(b.players) && b.players.length > 0 ? b.players.join("||") : "";

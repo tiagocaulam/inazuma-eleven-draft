@@ -2870,7 +2870,8 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
     );
   } else if (passOptions.isAerialLayoff) {
     pitch.stats.aerialLayoffs = (pitch.stats.aerialLayoffs || 0) + 1;
-    if (typeof triggerNodeAnim === "function") triggerNodeAnim(carrier, "kick", 280);
+    const hasAirPose = carrier && (carrier._animState === "bicycle" || carrier._animState === "header" || carrier._animState === "air_trap");
+    if (!hasAirPose && typeof triggerNodeAnim === "function") triggerNodeAnim(carrier, "kick", 280);
     if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "dust", carrier.x, carrier.y);
     showNodeBadge(pitch, carrier.uid, passOptions.isReturnOneTwo ? "⚡ Tabela no Ar!" : "⚡ Toque no Ar!", "badge-dribble", 1300);
     prependNarrationLine(
@@ -3062,7 +3063,12 @@ function launchContinuousPass(st, pitch, carrier, attNodes, defNodes, strictForw
     ? "POR CIMA"
     : "PASSE";
 
-  if (carrier && typeof triggerNodeAnim === "function") triggerNodeAnim(carrier, "kick", 300);
+  const keepAirPose = Boolean(
+    passOptions.isAerialLayoff &&
+    carrier &&
+    (carrier._animState === "bicycle" || carrier._animState === "header" || carrier._animState === "air_trap")
+  );
+  if (carrier && !keepAirPose && typeof triggerNodeAnim === "function") triggerNodeAnim(carrier, "kick", 300);
   if (carrier && typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "kick", carrier.x, carrier.y, { color: "#f8fafc" });
   showPitchBadge(pitch, leadX, leadY, badgeTxt, "badge-pass", 750, isGkOutlet ? "GK" : "BALL");
   pitch.ticker = isKickoffPass
@@ -4339,14 +4345,14 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
         const chainPowerBoost = 4.8 + ovrBoost + cPick.bonus + affChainBoost + chainBuffBoost;
         if (typeof isBetaMode === "function" && isBetaMode() && curAttIsUser && !pitch.is5v5 && typeof addPairAffinityPoints === "function") {
           addPairAffinityPoints(activeShooter.player, chainNode.player, 12, "chains");
-          pitch.synergyLinkFx = {
-            fromUid: activeShooter.uid,
-            toUids: [chainNode.uid],
-            color: "#facc15",
-            start: performance.now(),
-            duration: 900
-          };
         }
+        pitch.synergyLinkFx = {
+          fromUid: activeShooter.uid,
+          toUids: [chainNode.uid],
+          color: "#facc15",
+          start: performance.now(),
+          duration: 1800
+        };
         const elemUpgrade = Math.max(
           0,
           getElementEdge(cElem, gkElem) - getElementEdge(activeShooter.player?.element, gkElem)
@@ -4416,24 +4422,111 @@ function launchContinuousShot(st, pitch, shooterNode, defNodes, attSupport, defS
           pitch.interceptTweens = [];
           chainNode.x = Math.max(8, Math.min(92, chainX));
           chainNode.y = Math.max(9, Math.min(91, chainY));
-          resolveAgainstGk(
-            chainNode,
-            combinedMove,
-            true,
-            chainedScore,
-            chainX,
-            chainY,
-            curAttIsUser,
-            curGkNode,
-            curDefSupport,
-            curGoalX,
-            curGoalY,
-            weakenedByBlocker,
-            nextCtx,
-            Boolean(skipRestart || state.simSpeed !== 1),
-            chainOrigin,
-            true
-          );
+          if (skipRestart || state.simSpeed !== 1 || st.finished) {
+            resolveAgainstGk(
+              chainNode,
+              combinedMove,
+              true,
+              chainedScore,
+              chainX,
+              chainY,
+              curAttIsUser,
+              curGkNode,
+              curDefSupport,
+              curGoalX,
+              curGoalY,
+              weakenedByBlocker,
+              nextCtx,
+              true,
+              chainOrigin,
+              true
+            );
+            return;
+          }
+
+          // Freeze-frame de Chute em Cadeia com banner anime e destaque nos 2 jogadores
+          const chainFreezeMs = 920;
+          const chainFaceLeft = curAttIsUser ? Boolean(pitch.sidesSwapped) : !Boolean(pitch.sidesSwapped);
+          chainNode._facingLeft = chainFaceLeft;
+          activeShooter._facingLeft = chainFaceLeft;
+          pitch.ballMode = "HOLD";
+          pitch.carrierUid = null;
+          pitch.ballFlight = null;
+          pitch.holdBallPos = { x: chainX, y: chainY };
+          pitch.ballX = chainX;
+          pitch.ballY = chainY;
+          pitch.ballZ = 0.30;
+          pitch.coopFreeze = {
+            start: performance.now(),
+            duration: chainFreezeMs,
+            shooterUid: chainNode.uid,
+            partnerUids: [activeShooter.uid],
+            targetX: chainX,
+            targetY: chainY,
+            moveName: combinedMove,
+            casterLabel: `${activeShooter.player.name} ➔ ${chainNode.player.name}`,
+            side: chainNode.side,
+            cat: "SH",
+            tier: "CHAIN",
+            elem: cElem
+          };
+          pitch.synergyLinkFx = {
+            fromUid: activeShooter.uid,
+            toUids: [chainNode.uid],
+            color: "#facc15",
+            start: performance.now(),
+            duration: chainFreezeMs + 280
+          };
+          if (typeof triggerNodeAnim === "function") triggerNodeAnim(chainNode, "kick_windup", chainFreezeMs);
+          if (typeof playSfx === "function") playSfx("ui_click");
+          if (state.tournament.timerId) {
+            clearInterval(state.tournament.timerId);
+            state.tournament.timerId = null;
+          }
+          syncLivePitchDOM(st);
+          if (!state.tournament.pitchRafId) startPitchRafLoop(st);
+
+          let chainFreezeDone = false;
+          const finishChainFreeze = (skipNow = false) => {
+            if (chainFreezeDone) return;
+            chainFreezeDone = true;
+            state.tournament.pendingShotFlightFinish = null;
+            if (state.tournament.shotFlightTimer) {
+              clearTimeout(state.tournament.shotFlightTimer);
+              state.tournament.shotFlightTimer = null;
+            }
+            pitch.coopFreeze = null;
+            pitch.holdBallPos = null;
+            if (st.finished) return;
+            if (!skipNow && state.simSpeed === 1) {
+              if (typeof triggerNodeJump === "function") triggerNodeJump(chainNode, 0.90, 0.56);
+              if (typeof triggerNodeAnim === "function") triggerNodeAnim(chainNode, "flip", 420);
+              if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "kick", chainX, chainY, { color: "#facc15", big: true });
+            }
+            resolveAgainstGk(
+              chainNode,
+              combinedMove,
+              true,
+              chainedScore,
+              chainX,
+              chainY,
+              curAttIsUser,
+              curGkNode,
+              curDefSupport,
+              curGoalX,
+              curGoalY,
+              weakenedByBlocker,
+              nextCtx,
+              Boolean(skipNow || state.simSpeed !== 1),
+              chainOrigin,
+              true
+            );
+          };
+
+          state.tournament.pendingShotFlightFinish = finishChainFreeze;
+          state.tournament.shotFlightTimer = setTimeout(() => {
+            finishChainFreeze(false);
+          }, chainFreezeMs);
         });
         return true;
       }
@@ -7414,23 +7507,30 @@ function stepContinuousPhysics(st, pitch, dt) {
         showNodeBadge(pitch, catcher.uid, `★ Passe do Cap (${capAuraInfo?.archetypeLabel || "Aura"})!`, "badge-pass", 1200);
       }
     }
+    const wasAerialPass =
+      (playMeta.peakZ || 0) >= 0.40 ||
+      Boolean(playMeta.isCross) ||
+      playMeta.passType === "LOB" ||
+      playMeta.passType === "CHIP" ||
+      playMeta.passType === "AERIAL_LAYOFF";
+    const effCaughtZ = wasAerialPass ? Math.max(caughtHeightZ, 0.50) : caughtHeightZ;
     catcher.crossVolleyTimer = (playMeta.isCross || playMeta.isCutback) ? 1.6 : 0;
-    catcher.crossVolleyIsAir = Boolean(playMeta.isCross || caughtHeightZ >= 0.36);
+    catcher.crossVolleyIsAir = Boolean(playMeta.isCross || effCaughtZ >= 0.36);
     const alreadyMidJump = (catcher.jumpZ || 0) > 0.14 && (catcher.jumpDurationMs || 0) > 0;
-    const ballInAirNow = caughtHeightZ >= 0.38;
-    const isCrossAir = Boolean(playMeta.isCross && caughtHeightZ >= 0.28);
+    const ballInAirNow = effCaughtZ >= 0.32;
+    const isCrossAir = Boolean(playMeta.isCross && effCaughtZ >= 0.24);
     const nearAirMarker = (defNodes || []).some(
       (d) => d.role !== "GK" && !d.sentOff && d.staggerTimer <= 0 && visualPitchDist(d.x, d.y, catcher.x, catcher.y) <= 4.2
     );
-    const needsAirJump = caughtHeightZ >= 0.50 || isCrossAir || (ballInAirNow && nearAirMarker);
-    const wantsAirJump = !needsAirJump && ballInAirNow && Math.random() < 0.35;
+    const needsAirJump = wasAerialPass || effCaughtZ >= 0.46 || isCrossAir || (ballInAirNow && nearAirMarker);
+    const wantsAirJump = !needsAirJump && ballInAirNow && Math.random() < 0.45;
     const isHighAirCatch = isBetaCatch && (alreadyMidJump || needsAirJump || wantsAirJump);
     let jumpPeakAir = 0;
     if (isHighAirCatch) {
-      jumpPeakAir = Math.max(0.82, Math.min(0.96, caughtHeightZ + 0.22));
+      jumpPeakAir = Math.max(0.82, Math.min(0.96, effCaughtZ + 0.22));
       if (!alreadyMidJump) {
         triggerNodeJump(catcher, jumpPeakAir, 0.58);
-        if (typeof triggerNodeAnim === "function") triggerNodeAnim(catcher, "jump", 580);
+        if (typeof triggerNodeAnim === "function") triggerNodeAnim(catcher, playMeta.isCross ? "header" : "jump", 580);
         if (typeof spawnPitchVfx === "function") spawnPitchVfx(pitch, "dust", catcher.x, catcher.y + 1.0);
       }
     }
@@ -7442,7 +7542,7 @@ function stepContinuousPhysics(st, pitch, dt) {
     catcher.decisionTimer = playMeta.isGkOutlet ? 0.14 : (playMeta.isOneTwoPass || playMeta.isCross || playMeta.isCutback) ? 0.06 : 0.30;
 
     // Finalização direta no ar (bicicleta / cabeçada / voleio) com leve suspensão anime
-    const contactAirZ = isHighAirCatch ? Math.max(0.56, Math.min(0.88, caughtHeightZ, catcher.jumpZ || 0.62)) : 0;
+    const contactAirZ = isHighAirCatch ? Math.max(0.56, Math.min(0.88, Math.max(effCaughtZ, catcher.jumpZ || 0.62))) : 0;
     if (
       isHighAirCatch &&
       catcher.role !== "GK" &&
@@ -7477,19 +7577,19 @@ function stepContinuousPhysics(st, pitch, dt) {
       }
     }
 
-    // Jogada 3D de anime: suspende no ar para dominar e devolver logo no ar (ou bicicleta!) para um colega livre
+    // Jogada 3D de anime: suspende no ar para dominar, cabecear ou devolver logo de bicicleta para um colega livre
     if (
       isHighAirCatch &&
       !playMeta.isAerialLayoff &&
       !playMeta.isSafeProtectedPass &&
       catcher.role !== "GK" &&
-      (attIsUser ? catcher.x >= 35 : catcher.x <= 65) &&
+      (attIsUser ? catcher.x >= 24 : catcher.x <= 76) &&
       typeof findBestPassPlan === "function"
     ) {
       const nearAirPress = (defNodes || []).some(
         (d) => d.role !== "GK" && !d.sentOff && d.staggerTimer <= 0 && visualPitchDist(d.x, d.y, catcher.x, catcher.y) <= 5.5
       );
-      const layoffChance = (nearAirPress || playMeta.isOneTwoPass) ? 0.78 : 0.48;
+      const layoffChance = (nearAirPress || playMeta.isOneTwoPass) ? 0.80 : 0.54;
       if (Math.random() < layoffChance) {
         const layoffPlan = findBestPassPlan(catcher, attNodes, defNodes, pitch, {
           strictForward: true,
@@ -7501,10 +7601,13 @@ function stepContinuousPhysics(st, pitch, dt) {
         if (layoffPlan && layoffPlan.receiver && layoffPlan.receiver.uid !== catcher.uid) {
           catcher.duelCooldown = 0.55;
           const isRetOneTwo = Boolean(playMeta.isOneTwoPass && layoffPlan.receiver.uid === playMeta.passerUid);
-          const useBicyclePass = Math.random() < 0.40;
-          const passPose = useBicyclePass ? "bicycle" : "air_trap";
+          const useBicyclePass = Math.random() < 0.36;
+          const useHeaderPass = !useBicyclePass && (playMeta.isCross || Math.random() < 0.52);
+          const passPose = useBicyclePass ? "bicycle" : useHeaderPass ? "header" : "air_trap";
           const passBadge = useBicyclePass
             ? "⚡ Passe de Bicicleta!"
+            : useHeaderPass
+            ? "⚡ Passe de Cabeça!"
             : isRetOneTwo
             ? "⚡ Tabela no Ar!"
             : "⚡ Toque no Ar!";
@@ -7529,27 +7632,26 @@ function stepContinuousPhysics(st, pitch, dt) {
           return;
         }
       }
-      if (!playMeta.isCross) {
-        startMidAirAction(st, pitch, {
-          actor: catcher,
-          kind: "AIR_TRAP",
-          hangSec: 0.15,
-          ballZ: contactAirZ,
-          animPose: "air_trap",
-          badgeText: "⚡ Domínio no Ar!",
-          badgeCls: "badge-pass",
-          badgeIcon: "BALL",
-          onRelease: () => {
-            pitch.ballMode = "CARRIED";
-            pitch.carrierUid = catcher.uid;
-            pitch.ballZ = 0.36;
-            pitch.ballVz = 0;
-            catcher.decisionTimer = Math.min(catcher.decisionTimer || 0.24, 0.18);
-            syncLivePitchDOM(st);
-          }
-        });
-        return;
-      }
+      const trapPose = playMeta.isCross ? "header" : "air_trap";
+      startMidAirAction(st, pitch, {
+        actor: catcher,
+        kind: "AIR_TRAP",
+        hangSec: 0.15,
+        ballZ: contactAirZ,
+        animPose: trapPose,
+        badgeText: playMeta.isCross ? "⚡ Domínio de Cabeça!" : "⚡ Domínio no Ar!",
+        badgeCls: "badge-pass",
+        badgeIcon: "BALL",
+        onRelease: () => {
+          pitch.ballMode = "CARRIED";
+          pitch.carrierUid = catcher.uid;
+          pitch.ballZ = 0.36;
+          pitch.ballVz = 0;
+          catcher.decisionTimer = Math.min(catcher.decisionTimer || 0.24, 0.18);
+          syncLivePitchDOM(st);
+        }
+      });
+      return;
     }
 
     if (

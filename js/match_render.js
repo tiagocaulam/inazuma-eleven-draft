@@ -4031,7 +4031,10 @@ function renderPitchDOMFrame(pitch, st, now) {
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "");
       const catTag = String(activeCoopFreeze.cat || "SH").toUpperCase();
-      const tierLabel = catTag === "OF"
+      const isChainTier = activeCoopFreeze.tier === "CHAIN";
+      const tierLabel = isChainTier
+        ? "⚡ CHUTE EM CADEIA"
+        : catTag === "OF"
         ? (activeCoopFreeze.tier === "TRIO" ? "⚡ DRIBLE TRIPLO" : activeCoopFreeze.tier === "DUPLA" ? "⚡ DRIBLE EM DUPLA" : "⚡ SUPER DRIBLE")
         : catTag === "DF"
         ? (activeCoopFreeze.tier === "TRIO" ? "⚡ BLOQUEIO TRIPLO" : activeCoopFreeze.tier === "DUPLA" ? "⚡ BLOQUEIO EM DUPLA" : "⚡ SUPER BLOQUEIO")
@@ -4040,7 +4043,7 @@ function renderPitchDOMFrame(pitch, st, now) {
         : (activeCoopFreeze.tier === "TRIO" ? "⚡ CHUTE TRIPLO" : activeCoopFreeze.tier === "DUPLA" ? "⚡ CHUTE EM DUPLA" : "⚡ SUPER TÉCNICA");
       const renderKey = `${catTag}|${activeCoopFreeze.tier}|${activeCoopFreeze.moveName}|${activeCoopFreeze.casterLabel || ""}|${elemSlug}`;
       coopBannerEl.style.display = "flex";
-      coopBannerEl.className = `pitch-coop-banner is-anime-cutin is-cat-${catTag} elem-${elemSlug} ${activeCoopFreeze.side === "opp" ? "is-opp" : "is-user"}`;
+      coopBannerEl.className = `pitch-coop-banner is-anime-cutin is-cat-${catTag} ${isChainTier ? "is-chain-tier" : ""} elem-${elemSlug} ${activeCoopFreeze.side === "opp" ? "is-opp" : "is-user"}`.replace(/\s+/g, " ").trim();
       if (coopBannerEl.dataset.renderKey !== renderKey) {
         coopBannerEl.dataset.renderKey = renderKey;
         const safeMove = typeof escapeHtml === "function" ? escapeHtml(activeCoopFreeze.moveName) : activeCoopFreeze.moveName;
@@ -4199,13 +4202,13 @@ function renderPitchDOMFrame(pitch, st, now) {
         activeAnim === "air_trap" ? "air_trap" :
         activeAnim === "flip" ? "flip" :
         activeAnim === "dive" ? "dive" :
+        activeAnim === "kick_windup" ? "kick_windup" :
+        activeAnim === "kick" ? "kick" :
         (activeAnim === "jump" || jZ > 0.06) ? "jump" :
         (node._slidingActive || activeAnim === "slide") ? "slide" :
         activeAnim === "tackle" ? "tackle" :
         activeAnim === "steal_stand" ? "steal_stand" :
         activeAnim === "body_check" ? "body_check" :
-        activeAnim === "kick_windup" ? "kick_windup" :
-        activeAnim === "kick" ? "kick" :
         isDribbleDash ? "dribble" :
         (node.staggerTimer || 0) > 0.18 && moved < 0.35 ? "stagger" :
         locoPose;

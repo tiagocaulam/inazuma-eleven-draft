@@ -9902,8 +9902,12 @@ function executeStoryManagerAction(actionKey, subKey = null) {
         name: e.player.name,
         role: e.role,
         sprite: getPlayerFormSprite(e.player, e.role),
-        badge: `+${Math.max(0, cAfter - cBefore)}% Energia`,
-        sub: `${e.isBench ? "[RES] " : ""}${cBefore}% → ${cAfter}%`
+        badge: `+${Math.max(0, cAfter - cBefore)}% GP`,
+        sub: `${e.isBench ? "[RES] " : ""}${cBefore}% → ${cAfter}%`,
+        condBefore: Math.max(0, Math.min(100, Math.round(cBefore))),
+        condAfter: Math.max(0, Math.min(100, Math.round(cAfter))),
+        condDelta: Math.max(0, Math.round(cAfter - cBefore)),
+        isBench: Boolean(e.isBench)
       };
     });
     if (typeof syncTeamEnergyFromConditions === "function") syncTeamEnergyFromConditions();
@@ -10392,23 +10396,73 @@ function buildStoryManagerPickHTML(t = state.tournament) {
   if (loc === "action_result" && mgr.lastActionResult) {
     const res = mgr.lastActionResult;
     const scrim = res.kind === "SCRIM_5V5" ? res.scrim : null;
-    const renderPlayerRow = (pl) => `
-      <div class="sar-player-row ${pl.isMvp ? "is-mvp" : ""}">
-        <img class="sar-p-avatar" src="${pl.sprite || ""}" alt="${escapeHtmlAttr(pl.name)}" />
-        <div class="sar-p-info">
-          <strong>${pl.isMvp ? "⭐ " : ""}${pl.scrimPos ? `<span class="sar-pos-chip">${escapeHtml(pl.scrimPos)}</span> ` : `${escapeHtml(pl.role)} · `}${escapeHtml(pl.name)}</strong>
-          <span>${escapeHtml(pl.sub || "")}</span>
+    const isRecovery = Boolean(Array.isArray(res.players) && res.players.some((p) => Number.isFinite(Number(p.condAfter))));
+    const svgPlayArrow = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.5l14.5 8.5L5 20.5V3.5z"/></svg>`;
+    const roleCls = (r) => {
+      const up = String(r || "").toUpperCase();
+      if (up === "GK") return "is-gk";
+      if (up === "DF") return "is-df";
+      if (up === "MF") return "is-mf";
+      if (up === "FW") return "is-fw";
+      return "";
+    };
+    const renderGpSegs = (before, after) => {
+      const total = 10;
+      const bSeg = Math.max(0, Math.min(total, Math.round(before / 10)));
+      const aSeg = Math.max(bSeg, Math.min(total, Math.round(after / 10)));
+      return Array.from({ length: total }, (_, i) => {
+        if (i < bSeg) return `<span class="sar-ie-seg is-base"></span>`;
+        if (i < aSeg) return `<span class="sar-ie-seg is-gain" style="animation-delay:${(0.18 + (i - bSeg) * 0.05).toFixed(2)}s;"></span>`;
+        return `<span class="sar-ie-seg"></span>`;
+      }).join("");
+    };
+    const renderPlayerRow = (pl) => {
+      const hasGauge = Number.isFinite(Number(pl.condBefore)) && Number.isFinite(Number(pl.condAfter));
+      if (hasGauge) {
+        return `
+          <div class="sar-ie-card">
+            <div class="sar-ie-card-top">
+              <div class="sar-ie-avatar-frame">
+                <img class="sar-ie-avatar" src="${pl.sprite || ""}" alt="${escapeHtmlAttr(pl.name)}" />
+              </div>
+              <div class="sar-ie-ident">
+                <div class="sar-ie-role-line">
+                  <span class="sar-ie-role ${roleCls(pl.role)}">${escapeHtml(pl.role || "MF")}</span>
+                  ${pl.isBench ? `<span class="sar-ie-res">RES</span>` : ""}
+                  <span class="sar-ie-gain-tag">${escapeHtml(pl.badge || `+${pl.condDelta || 0}% GP`)}</span>
+                </div>
+                <strong class="sar-ie-pname">${escapeHtml(pl.name)}</strong>
+              </div>
+            </div>
+            <div class="sar-ie-gp-bar">
+              <span class="sar-ie-gp-lbl">GP</span>
+              <div class="sar-ie-segs" aria-hidden="true">${renderGpSegs(pl.condBefore, pl.condAfter)}</div>
+              <span class="sar-ie-gp-nums"><small>${pl.condBefore}%</small><b>→</b><strong>${pl.condAfter}%</strong></span>
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="sar-player-row ${pl.isMvp ? "is-mvp" : ""}">
+          <img class="sar-p-avatar" src="${pl.sprite || ""}" alt="${escapeHtmlAttr(pl.name)}" />
+          <div class="sar-p-info">
+            <strong>${pl.isMvp ? "★ " : ""}${pl.scrimPos ? `<span class="sar-pos-chip">${escapeHtml(pl.scrimPos)}</span> ` : `<span class="sar-ie-role is-inline ${roleCls(pl.role)}">${escapeHtml(pl.role)}</span> `}${escapeHtml(pl.name)}</strong>
+            <span>${escapeHtml(pl.sub || "")}</span>
+          </div>
+          <span class="sar-p-badge">${escapeHtml(pl.badge || "")}</span>
         </div>
-        <span class="sar-p-badge">${escapeHtml(pl.badge || "")}</span>
-      </div>
-    `;
+      `;
+    };
+    const pCount = Array.isArray(res.players) ? res.players.length : 0;
+    const toneCls = isRecovery ? "is-recovery" : scrim ? "is-scrim" : "is-shop";
     return `
       <div class="story-mgr-pick-wrap">
-        <div class="story-action-result-card">
-          <div class="sar-head">
-            ${res.icon ? `<img class="sar-icon" src="${res.icon}" alt="" />` : ""}
-            <div>
-              <span class="story-wip-pill">${escapeHtml(res.tag)}</span>
+        <div class="story-action-result-card sar-ie ${toneCls}">
+          <div class="sar-ie-top-stripe" aria-hidden="true"></div>
+          <div class="sar-ie-head">
+            ${res.icon ? `<div class="sar-ie-emblem"><img src="${res.icon}" alt="" /></div>` : ""}
+            <div class="sar-ie-head-copy">
+              <span class="sar-ie-kicker">${escapeHtml(res.tag)}</span>
               <h3>${escapeHtml(res.title)}</h3>
               ${res.subtitle ? `<p>${escapeHtml(res.subtitle)}</p>` : ""}
             </div>
@@ -10416,7 +10470,7 @@ function buildStoryManagerPickHTML(t = state.tournament) {
           ${scrim ? `
             <div class="sar-scrim-scoreboard">
               <div class="ssb-team is-blue ${scrim.winner === "A" ? "is-win" : ""}">
-                <span>🔵 ${escapeHtml(scrim.teamAName)}</span>
+                <span>${escapeHtml(scrim.teamAName)}</span>
                 <strong>${scrim.scoreA}</strong>
               </div>
               <div class="ssb-vs">
@@ -10425,33 +10479,33 @@ function buildStoryManagerPickHTML(t = state.tournament) {
               </div>
               <div class="ssb-team is-gold ${scrim.winner === "B" ? "is-win" : ""}">
                 <strong>${scrim.scoreB}</strong>
-                <span>${escapeHtml(scrim.teamBName)} 🟡</span>
+                <span>${escapeHtml(scrim.teamBName)}</span>
               </div>
             </div>
             <div class="ssb-meta-bar">
-              ${scrim.mvpName ? `<span class="ssb-mvp-chip">⭐ Destaque: <strong>${escapeHtml(scrim.mvpName)}</strong> (${escapeHtml(scrim.mvpRole)})</span>` : ""}
-              ${(scrim.scorersA?.length || scrim.scorersB?.length) ? `<span class="ssb-goals-line">⚽ Gols: ${[...(scrim.scorersA || []), ...(scrim.scorersB || [])].map((s) => escapeHtml(s)).join(" · ")}</span>` : ""}
+              ${scrim.mvpName ? `<span class="ssb-mvp-chip">★ Destaque: <strong>${escapeHtml(scrim.mvpName)}</strong> (${escapeHtml(scrim.mvpRole)})</span>` : ""}
+              ${(scrim.scorersA?.length || scrim.scorersB?.length) ? `<span class="ssb-goals-line">Gols: ${[...(scrim.scorersA || []), ...(scrim.scorersB || [])].map((s) => escapeHtml(s)).join(" · ")}</span>` : ""}
             </div>
             <div class="sar-scrim-teams">
               <div class="sar-scrim-col is-blue">
                 ${typeof buildUnifiedXpGainPanelHTML === "function"
-                  ? buildUnifiedXpGainPanelHTML(scrim.teamA, { eyebrow: "🔵 TIME AZUL", title: `${scrim.teamAName} (${scrim.scoreA})`, grid5: true })
-                  : `<div class="ssc-col-head">🔵 ${escapeHtml(scrim.teamAName)} (${scrim.teamA.length})</div><div class="sar-col-list">${scrim.teamA.map(renderPlayerRow).join("")}</div>`}
+                  ? buildUnifiedXpGainPanelHTML(scrim.teamA, { eyebrow: "TIME AZUL", title: `${scrim.teamAName} (${scrim.scoreA})`, grid5: true })
+                  : `<div class="ssc-col-head">${escapeHtml(scrim.teamAName)} (${scrim.teamA.length})</div><div class="sar-col-list">${scrim.teamA.map(renderPlayerRow).join("")}</div>`}
               </div>
               <div class="sar-scrim-col is-gold">
                 ${typeof buildUnifiedXpGainPanelHTML === "function"
-                  ? buildUnifiedXpGainPanelHTML(scrim.teamB, { eyebrow: "🟡 TIME DOURADO", title: `${scrim.teamBName} (${scrim.scoreB})`, grid5: true })
-                  : `<div class="ssc-col-head">🟡 ${escapeHtml(scrim.teamBName)} (${scrim.teamB.length})</div><div class="sar-col-list">${scrim.teamB.map(renderPlayerRow).join("")}</div>`}
+                  ? buildUnifiedXpGainPanelHTML(scrim.teamB, { eyebrow: "TIME DOURADO", title: `${scrim.teamBName} (${scrim.scoreB})`, grid5: true })
+                  : `<div class="ssc-col-head">${escapeHtml(scrim.teamBName)} (${scrim.teamB.length})</div><div class="sar-col-list">${scrim.teamB.map(renderPlayerRow).join("")}</div>`}
               </div>
             </div>
-          ` : Array.isArray(res.players) && res.players.length > 0 ? `
-            <div class="sar-player-grid">
+          ` : pCount > 0 ? `
+            <div class="${isRecovery ? "sar-ie-grid" : "sar-player-grid"}" data-count="${pCount}">
               ${res.players.map(renderPlayerRow).join("")}
             </div>
           ` : ""}
-          <div class="sdr-footer-actions">
-            <button type="button" class="ie-cmd-btn ie-cmd-green" data-story-action-result-close="1">
-              <span>Continuar no Mapa ▶</span>
+          <div class="sar-ie-footer">
+            <button type="button" class="ie-cmd-btn ie-cmd-green sar-ie-btn" data-story-action-result-close="1">
+              <span class="sar-ie-btn-inner"><span>Continuar no Mapa</span>${svgPlayArrow}</span>
             </button>
           </div>
         </div>
@@ -10461,118 +10515,256 @@ function buildStoryManagerPickHTML(t = state.tournament) {
 
   if (loc === "day_report" && mgr.lastDayReport) {
     const rep = mgr.lastDayReport;
-    const tiredList = Object.values(state.squad || {}).filter((p) => {
-      if (!p) return false;
+    const allPlayers = Object.values(state.squad || {}).filter(Boolean);
+    const tiredList = allPlayers.filter((p) => {
       const inj = p.injury && Number(p.injury.gamesLeft) > 0;
       const c = typeof getPlayerCondition === "function" ? getPlayerCondition(p) : 100;
       return !inj && c < 60;
     });
+    const avgCond = Math.max(0, Math.min(100, Math.round(Number(rep.energyAfter) || (typeof getTeamEnergy === "function" ? getTeamEnergy() : 100))));
+    const condDelta = Number.isFinite(Number(rep.energyBefore)) && Number.isFinite(Number(rep.energyAfter))
+      ? Math.round(Number(rep.energyAfter) - Number(rep.energyBefore))
+      : 0;
+    const isMatchDay = Boolean(rep.isMatchDayArrival);
+    const unreadChatsCount = Array.isArray(t.prep?.teamChats)
+      ? t.prep.teamChats.filter((c) => c && !c.resolved).length
+      : 0;
+    const isOvrMode = typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode();
+    const hasTrainCards = Array.isArray(rep.playerTrainCards) && rep.playerTrainCards.length > 0;
+    const hasSecret = Array.isArray(rep.secretOutcomes) && rep.secretOutcomes.length > 0;
+    const hasCoop = Boolean(rep.coopOutcome);
+    const hasPhysio = (Array.isArray(rep.physioNotes) && rep.physioNotes.length > 0) || (Array.isArray(rep.healedDm) && rep.healedDm.length > 0);
+    const hasChats = Array.isArray(rep.newChats) && rep.newChats.length > 0;
+
+    // Solid game-style SVG glyphs (only used as fallback or for InaZap/play arrow/lightning bolt)
+    const svgBoltSolid = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.8 1.5L3.8 13.5h6.5l-1.9 9 11.8-12.5h-6.7l.3-8.5z"/></svg>`;
+    const svgPlayArrow = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.5l14.5 8.5L5 20.5V3.5z"/></svg>`;
+    const svgMedSolid = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 2.5h6v6.5h6.5v6H15v6.5H9V15H2.5V9H9V2.5z"/></svg>`;
+    const svgChatSolid = typeof buildInazumaChatSVG === "function"
+      ? buildInazumaChatSVG("sdr-ie-chat-svg")
+      : `<svg class="sdr-ie-chat-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`;
+
+    const restDeltaTxt = condDelta > 0 ? `+${condDelta}%` : "+22%";
+    const tiredNames = tiredList.slice(0, 3).map((p) => {
+      const shortNm = String(p.name || "").split(" ").slice(-1)[0];
+      return `${escapeHtml(shortNm)} ${Math.round(getPlayerCondition(p))}%`;
+    }).join(" · ");
+
+    const totalSegs = 10;
+    const filledSegs = Math.max(0, Math.min(totalSegs, Math.round(avgCond / 10)));
+    const isWarn = tiredList.length > 0 || avgCond < 65;
+    const gaugeSegsHTML = Array.from({ length: totalSegs }, (_, i) => {
+      const active = i < filledSegs;
+      const delay = (0.06 + i * 0.03).toFixed(2);
+      return `<span class="sdr-ie-seg ${active ? "is-on" : ""} ${isWarn && active ? "is-warn" : ""}" style="animation-delay:${delay}s;"></span>`;
+    }).join("");
+
+    const heroImg = isMatchDay
+      ? (UI.iconBattleVR || UI.ffLogo || "")
+      : (UI.raimonEmblem || UI.ffLogo || UI.steelTowerIcon || "");
+    const restImg = UI.sportsDrink || UI.tpPendant || UI.onigiriIcon || "";
+    const coopCatKey = String(rep.coopOutcome?.cat || "").toUpperCase();
+    const coopImg = (coopCatKey === "SH" && UI.moveSH)
+      || (coopCatKey === "OF" && UI.moveOF)
+      || (coopCatKey === "DF" && UI.moveDF)
+      || (coopCatKey === "GK" && UI.moveGK)
+      || UI.manualSkill
+      || UI.manualInazuma
+      || "";
+
+    const secondaryTiles = [];
+
+    if (!hasTrainCards) {
+      secondaryTiles.push(`
+        <article class="sdr-ie-card is-rest">
+          <div class="sdr-ie-plate is-emerald">
+            ${restImg ? `<img src="${restImg}" alt="" />` : svgBoltSolid}
+          </div>
+          <div class="sdr-ie-card-body">
+            <div class="sdr-ie-card-tag">Descanso Noturno</div>
+            <div class="sdr-ie-big-row">
+              <strong class="sdr-ie-big-num">${escapeHtml(restDeltaTxt)}</strong>
+              <span class="sdr-ie-unit">GP</span>
+            </div>
+            <div class="sdr-ie-card-sub">Sem treino hoje · use o CT</div>
+          </div>
+        </article>
+      `);
+    }
+
+    if (hasSecret) {
+      secondaryTiles.push(`
+        <article class="sdr-ie-card is-secret">
+          <div class="sdr-ie-plate is-violet">
+            ${UI.iconSecretTrain || UI.keshinPegasus ? `<img src="${UI.iconSecretTrain || UI.keshinPegasus}" alt="" />` : svgBoltSolid}
+          </div>
+          <div class="sdr-ie-card-body">
+            <div class="sdr-ie-card-tag">Centro Inabikari</div>
+            <div class="sdr-ie-list">
+              ${rep.secretOutcomes.map((o) => `
+                <div class="sdr-ie-row">
+                  <strong>${escapeHtml(o.name)}</strong>
+                  <span>${escapeHtml(o.detail)}</span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </article>
+      `);
+    }
+
+    if (hasCoop) {
+      secondaryTiles.push(`
+        <article class="sdr-ie-card is-coop">
+          <div class="sdr-ie-plate is-amber">
+            ${coopImg ? `<img src="${coopImg}" alt="" />` : svgBoltSolid}
+          </div>
+          <div class="sdr-ie-card-body">
+            <div class="sdr-ie-card-tag">Técnica Conjunta · ${escapeHtml(rep.coopOutcome.cat)}</div>
+            <div class="sdr-ie-row">
+              <strong>${rep.coopOutcome.names.map((n) => escapeHtml(String(n || "").split(" ").slice(-1)[0])).join(" + ")}</strong>
+              <span>${escapeHtml(rep.coopOutcome.detail)}</span>
+            </div>
+          </div>
+        </article>
+      `);
+    }
+
+    if (hasPhysio) {
+      secondaryTiles.push(`
+        <article class="sdr-ie-card is-physio">
+          <div class="sdr-ie-plate is-teal">
+            ${UI.tpPendant ? `<img src="${UI.tpPendant}" alt="" />` : svgMedSolid}
+          </div>
+          <div class="sdr-ie-card-body">
+            <div class="sdr-ie-card-tag">Fisioterapia &amp; DM</div>
+            <div class="sdr-ie-list">
+              ${rep.physioNotes.map((x) => {
+                const raw = String(x || "");
+                const m = raw.match(/^([^(]+?)\s*\(([^)]+)\)$/);
+                return m
+                  ? `<div class="sdr-ie-row"><strong>${escapeHtml(m[1])}</strong><span>${escapeHtml(m[2])}</span></div>`
+                  : `<div class="sdr-ie-row"><strong>${escapeHtml(raw)}</strong></div>`;
+              }).join("")}
+              ${rep.healedDm.length > 0 ? `<div class="sdr-ie-row is-alta"><strong>Alta Médica</strong><span>${rep.healedDm.map((x) => escapeHtml(x)).join(" · ")}</span></div>` : ""}
+            </div>
+          </div>
+        </article>
+      `);
+    }
+
+    if (hasChats) {
+      secondaryTiles.push(`
+        <article class="sdr-ie-card is-chat">
+          <div class="sdr-ie-plate is-sky">
+            ${svgChatSolid}
+            <b class="sdr-ie-plate-count">+${rep.newChats.length}</b>
+          </div>
+          <div class="sdr-ie-card-body">
+            <div class="sdr-ie-card-tag">InaZap do Elenco</div>
+            <div class="sdr-ie-list">
+              ${rep.newChats.map((nc) => `
+                <div class="sdr-ie-row">
+                  <strong>${escapeHtml(nc.title || "Nova conversa")}</strong>
+                  <span>${escapeHtml(nc.categoryLabel || "Vestiário")}</span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </article>
+      `);
+    }
+
     return `
       <div class="story-mgr-pick-wrap">
-        <div class="story-day-report-card">
-          <span class="story-wip-pill">${rep.isMatchDayArrival ? `VIRADA DE DIA · DIA DE JOGO · MÊS ${rep.toMonth}` : `VIRADA DE DIA · MÊS ${rep.toMonth}`}</span>
-          <h3>${rep.isMatchDayArrival ? `Dia ${rep.fromDay} Concluído → Chegou o Dia de Jogo (Dia ${rep.toDay})!` : `Dia ${rep.fromDay} Concluído → Dia ${rep.toDay} Amanheceu!`}</h3>
-          <p class="sdr-energy-line">Fôlego Individual: <strong style="color:${tiredList.length > 0 ? "#facc15" : "#4ade80"};">${tiredList.length > 0 ? `${tiredList.length} titular(es) desgastado(s) (${tiredList.map((p) => `${escapeHtml(p.name)} ${Math.round(getPlayerCondition(p))}%`).slice(0, 3).join(", ")})` : "Descanso individual aplicado ao elenco ✓"}</strong></p>
+        <section class="story-day-report-card sdr-ie ${isMatchDay ? "is-matchday" : ""}" aria-label="Resumo do dia">
+          <div class="sdr-ie-top-stripe" aria-hidden="true"></div>
 
-          <div class="sdr-blocks-grid">
-            ${Array.isArray(rep.playerTrainCards) && rep.playerTrainCards.length > 0 ? `
-              <div class="sdr-block is-full-span">
-                <div class="sdr-bhead">
-                  ${UI.iconSpecialTrainVR ? `<img src="${UI.iconSpecialTrainVR}" alt="" />` : ""}
-                  <strong>Evolução do Elenco Hoje (${escapeHtml(rep.focusLabel)} · ${escapeHtml(rep.intensityLabel)})</strong>
+          <header class="sdr-ie-header">
+            <div class="sdr-ie-head-left">
+              <div class="sdr-ie-emblem ${isMatchDay ? "is-matchday" : ""}">
+                ${heroImg ? `<img src="${heroImg}" alt="" />` : svgBoltSolid}
+              </div>
+              <div class="sdr-ie-head-copy">
+                <div class="sdr-ie-kicker">${isMatchDay ? `DIA DE JOGO · MÊS ${rep.toMonth}` : `VIRADA DE DIA · MÊS ${rep.toMonth}`}</div>
+                <h3 class="sdr-ie-title">
+                  <span class="sdr-ie-day-from">DIA ${rep.fromDay}</span>
+                  <span class="sdr-ie-bolt" aria-hidden="true">${svgBoltSolid}</span>
+                  <span class="sdr-ie-day-to">DIA ${rep.toDay}</span>
+                </h3>
+              </div>
+            </div>
+
+            <div class="sdr-ie-gauge ${isWarn ? "is-warn" : "is-ok"}">
+              <div class="sdr-ie-gauge-top">
+                <span class="sdr-ie-gp-tag">GP</span>
+                <span class="sdr-ie-gauge-lbl">${tiredList.length > 0 ? `${tiredList.length} cansado${tiredList.length > 1 ? "s" : ""}` : "Elenco pronto"}</span>
+                <strong class="sdr-ie-gauge-val">${avgCond}%</strong>
+              </div>
+              <div class="sdr-ie-segs" role="progressbar" aria-valuenow="${avgCond}" aria-valuemin="0" aria-valuemax="100">
+                ${gaugeSegsHTML}
+              </div>
+              ${tiredList.length > 0 ? `<div class="sdr-ie-gauge-sub">${tiredNames}</div>` : `<div class="sdr-ie-gauge-sub">Fôlego recuperado</div>`}
+            </div>
+          </header>
+
+          ${hasTrainCards ? `
+            <div class="sdr-ie-train-panel">
+              <div class="sdr-ie-section-head">
+                <div class="sdr-ie-plate is-sm is-emerald">
+                  ${UI.iconSpecialTrainVR ? `<img src="${UI.iconSpecialTrainVR}" alt="" />` : svgBoltSolid}
                 </div>
-                <div class="sdr-players-grid">
-                  ${rep.playerTrainCards.map((pc, idx) => {
-                    const chips = Object.entries(pc.deltas || {})
-                      .filter(([, v]) => v > 0)
-                      .map(([k, v]) => `<span class="sdr-stat-chip">+${v} ${k.toUpperCase()}</span>`)
-                      .join("");
-                    const shortNm = String(pc.name || "").split(" ").slice(-1)[0];
-                    const xpFrom = pc.leveledUp ? 0 : (typeof pc.xpPctBefore === "number" ? pc.xpPctBefore : 0);
-                    const xpTo = pc.xpPct || 10;
-                    const xpDelay = (0.12 + idx * 0.05).toFixed(2);
-                    return `
-                      <div class="sdr-pcard ${pc.leveledUp ? "is-lvlup" : pc.isFocus ? "is-focus" : ""}">
-                        <div class="sdr-pcard-top">
-                          <img src="${pc.sprite || ""}" alt="${escapeHtmlAttr(pc.name)}" />
-                          <div class="sdr-pcard-meta">
-                            <strong>${escapeHtml(shortNm)}</strong>
-                            <small>${escapeHtml(pc.role)} · ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? `OVR ${pc.ovrAfter ?? pc.levelAfter}${pc.leveledUp ? ` <b class="sdr-lvl-up">↑ OVR+</b>` : ""}` : `Nv.${pc.levelAfter}${pc.leveledUp ? ` <b class="sdr-lvl-up">↑</b>` : ""}`}</small>
-                          </div>
-                        </div>
-                        <div class="sdr-pcard-xpbar"><span style="--xp-from:${xpFrom}%; --xp-to:${xpTo}%; width:${xpTo}%; animation-delay:${xpDelay}s;"></span></div>
-                        <div class="sdr-pcard-foot">
-                          <span class="sdr-xp-txt">+${Math.round(Number(pc.xpGained) || 0)} ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "EVOL" : "XP"}</span>
-                          <div class="sdr-chips-row">${chips}</div>
+                <strong>Evolução do Elenco</strong>
+                <span>${escapeHtml(rep.focusLabel)} · ${escapeHtml(rep.intensityLabel)}</span>
+              </div>
+              <div class="sdr-players-grid">
+                ${rep.playerTrainCards.map((pc, idx) => {
+                  const chips = Object.entries(pc.deltas || {})
+                    .filter(([, v]) => v > 0)
+                    .map(([k, v]) => `<span class="sdr-stat-chip">+${v} ${k.toUpperCase()}</span>`)
+                    .join("");
+                  const shortNm = String(pc.name || "").split(" ").slice(-1)[0];
+                  const xpFrom = pc.leveledUp ? 0 : (typeof pc.xpPctBefore === "number" ? pc.xpPctBefore : 0);
+                  const xpTo = pc.xpPct || 10;
+                  const xpDelay = (0.12 + idx * 0.05).toFixed(2);
+                  return `
+                    <div class="sdr-pcard ${pc.leveledUp ? "is-lvlup" : pc.isFocus ? "is-focus" : ""}">
+                      <div class="sdr-pcard-top">
+                        <img src="${pc.sprite || ""}" alt="${escapeHtmlAttr(pc.name)}" />
+                        <div class="sdr-pcard-meta">
+                          <strong>${escapeHtml(shortNm)}</strong>
+                          <small>${escapeHtml(pc.role)} · ${isOvrMode ? `OVR ${pc.ovrAfter ?? pc.levelAfter}${pc.leveledUp ? ` <b class="sdr-lvl-up">↑</b>` : ""}` : `Nv.${pc.levelAfter}${pc.leveledUp ? ` <b class="sdr-lvl-up">↑</b>` : ""}`}</small>
                         </div>
                       </div>
-                    `;
-                  }).join("")}
-                </div>
+                      <div class="sdr-pcard-xpbar"><span style="--xp-from:${xpFrom}%; --xp-to:${xpTo}%; width:${xpTo}%; animation-delay:${xpDelay}s;"></span></div>
+                      <div class="sdr-pcard-foot">
+                        <span class="sdr-xp-txt">+${Math.round(Number(pc.xpGained) || 0)} ${isOvrMode ? "EVOL" : "XP"}</span>
+                        <div class="sdr-chips-row">${chips}</div>
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
               </div>
-            ` : `
-            <div class="sdr-block">
-              <div class="sdr-bhead">
-                ${UI.tpPendant ? `<img src="${UI.tpPendant}" alt="" />` : ""}
-                <strong>Descanso Noturno</strong>
-              </div>
-              <p>O elenco descansou (+22% Fôlego individual fora do Inabikari). Para ganhar XP e status, use o <strong>Treino</strong> no mapa durante o dia!</p>
             </div>
-            `}
+          ` : ""}
 
-            ${rep.secretOutcomes.length > 0 ? `
-              <div class="sdr-block">
-                <div class="sdr-bhead">
-                  ${UI.iconSecretTrain || UI.keshinPegasus ? `<img src="${UI.iconSecretTrain || UI.keshinPegasus}" alt="" />` : ""}
-                  <strong>Centro Inabikari (Vagas Individuais)</strong>
-                </div>
-                ${rep.secretOutcomes.map((o) => `<p><strong>${escapeHtml(o.name)}:</strong> ${escapeHtml(o.detail)}</p>`).join("")}
-              </div>
-            ` : ""}
+          ${secondaryTiles.length > 0 ? `
+            <div class="sdr-ie-grid" data-count="${secondaryTiles.length}">
+              ${secondaryTiles.join("")}
+            </div>
+          ` : ""}
 
-            ${rep.coopOutcome ? `
-              <div class="sdr-block">
-                <div class="sdr-bhead">
-                  ${UI.manualSkill ? `<img src="${UI.manualSkill}" alt="" />` : ""}
-                  <strong>Técnica Conjunta (${escapeHtml(rep.coopOutcome.cat)})</strong>
-                </div>
-                <p><strong>${rep.coopOutcome.names.map((n) => escapeHtml(n)).join(" + ")}:</strong> ${escapeHtml(rep.coopOutcome.detail)}</p>
-              </div>
-            ` : ""}
-
-            ${(rep.physioNotes.length > 0 || rep.healedDm.length > 0) ? `
-              <div class="sdr-block">
-                <div class="sdr-bhead">
-                  ${UI.tpPendant ? `<img src="${UI.tpPendant}" alt="" />` : ""}
-                  <strong>Fisioterapia &amp; DM</strong>
-                </div>
-                ${rep.physioNotes.length > 0 ? `<p>${rep.physioNotes.map((x) => escapeHtml(x)).join(", ")}</p>` : ""}
-                ${rep.healedDm.length > 0 ? `<p>Liberados do DM: <strong>${rep.healedDm.map((x) => escapeHtml(x)).join(", ")}</strong></p>` : ""}
-              </div>
-            ` : ""}
-
-            ${Array.isArray(rep.newChats) && rep.newChats.length > 0 ? `
-              <div class="sdr-block">
-                <div class="sdr-bhead">
-                  <span>💬</span>
-                  <strong>InaZap do Elenco (+${rep.newChats.length} ${rep.newChats.length === 1 ? "conversa" : "conversas"})</strong>
-                </div>
-                ${rep.newChats.map((nc) => `<p><strong>${escapeHtml(nc.categoryLabel || "Vestiário")}:</strong> ${escapeHtml(nc.title || "")}</p>`).join("")}
-              </div>
-            ` : ""}
-          </div>
-
-          <div class="sdr-footer-actions">
-            ${(Array.isArray(t.prep?.teamChats) && t.prep.teamChats.some((c) => c && !c.resolved)) ? `
-              <button type="button" class="ie-cmd-btn ie-cmd-blue" id="btn-open-map-chats">
-                <span>💬 Abrir InaZap (${t.prep.teamChats.filter((c) => c && !c.resolved).length})</span>
+          <footer class="sdr-ie-footer">
+            ${unreadChatsCount > 0 ? `
+              <button type="button" class="ie-cmd-btn ie-cmd-blue sdr-ie-btn" id="btn-open-map-chats">
+                <span class="sdr-ie-btn-inner">${svgChatSolid}<span>InaZap (${unreadChatsCount})</span></span>
               </button>
             ` : ""}
-            <button type="button" class="ie-cmd-btn ie-cmd-green" data-story-day-report-close="1">
-              <span>${rep.isMatchDayArrival ? "Ir para Dia de Jogo ▶" : `Continuar no Mapa (Dia ${rep.toDay}) ▶`}</span>
+            <button type="button" class="ie-cmd-btn ie-cmd-green sdr-ie-btn" data-story-day-report-close="1">
+              <span class="sdr-ie-btn-inner"><span>${isMatchDay ? "Ir para o Jogo" : `Avançar · Dia ${rep.toDay}`}</span>${svgPlayArrow}</span>
             </button>
-          </div>
-        </div>
+          </footer>
+        </section>
       </div>
     `;
   }
@@ -14938,143 +15130,647 @@ function buildStoryLeagueHubBarHTML(t) {
 
 function ensureStoryInaNewsStyles() {
   if (typeof document === "undefined" || !document.head) return;
-  if (document.getElementById("story-inanews-v2-styles")) return;
+  const oldEl = document.getElementById("story-inanews-v2-styles");
+  if (oldEl) oldEl.remove();
+  if (document.getElementById("story-inanews-v3-styles")) return;
   const styleEl = document.createElement("style");
-  styleEl.id = "story-inanews-v2-styles";
+  styleEl.id = "story-inanews-v3-styles";
   styleEl.textContent = `
-    .inanews-v2-shell { display:flex; flex-direction:column; gap:12px; }
+    .game-tab-panel.is-news-panel {
+      padding: 0 !important;
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+    }
+    .inanews-v2-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      border-radius: 3px;
+      overflow: hidden;
+      background: linear-gradient(180deg, #091636 0%, #050c1f 100%);
+      border: 2px solid #2b4c8c;
+      box-shadow: 0 6px 0 #020612, 0 18px 34px rgba(2, 6, 23, 0.58);
+    }
+    /* Unified single-bar masthead with dropdown edition selector */
     .inanews-v2-masthead {
-      display:flex; flex-direction:column; gap:8px; padding:12px 14px; border-radius:12px;
-      background:linear-gradient(135deg, #0b1b44 0%, #163376 55%, #0a1432 100%);
-      border:1.5px solid rgba(56,189,248,0.45); border-top:3px solid #facc15;
-      box-shadow:0 8px 20px rgba(2,6,23,0.45);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      background:
+        repeating-linear-gradient(
+          -32deg,
+          rgba(56, 189, 248, 0.06) 0px,
+          rgba(56, 189, 248, 0.06) 14px,
+          transparent 14px,
+          transparent 28px
+        ),
+        linear-gradient(135deg, #0e255a 0%, #081533 100%);
+      border-top: 4px solid #facc15;
+      border-bottom: 2px solid #1e3a8a;
     }
-    .inanews-v2-brand-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
-    .inanews-v2-brand-left { display:flex; align-items:center; gap:9px; min-width:0; }
-    .inanews-v2-brand-ico { width:26px; height:26px; object-fit:contain; flex-shrink:0; filter:drop-shadow(0 2px 4px rgba(0,0,0,0.55)); }
-    .inanews-v2-brand-title { font-size:0.92rem; font-weight:900; font-style:italic; letter-spacing:0.06em; color:#fde047; line-height:1.1; }
-    .inanews-v2-brand-sub { font-size:0.65rem; font-weight:800; color:#bae6fd; text-transform:uppercase; letter-spacing:0.05em; }
-    .inanews-v2-counter {
-      font-size:0.66rem; font-weight:900; color:#e0f2fe; padding:3px 9px; border-radius:999px;
-      background:rgba(15,23,42,0.75); border:1px solid rgba(125,211,252,0.4); white-space:nowrap;
+    .inanews-v2-brand-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
     }
-    .inanews-v2-pills { display:flex; align-items:center; gap:6px; overflow-x:auto; padding-bottom:2px; scrollbar-width:thin; }
-    .inanews-ed-pill {
-      flex:0 0 auto; padding:5px 10px; border-radius:999px; cursor:pointer;
-      border:1px solid rgba(148,163,184,0.35); background:rgba(15,23,42,0.82); color:#cbd5e1;
-      font-size:0.68rem; font-weight:800; transition:all 0.14s ease; white-space:nowrap;
+    .inanews-v2-brand-ico {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+      flex-shrink: 0;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
     }
-    .inanews-ed-pill:hover { border-color:#38bdf8; color:#fff; }
-    .inanews-ed-pill.is-active {
-      background:linear-gradient(180deg, #fef08a 0%, #facc15 100%); color:#0b1b44;
-      border-color:#fef9c3; font-weight:900; box-shadow:0 2px 8px rgba(250,204,21,0.35);
+    .inanews-v2-brand-title {
+      font-size: 1rem;
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: 0.06em;
+      color: #fde047;
+      line-height: 1.05;
+      text-shadow: 0 2px 0 #020612;
     }
+    .inanews-v2-brand-sub {
+      font-size: 0.62rem;
+      font-weight: 800;
+      color: #93c5fd;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .inanews-ed-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 100%;
+    }
+    .inanews-ed-select-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+    .inanews-ed-select {
+      appearance: none;
+      -webkit-appearance: none;
+      height: 32px;
+      padding: 0 28px 0 11px;
+      min-width: 185px;
+      max-width: 260px;
+      border-radius: 2px;
+      border: 1.5px solid #38bdf8;
+      background: #061029;
+      color: #f8fafc;
+      font-size: 0.72rem;
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      outline: none;
+      box-shadow: 0 2px 0 #020612;
+    }
+    .inanews-ed-select:focus,
+    .inanews-ed-select:hover {
+      border-color: #fde047;
+      color: #ffffff;
+    }
+    .inanews-ed-select option {
+      background: #071330;
+      color: #f8fafc;
+      font-style: normal;
+      font-weight: 700;
+    }
+    .inanews-ed-caret {
+      position: absolute;
+      right: 9px;
+      pointer-events: none;
+      color: #facc15;
+      font-size: 0.7rem;
+      line-height: 1;
+    }
+    .inanews-ed-step {
+      width: 30px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border-radius: 2px;
+      border: 1.5px solid rgba(56, 189, 248, 0.5);
+      background: #0b1c44;
+      color: #bae6fd;
+      font-size: 0.92rem;
+      font-weight: 900;
+      line-height: 1;
+      cursor: pointer;
+      box-shadow: 0 2px 0 #020612;
+      transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+    }
+    .inanews-ed-step:hover:not(:disabled) {
+      border-color: #fde047;
+      background: #143272;
+      color: #fff;
+    }
+    .inanews-ed-step:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    /* Main editorial flow — ZERO nested box soup */
     .inanews-v2-card {
-      display:flex; flex-direction:column; gap:12px; padding:14px; border-radius:12px;
-      background:linear-gradient(180deg, rgba(13,25,54,0.95), rgba(7,14,34,0.98));
-      border:1.5px solid rgba(56,189,248,0.34);
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      padding: 0;
+      background: transparent;
+      border: 0;
     }
-    .inanews-v2-head-badge { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+    .inanews-sec {
+      padding: 15px 18px;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.16);
+    }
+    .inanews-sec:last-child {
+      border-bottom: 0;
+    }
+    .inanews-sec.is-hero-head {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: linear-gradient(180deg, rgba(16, 38, 88, 0.42) 0%, transparent 100%);
+    }
+    .inanews-v2-head-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .inanews-v2-ed-tag {
-      font-size:0.68rem; font-weight:900; text-transform:uppercase; letter-spacing:0.05em;
-      color:#38bdf8; display:inline-flex; align-items:center; gap:5px;
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.66rem;
+      font-weight: 900;
+      font-style: italic;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #38bdf8;
     }
-    .inanews-v2-headline { margin:0; font-size:1.05rem; font-weight:900; color:#fff; line-height:1.28; }
-    .inanews-v2-subhead { margin:0; font-size:0.78rem; color:#cbd5e1; line-height:1.42; }
+    .inanews-latest-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 8px;
+      border-radius: 1px;
+      transform: skewX(-10deg);
+      background: #facc15;
+      color: #170e02;
+      font-size: 0.56rem;
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .inanews-v2-headline {
+      margin: 2px 0 0;
+      font-size: 1.24rem;
+      font-weight: 900;
+      font-style: italic;
+      color: #ffffff;
+      line-height: 1.2;
+      text-shadow: 0 2px 0 #020612;
+    }
+    .inanews-v2-subhead {
+      margin: 0;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
     .inanews-v2-section-title {
-      display:flex; align-items:center; gap:6px; font-size:0.7rem; font-weight:900;
-      text-transform:uppercase; letter-spacing:0.05em; color:#fde047; margin-bottom:7px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 10px;
+      padding-left: 9px;
+      border-left: 3px solid #facc15;
+      font-size: 0.72rem;
+      font-weight: 900;
+      font-style: italic;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #fde047;
     }
-    .inanews-v2-section-title img { width:15px; height:15px; object-fit:contain; }
+    .inanews-v2-section-title img {
+      width: auto;
+      max-width: 22px;
+      height: 15px;
+      object-fit: contain;
+    }
+
+    /* Full-bleed broadcast scoreboard band */
     .inanews-v2-hero-match {
-      display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:10px;
-      padding:12px; border-radius:11px;
-      background:linear-gradient(135deg, rgba(30,58,138,0.55), rgba(15,23,42,0.88));
-      border:1.5px solid rgba(250,204,21,0.42);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 14px;
+      padding: 16px 20px;
+      background:
+        repeating-linear-gradient(
+          -30deg,
+          rgba(255, 255, 255, 0.025) 0px,
+          rgba(255, 255, 255, 0.025) 14px,
+          transparent 14px,
+          transparent 28px
+        ),
+        linear-gradient(90deg, rgba(14, 72, 148, 0.55) 0%, rgba(7, 17, 42, 0.92) 48%, rgba(122, 20, 48, 0.52) 100%);
+      border-top: 2px solid rgba(250, 204, 21, 0.55);
+      border-bottom: 2px solid rgba(250, 204, 21, 0.55);
     }
-    .inanews-v2-hero-match.is-user { border-color:rgba(74,222,128,0.62); box-shadow:0 0 14px rgba(34,197,94,0.16); }
-    .inanews-v2-hm-side { display:flex; align-items:center; gap:8px; min-width:0; }
-    .inanews-v2-hm-side.is-away { justify-content:flex-end; text-align:right; }
-    .inanews-v2-hm-crest { width:34px; height:34px; object-fit:contain; flex-shrink:0; filter:drop-shadow(0 2px 4px rgba(0,0,0,0.6)); }
-    .inanews-v2-hm-name { font-size:0.8rem; font-weight:900; color:#f8fafc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .inanews-v2-hm-center { display:flex; flex-direction:column; align-items:center; gap:3px; flex-shrink:0; }
-    .inanews-v2-hm-tag { font-size:0.58rem; font-weight:900; text-transform:uppercase; color:#fde047; letter-spacing:0.05em; }
+    .inanews-v2-hero-match.is-user {
+      background:
+        repeating-linear-gradient(
+          -30deg,
+          rgba(34, 197, 94, 0.05) 0px,
+          rgba(34, 197, 94, 0.05) 14px,
+          transparent 14px,
+          transparent 28px
+        ),
+        linear-gradient(90deg, rgba(16, 108, 72, 0.45) 0%, rgba(6, 19, 36, 0.94) 50%, rgba(14, 62, 128, 0.42) 100%);
+      border-top-color: #4ade80;
+      border-bottom-color: #4ade80;
+    }
+    .inanews-v2-hm-side {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .inanews-v2-hm-side.is-away {
+      justify-content: flex-end;
+      text-align: right;
+    }
+    .inanews-v2-hm-crest {
+      width: 46px;
+      height: 46px;
+      object-fit: contain;
+      flex-shrink: 0;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.65));
+    }
+    .inanews-v2-hm-name {
+      font-size: 0.94rem;
+      font-weight: 900;
+      font-style: italic;
+      color: #ffffff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-shadow: 0 2px 0 #020612;
+    }
+    .inanews-v2-hm-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .inanews-v2-hm-tag {
+      font-size: 0.56rem;
+      font-weight: 900;
+      font-style: italic;
+      text-transform: uppercase;
+      color: #fde047;
+      letter-spacing: 0.1em;
+    }
     .inanews-v2-hm-score {
-      padding:4px 12px; border-radius:8px; background:#09132c; border:1.5px solid rgba(125,211,252,0.5);
-      font-size:1.1rem; font-weight:900; color:#fff; letter-spacing:0.06em;
+      padding: 4px 16px;
+      border-radius: 2px;
+      transform: skewX(-10deg);
+      background: linear-gradient(180deg, #0b1b42 0%, #030818 100%);
+      border: 2px solid #facc15;
+      box-shadow: 0 3px 0 #020612;
+      font-size: 1.32rem;
+      font-weight: 900;
+      font-style: italic;
+      color: #ffffff;
+      letter-spacing: 0.08em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
     }
-    .inanews-v2-scores-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:7px; }
+    .inanews-v2-hm-score span {
+      display: inline-block;
+      transform: skewX(10deg);
+    }
+
+    /* Clean borderless ticker rows for round scores */
+    .inanews-v2-scores-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 18px;
+      row-gap: 0;
+    }
     .inanews-v2-score-row {
-      display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:6px;
-      padding:7px 9px; border-radius:8px; background:rgba(15,23,42,0.85);
-      border:1px solid rgba(148,163,184,0.24); font-size:0.72rem; font-weight:800; color:#e2e8f0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 8px;
+      padding: 7px 8px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #e2e8f0;
     }
-    .inanews-v2-score-row.is-user { border-color:rgba(74,222,128,0.55); background:rgba(20,83,45,0.28); }
-    .inanews-v2-sr-team { display:flex; align-items:center; gap:5px; min-width:0; }
-    .inanews-v2-sr-team.is-away { justify-content:flex-end; text-align:right; }
-    .inanews-v2-sr-team span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .inanews-v2-sr-crest { width:18px; height:18px; object-fit:contain; flex-shrink:0; }
+    .inanews-v2-score-row.is-user {
+      background: linear-gradient(90deg, rgba(22, 101, 52, 0.36) 0%, rgba(22, 101, 52, 0.14) 100%);
+      border-left: 3px solid #4ade80;
+      padding-left: 8px;
+    }
+    .inanews-v2-sr-team {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .inanews-v2-sr-team.is-away {
+      justify-content: flex-end;
+      text-align: right;
+    }
+    .inanews-v2-sr-team span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .inanews-v2-sr-crest {
+      width: 19px;
+      height: 19px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
     .inanews-v2-sr-val {
-      padding:2px 7px; border-radius:6px; background:rgba(30,58,138,0.55); color:#fde047;
-      font-weight:900; font-size:0.74rem; white-space:nowrap;
+      font-weight: 900;
+      font-style: italic;
+      font-size: 0.78rem;
+      color: #fde047;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      min-width: 38px;
+      text-align: center;
     }
+
+    /* Elevated Spotlight banner — single sharp focal band */
     .inanews-v2-spotlight {
-      display:flex; align-items:center; gap:11px; padding:10px 12px; border-radius:10px;
-      background:linear-gradient(135deg, rgba(23,37,84,0.88), rgba(15,23,42,0.92));
-      border:1.5px solid rgba(250,204,21,0.45);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 14px;
+      background:
+        repeating-linear-gradient(
+          -32deg,
+          rgba(250, 204, 21, 0.06) 0px,
+          rgba(250, 204, 21, 0.06) 12px,
+          transparent 12px,
+          transparent 24px
+        ),
+        linear-gradient(90deg, rgba(30, 58, 138, 0.55) 0%, rgba(12, 22, 50, 0.25) 100%);
+      border-left: 4px solid #facc15;
+    }
+    .inanews-v2-spot-avatar-wrap {
+      position: relative;
+      width: 64px;
+      height: 64px;
+      flex-shrink: 0;
+      transform: skewX(-6deg);
+      overflow: hidden;
+      background: linear-gradient(180deg, #1d4ed8 0%, #091533 100%);
+      border: 2px solid #facc15;
+      box-shadow: 0 3px 0 #020612;
     }
     .inanews-v2-spot-avatar {
-      width:52px; height:52px; object-fit:contain; border-radius:10px; flex-shrink:0;
-      background:rgba(30,64,175,0.42); border:1.5px solid rgba(250,204,21,0.55);
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      transform: skewX(6deg) scale(1.06);
+      display: block;
     }
-    .inanews-v2-spot-body { min-width:0; flex:1; display:flex; flex-direction:column; gap:3px; }
-    .inanews-v2-spot-kicker { font-size:0.62rem; font-weight:900; text-transform:uppercase; color:#fde047; letter-spacing:0.05em; }
-    .inanews-v2-spot-name { display:flex; align-items:center; gap:6px; font-size:0.9rem; font-weight:900; color:#fff; flex-wrap:wrap; }
-    .inanews-v2-spot-club { display:flex; align-items:center; gap:6px; font-size:0.72rem; color:#bae6fd; font-weight:700; flex-wrap:wrap; }
-    .inanews-v2-spot-club img { width:16px; height:16px; object-fit:contain; }
-    .inanews-v2-spot-pill {
-      display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px;
-      background:rgba(56,189,248,0.18); border:1px solid rgba(56,189,248,0.4); color:#e0f2fe; font-size:0.66rem; font-weight:800;
+    .inanews-v2-spot-body {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
     }
-    .inanews-v2-radar-list { display:flex; flex-direction:column; gap:6px; }
+    .inanews-v2-spot-kicker {
+      font-size: 0.6rem;
+      font-weight: 900;
+      font-style: italic;
+      text-transform: uppercase;
+      color: #fde047;
+      letter-spacing: 0.09em;
+    }
+    .inanews-v2-spot-name {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 1.06rem;
+      font-weight: 900;
+      font-style: italic;
+      color: #fff;
+      flex-wrap: wrap;
+      text-shadow: 0 2px 0 #020612;
+    }
+    .inanews-v2-spot-club {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.74rem;
+      color: #bae6fd;
+      font-weight: 800;
+      flex-wrap: wrap;
+    }
+    .inanews-v2-spot-club img {
+      width: 17px;
+      height: 17px;
+      object-fit: contain;
+    }
+    .inanews-v2-spot-stat {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: #fef08a;
+      font-size: 0.72rem;
+      font-weight: 800;
+    }
+    .inanews-v2-spot-stat img {
+      width: 13px;
+      height: 13px;
+      object-fit: contain;
+    }
+    .inanews-v2-spot-grade {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 72px;
+      padding: 6px 12px;
+      transform: skewX(-8deg);
+      border-radius: 2px;
+      background: linear-gradient(180deg, rgba(250, 204, 21, 0.2) 0%, rgba(161, 98, 7, 0.28) 100%);
+      border-left: 3px solid #facc15;
+    }
+    .inanews-v2-spot-grade > * {
+      transform: skewX(8deg);
+    }
+    .inanews-v2-spot-grade small {
+      font-size: 0.54rem;
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: 0.12em;
+      color: #fde047;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+    .inanews-v2-spot-grade strong {
+      font-size: 1.4rem;
+      font-weight: 900;
+      font-style: italic;
+      color: #ffffff;
+      line-height: 1.08;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 0 #020612;
+    }
+
+    /* Clean borderless radar list separated by single hairlines */
+    .inanews-v2-radar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
     .inanews-v2-radar-row {
-      display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:8px;
-      background:rgba(15,23,42,0.82); border:1px solid rgba(56,189,248,0.24);
-      font-size:0.74rem; color:#e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 2px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      font-size: 0.76rem;
+      color: #e2e8f0;
+    }
+    .inanews-v2-radar-row:last-child {
+      border-bottom: 0;
+      padding-bottom: 2px;
     }
     .inanews-v2-radar-tag {
-      display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:999px;
-      font-size:0.6rem; font-weight:900; text-transform:uppercase; flex-shrink:0;
-      background:rgba(30,64,175,0.55); border:1px solid rgba(96,165,250,0.5); color:#bae6fd;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 76px;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 1px;
+      transform: skewX(-10deg);
+      font-size: 0.58rem;
+      font-weight: 900;
+      font-style: italic;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      flex-shrink: 0;
+      background: #1d4ed8;
+      color: #e0f2fe;
     }
-    .inanews-v2-radar-tag.is-keshin { background:rgba(120,53,15,0.55); border-color:rgba(250,204,21,0.65); color:#fef08a; }
-    .inanews-v2-radar-tag.is-evo { background:rgba(20,83,45,0.55); border-color:rgba(74,222,128,0.6); color:#bbf7d0; }
-    .inanews-v2-radar-tag.is-transfer { background:rgba(14,116,144,0.58); border-color:rgba(56,189,248,0.7); color:#e0f2fe; }
-    .inanews-v2-radar-tag img { width:13px; height:13px; object-fit:contain; }
-    .inanews-v2-radar-crest { width:18px; height:18px; object-fit:contain; flex-shrink:0; }
-    .inanews-v2-radar-avatar { width:24px; height:24px; border-radius:6px; object-fit:cover; object-position:top center; flex-shrink:0; border:1px solid rgba(56,189,248,0.45); background:rgba(15,23,42,0.85); }
-    .inanews-v2-bestxi-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(145px, 1fr)); gap:7px; }
-    .inanews-v2-xi-card {
-      display:flex; align-items:center; gap:7px; padding:7px 8px; border-radius:9px;
-      background:rgba(15,23,42,0.88); border:1px solid rgba(148,163,184,0.28); min-width:0;
+    .inanews-v2-radar-tag > * {
+      transform: skewX(10deg);
     }
-    .inanews-v2-xi-card.is-user { border-color:rgba(74,222,128,0.65); background:rgba(20,83,45,0.32); }
-    .inanews-v2-xi-avatar {
-      width:36px; height:36px; object-fit:contain; border-radius:7px; flex-shrink:0;
-      background:rgba(30,58,138,0.45); border:1px solid rgba(96,165,250,0.35);
+    .inanews-v2-radar-tag.is-keshin {
+      background: #b45309;
+      color: #fef08a;
     }
-    .inanews-v2-xi-info { min-width:0; flex:1; display:flex; flex-direction:column; gap:2px; }
-    .inanews-v2-xi-top { display:flex; align-items:center; gap:4px; min-width:0; }
-    .inanews-v2-xi-name { font-size:0.72rem; font-weight:900; color:#f8fafc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .inanews-v2-xi-sub { display:flex; align-items:center; gap:4px; font-size:0.62rem; color:#93c5fd; font-weight:700; min-width:0; }
-    .inanews-v2-xi-sub img { width:13px; height:13px; object-fit:contain; flex-shrink:0; }
-    .inanews-v2-xi-sub span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    @media (max-width:640px) {
-      .inanews-v2-scores-grid { grid-template-columns:1fr; }
-      .inanews-v2-hero-match { padding:10px 8px; gap:6px; }
-      .inanews-v2-hm-crest { width:26px; height:26px; }
-      .inanews-v2-hm-name { font-size:0.72rem; }
-      .inanews-v2-bestxi-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .inanews-v2-radar-tag.is-evo {
+      background: #15803d;
+      color: #dcfce7;
+    }
+    .inanews-v2-radar-tag.is-transfer {
+      background: #0369a1;
+      color: #e0f2fe;
+    }
+    .inanews-v2-radar-tag img {
+      width: 12px;
+      height: 12px;
+      object-fit: contain;
+    }
+    .inanews-v2-radar-crest {
+      width: 19px;
+      height: 19px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+    .inanews-v2-radar-avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: 2px;
+      object-fit: cover;
+      object-position: top center;
+      flex-shrink: 0;
+      background: rgba(15, 23, 42, 0.85);
+    }
+
+    @media (max-width: 640px) {
+      .inanews-v2-masthead {
+        padding: 11px 12px;
+      }
+      .inanews-ed-controls {
+        width: 100%;
+      }
+      .inanews-ed-select-wrap {
+        flex: 1;
+      }
+      .inanews-ed-select {
+        width: 100%;
+        max-width: none;
+        min-width: 0;
+      }
+      .inanews-sec {
+        padding: 13px 12px;
+      }
+      .inanews-v2-scores-grid {
+        grid-template-columns: 1fr;
+      }
+      .inanews-v2-hero-match {
+        padding: 13px 10px;
+        gap: 8px;
+      }
+      .inanews-v2-hm-side,
+      .inanews-v2-hm-side.is-away {
+        flex-direction: column;
+        justify-content: center;
+        text-align: center;
+        gap: 5px;
+      }
+      .inanews-v2-hm-side.is-away .inanews-v2-hm-crest {
+        order: -1;
+      }
+      .inanews-v2-hm-crest {
+        width: 36px;
+        height: 36px;
+      }
+      .inanews-v2-hm-name {
+        font-size: 0.74rem;
+        white-space: normal;
+        line-height: 1.15;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+      }
+      .inanews-v2-hm-score {
+        font-size: 1.08rem;
+        padding: 3px 11px;
+      }
+      .inanews-v2-spot-grade {
+        min-width: 58px;
+        padding: 5px 8px;
+      }
+      .inanews-v2-spot-grade strong {
+        font-size: 1.15rem;
+      }
     }
   `;
   document.head.appendChild(styleEl);
@@ -15201,16 +15897,26 @@ function buildStoryNewsModalBodyHTML(sr) {
   const playerIdx = typeof buildPlayerLookupIndex === "function" ? buildPlayerLookupIndex() : null;
 
   const mastIco = UI.manualInazuma || UI.ieLogo || UI.ffLogo || "";
-  const pillsHTML = issues.slice(0, 12).map((ed, idx) => {
+  const editionOptionsHTML = issues.map((ed, idx) => {
     const rawEd = String(ed?.edition || `Edição ${idx + 1}`);
-    const shortLbl = rawEd
-      .replace("Edição Especial · ", "")
-      .replace("Rodada ", "R")
-      .replace(" · Série A", "")
-      .replace(" · Série B", "")
-      .replace("Mundial · ", "Mun · ");
-    return `<button type="button" class="inanews-ed-pill ${idx === activeIdx ? "is-active" : ""}" data-news-issue-idx="${idx}">${escapeHtml(shortLbl)}</button>`;
+    const label = rawEd.replace("Edição Especial · ", "");
+    const suffix = idx === 0 ? " (Atual)" : "";
+    return `<option value="${idx}" ${idx === activeIdx ? "selected" : ""}>#${issues.length - idx} · ${escapeHtml(label)}${suffix}</option>`;
   }).join("");
+  const edControlsHTML = issues.length > 1
+    ? `
+      <div class="inanews-ed-controls">
+        <button type="button" class="inanews-ed-step" data-news-issue-idx="${Math.min(issues.length - 1, activeIdx + 1)}" ${activeIdx >= issues.length - 1 ? "disabled" : ""} title="Edição anterior" aria-label="Edição anterior">‹</button>
+        <div class="inanews-ed-select-wrap">
+          <select class="inanews-ed-select" data-news-issue-select="1" aria-label="Selecionar edição do InaNews">
+            ${editionOptionsHTML}
+          </select>
+          <span class="inanews-ed-caret" aria-hidden="true">▾</span>
+        </div>
+        <button type="button" class="inanews-ed-step" data-news-issue-idx="${Math.max(0, activeIdx - 1)}" ${activeIdx <= 0 ? "disabled" : ""} title="Edição mais recente" aria-label="Edição mais recente">›</button>
+      </div>
+    `
+    : "";
 
   const parsedScores = (Array.isArray(iss.scores) ? iss.scores : []).map((s) => parseStoryScoreEntry(s, sr));
   const featRaw = iss.featuredMatch ? parseStoryScoreEntry(iss.featuredMatch, sr) : (parsedScores.find((s) => !s.rawText && s.involvesUser) || parsedScores.find((s) => !s.rawText) || null);
@@ -15220,7 +15926,7 @@ function buildStoryNewsModalBodyHTML(sr) {
     const oppRivId = featRaw.homeId === "story_user" ? featRaw.awayId : featRaw.awayId === "story_user" ? featRaw.homeId : null;
     const featRiv = oppRivId && typeof getStoryRivalryInfo === "function" ? getStoryRivalryInfo(oppRivId, sr) : null;
     const featRivPill = featRiv && featRiv.heat >= 25
-      ? `<span class="story-rivalry-badge ${featRiv.heat >= 45 ? "is-hot" : ""}">⚔️ Rixa ${featRiv.heat}/100</span>`
+      ? `<span class="story-rivalry-badge ${featRiv.heat >= 45 ? "is-hot" : ""}">Rixa ${featRiv.heat}/100</span>`
       : "";
     return `
       <div class="inanews-v2-hero-match ${featRaw.involvesUser ? "is-user" : ""}">
@@ -15230,7 +15936,7 @@ function buildStoryNewsModalBodyHTML(sr) {
         </div>
         <div class="inanews-v2-hm-center">
           <span class="inanews-v2-hm-tag">${featRaw.involvesUser ? "SEU CONFRONTO" : "PLACAR EM DESTAQUE"}</span>
-          <div class="inanews-v2-hm-score">${featRaw.scoreH} × ${featRaw.scoreA}</div>
+          <div class="inanews-v2-hm-score"><span>${featRaw.scoreH} × ${featRaw.scoreA}</span></div>
           ${featRivPill}
         </div>
         <div class="inanews-v2-hm-side is-away">
@@ -15242,7 +15948,7 @@ function buildStoryNewsModalBodyHTML(sr) {
   })() : "";
 
   const scoresHTML = parsedScores.length > 0 ? `
-    <div>
+    <div class="inanews-sec">
       <div class="inanews-v2-section-title">
         ${UI.ffLogo ? `<img src="${UI.ffLogo}" alt="" />` : ""}
         <span>Resultados da Rodada</span>
@@ -15293,33 +15999,38 @@ function buildStoryNewsModalBodyHTML(sr) {
     const crest = resolveStoryClubCrest(spotObj.teamId, spotObj.teamName, sr);
     const ico = UI.iconSpecialTrainVR || UI.captain || "";
     return `
-      <div>
+      <div class="inanews-sec">
         <div class="inanews-v2-section-title">
           ${UI.captain ? `<img src="${UI.captain}" alt="" />` : ""}
-          <span>Destaque &amp; Artilheiro</span>
+          <span>Destaque da Semana</span>
         </div>
         <div class="inanews-v2-spotlight">
-          ${spr ? `<img class="inanews-v2-spot-avatar" src="${spr}" alt="${escapeHtmlAttr(spotObj.name)}" />` : ""}
+          ${spr ? `<div class="inanews-v2-spot-avatar-wrap"><img class="inanews-v2-spot-avatar" src="${spr}" alt="${escapeHtmlAttr(spotObj.name)}" /></div>` : ""}
           <div class="inanews-v2-spot-body">
             <span class="inanews-v2-spot-kicker">${escapeHtml(spotObj.label || "Destaque")}</span>
             <div class="inanews-v2-spot-name">
               ${posIconHTML(spotObj.role || "MF", true)}
               <span>${escapeHtml(spotObj.name)}</span>
-              ${spotObj.rating !== null && spotObj.rating !== undefined ? `<span class="recap-rating-chip ${getRatingBadgeClass(spotObj.rating)}">${Number(spotObj.rating).toFixed(1)}</span>` : ""}
             </div>
             <div class="inanews-v2-spot-club">
               ${crest ? `<img src="${crest}" alt="" />` : ""}
               <span>${escapeHtml(spotObj.teamName || "Clube")}</span>
-              ${spotObj.statText ? `<span class="inanews-v2-spot-pill">${ico ? `<img src="${ico}" alt="" style="width:12px;height:12px;object-fit:contain;" />` : ""}${escapeHtml(spotObj.statText)}</span>` : ""}
+              ${spotObj.statText ? `<span class="inanews-v2-spot-stat">${ico ? `<img src="${ico}" alt="" />` : ""}<span>${escapeHtml(spotObj.statText)}</span></span>` : ""}
             </div>
           </div>
+          ${spotObj.rating !== null && spotObj.rating !== undefined ? `
+            <div class="inanews-v2-spot-grade" aria-label="Nota ${Number(spotObj.rating).toFixed(1)}">
+              <small>NOTA</small>
+              <strong>${Number(spotObj.rating).toFixed(1)}</strong>
+            </div>
+          ` : ""}
         </div>
       </div>
     `;
   })() : "";
 
   const radarHTML = Array.isArray(iss.radar) && iss.radar.length > 0 ? `
-    <div>
+    <div class="inanews-sec">
       <div class="inanews-v2-section-title">
         ${UI.manualSkill ? `<img src="${UI.manualSkill}" alt="" />` : ""}
         <span>Radar &amp; Mercado da Liga Viva</span>
@@ -15385,7 +16096,7 @@ function buildStoryNewsModalBodyHTML(sr) {
       `;
     };
     return `
-      <div>
+      <div class="inanews-sec">
         <div class="inanews-v2-section-title">
           ${UI.iconSpecialTrainVR ? `<img src="${UI.iconSpecialTrainVR}" alt="" />` : ""}
           <span>Seleção da Rodada</span>
@@ -15404,26 +16115,25 @@ function buildStoryNewsModalBodyHTML(sr) {
   return `
     <div class="inanews-phone-shell inanews-v2-shell">
       <div class="inanews-v2-masthead">
-        <div class="inanews-v2-brand-row">
-          <div class="inanews-v2-brand-left">
-            ${mastIco ? `<img class="inanews-v2-brand-ico" src="${mastIco}" alt="" />` : ""}
-            <div>
-              <div class="inanews-v2-brand-title">INANEWS • PORTAL DA LIGA</div>
-              <div class="inanews-v2-brand-sub">Cobertura Oficial da Temporada</div>
-            </div>
+        <div class="inanews-v2-brand-left">
+          ${mastIco ? `<img class="inanews-v2-brand-ico" src="${mastIco}" alt="" />` : ""}
+          <div>
+            <div class="inanews-v2-brand-title">INANEWS</div>
+            <div class="inanews-v2-brand-sub">Cobertura Oficial da Liga</div>
           </div>
-          <span class="inanews-v2-counter">Edição ${activeIdx + 1} de ${issues.length}</span>
         </div>
-        ${issues.length > 1 ? `<div class="inanews-v2-pills">${pillsHTML}</div>` : ""}
+        ${edControlsHTML}
       </div>
 
       <article class="inanews-v2-card">
-        <div class="inanews-v2-head-badge">
-          <span class="inanews-v2-ed-tag">${escapeHtml(iss.edition || "Edição")}</span>
-          ${activeIdx === 0 ? `<span class="story-wip-pill">MAIS RECENTE</span>` : ""}
+        <div class="inanews-sec is-hero-head">
+          <div class="inanews-v2-head-badge">
+            <span class="inanews-v2-ed-tag">${escapeHtml(iss.edition || "Edição")}</span>
+            ${activeIdx === 0 ? `<span class="inanews-latest-tag">MAIS RECENTE</span>` : ""}
+          </div>
+          <h4 class="inanews-v2-headline">${escapeHtml(iss.headline)}</h4>
+          ${iss.subhead ? `<p class="inanews-v2-subhead">${escapeHtml(iss.subhead)}</p>` : ""}
         </div>
-        <h4 class="inanews-v2-headline">${escapeHtml(iss.headline)}</h4>
-        ${iss.subhead ? `<p class="inanews-v2-subhead">${escapeHtml(iss.subhead)}</p>` : ""}
         ${featuredHTML}
         ${scoresHTML}
         ${spotlightHTML}
@@ -15788,13 +16498,27 @@ function buildStoryFullScoutBodyHTML(t) {
     : "";
 
   return `
-    <div class="story-scout-modal-head">
-      ${oppTeam.emblem ? `<img src="${oppTeam.emblem}" alt="" />` : ""}
-      <div class="story-scout-head-info">
-        <div class="story-scout-head-meta">${escapeHtml(nextStage.stageName)} • OVR ${oppStats.ovr || oppStats.avgAttr || 80} • Formação ${escapeHtml(oppTeam.formation || "4-3-3")}</div>
-        <strong class="story-scout-head-name">${escapeHtml(oppTeam.name)}</strong>
-        ${rivScoutBadge}
-        <div class="story-scout-head-stats">ATQ ${oppStats.atk} · MEI ${oppStats.mid} · DEF ${oppStats.def} · Status ${oppStats.avgAttr || oppStats.ovr}</div>
+    <div class="story-scout-modal-head scout-head-ie">
+      <div class="scout-head-ie-stripe" aria-hidden="true"></div>
+      <div class="scout-head-ie-main">
+        <div class="scout-head-ie-emblem">
+          ${oppTeam.emblem ? `<img src="${oppTeam.emblem}" alt="${escapeHtmlAttr(oppTeam.name)}" />` : `<span>VS</span>`}
+        </div>
+        <div class="scout-head-ie-info">
+          <div class="scout-head-ie-tags">
+            <span class="scout-head-ie-stage">${escapeHtml(nextStage.stageName)}</span>
+            <span class="scout-head-ie-ovr">OVR ${oppStats.ovr || oppStats.avgAttr || 80}</span>
+            <span class="scout-head-ie-form">${escapeHtml(oppTeam.formation || "4-3-3")}</span>
+          </div>
+          <strong class="scout-head-ie-name">${escapeHtml(oppTeam.name)}</strong>
+          ${rivScoutBadge}
+        </div>
+      </div>
+      <div class="scout-head-ie-stats">
+        <div class="scout-head-ie-cell"><small>ATQ</small><strong>${oppStats.atk}</strong></div>
+        <div class="scout-head-ie-cell"><small>MEI</small><strong>${oppStats.mid}</strong></div>
+        <div class="scout-head-ie-cell"><small>DEF</small><strong>${oppStats.def}</strong></div>
+        <div class="scout-head-ie-cell is-sts"><small>STS</small><strong>${oppStats.avgAttr || oppStats.ovr}</strong></div>
       </div>
     </div>
     ${typeof buildStoryWeeklyPlanBoxHTML === "function" ? buildStoryWeeklyPlanBoxHTML(t, state.storyRun) : ""}
@@ -15868,7 +16592,7 @@ function buildStoryModalsHTML(t) {
         <div class="live-tactics-modal-head">
           <div>
             <div style="font-size:0.66rem; font-weight:900; color:#38bdf8; text-transform:uppercase;">Jornal Móvel • Edições da Temporada</div>
-            <h4 style="margin:0; font-size:1rem; font-weight:900; color:#fff;">📰 Jornal InaNews</h4>
+            <h4 style="margin:0; font-size:1rem; font-weight:900; color:#fff;">Jornal InaNews</h4>
           </div>
           <button type="button" class="ie-cmd-btn" id="btn-close-story-news" style="padding:5px 12px; font-size:0.74rem; background:#334155;"><span>Fechar ✕</span></button>
         </div>
@@ -15894,20 +16618,27 @@ function buildStoryModalsHTML(t) {
 function bindStoryNewsEvents() {
   const sr = state.storyRun;
   if (!sr || typeof document === "undefined") return;
+  const applyIssueIdx = (rawIdx) => {
+    const idx = Number(rawIdx);
+    if (!Number.isFinite(idx)) return;
+    sr.activeNewsIdx = idx;
+    sr.unreadNews = 0;
+    const modalBody = document.getElementById("story-news-modal-body");
+    if (modalBody) modalBody.innerHTML = buildStoryNewsModalBodyHTML(sr);
+    document.querySelectorAll(".is-news-panel").forEach((panel) => {
+      panel.innerHTML = buildStoryNewsModalBodyHTML(sr);
+    });
+    bindStoryNewsEvents();
+    if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+  };
   document.querySelectorAll("[data-news-issue-idx]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const idx = Number(btn.getAttribute("data-news-issue-idx"));
-      if (!Number.isFinite(idx)) return;
-      sr.activeNewsIdx = idx;
-      sr.unreadNews = 0;
-      const modalBody = document.getElementById("story-news-modal-body");
-      if (modalBody) modalBody.innerHTML = buildStoryNewsModalBodyHTML(sr);
-      document.querySelectorAll(".is-news-panel").forEach((panel) => {
-        panel.innerHTML = buildStoryNewsModalBodyHTML(sr);
-      });
-      bindStoryNewsEvents();
-      if (typeof saveActiveRunProgress === "function") saveActiveRunProgress();
+      if (btn.disabled) return;
+      applyIssueIdx(btn.getAttribute("data-news-issue-idx"));
     });
+  });
+  document.querySelectorAll("[data-news-issue-select]").forEach((sel) => {
+    sel.addEventListener("change", () => applyIssueIdx(sel.value));
   });
 }
 

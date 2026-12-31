@@ -1206,23 +1206,48 @@ function buildStoryWeeklyPlanBoxHTML(t = state.tournament, sr = state.storyRun) 
     ? sr.weeklyPlan
     : (sr?.betaMgr?.weeklyPlanCycleKey === curCycle ? sr.betaMgr.weeklyPlan : null);
   const activePlanId = activePlanObj?.id || null;
+  const svgCrosshair = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 2h2v3.1A7 7 0 0 1 18.9 11H22v2h-3.1A7 7 0 0 1 13 18.9V22h-2v-3.1A7 7 0 0 1 5.1 13H2v-2h3.1A7 7 0 0 1 11 5.1V2zm1 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>`;
+  const svgBolt = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.8 1.5L3.8 13.5h6.5l-1.9 9 11.8-12.5h-6.7l.3-8.5z"/></svg>`;
+  const svgShield = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.5 8 10.8 4.6-1.3 8-5.7 8-10.8V5.5L12 2z"/></svg>`;
+  const planIconHTML = (id) => {
+    const uiObj = typeof UI !== "undefined" ? UI : null;
+    if (id === "high_press") return uiObj?.moveOF ? `<img src="${uiObj.moveOF}" alt="" />` : svgBolt;
+    if (id === "fast_counter") return uiObj?.moveSH ? `<img src="${uiObj.moveSH}" alt="" />` : svgBolt;
+    if (id === "aerial_block") return uiObj?.moveDF ? `<img src="${uiObj.moveDF}" alt="" />` : svgShield;
+    return svgCrosshair;
+  };
+  const formatPlanLine = (txt) => {
+    const raw = String(txt || "").trim();
+    return escapeHtml(raw.replace(/^[+]\s*/, "+").replace(/^[\-−]\s*/, "−"));
+  };
   return `
-    <div class="beta-weekly-plan-box">
-      <div class="beta-wp-head">
-        <div class="beta-wp-title-row">
-          <strong>🎯 Plano Tático vs ${escapeHtml(nextSt?.oppTeam?.name || "Rival")}</strong>
-          <span class="beta-wp-free-pill">0 Ações · Vale p/ próximo jogo</span>
+    <div class="beta-weekly-plan-box wp-ie">
+      <div class="wp-ie-head">
+        <div class="wp-ie-title-row">
+          <div class="wp-ie-title">
+            <span class="wp-ie-title-ico">${svgCrosshair}</span>
+            <strong>Plano Tático vs ${escapeHtml(nextSt?.oppTeam?.name || "Rival")}</strong>
+          </div>
         </div>
-        <small>${escapeHtml(scoutTip.tip)}</small>
+        <div class="wp-ie-tip">${escapeHtml(scoutTip.tip)}</div>
       </div>
-      <div class="beta-wp-grid">
-        ${plans.map((pl) => `
-          <button type="button" class="beta-wp-card ${activePlanId === pl.id ? "is-active" : ""}" data-beta-weekly-plan="${pl.id}">
-            <strong>${activePlanId === pl.id ? "✓ " : ""}${escapeHtml(pl.label)}</strong>
-            <span class="bdc-gain">+ ${escapeHtml(pl.gain)}</span>
-            <span class="bdc-cost">− ${escapeHtml(pl.cost)}</span>
-          </button>
-        `).join("")}
+      <div class="wp-ie-grid">
+        ${plans.map((pl) => {
+          const isActive = activePlanId === pl.id;
+          return `
+            <button type="button" class="wp-ie-card is-plan-${escapeHtmlAttr(pl.id)} ${isActive ? "is-active" : ""}" data-beta-weekly-plan="${escapeHtmlAttr(pl.id)}">
+              <div class="wp-ie-card-top">
+                <span class="wp-ie-card-ico">${planIconHTML(pl.id)}</span>
+                <strong class="wp-ie-card-name">${escapeHtml(pl.label)}</strong>
+                ${isActive ? `<span class="wp-ie-active-tag">ATIVO</span>` : ""}
+              </div>
+              <div class="wp-ie-card-lines">
+                <span class="wp-ie-gain"><b>▲</b><span>${formatPlanLine(pl.gain)}</span></span>
+                <span class="wp-ie-cost"><b>▼</b><span>${formatPlanLine(pl.cost)}</span></span>
+              </div>
+            </button>
+          `;
+        }).join("")}
       </div>
     </div>
   `;

@@ -527,32 +527,78 @@ function renderStartMenuScreen() {
     });
   });
 
+  const closeMenuConfirmModal = () => {
+    const existing = document.getElementById("menu-confirm-modal");
+    if (existing) existing.remove();
+    if (window._menuConfirmEscHandler) {
+      document.removeEventListener("keydown", window._menuConfirmEscHandler);
+      window._menuConfirmEscHandler = null;
+    }
+  };
+
+  const showMenuConfirmModal = ({ eyebrow, title, message, confirmLabel, cancelLabel = "Cancelar", danger = false, onConfirm }) => {
+    closeMenuConfirmModal();
+    const modal = document.createElement("div");
+    modal.id = "menu-confirm-modal";
+    modal.className = "live-tactics-modal-backdrop is-open menu-confirm-backdrop";
+    modal.innerHTML = `
+      <div class="live-tactics-modal-card menu-confirm-card" role="dialog" aria-modal="true" aria-labelledby="menu-confirm-title">
+        <div class="live-tactics-modal-head menu-confirm-head">
+          <div>
+            <div class="menu-confirm-eyebrow ${danger ? "is-danger" : ""}">${escapeHtml(eyebrow || "CONFIRMAÇÃO")}</div>
+            <h4 id="menu-confirm-title" class="menu-confirm-title">${escapeHtml(title || "Confirmar ação")}</h4>
+          </div>
+          <button type="button" class="ie-cmd-btn menu-confirm-close-x" data-confirm-cancel="1" aria-label="Fechar">✕</button>
+        </div>
+        <div class="menu-confirm-body">${escapeHtml(message || "")}</div>
+        <div class="menu-confirm-actions">
+          <button type="button" class="ie-cmd-btn ie-cmd-slate" data-confirm-cancel="1"><span>${escapeHtml(cancelLabel)}</span></button>
+          <button type="button" class="ie-cmd-btn ${danger ? "ie-cmd-red" : "ie-cmd-gold"}" data-confirm-ok="1"><span>${escapeHtml(confirmLabel || "Confirmar")}</span></button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const handleCancel = () => closeMenuConfirmModal();
+    const handleConfirm = () => {
+      closeMenuConfirmModal();
+      if (typeof onConfirm === "function") onConfirm();
+    };
+
+    modal.querySelectorAll("[data-confirm-cancel]").forEach((el) => {
+      el.addEventListener("click", handleCancel);
+    });
+    modal.querySelector("[data-confirm-ok]")?.addEventListener("click", handleConfirm);
+    modal.addEventListener("click", (ev) => {
+      if (ev.target === modal) handleCancel();
+    });
+    window._menuConfirmEscHandler = (ev) => {
+      if (ev.key === "Escape") handleCancel();
+    };
+    document.addEventListener("keydown", window._menuConfirmEscHandler);
+  };
+
   container.querySelectorAll("[data-discard-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const m = btn.getAttribute("data-discard-mode");
       const modeLabel = m === "historia_beta" ? "Teste Beta" : m === "historia" ? "Modo História" : "Modo Relâmpago";
-      if (typeof window.confirm === "function") {
-        const ok = window.confirm(`Descartar o save salvo do ${modeLabel}?`);
-        if (!ok) return;
-      }
-      clearActiveRunProgress(m);
-      renderStartMenuScreen();
+      showMenuConfirmModal({
+        eyebrow: "EXCLUIR SAVE",
+        title: `Descartar ${modeLabel}?`,
+        message: `O progresso salvo do ${modeLabel} será apagado permanentemente deste navegador.`,
+        confirmLabel: "Excluir save",
+        danger: true,
+        onConfirm: () => {
+          clearActiveRunProgress(m);
+          renderStartMenuScreen();
+        }
+      });
     });
   });
 
-  document.getElementById("btn-start-game-now").addEventListener("click", () => {
-    const selectedMode = typeof isStoryBetaMode === "function" && isStoryBetaMode()
-      ? "historia_beta"
-      : typeof isStoryMode === "function" && isStoryMode()
-      ? "historia"
-      : "relampago";
-    const existingModeSave = loadActiveRunPreview(selectedMode);
-    if (existingModeSave && typeof window.confirm === "function") {
-      const modeLabel = selectedMode === "historia_beta" ? "Teste Beta" : selectedMode === "historia" ? "Modo História" : "Modo Relâmpago";
-      const ok = window.confirm(`Você já tem um save no ${modeLabel}. Deseja substituir esse save e começar um novo?`);
-      if (!ok) return;
-    }
+  const startFreshRun = (selectedMode) => {
     clearRankingEscListener();
+    closeMenuConfirmModal();
     clearActiveRunProgress(selectedMode);
     clearTournamentTimers(false);
     if (state.spinTimerId) {
@@ -578,6 +624,28 @@ function renderStartMenuScreen() {
     }
     state.phase = "draft";
     spinNextTeam(false);
+  };
+
+  document.getElementById("btn-start-game-now").addEventListener("click", () => {
+    const selectedMode = typeof isStoryBetaMode === "function" && isStoryBetaMode()
+      ? "historia_beta"
+      : typeof isStoryMode === "function" && isStoryMode()
+      ? "historia"
+      : "relampago";
+    const existingModeSave = loadActiveRunPreview(selectedMode);
+    if (existingModeSave) {
+      const modeLabel = selectedMode === "historia_beta" ? "Teste Beta" : selectedMode === "historia" ? "Modo História" : "Modo Relâmpago";
+      showMenuConfirmModal({
+        eyebrow: "NOVO JOGO",
+        title: `Substituir save do ${modeLabel}?`,
+        message: `Você já tem uma campanha salva no ${modeLabel}. Deseja substituir esse save e começar um novo jogo?`,
+        confirmLabel: "Começar novo",
+        danger: false,
+        onConfirm: () => startFreshRun(selectedMode)
+      });
+      return;
+    }
+    startFreshRun(selectedMode);
   });
 
   const rankingModal = document.getElementById("ranking-modal");

@@ -13589,16 +13589,32 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
   const oChem = Number(oppStats?.chem) || 0;
   const chemLbl = isStory ? "ENTR" : "QUÍM";
 
+  const svgBoltSolid = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.8 1.5L3.8 13.5h6.5l-1.9 9 11.8-12.5h-6.7l.3-8.5z"/></svg>`;
+  const svgPlayArrow = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.5l14.5 8.5L5 20.5V3.5z"/></svg>`;
+  const svgShieldSolid = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.5 8 10.8 4.6-1.3 8-5.7 8-10.8V5.5L12 2z"/></svg>`;
+  const svgCrosshair = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 2h2v3.1A7 7 0 0 1 18.9 11H22v2h-3.1A7 7 0 0 1 13 18.9V22h-2v-3.1A7 7 0 0 1 5.1 13H2v-2h3.1A7 7 0 0 1 11 5.1V2zm1 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>`;
+  const dayIconHTML = (typeof UI !== "undefined" && (UI.iconBattleVR || UI.ffLogo))
+    ? `<img class="pmd-day-ico-img" src="${UI.iconBattleVR || UI.ffLogo}" alt="" />`
+    : svgBoltSolid;
+
   const cmpRowHTML = (label, uVal, oVal) => {
     const sum = Math.max(1, uVal + oVal);
-    const uPct = Math.max(12, Math.min(88, Math.round((uVal / sum) * 100)));
-    const oPct = 100 - uPct;
+    const totalSegs = 10;
+    const uSegs = Math.max(1, Math.min(totalSegs - 1, Math.round((uVal / sum) * totalSegs)));
+    const segsHTML = Array.from({ length: totalSegs }, (_, i) => {
+      const isUser = i < uSegs;
+      const delay = isUser ? (0.34 + i * 0.025).toFixed(2) : (0.48 + (totalSegs - 1 - i) * 0.025).toFixed(2);
+      return `<span class="pmd-cmp-seg ${isUser ? "is-user" : "is-rival"}" style="animation-delay:${delay}s;"></span>`;
+    }).join("");
     return `
       <div class="pmd-cmp-row">
-        <span class="pmd-cmp-lbl">${label}</span>
+        <div class="pmd-cmp-head">
+          <span class="pmd-cmp-diff ${uVal > oVal ? "is-user" : uVal < oVal ? "is-lose" : ""}">${uVal > oVal ? "▲" : uVal < oVal ? "▼" : "="}</span>
+          <span class="pmd-cmp-lbl">${label}</span>
+          <span class="pmd-cmp-diff ${oVal > uVal ? "is-rival" : oVal < uVal ? "is-lose" : ""}">${oVal > uVal ? "▲" : oVal < uVal ? "▼" : "="}</span>
+        </div>
         <div class="pmd-cmp-track" aria-label="${label} ${uVal} vs ${oVal}">
-          <span class="pmd-cmp-fill is-user" style="width:${uPct}%;"></span>
-          <span class="pmd-cmp-fill is-rival" style="width:${oPct}%;"></span>
+          ${segsHTML}
         </div>
       </div>
     `;
@@ -13608,12 +13624,16 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
     ? `<div class="pmd-power-tag" data-pmd-count="${Math.max(0, Math.round(Number(stats?.power) || 0))}" data-pmd-prefix="PODER " data-pmd-locale="1">PODER ${(Number(stats?.power) || 0).toLocaleString("pt-BR")}</div>`
     : "";
   const oppPowerTagHTML = !isStory && oppStats
-    ? `<div class="pmd-power-tag" data-pmd-count="${Math.max(0, Math.round(Number(oppStats.power) || 0))}" data-pmd-prefix="PODER " data-pmd-locale="1">PODER ${(Number(oppStats.power) || 0).toLocaleString("pt-BR")}</div>`
+    ? `<div class="pmd-power-tag is-rival" data-pmd-count="${Math.max(0, Math.round(Number(oppStats.power) || 0))}" data-pmd-prefix="PODER " data-pmd-locale="1">PODER ${(Number(oppStats.power) || 0).toLocaleString("pt-BR")}</div>`
     : "";
 
   const formName = (typeof state !== "undefined" && state?.formation) ? state.formation : "4-4-2";
-  const energyVal = Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100);
+  const energyVal = Math.max(0, Math.min(100, Math.round(typeof getTeamEnergy === "function" ? getTeamEnergy() : 100)));
   const energyCls = energyVal >= 70 ? "is-good" : energyVal >= 45 ? "is-warn" : "is-low";
+  const gpSegsCount = Math.max(0, Math.min(5, Math.round(energyVal / 20)));
+  const gpMiniSegsHTML = Array.from({ length: 5 }, (_, i) =>
+    `<span class="pmd-gp-seg ${i < gpSegsCount ? `is-on ${energyCls}` : ""}"></span>`
+  ).join("");
   const tac = typeof getTactics === "function" ? getTactics() : {};
   const highlights = Array.isArray(oppStats?.highlights) ? oppStats.highlights : [];
   const markedObj = tac?.markedOppId ? highlights.find((h) => h.role !== "GK" && h.player?.id === tac.markedOppId) : null;
@@ -13622,64 +13642,100 @@ function buildPrepMatchDayCardHTML(t, nextStage, stats, opts = {}) {
 
   const chatBtnHTML = opts.showBetaChatFab
     ? `<button type="button" class="ie-cmd-btn ie-cmd-blue pmd-chat-btn ${opts.unreadBetaChats > 0 ? "has-unread" : ""}" id="btn-open-map-chats">
-        <span class="btn-inline-flex">${typeof buildInazumaChatSVG === "function" ? buildInazumaChatSVG("inline-svg-icon") : `<svg class="inline-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`} ${opts.unreadBetaChats > 0 ? `<span class="chat-unread-dot" aria-hidden="true"></span>` : ""}InaZap${opts.unreadBetaChats > 0 ? ` <span class="pmd-chat-count">(${opts.unreadBetaChats})</span>` : ""}</span>
+        <span class="pmd-btn-inner">${typeof buildInazumaChatSVG === "function" ? buildInazumaChatSVG("pmd-btn-svg") : `<svg class="pmd-btn-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`}<span>InaZap${opts.unreadBetaChats > 0 ? ` (${opts.unreadBetaChats})` : ""}</span></span>
       </button>`
     : "";
 
+  const isOvrOnly = typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode();
+
   return `
     <div class="prep-matchday-card" data-pmd-stage-key="${escapeHtmlAttr(pmdStageKey)}">
+      <div class="pmd-top-stripe" aria-hidden="true"></div>
       <div class="pmd-head">
-        <span class="pmd-day-pill">${PREP_SVG_SUN} <span>${matchDayPillText}</span></span>
-        <span class="pmd-stage-pill">${escapeHtml(nextStage?.stageName || "Próxima Partida")}</span>
+        <span class="pmd-day-pill">
+          <span class="pmd-day-ico">${dayIconHTML}</span>
+          <span>${matchDayPillText}</span>
+        </span>
+        <span class="pmd-stage-pill"><span>${escapeHtml(nextStage?.stageName || "Próxima Partida")}</span></span>
       </div>
+
       <div class="pmd-versus">
         <div class="pmd-club is-user">
-          <div class="pmd-emblem-frame">${userEmblemHTML}</div>
-          <div class="pmd-club-name">${escapeHtml(userTeamDisp)}</div>
-          <div class="pmd-club-meta-row">
-            ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "" : `<span class="pmd-lvl-pill" data-pmd-count="${Math.max(1, Math.round(userLvl))}" data-pmd-prefix="Nv. ">Nv. ${userLvl}</span>`}
-            <span class="pmd-ovr-pill" data-pmd-count="${Math.max(0, Math.round(userOvr))}" data-pmd-prefix="OVR ">OVR ${userOvr}</span>
+          <div class="pmd-club-hero">
+            <div class="pmd-emblem-frame">${userEmblemHTML}</div>
+            <div class="pmd-club-ident">
+              <div class="pmd-club-side-tag">SEU TIME</div>
+              <div class="pmd-club-name">${escapeHtml(userTeamDisp)}</div>
+              <div class="pmd-club-meta-row">
+                ${isOvrOnly ? "" : `<span class="pmd-lvl-pill" data-pmd-count="${Math.max(1, Math.round(userLvl))}" data-pmd-prefix="NV. ">NV. ${userLvl}</span>`}
+                <span class="pmd-ovr-pill" data-pmd-count="${Math.max(0, Math.round(userOvr))}" data-pmd-prefix="OVR ">OVR ${userOvr}</span>
+              </div>
+            </div>
           </div>
           <div class="pmd-telemetry-grid">
             <div class="pmd-tel-cell"><small>ATQ</small><strong data-pmd-count="${Math.max(0, Math.round(uAtk))}">${uAtk}</strong></div>
             <div class="pmd-tel-cell"><small>MEI</small><strong data-pmd-count="${Math.max(0, Math.round(uMid))}">${uMid}</strong></div>
             <div class="pmd-tel-cell"><small>DEF</small><strong data-pmd-count="${Math.max(0, Math.round(uDef))}">${uDef}</strong></div>
-            <div class="pmd-tel-cell"><small>${chemLbl}</small><strong data-pmd-count="${Math.max(0, Math.round(uChem))}" data-pmd-suffix="%">${uChem}%</strong></div>
+            <div class="pmd-tel-cell is-chem"><small>${chemLbl}</small><strong data-pmd-count="${Math.max(0, Math.round(uChem))}" data-pmd-suffix="%">${uChem}%</strong></div>
           </div>
           ${userPowerTagHTML}
         </div>
+
         <div class="pmd-center-col">
-          <div class="pmd-vs-badge" aria-hidden="true"><span>VS</span></div>
+          <div class="pmd-vs-wrap" aria-hidden="true">
+            <span class="pmd-vs-bolt">${svgBoltSolid}</span>
+            <div class="pmd-vs-badge"><span>VS</span></div>
+          </div>
           <div class="pmd-cmp-bars">
             ${cmpRowHTML("ATQ", uAtk, oAtk)}
             ${cmpRowHTML("MEI", uMid, oMid)}
             ${cmpRowHTML("DEF", uDef, oDef)}
           </div>
         </div>
+
         <div class="pmd-club is-rival">
-          <div class="pmd-emblem-frame is-rival">${oppEmblemHTML}</div>
-          <div class="pmd-club-name">${escapeHtml(oppTeam?.name || "Adversário")}</div>
-          <div class="pmd-club-meta-row">
-            ${(typeof isStoryStatOvrMode === "function" && isStoryStatOvrMode()) ? "" : `<span class="pmd-lvl-pill is-rival" data-pmd-count="${Math.max(1, Math.round(oppLvl))}" data-pmd-prefix="⚡ Nv. ">⚡ Nv. ${oppLvl}</span>`}
-            <span class="pmd-ovr-pill" data-pmd-count="${Math.max(0, Math.round(oppOvr))}" data-pmd-prefix="OVR ">OVR ${oppOvr}</span>
+          <div class="pmd-club-hero is-rival">
+            <div class="pmd-emblem-frame is-rival">${oppEmblemHTML}</div>
+            <div class="pmd-club-ident">
+              <div class="pmd-club-side-tag is-rival">RIVAL</div>
+              <div class="pmd-club-name">${escapeHtml(oppTeam?.name || "Adversário")}</div>
+              <div class="pmd-club-meta-row">
+                ${isOvrOnly ? "" : `<span class="pmd-lvl-pill is-rival" data-pmd-count="${Math.max(1, Math.round(oppLvl))}" data-pmd-prefix="NV. ">NV. ${oppLvl}</span>`}
+                <span class="pmd-ovr-pill" data-pmd-count="${Math.max(0, Math.round(oppOvr))}" data-pmd-prefix="OVR ">OVR ${oppOvr}</span>
+              </div>
+            </div>
           </div>
           <div class="pmd-telemetry-grid">
             <div class="pmd-tel-cell"><small>ATQ</small><strong data-pmd-count="${Math.max(0, Math.round(oAtk))}">${oAtk}</strong></div>
             <div class="pmd-tel-cell"><small>MEI</small><strong data-pmd-count="${Math.max(0, Math.round(oMid))}">${oMid}</strong></div>
             <div class="pmd-tel-cell"><small>DEF</small><strong data-pmd-count="${Math.max(0, Math.round(oDef))}">${oDef}</strong></div>
-            <div class="pmd-tel-cell"><small>${chemLbl}</small><strong data-pmd-count="${Math.max(0, Math.round(oChem))}" data-pmd-suffix="%">${oChem}%</strong></div>
+            <div class="pmd-tel-cell is-chem"><small>${chemLbl}</small><strong data-pmd-count="${Math.max(0, Math.round(oChem))}" data-pmd-suffix="%">${oChem}%</strong></div>
           </div>
           ${oppPowerTagHTML}
         </div>
       </div>
+
       <div class="pmd-readiness-strip">
-        <span class="pmd-ready-pill">Formação: <strong>${escapeHtml(formName)}</strong></span>
-        <span class="pmd-ready-pill ${energyCls}">Energia: <strong data-pmd-count="${energyVal}" data-pmd-suffix="%">${energyVal}%</strong></span>
-        <span class="pmd-ready-pill ${markedObj ? "is-mark" : ""}">Marcação: <strong>${escapeHtml(markedLabel)}</strong></span>
+        <div class="pmd-ready-slot">
+          <span class="pmd-ready-ico">${svgShieldSolid}</span>
+          <small>TÁTICA</small>
+          <strong>${escapeHtml(formName)}</strong>
+        </div>
+        <div class="pmd-ready-slot pmd-gp-slot ${energyCls}">
+          <span class="pmd-gp-badge">GP</span>
+          <span class="pmd-gp-segs" aria-hidden="true">${gpMiniSegsHTML}</span>
+          <strong data-pmd-count="${energyVal}" data-pmd-suffix="%">${energyVal}%</strong>
+        </div>
+        <div class="pmd-ready-slot ${markedObj ? "is-mark" : ""}">
+          <span class="pmd-ready-ico">${svgCrosshair}</span>
+          <small>MARCA</small>
+          <strong>${escapeHtml(markedLabel)}</strong>
+        </div>
       </div>
+
       <div class="pmd-cta-row">
         <button type="button" class="ie-cmd-btn ie-cmd-green pmd-start-btn" data-prep-proceed="1">
-          <span>Iniciar Partida ▶</span>
+          <span class="pmd-btn-inner"><span>Iniciar Partida</span>${svgPlayArrow}</span>
         </button>
         ${chatBtnHTML}
       </div>
